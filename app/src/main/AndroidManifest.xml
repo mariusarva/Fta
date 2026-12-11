@@ -225,6 +225,15 @@
         <service android:name=".agent.voice.local.LocalSpeechService"
             android:exported="false" android:process=":local_speech" />
 
+        <!-- Magpie App 模式开机自启；进程守护在 App 主进程里常驻。 -->
+        <receiver
+            android:name=".agent.magpie.MagpieAutoStartReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
         <!-- 自动备份：闹钟到点、开机、时间变更、覆盖安装后跑一次或重排。 -->
         <receiver
             android:name=".agent.automation.AutoBackupReceiver"

@@ -1,0 +1,45 @@
+package io.github.mangi.eta.agent.magpie
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
+import io.github.mangi.eta.core.AndroidAgentLogger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+/**
+ * Magpie App 模式的开机自启。模块模式由 KSU 的 late_start service 负责；
+ * App 模式没有那份服务，所以开机后由这里拉起一次，之后交给 [MagpieWatchdog]。
+ *
+ * 只处理 BOOT_COMPLETED；用户手动停过（.user_stopped 存在）就不拉。
+ */
+class MagpieAutoStartReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching {
+                if (MagpieInstaller.isAppModeInstalled() && !isUserStopped()) {
+                    AndroidAgentLogger.info("magpie autostart: 开机拉起 App 实例")
+                    MagpieController.control(MagpieController.Action.Start)
+                }
+            }
+        }
+    }
+
+    private suspend fun isUserStopped(): Boolean {
+        val executor = BoundedRootCommandExecutor(AndroidAgentLogger)
+        return try {
+            val result = executor.execute(
+                "test -f ${MagpieInstaller.ROOT}/run/.user_stopped && echo 1 || echo 0",
+                timeoutMillis = 8_000L,
+                maxOutputBytes = 16,
+            )
+            result.stdout.trim() == "1"
+        } finally {
+            executor.close()
+        }
+    }
+}

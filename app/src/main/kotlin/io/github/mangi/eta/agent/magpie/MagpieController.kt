@@ -174,8 +174,16 @@ internal object MagpieController {
     suspend fun control(action: Action): String = withContext(Dispatchers.IO) {
         val layout = resolveLayout() ?: return@withContext "两种形态都没装，先安装"
         val command = when (action) {
-            Action.Start -> "sh ${layout.serviceScript} start"
-            Action.Stop -> "sh ${layout.serviceScript} stop"
+            // App 模式先写停止标记再停：守护据此不再自动拉起（模块模式的标记语义不同，不动）
+            Action.Stop -> if (layout.appMode) {
+                "touch ${layout.stoppedFlag}; sh ${layout.serviceScript} stop"
+            } else {
+                "sh ${layout.serviceScript} stop"
+            }
+            Action.Start -> {
+                if (layout.appMode) "rm -f ${layout.stoppedFlag}; " + "sh ${layout.serviceScript} start"
+                else "sh ${layout.serviceScript} start"
+            }
             Action.Restart -> "sh ${layout.serviceScript} restart"
             Action.Refresh -> "sh ${layout.statusScript}"
             Action.ClearLog -> "sh ${layout.logClearScript}"
