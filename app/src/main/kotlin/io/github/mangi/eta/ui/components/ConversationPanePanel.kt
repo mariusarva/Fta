@@ -15,6 +15,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
+import kotlin.math.roundToInt
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -821,11 +827,18 @@ private fun PaneWorkbenchSection(
             consolePrefs?.getStringSet(Prefs.Keys.AGENT_CONSOLE_HIDDEN_ITEMS, emptySet()) ?: emptySet(),
         )
     }
+    // 入口顺序：逗号分隔的 id 串；空串表示沿用代码里的默认顺序。
+    var consoleOrder by remember(consolePrefs) {
+        mutableStateOf(consolePrefs?.getString(Prefs.Keys.AGENT_CONSOLE_ORDER, "").orEmpty())
+    }
     DisposableEffect(consolePrefs) {
         val target = consolePrefs ?: return@DisposableEffect onDispose {}
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { changed, key ->
             if (key == Prefs.Keys.AGENT_CONSOLE_HIDDEN_ITEMS) {
                 hiddenConsoleIds = changed.getStringSet(key, emptySet()) ?: emptySet()
+            }
+            if (key == Prefs.Keys.AGENT_CONSOLE_ORDER) {
+                consoleOrder = changed.getString(key, "").orEmpty()
             }
         }
         target.registerOnSharedPreferenceChangeListener(listener)
@@ -917,7 +930,14 @@ private fun PaneWorkbenchSection(
         add(WorkbenchEntry(id = "web_tools", icon = Icons.Rounded.Language, title = "网页工具") { onOpenSettingsRoute(AppRoute.WebToolsSettings) })
     }
 
-    val entries = allEntries.filterNot { it.id in hiddenConsoleIds }
+    val consoleOrderIds = consoleOrder.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+    val orderedEntries = if (consoleOrderIds.isEmpty()) {
+        allEntries
+    } else {
+        val rank = consoleOrderIds.withIndex().associate { it.value to it.index }
+        allEntries.sortedBy { rank[it.id] ?: Int.MAX_VALUE }
+    }
+    val entries = orderedEntries.filterNot { it.id in hiddenConsoleIds }
     // 「自定义控制台」永远在最后且不可隐藏，否则把入口全关掉后就没法再打开。
     val customizeEntry = WorkbenchEntry(
         id = "__customize__",
@@ -1002,7 +1022,7 @@ private fun PaneWorkbenchSection(
 
     ConsoleEditorDialog(
         show = showConsoleEditor,
-        entries = allEntries,
+        entries = orderedEntries,
         hiddenIds = hiddenConsoleIds,
         onToggle = { id ->
             val next = if (id in hiddenConsoleIds) hiddenConsoleIds - id else hiddenConsoleIds + id
@@ -1011,89 +1031,123 @@ private fun PaneWorkbenchSection(
                 ?.putStringSet(Prefs.Keys.AGENT_CONSOLE_HIDDEN_ITEMS, next)
                 ?.apply()
         },
+        onReorder = { ids ->
+            val joined = ids.joinToString(",")
+            consoleOrder = joined
+            consolePrefs?.edit()?.putString(Prefs.Keys.AGENT_CONSOLE_ORDER, joined)?.apply()
+        },
         onDismiss = { showConsoleEditor = false },
     )
 }
 
 /** 控制台入口显隐编辑：勾选=显示，取消勾选=隐藏。 */
+/** 控制台入口：勾选=显示；长按拖动上下排序，松手立刻保存。 */
 @Composable
 private fun ConsoleEditorDialog(
     show: Boolean,
     entries: List<WorkbenchEntry>,
     hiddenIds: Set<String>,
     onToggle: (String) -> Unit,
+    onReorder: (List<String>) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
-    // 设置项全部纳入后条目太多，弹窗会拉得很长：固定每页 8 项，底部用翻页键切换。
-    val pageSize = 8
-    val pageCount = ((entries.size + pageSize - 1) / pageSize).coerceAtLeast(1)
-    var page by remember(show) { mutableIntStateOf(0) }
-    val safePage = page.coerceIn(0, pageCount - 1)
-    val pageEntries = entries.drop(safePage * pageSize).take(pageSize)
+    var local by remember(show) { mutableStateOf(entries) }
+    var draggingId by remember(show) { mutableStateOf<String?>(null) }
+    var dragOffset by remember(show) { mutableStateOf(0f) }
+    val rowHeight = 46.dp
+    val rowHeightPx = with(LocalDensity.current) { rowHeight.toPx() }
     PaneDialog(
         show = show,
         title = "自定义控制台",
-        summary = "取消勾选即隐藏该入口；只影响侧栏控制台，不影响设置页。",
+        summary = "勾选=显示，取消=隐藏；长按拖动可上下排序，松手即保存。",
         onDismissRequest = onDismiss,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            pageEntries.forEach { entry ->
-                val visible = entry.id !in hiddenIds
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable(role = Role.Button) { onToggle(entry.id) }
-                        .padding(vertical = 9.dp, horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = entry.icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = colors.onSurface.copy(alpha = 0.85f),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = entry.title,
-                        style = MiuixTheme.textStyles.body1.copy(fontSize = 15.sp),
-                        color = colors.onSurface,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Icon(
-                        imageVector = if (visible) {
-                            Icons.Rounded.CheckCircle
-                        } else {
-                            Icons.Rounded.RadioButtonUnchecked
-                        },
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = if (visible) {
-                            colors.primary
-                        } else {
-                            colors.onSurfaceVariantSummary.copy(alpha = 0.5f)
-                        },
-                    )
-                }
-            }
-            if (pageCount > 1) {
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ConsolePagerStep("上一页", enabled = safePage > 0) { page = safePage - 1 }
-                    Text(
-                        text = "第 ${safePage + 1} / $pageCount 页",
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = colors.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(horizontal = 10.dp),
-                    )
-                    ConsolePagerStep("下一页", enabled = safePage < pageCount - 1) { page = safePage + 1 }
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                items(items = local, key = { it.id }) { entry ->
+                    val visible = entry.id !in hiddenIds
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(rowHeight)
+                            .zIndex(if (draggingId == entry.id) 1f else 0f)
+                            .graphicsLayer {
+                                translationY = if (draggingId == entry.id) dragOffset else 0f
+                            }
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(role = Role.Button) { onToggle(entry.id) }
+                            .pointerInput(entry.id) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = {
+                                        draggingId = entry.id
+                                        dragOffset = 0f
+                                    },
+                                    onDrag = { change, amount ->
+                                        change.consume()
+                                        dragOffset += amount.y
+                                        val from = local.indexOfFirst { it.id == entry.id }
+                                        if (from >= 0 && local.size > 1) {
+                                            val shift = (dragOffset / rowHeightPx).roundToInt()
+                                            val to = (from + shift).coerceIn(0, local.lastIndex)
+                                            if (to != from) {
+                                                val reordered = local.toMutableList()
+                                                val moved = reordered.removeAt(from)
+                                                reordered.add(to, moved)
+                                                local = reordered
+                                                dragOffset -= (to - from) * rowHeightPx
+                                            }
+                                        }
+                                    },
+                                    onDragEnd = {
+                                        draggingId = null
+                                        dragOffset = 0f
+                                        onReorder(local.map { it.id })
+                                    },
+                                    onDragCancel = {
+                                        draggingId = null
+                                        dragOffset = 0f
+                                    },
+                                )
+                            }
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = entry.icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = colors.onSurface.copy(alpha = 0.85f),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = entry.title,
+                            style = MiuixTheme.textStyles.body1.copy(fontSize = 15.sp),
+                            color = colors.onSurface,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Icon(
+                            imageVector = if (visible) {
+                                Icons.Rounded.CheckCircle
+                            } else {
+                                Icons.Rounded.RadioButtonUnchecked
+                            },
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = if (visible) {
+                                colors.primary
+                            } else {
+                                colors.onSurfaceVariantSummary.copy(alpha = 0.5f)
+                            },
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(8.dp))

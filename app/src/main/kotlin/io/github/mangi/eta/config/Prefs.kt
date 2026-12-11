@@ -67,6 +67,8 @@ internal object Prefs {
         const val AGENT_SETTINGS_COLLAPSED_GROUPS = "agent_settings_collapsed_groups"
         /** 侧栏控制台被隐藏的入口 id 集合（StringSet）。 */
         const val AGENT_CONSOLE_HIDDEN_ITEMS = "agent_console_hidden_items"
+        /** 侧栏控制台入口的自定义顺序（逗号分隔 id 串，空 = 默认顺序）。 */
+        const val AGENT_CONSOLE_ORDER = "agent_console_order"
         /** 侧栏会话分组被折叠的 section key 集合（StringSet）；默认展开。 */
         const val AGENT_SIDEBAR_COLLAPSED_SECTIONS = "agent_sidebar_collapsed_sections"
         /** 纯聊天模式：不向模型声明任何工具，只做文本对话。 */
