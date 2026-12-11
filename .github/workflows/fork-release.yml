@@ -48,7 +48,6 @@ jobs:
       - name: 配置 Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          cache-provider: basic
 
       - name: 配置 Android SDK 工具
         uses: android-actions/setup-android@v3
