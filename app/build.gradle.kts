@@ -55,7 +55,7 @@ android {
         val forkBaseCode = 2026120600
         val forkBaseName = "1.0"
         versionCode = forkBaseCode + forkVersion
-        versionName = forkBaseName
+        versionName = "$forkBaseName.$forkVersion"
 
         ndk {
             // 同时过滤本地与依赖 AAR 的原生库，确保 APK 仅包含 ARM64。
