@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.runtime
 
+import io.github.mangi.eta.BuildConfig
+
 import io.github.mangi.eta.agent.model.format.CitationFormatter
 import io.github.mangi.eta.agent.model.format.CitationSource
 import io.github.mangi.eta.agent.model.AgentContextSnapshot
@@ -106,7 +108,8 @@ internal object AgentRuntimeWire {
     /** client -> service：恢复被暂停的运行。 */
     const val MSG_RESUME = 21
 
-    private const val MODULE_PACKAGE = "io.github.mangi.eta"
+    // 用当前 applicationId：改包名分支（如 io.github.spfn.eta）绑到的仍是自己的服务
+    private val MODULE_PACKAGE = BuildConfig.APPLICATION_ID
     private const val SERVICE_CLASS = "io.github.mangi.eta.agent.runtime.AgentRuntimeService"
 
     private const val KEY_TYPE = "type"

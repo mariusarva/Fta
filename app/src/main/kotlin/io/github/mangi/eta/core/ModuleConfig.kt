@@ -1,10 +1,12 @@
 package io.github.mangi.eta.core
 
+import io.github.mangi.eta.BuildConfig
+
 internal object ModuleConfig {
     const val TAG = "Eta"
     const val HOT_PATH_LOG_WINDOW_MS = 60_000L
 
-    const val ETA_PACKAGE = "io.github.mangi.eta"
+    val ETA_PACKAGE: String = BuildConfig.APPLICATION_ID
     const val SECURE_ASSISTANT = "assistant"
     const val SECURE_VOICE_INTERACTION_SERVICE = "voice_interaction_service"
 
