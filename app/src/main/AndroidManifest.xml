@@ -233,6 +233,23 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+        <receiver
+            android:name=".agent.magpie.MagpieReviveReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="io.github.spfn.eta.magpie.REVIVE_CHECK" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".agent.magpie.MagpieExitService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Magpie 网关退出守护" />
+        </service>
 
         <!-- 自动备份：闹钟到点、开机、时间变更、覆盖安装后跑一次或重排。 -->
         <receiver

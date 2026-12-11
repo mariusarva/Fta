@@ -18,6 +18,9 @@ import io.github.mangi.eta.ui.components.coui.CouiScaffoldPage
 import io.github.mangi.eta.ui.components.coui.CouiPreferenceGroup
 import io.github.mangi.eta.ui.components.coui.CouiPreference
 import io.github.mangi.eta.ui.components.coui.CouiPageBottomSpacer
+import io.github.mangi.eta.agent.magpie.MagpieLifecycle
+import io.github.mangi.eta.ui.components.EtaSwitchPreference
+import io.github.mangi.eta.ui.components.coui.CouiSwitchPreference
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,6 +67,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
     var updating by remember { mutableStateOf(false) }
     var updateProgress by remember { mutableStateOf<MagpieUpdater.DownloadProgress?>(null) }
     var round by remember { mutableStateOf(0) }
+    var exitPolicy by remember { mutableStateOf(MagpieLifecycle.policy(context)) }
 
     // 安装组：首次进页面按是否已装决定展开；之后尊重用户手动开关
     var installSeeded by remember { mutableStateOf(false) }
@@ -380,6 +384,26 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
             if (showRuntime) item(key = "runtime-body") {
                 val current = status
                 EtaPreferenceGroup {
+                    EtaSwitchPreference(
+                        title = "退出后自动杀死网关",
+                        summary = "Fta 从最近任务移除时立刻停网关，并写停止标记防止复活",
+                        checked = exitPolicy == MagpieLifecycle.POLICY_KILL,
+                    ) {
+                        val next = if (it) MagpieLifecycle.POLICY_KILL else MagpieLifecycle.POLICY_NONE
+                        MagpieLifecycle.setPolicy(context, next)
+                        exitPolicy = next
+                    }
+                    EtaPreferenceDivider()
+                    EtaSwitchPreference(
+                        title = "退出后自动复活网关",
+                        summary = "每 5 分钟检查一次；Fta 进程被杀也能把网关拉起（需电池白名单）",
+                        checked = exitPolicy == MagpieLifecycle.POLICY_REVIVE,
+                    ) {
+                        val next = if (it) MagpieLifecycle.POLICY_REVIVE else MagpieLifecycle.POLICY_NONE
+                        MagpieLifecycle.setPolicy(context, next)
+                        exitPolicy = next
+                    }
+                    EtaPreferenceDivider()
                     EtaPreference(title = "本体版本", summary = current?.version.orEmpty().ifBlank { "—" })
                     EtaPreferenceDivider()
                     EtaPreference(
@@ -517,6 +541,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
     var updating by remember { mutableStateOf(false) }
     var updateProgress by remember { mutableStateOf<MagpieUpdater.DownloadProgress?>(null) }
     var round by remember { mutableStateOf(0) }
+    var exitPolicy by remember { mutableStateOf(MagpieLifecycle.policy(context)) }
     var installSeeded by remember { mutableStateOf(false) }
     var showInstall by remember { mutableStateOf(false) }
     var showAccess by remember { mutableStateOf(false) }
@@ -707,6 +732,30 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
         }
         CouiPreferenceGroup(title = "③ 运行与维护", collapsible = true, collapsed = !showRuntime,
             onToggleCollapse = { showRuntime = !showRuntime }) {
+            item {
+                CouiSwitchPreference(
+                    title = "退出后自动杀死网关",
+                    summary = "Fta 从最近任务移除时立刻停网关，并写停止标记防止复活",
+                    checked = exitPolicy == MagpieLifecycle.POLICY_KILL,
+                    onCheckedChange = {
+                        val next = if (it) MagpieLifecycle.POLICY_KILL else MagpieLifecycle.POLICY_NONE
+                        MagpieLifecycle.setPolicy(context, next)
+                        exitPolicy = next
+                    },
+                )
+            }
+            item {
+                CouiSwitchPreference(
+                    title = "退出后自动复活网关",
+                    summary = "每 5 分钟检查一次；Fta 进程被杀也能拉起（需电池白名单）",
+                    checked = exitPolicy == MagpieLifecycle.POLICY_REVIVE,
+                    onCheckedChange = {
+                        val next = if (it) MagpieLifecycle.POLICY_REVIVE else MagpieLifecycle.POLICY_NONE
+                        MagpieLifecycle.setPolicy(context, next)
+                        exitPolicy = next
+                    },
+                )
+            }
             item { CouiPreference(title = "本体版本", summary = current?.version.orEmpty().ifBlank { "—" }, showChevron = false) }
             item {
                 CouiPreference(title = "进程", summary = current?.takeIf { it.running }?.let {

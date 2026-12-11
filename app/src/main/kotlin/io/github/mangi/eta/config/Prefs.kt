@@ -69,6 +69,8 @@ internal object Prefs {
         const val AGENT_CONSOLE_HIDDEN_ITEMS = "agent_console_hidden_items"
         /** 侧栏控制台入口的自定义顺序（逗号分隔 id 串，空 = 默认顺序）。 */
         const val AGENT_CONSOLE_ORDER = "agent_console_order"
+        /** Magpie 网关退出策略：none / kill / revive。 */
+        const val AGENT_MAGPIE_EXIT_POLICY = "agent_magpie_exit_policy"
         /** 侧栏会话分组被折叠的 section key 集合（StringSet）；默认展开。 */
         const val AGENT_SIDEBAR_COLLAPSED_SECTIONS = "agent_sidebar_collapsed_sections"
         /** 纯聊天模式：不向模型声明任何工具，只做文本对话。 */
