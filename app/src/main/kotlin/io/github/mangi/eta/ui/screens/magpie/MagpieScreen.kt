@@ -16,7 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import io.github.mangi.eta.agent.magpie.MagpieController
 import io.github.mangi.eta.agent.magpie.MagpieInstaller
-import io.github.mangi.eta.agent.magpie.MagpiePlugins
+import io.github.mangi.eta.agent.magpie.MagpieUpdater
 import io.github.mangi.eta.ui.components.EtaArrowPreference
 import io.github.mangi.eta.ui.components.EtaPreference
 import io.github.mangi.eta.ui.components.EtaPreferenceDivider
@@ -27,11 +27,12 @@ import kotlinx.coroutines.launch
 /** 模块发布页：不想用 App 模式在线装时的手动路径。 */
 private const val MODULE_RELEASES_URL = "https://github.com/mariusarva/magpie/releases"
 
+/** 折叠组里只留这么多行日志，完整的去面板看。 */
+private const val LOG_PREVIEW_LINES = 12
+
 /**
- * Magpie AI 网关（KernelSU / Magisk 模块 / App 模式）控制面。
- *
- * App 模式：在线下载模块 ZIP → 解压改写 → 装到 `/data/local/tmp/eta-magpie`，不写 `/data/adb/modules`。
- * 两种形态可并存：App 实例监听 3445/3440，模块实例监听 3425/3430，各自启停互不误杀。
+ * Magpie AI 网关控制面。按类别折叠：安装与更新 / 启停 / 接入 / 运行 / 定时。
+ * 插件管理与市场由 magpie 本体自带（面板 3430），这里只给一个入口，不重复实现。
  */
 @Composable
 internal fun MagpieScreen(onBack: () -> Unit) {
@@ -40,16 +41,25 @@ internal fun MagpieScreen(onBack: () -> Unit) {
     var logs by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableStateOf<MagpieInstaller.Progress?>(null) }
-    var plugins by remember { mutableStateOf<MagpiePlugins.Snapshot?>(null) }
-    var pluginBusy by remember { mutableStateOf("") }
-    var pluginLog by remember { mutableStateOf("") }
+    var updateInfo by remember { mutableStateOf<MagpieUpdater.Info?>(null) }
+    var updateBusy by remember { mutableStateOf("") }
+    var updateLog by remember { mutableStateOf("") }
     var round by remember { mutableStateOf(0) }
+
+    // 组默认状态：启停常用，默认展开；其余收起，页面首屏不被日志撑满。
+    var showInstall by remember { mutableStateOf(false) }
+    var showActions by remember { mutableStateOf(true) }
+    var showAccess by remember { mutableStateOf(false) }
+    var showRuntime by remember { mutableStateOf(false) }
+    var showSchedule by remember { mutableStateOf(false) }
+
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(round) {
-        status = MagpieController.status()
-        logs = MagpieController.logs(60)
-        plugins = MagpiePlugins.snapshot(checkRemote = false)
+        val current = MagpieController.status()
+        status = current
+        logs = if (current.installed) MagpieController.logs(LOG_PREVIEW_LINES) else ""
+        updateInfo = if (current.installed) MagpieUpdater.check(current.version) else null
     }
 
     fun perform(action: MagpieController.Action, label: String) {
@@ -69,7 +79,6 @@ internal fun MagpieScreen(onBack: () -> Unit) {
         var lastPercent = -1
         scope.launch {
             val result = MagpieInstaller.install(context) { p ->
-                // 回调在 IO 线程，切回组合作用域更新状态；按百分比节流，避免每 64 KB 刷一次
                 if (p.phase != MagpieInstaller.Phase.Downloading || p.percent != lastPercent) {
                     lastPercent = p.percent
                     scope.launch { progress = p }
@@ -79,34 +88,6 @@ internal fun MagpieScreen(onBack: () -> Unit) {
             busy = null
             Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
             round += 1
-        }
-    }
-
-    fun checkPluginUpdates() {
-        if (pluginBusy.isNotEmpty()) return
-        pluginBusy = "检查更新"
-        scope.launch {
-            val snapshot = MagpiePlugins.snapshot(checkRemote = true)
-            plugins = snapshot
-            pluginBusy = ""
-            val message = when {
-                snapshot.error != null -> snapshot.error
-                snapshot.updatable > 0 -> "有 ${snapshot.updatable} 个插件可更新"
-                else -> "插件都是最新"
-            }
-            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-        }
-    }
-
-    fun updatePlugins() {
-        if (pluginBusy.isNotEmpty()) return
-        pluginBusy = "更新插件"
-        scope.launch {
-            val message = MagpiePlugins.startUpdateAll()
-            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-            // 后台跑，先抓两次日志，其余靠「刷新更新日志」手动拉
-            pluginLog = MagpiePlugins.updateLogTail(40)
-            pluginBusy = ""
         }
     }
 
@@ -121,7 +102,29 @@ internal fun MagpieScreen(onBack: () -> Unit) {
         }
     }
 
+    fun checkBodyUpdate(apply: Boolean) {
+        if (updateBusy.isNotEmpty()) return
+        updateBusy = if (apply) "更新本体" else "检查更新"
+        scope.launch {
+            if (apply) {
+                Toast.makeText(context, MagpieUpdater.startUpdate(), Toast.LENGTH_LONG).show()
+                updateLog = MagpieUpdater.updateLogTail(12)
+            } else {
+                val info = MagpieUpdater.check(status?.version.orEmpty())
+                updateInfo = info
+                val message = when {
+                    info.error != null -> info.error
+                    info.hasUpdate -> "本体可更新：${info.local} → ${info.remote}"
+                    else -> "本体已是最新（${info.local}）"
+                }
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            }
+            updateBusy = ""
+        }
+    }
+
     MiuixScaffoldPage(title = "Magpie 网关", onBack = onBack) {
+        // ── 状态头（不折叠）
         item(key = "magpie-head") {
             val current = status
             EtaPreferenceGroup {
@@ -136,54 +139,73 @@ internal fun MagpieScreen(onBack: () -> Unit) {
                     },
                     summary = when {
                         busy != null -> "正在$busy…" + (progress?.let { p ->
-                            when (p.phase) {
-                                MagpieInstaller.Phase.Downloading ->
-                                    " ${p.percent}% · ${p.bytes / 1048576} / ${p.total / 1048576} MB"
-                                else -> " ${p.message}"
+                            if (p.phase == MagpieInstaller.Phase.Downloading) {
+                                " ${p.percent}% · ${p.bytes / 1048576} / ${p.total / 1048576} MB"
+                            } else {
+                                " ${p.message}"
                             }
                         } ?: "")
                         current == null -> "读取安装状态"
-                        !current.installed ->
-                            "本页可在线安装（App 模式，装到 ${MagpieInstaller.ROOT}，不写 /data/adb/modules）；也可以到 Releases 下载 ZIP 用 KSU/Magisk 安装"
+                        !current.installed -> "本页可在线安装（装到 ${MagpieInstaller.ROOT}），也可以装 KSU 模块"
                         current.error != null -> current.error
                         current.running ->
                             "v${current.version} · pid ${current.pid} · ${current.mem} · 已运行 ${current.uptime}"
                         current.userStopped -> "服务被手动停止过，点「启动」恢复"
                         else -> "已安装但没有进程在跑，点「启动」拉起"
                     },
-                    onClick = { round += 1 },
+                    onClick = {
+                        showActions = true
+                        round += 1
+                    },
                 )
             }
         }
 
-        item(key = "magpie-install-head") {
-            EtaPreferenceGroup {
-                EtaPreference(
-                    title = "App 模式（在线安装）",
-                    summary = "装到 /data/local/tmp/eta-magpie，不需要模块框架；与 KSU 模块互不干扰",
-                )
-            }
-        }
-        item(key = "magpie-install") {
+        // ── ① 安装与更新
+        item(key = "g-install-head") {
             val current = status
             EtaPreferenceGroup {
                 EtaArrowPreference(
-                    title = when {
-                        current?.appMode == true -> "重新安装 / 更新"
-                        else -> "在线安装"
-                    },
-                    summary = if (busy == "在线安装") {
-                        progress?.let { p ->
+                    title = "① 安装与更新",
+                    summary = when {
+                        !showInstall -> "已收起" + (current?.let { if (it.appMode) " · App 模式" else " · 模块模式" } ?: "")
+                        busy == "在线安装" -> progress?.let { p ->
                             if (p.phase == MagpieInstaller.Phase.Downloading) {
                                 "下载 ${p.percent}% · ${p.bytes / 1048576} / ${p.total / 1048576} MB"
                             } else {
                                 p.message
                             }
                         } ?: "准备中…"
-                    } else {
-                        "下载约 78 MB 的模块包（本体 85 MB + Bun 83 MB 解压后）"
+                        else -> "已展开 · 点一下收起"
                     },
+                    onClick = { showInstall = !showInstall },
+                )
+            }
+        }
+        if (showInstall) item(key = "g-install") {
+            val current = status
+            EtaPreferenceGroup {
+                EtaArrowPreference(
+                    title = if (current?.appMode == true) "重新安装 / 更新安装包" else "在线安装（App 模式）",
+                    summary = "下载约 78 MB 模块包，装到 ${MagpieInstaller.ROOT}，不写 /data/adb/modules",
                 ) { install() }
+                EtaPreferenceDivider()
+                EtaArrowPreference(
+                    title = "检测本体更新",
+                    summary = when {
+                        updateBusy.isNotEmpty() -> "正在$updateBusy…"
+                        updateInfo?.error != null -> updateInfo?.error ?: ""
+                        updateInfo == null -> "点一下查上游最新版本"
+                        updateInfo?.hasUpdate == true ->
+                            "${updateInfo?.local} → ${updateInfo?.remote} 可更新，点一下后台更新"
+                        else -> "已是最新（${updateInfo?.local}）"
+                    },
+                    onClick = { checkBodyUpdate(updateInfo?.hasUpdate == true) },
+                )
+                if (updateLog.isNotBlank()) {
+                    EtaPreferenceDivider()
+                    EtaPreference(title = "本体更新日志", summary = updateLog)
+                }
                 if (current?.appMode == true) {
                     EtaPreferenceDivider()
                     EtaArrowPreference(
@@ -194,32 +216,31 @@ internal fun MagpieScreen(onBack: () -> Unit) {
                 EtaPreferenceDivider()
                 EtaArrowPreference(
                     title = "模块发布页",
-                    summary = "手动下载 ZIP 给 KSU / Magisk 用",
+                    summary = "手动下载模块 ZIP 给 KSU / Magisk 用",
                 ) { openUrl(context, MODULE_RELEASES_URL) }
             }
         }
 
         val installed = status?.installed == true
+
+        // ── ② 启停
         if (installed) {
-            item(key = "magpie-actions-head") {
+            item(key = "g-actions-head") {
                 EtaPreferenceGroup {
-                    EtaPreference(
-                        title = "启停",
-                        summary = if (status?.appMode == true) {
-                            "App 模式：跑 ${MagpieInstaller.ROOT} 下的脚本，日志在 ${MagpieInstaller.ROOT}/run"
-                        } else {
-                            "模块模式：跑 /data/adb/modules/magpie 下的脚本"
-                        },
+                    EtaArrowPreference(
+                        title = "② 启停",
+                        summary = if (showActions) "已展开 · 点一下收起" else "已收起 · 启动 / 停止 / 重启 / 刷新",
+                        onClick = { showActions = !showActions },
                     )
                 }
             }
-            item(key = "magpie-actions") {
+            if (showActions) item(key = "g-actions") {
                 EtaPreferenceGroup {
                     EtaArrowPreference(title = "启动服务", summary = "sh scripts/magpie.service start") {
                         perform(MagpieController.Action.Start, "启动")
                     }
                     EtaPreferenceDivider()
-                    EtaArrowPreference(title = "停止服务", summary = "只停当前形态的实例，另一个形态的进程不受影响") {
+                    EtaArrowPreference(title = "停止服务", summary = "只停当前形态的实例，另一种形态不受影响") {
                         perform(MagpieController.Action.Stop, "停止")
                     }
                     EtaPreferenceDivider()
@@ -227,22 +248,27 @@ internal fun MagpieScreen(onBack: () -> Unit) {
                         perform(MagpieController.Action.Restart, "重启")
                     }
                     EtaPreferenceDivider()
-                    EtaArrowPreference(title = "清空日志", summary = "只删运行日志内容") {
-                        perform(MagpieController.Action.ClearLog, "清空日志")
-                    }
-                    EtaPreferenceDivider()
                     EtaArrowPreference(title = "刷新状态", summary = "重跑 status.sh 更新状态文件") {
                         perform(MagpieController.Action.Refresh, "刷新状态")
+                    }
+                    EtaPreferenceDivider()
+                    EtaArrowPreference(title = "清空日志", summary = "只清 run/magpie.log 内容") {
+                        perform(MagpieController.Action.ClearLog, "清空日志")
                     }
                 }
             }
 
-            item(key = "magpie-access-head") {
+            // ── ③ 接入
+            item(key = "g-access-head") {
                 EtaPreferenceGroup {
-                    EtaPreference(title = "接入地址", summary = "点条目复制；面板用带 key 的那条打开")
+                    EtaArrowPreference(
+                        title = "③ 接入",
+                        summary = if (showAccess) "已展开 · 点一下收起" else "已收起 · API 基址 / Key / 面板",
+                        onClick = { showAccess = !showAccess },
+                    )
                 }
             }
-            item(key = "magpie-access") {
+            if (showAccess) item(key = "g-access") {
                 val current = status
                 EtaPreferenceGroup {
                     EtaArrowPreference(
@@ -257,7 +283,7 @@ internal fun MagpieScreen(onBack: () -> Unit) {
                     EtaPreferenceDivider()
                     EtaArrowPreference(
                         title = "打开管理面板",
-                        summary = current?.webUrlKey.orEmpty().ifBlank { "—" },
+                        summary = "插件市场、插件登录、路由都在面板里（本体自带）",
                     ) { openUrl(context, current?.webUrlKey.orEmpty()) }
                     if (current?.lanOpen == true) {
                         EtaPreferenceDivider()
@@ -274,15 +300,63 @@ internal fun MagpieScreen(onBack: () -> Unit) {
                 }
             }
 
-            item(key = "magpie-schedule-head") {
+            // ── ④ 运行
+            item(key = "g-runtime-head") {
                 EtaPreferenceGroup {
-                    EtaPreference(
-                        title = "定时启停",
-                        summary = "由模块轻量调度器执行，时间在面板「定时」页改",
+                    EtaArrowPreference(
+                        title = "④ 运行",
+                        summary = if (showRuntime) "已展开 · 点一下收起" else "已收起 · 版本 / 进程 / 日志",
+                        onClick = { showRuntime = !showRuntime },
                     )
                 }
             }
-            item(key = "magpie-schedule") {
+            if (showRuntime) item(key = "g-runtime") {
+                val current = status
+                EtaPreferenceGroup {
+                    EtaPreference(title = "本体版本", summary = current?.version.orEmpty().ifBlank { "—" })
+                    EtaPreferenceDivider()
+                    EtaPreference(
+                        title = "进程",
+                        summary = if (current?.running == true) {
+                            "pid ${current.pid} · ${current.mem} · 已运行 ${current.uptime}"
+                        } else {
+                            "没有进程"
+                        },
+                    )
+                    EtaPreferenceDivider()
+                    EtaPreference(
+                        title = "形态",
+                        summary = if (current?.appMode == true) {
+                            "App 模式 · ${MagpieInstaller.ROOT}"
+                        } else {
+                            "KSU / Magisk 模块"
+                        },
+                    )
+                    EtaPreferenceDivider()
+                    EtaPreference(
+                        title = "状态更新时间",
+                        summary = current?.updated.orEmpty().ifBlank { "—" },
+                    )
+                    EtaPreferenceDivider()
+                    EtaArrowPreference(
+                        title = "最近 $LOG_PREVIEW_LINES 行日志",
+                        summary = logs.ifBlank { "（日志为空，服务可能还没启动过）" },
+                        onClick = { round += 1 },
+                    )
+                }
+            }
+
+            // ── ⑤ 定时
+            item(key = "g-schedule-head") {
+                EtaPreferenceGroup {
+                    EtaArrowPreference(
+                        title = "⑤ 定时",
+                        summary = if (showSchedule) "已展开 · 点一下收起" else "已收起 · 每日启停时间",
+                        onClick = { showSchedule = !showSchedule },
+                    )
+                }
+            }
+            if (showSchedule) item(key = "g-schedule") {
                 val schedule = status?.schedule
                 EtaPreferenceGroup {
                     EtaPreference(
@@ -306,90 +380,10 @@ internal fun MagpieScreen(onBack: () -> Unit) {
                         },
                     )
                     EtaPreferenceDivider()
-                    EtaPreference(
-                        title = "状态更新时间",
-                        summary = status?.updated.orEmpty().ifBlank { "—" },
-                    )
-                }
-            }
-
-            item(key = "magpie-logs-head") {
-                EtaPreferenceGroup {
-                    EtaArrowPreference(title = "运行日志", summary = "最近 60 行 · 点一下刷新", onClick = { round += 1 })
-                }
-            }
-            item(key = "magpie-logs") {
-                EtaPreferenceGroup {
-                    EtaPreference(
-                        title = "magpie.log",
-                        summary = logs.ifBlank { "（日志为空，服务可能还没启动过）" },
-                    )
-                }
-            }
-
-            item(key = "magpie-plugins-head") {
-                val snapshot = plugins
-                EtaPreferenceGroup {
                     EtaArrowPreference(
-                        title = "插件与更新",
-                        summary = when {
-                            pluginBusy.isNotEmpty() -> "正在$pluginBusy…"
-                            snapshot == null -> "读取插件清单"
-                            snapshot.error != null -> snapshot.error
-                            snapshot.items.isEmpty() -> "还没有装插件"
-                            snapshot.updatable > 0 -> "已装 ${snapshot.items.size} 个，有 ${snapshot.updatable} 个可更新"
-                            else -> "已装 ${snapshot.items.size} 个，点一下查 npm 最新版本"
-                        },
-                        onClick = { checkPluginUpdates() },
-                    )
-                }
-            }
-            item(key = "magpie-plugins") {
-                val snapshot = plugins
-                EtaPreferenceGroup {
-                    snapshot?.items.orEmpty().forEachIndexed { index, item ->
-                        if (index > 0) EtaPreferenceDivider()
-                        EtaPreference(
-                            title = item.name.substringAfterLast("/"),
-                            summary = buildString {
-                                append(item.name)
-                                append(" · ")
-                                append(item.installed)
-                                when {
-                                    item.hasUpdate -> append(" → ${item.latest}（可更新）")
-                                    item.checkFailed -> append(" · 查不到最新版")
-                                    item.latest != null -> append(" · 最新")
-                                }
-                            },
-                        )
-                    }
-                    if ((snapshot?.items ?: emptyList()).isNotEmpty()) {
-                        EtaPreferenceDivider()
-                        EtaArrowPreference(
-                            title = "更新全部插件",
-                            summary = "后台执行 magpie plugin update，几分钟内完成，日志在 run/plugin-update.log",
-                        ) { updatePlugins() }
-                        EtaPreferenceDivider()
-                        EtaArrowPreference(
-                            title = "刷新更新日志",
-                            summary = pluginLog.ifBlank { "点一下读取 update 日志尾部" },
-                            onClick = {
-                                scope.launch { pluginLog = MagpiePlugins.updateLogTail(40) }
-                            },
-                        )
-                        EtaPreferenceDivider()
-                        EtaPreference(
-                            title = "自动更新间隔",
-                            summary = snapshot?.autoUpdateSeconds?.takeIf { it > 0 }
-                                ?.let { "MAGPIE_PLUGIN_UPDATE_EVERY = ${it} 秒（约 ${it / 3600} 小时）" }
-                                ?: "模块 config 未设置，沿用面板默认",
-                        )
-                        EtaPreferenceDivider()
-                        EtaPreference(
-                            title = "服务侧最近检查",
-                            summary = snapshot?.checkedAt?.ifBlank { "—" } ?: "—",
-                        )
-                    }
+                        title = "改定时时间",
+                        summary = "在面板「定时」页改，改完自动生效",
+                    ) { openUrl(context, status?.webUrlKey.orEmpty()) }
                 }
             }
         }
