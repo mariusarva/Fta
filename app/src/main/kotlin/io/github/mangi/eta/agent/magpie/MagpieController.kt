@@ -78,10 +78,12 @@ internal object MagpieController {
 
     /** 优先 App 模式，其次 KSU 模块。 */
     private suspend fun resolveLayout(): Layout? {
+        // 别用退出码判断：模块被删后最后一条 test 会失败，整条命令退出码 1，
+        // 但 App 模式的 APP 标记照样打出来了（实测 `APP` + exit=1），
+        // 以前要求 result.ok 就会误判成「未安装」。
         val command = "test -f ${appLayout.moduleProp} && echo APP; " +
-            "test -f ${moduleLayout.moduleProp} && echo MODULE"
+            "test -f ${moduleLayout.moduleProp} && echo MODULE; exit 0"
         val result = run(command, 12_000L, 8 * 1024)
-        if (!result.ok) return null
         val text = result.stdout
         return when {
             text.contains("APP") -> appLayout
