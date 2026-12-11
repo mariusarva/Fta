@@ -194,7 +194,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         current == null -> "正在读取…"
                         !current.installed -> "未安装"
                         current.error != null -> "状态读取异常"
-                        current.running -> "运行中"
+                        current.running -> "运行中 · 已运行 ${current.uptime}"
                         current.userStopped -> "已手动停止"
                         else -> "未运行"
                     },
@@ -211,8 +211,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                             "还没装：点「① 安装与更新 → 在线安装」，或在 KSU/Magisk 里装模块"
                         current.error != null -> current.error + "\n" + modeLine(current)
                         current.running ->
-                            "v${current.version} · pid ${current.pid} · ${current.mem} · 已运行 ${current.uptime}\n" +
-                                modeLine(current)
+                            "v${current.version} · pid ${current.pid} · ${current.mem}\n" + modeLine(current)
                         current.userStopped -> "服务被手动停止过，守护不会自动拉起\n" + modeLine(current)
                         else -> "已安装但没有进程在跑，点下面「启动服务」\n" + modeLine(current)
                     },
@@ -644,7 +643,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         current == null -> "正在读取…"
                         !current.installed -> "未安装"
                         current.error != null -> "状态读取异常"
-                        current.running -> "运行中"
+                        current.running -> "运行中 · 已运行 ${current.uptime}"
                         current.userStopped -> "已手动停止"
                         else -> "未运行"
                     },
@@ -654,7 +653,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         !current.installed -> "还没装：点下面「在线安装」，或在 KSU/Magisk 里装模块"
                         current.error != null -> current.error
                         current.running ->
-                            "v${current.version} · pid ${current.pid} · ${current.mem} · 已运行 ${current.uptime}\n" + modeLine(current)
+                            "v${current.version} · pid ${current.pid} · ${current.mem}\n" + modeLine(current)
                         else -> "服务没在跑\n" + modeLine(current)
                     },
                     icon = { StatusDot(statusDotColor(current, busy)) },
