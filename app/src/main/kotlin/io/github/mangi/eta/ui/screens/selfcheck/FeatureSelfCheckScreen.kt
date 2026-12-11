@@ -34,7 +34,7 @@ import kotlinx.coroutines.withContext
 private const val STATE_OK = "✔ 正常"
 private const val STATE_MISSING = "✘ 待处理"
 private const val STATE_UNKNOWN = "● 未实测"
-private const val STATE_PLATFORM = "● 系统不提供"
+private const val STATE_PLATFORM = "● 读不到"
 
 /** 文本库体量单独一路加载，用这个名字在列表里替换占位项。 */
 private const val TEXT_STORE_NAME = "文本库体量"
@@ -94,7 +94,14 @@ internal fun FeatureSelfCheckScreen(onBack: () -> Unit) {
 
     MiuixScaffoldPage(title = "功能自检", onBack = onBack) {
         item(key = "selfcheck-head") {
-            val current = report
+            // 文本库体量的真实值走单独一路 probeTextStore，只在列表渲染时替换占位项；
+            // 摘要必须用同一份合并结果，否则那条占位项永远算「未实测」。
+            val current = report?.let { r ->
+                val textStore = textStoreItem
+                if (textStore == null) r else r.copy(
+                    storage = r.storage.map { item -> if (item.name == TEXT_STORE_NAME) textStore else item },
+                )
+            }
             EtaPreferenceGroup {
                 EtaArrowPreference(
                     title = "重新检测",
@@ -286,10 +293,27 @@ private suspend fun runSelfCheck(context: Context, probeRoot: Boolean): SelfChec
         "enabled_accessibility_services",
     ).orEmpty()
     val a11yOk = grantedIn(a11y)
-    // Root 只在「重新检测」时实测（会走 su，可能弹系统授权框）；首次进页面只报未实测。
-    val rootState: Pair<String, String> = if (probeRoot) probeRootState() else {
-        val path = SU_PATHS.firstOrNull { File(it).exists() }
-        STATE_UNKNOWN to "未实测 su${if (path != null) "（存在 $path）" else "（没找到 su 文件）"}：点「重新检测」会执行 su -c id -u，可能弹授权框"
+    // Root 只在「重新检测」时实测（会走 su，可能弹系统授权框）；首次进页面读上次实测结论，
+    // 没有记录才报未实测。结论落盘，否则退出页面重进就永远是「未实测」。
+    val rootState: Pair<String, String> = if (probeRoot) {
+        val fresh = probeRootState()
+        runCatching {
+            SettingsDataStore.setRootProbeRecord(fresh.first, fresh.second, System.currentTimeMillis())
+        }
+        fresh
+    } else {
+        val cached = runCatching { SettingsDataStore.rootProbeRecord() }.getOrNull()
+        if (cached != null) {
+            val at = if (cached.atMillis > 0L) {
+                SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(cached.atMillis))
+            } else {
+                "时间未知"
+            }
+            cached.state to "上次实测 $at · ${cached.detail}（点「重新检测」刷新）"
+        } else {
+            val path = SU_PATHS.firstOrNull { File(it).exists() }
+            STATE_UNKNOWN to "未实测 su${if (path != null) "（存在 $path）" else "（没找到 su 文件）"}：点「重新检测」会执行 su -c id -u，可能弹授权框"
+        }
     }
     // 自动任务/巡检依赖的四项系统授权。
     val powerManager = context.getSystemService(android.os.PowerManager::class.java)
@@ -297,7 +321,7 @@ private suspend fun runSelfCheck(context: Context, probeRoot: Boolean): SelfChec
         powerManager?.isIgnoringBatteryOptimizations(pkg) == true
     }.getOrDefault(false)
     // 自启动能不能真跑，看的是三件事：接收器没被禁用、BOOT_COMPLETED 真的收到了、重启后闹钟排回来了。
-    // ColorOS 的「自启动」白名单 App 读不到属已知盲区，只能靠后两条实证。
+    // HyperOS / MIUI 的「自启动」白名单不对第三方 App 开放，只能靠后两条实证。
     val bootReceivers = listOf(
         "$pkg.agent.automation.AutoBackupReceiver",
         "$pkg.core.DiagnosticsPatrolReceiver",
@@ -329,8 +353,10 @@ private suspend fun runSelfCheck(context: Context, probeRoot: Boolean): SelfChec
         }
         return android.app.AppOpsManager.MODE_DEFAULT
     }
-    // 实测：ColorOS 上这个 op 名是 android:background_start_activity；
-    // android:start_activity_from_background 会报 Unknown operation，所以只留实测可用的那个。
+    // 本机实测（HyperOS OS4.0.8.0.XPCCNXM / pudding）：appops 全量表里没有 START_ACTIVITY 这一类 op，
+    // background_start_activity、start_activity_from_background、miui:* 一律报 Unknown operation string，
+    // 所以「后台弹出界面」在这类 ROM 上读到的永远是 MODE_DEFAULT，只能报「读不到」。
+    // AOSP 上该 op 名仍是 android:background_start_activity。
     val popupMode = opMode("android:background_start_activity")
     val exactAlarmOk = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
         runCatching {
@@ -405,7 +431,7 @@ private suspend fun runSelfCheck(context: Context, probeRoot: Boolean): SelfChec
                 bootVerified ->
                     "启动接收器均未被禁用（${bootReceivers.size} 个）；重启后自动任务、备份、巡检会续排"
                 else ->
-                    "有接收器被禁用；ColorOS 的「自启动」白名单 App 读不到，需要到应用详情 → 耗电管理里确认允许自启动"
+                    "有接收器被禁用；HyperOS 的「自启动」白名单不对第三方 App 开放，需要到 设置 → 应用 → 应用管理 → 本应用 → 权限 里确认允许自启动"
             },
             actionUri = "package:$pkg",
         ),
@@ -422,8 +448,8 @@ private suspend fun runSelfCheck(context: Context, probeRoot: Boolean): SelfChec
                     "允许从后台拉起界面：灵屏小窗能自己出来"
                 popupMode == android.app.AppOpsManager.MODE_IGNORED ||
                     popupMode == android.app.AppOpsManager.MODE_ERRORED ->
-                    "被禁止从后台拉起界面：灵屏小窗可能不出现（ColorOS 叫「后台弹出界面」）"
-                else -> "系统没给这个权限项的可读状态（ColorOS 私有项）；到应用详情 → 权限管理里确认「后台弹出界面」"
+                    "被禁止从后台拉起界面：灵屏小窗不会自己出来（HyperOS 里这一项叫「后台弹出界面」）"
+                else -> "HyperOS 不把「后台弹出界面」这条 op 暴露给第三方 App，读数只能是默认值；实际只要灵屏小窗在 App 不在前台时能自己出来，就是已允许（可在 设置 → 应用 → 应用管理 → 本应用 → 权限 里核对）"
             },
             actionUri = "package:$pkg",
         ),

@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.mangi.eta.data.model.AppearanceAccentColor
@@ -41,6 +42,10 @@ internal object SettingsDataStore {
     private val SUBAGENT_SETTINGS = stringPreferencesKey("subagent_settings_v1")
     private val CONVERSATION_TITLE_SETTINGS = stringPreferencesKey("conversation_title_settings_v1")
     private val ASSISTANT_OVERLAY_SETTINGS = stringPreferencesKey("assistant_overlay_settings_v1")
+    // 功能自检的 Root 实测结论：只在用户点「重新检测」时刷新，进页面优先读这份，避免每次都回落成「未实测」。
+    private val ROOT_PROBE_STATE = stringPreferencesKey("root_probe_state_v1")
+    private val ROOT_PROBE_DETAIL = stringPreferencesKey("root_probe_detail_v1")
+    private val ROOT_PROBE_AT = longPreferencesKey("root_probe_at_v1")
     private val speechJson = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -84,6 +89,33 @@ internal object SettingsDataStore {
     suspend fun setExecutionNotificationLargeIcon(enabled: Boolean) {
         ensureInitialized()
         dataStore.edit { it[EXECUTION_LARGE_ICON] = enabled }
+    }
+
+    /** 功能自检里 Root 项的持久化结论（state 是展示用文案，detail 是实测细节）。 */
+    internal data class RootProbeRecord(val state: String, val detail: String, val atMillis: Long)
+
+    suspend fun rootProbeRecord(): RootProbeRecord? {
+        ensureInitialized()
+        val prefs = dataStore.data
+            .catch { cause ->
+                if (cause is IOException) emit(emptyPreferences()) else throw cause
+            }
+            .first()
+        val state = prefs[ROOT_PROBE_STATE] ?: return null
+        return RootProbeRecord(
+            state = state,
+            detail = prefs[ROOT_PROBE_DETAIL].orEmpty(),
+            atMillis = prefs[ROOT_PROBE_AT] ?: 0L,
+        )
+    }
+
+    suspend fun setRootProbeRecord(state: String, detail: String, atMillis: Long) {
+        ensureInitialized()
+        dataStore.edit {
+            it[ROOT_PROBE_STATE] = state
+            it[ROOT_PROBE_DETAIL] = detail
+            it[ROOT_PROBE_AT] = atMillis
+        }
     }
 
     fun speechSettingsFlow(): Flow<SpeechSettings> {
