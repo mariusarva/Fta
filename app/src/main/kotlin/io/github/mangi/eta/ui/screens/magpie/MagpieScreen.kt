@@ -108,18 +108,25 @@ internal fun MagpieScreen(onBack: () -> Unit, onOpenLog: () -> Unit) {
         if (busy != null) return
         busy = "在线安装"
         var lastPercent = -1
-        scope.launch {
-            val result = MagpieInstaller.install(context) { p ->
+        // 安装在 MagpieInstaller 自己的 scope 里跑：下载 78 MB 要一两分钟，
+        // 挂在页面 scope 上会被退出页面直接取消（表现为「总是失败」）。
+        MagpieInstaller.install(
+            context,
+            onProgress = { p ->
                 if (p.phase != MagpieInstaller.Phase.Downloading || p.percent != lastPercent) {
                     lastPercent = p.percent
-                    scope.launch { progress = p }
+                    runCatching { scope.launch { progress = p } }
                 }
-            }
-            progress = null
-            busy = null
-            Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
-            round += 1
-        }
+            },
+            onDone = { result ->
+                runCatching {
+                    progress = null
+                    busy = null
+                    Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
+                    round += 1
+                }
+            },
+        )
     }
 
     fun uninstall() {

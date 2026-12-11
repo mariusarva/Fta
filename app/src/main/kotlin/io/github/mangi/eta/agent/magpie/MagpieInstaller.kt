@@ -8,7 +8,9 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.zip.ZipFile
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -22,6 +24,9 @@ import org.json.JSONObject
  * 这样 App 实例与已装 KSU 模块实例可以并存、各自启停互不误杀（已在真机验证）。
  */
 internal object MagpieInstaller {
+
+    /** 安装是分钟级操作：挂在自己的 scope 上，离开页面也不会被取消。 */
+    private val installScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     const val ROOT = "/data/local/tmp/eta-magpie"
 
@@ -95,25 +100,39 @@ internal object MagpieInstaller {
      * 完整安装：下载 → 校验 → 解压 → 改写 → 搬到 ROOT。
      * 直连失败会换镜像再试一次。
      */
-    suspend fun install(
+    fun install(
+        context: Context,
+        onProgress: (Progress) -> Unit,
+        onDone: (InstallResult) -> Unit,
+    ) {
+        installScope.launch { onDone(doInstall(context, onProgress)) }
+    }
+
+    private suspend fun doInstall(
         context: Context,
         onProgress: (Progress) -> Unit,
     ): InstallResult = withContext(Dispatchers.IO) {
         onProgress(Progress(Phase.Checking, message = "读取最新版本信息"))
         val zipUrl = latestZipUrl() ?: FALLBACK_ZIP
+        val candidates = listOf(
+            MIRROR_PREFIX + zipUrl,
+            "https://ghfast.top/" + zipUrl,
+            zipUrl,
+        )
 
         val workDir = File(context.cacheDir, "magpie-install").apply { mkdirs() }
         val zipFile = File(workDir, "magpie.zip")
         val stageDir = File(workDir, "stage")
         zipFile.delete()
 
-        val downloaded = download(zipUrl, zipFile, onProgress)
-        if (!downloaded.ok) {
+        var downloaded = DownloadOutcome(false, "")
+        for (candidate in candidates) {
+            downloaded = download(candidate, zipFile, onProgress)
+            if (downloaded.ok) break
             zipFile.delete()
-            val mirrored = download(MIRROR_PREFIX + zipUrl, zipFile, onProgress)
-            if (!mirrored.ok) {
-                return@withContext InstallResult(false, "下载失败：${mirrored.message.ifBlank { downloaded.message }}")
-            }
+        }
+        if (!downloaded.ok) {
+            return@withContext InstallResult(false, "下载失败：${downloaded.message.ifBlank { "直连与镜像都不通" }}")
         }
 
         onProgress(Progress(Phase.Verifying, message = "校验压缩包"))
