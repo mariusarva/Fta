@@ -37,7 +37,7 @@ private const val LOG_PREVIEW_LINES = 12
  * 插件管理与市场由 magpie 本体自带（面板 3430），这里只给一个入口，不重复实现。
  */
 @Composable
-internal fun MagpieScreen(onBack: () -> Unit) {
+internal fun MagpieScreen(onBack: () -> Unit, onOpenLog: () -> Unit) {
     val context = LocalContext.current.applicationContext
     var status by remember { mutableStateOf<MagpieController.Status?>(null) }
     var logs by remember { mutableStateOf("") }
@@ -46,6 +46,7 @@ internal fun MagpieScreen(onBack: () -> Unit) {
     var updateInfo by remember { mutableStateOf<MagpieUpdater.Info?>(null) }
     var updateBusy by remember { mutableStateOf("") }
     var updateLog by remember { mutableStateOf("") }
+    var updateCheckedAt by remember { mutableStateOf("") }
     var round by remember { mutableStateOf(0) }
 
     // 组默认状态：启停常用，默认展开；其余收起，页面首屏不被日志撑满。
@@ -60,7 +61,11 @@ internal fun MagpieScreen(onBack: () -> Unit) {
         val current = MagpieController.status()
         status = current
         logs = if (current.installed) MagpieController.logs(LOG_PREVIEW_LINES) else ""
-        updateInfo = if (current.installed) MagpieUpdater.check(current.version) else null
+        if (current.installed && updateInfo == null) {
+            updateInfo = MagpieUpdater.check(current.version)
+            updateCheckedAt = nowLabel()
+        }
+        if (!current.installed) updateInfo = null
     }
 
     fun perform(action: MagpieController.Action, label: String) {
@@ -113,6 +118,7 @@ internal fun MagpieScreen(onBack: () -> Unit) {
             } else {
                 val info = MagpieUpdater.check(status?.version.orEmpty())
                 updateInfo = info
+                updateCheckedAt = nowLabel()
                 val message = when {
                     info.error != null -> info.error
                     info.hasUpdate -> "本体可更新：${info.local} → ${info.remote}"
@@ -194,15 +200,26 @@ internal fun MagpieScreen(onBack: () -> Unit) {
                 EtaArrowPreference(
                     title = "检测本体更新",
                     summary = when {
-                        updateBusy.isNotEmpty() -> "正在$updateBusy…"
+                        updateBusy == "检查更新" -> "正在查上游最新版本…"
                         updateInfo?.error != null -> updateInfo?.error ?: ""
-                        updateInfo == null -> "点一下查上游最新版本"
-                        updateInfo?.hasUpdate == true ->
-                            "${updateInfo?.local} → ${updateInfo?.remote} 可更新，点一下后台更新"
-                        else -> "已是最新（${updateInfo?.local}）"
-                    },
-                    onClick = { checkBodyUpdate(updateInfo?.hasUpdate == true) },
+                        updateInfo == null -> "点一下查 yetone/magpie-releases 的最新版本"
+                        updateInfo?.hasUpdate == true -> "本地 ${updateInfo?.local} · 上游 ${updateInfo?.remote}"
+                        else -> "已是最新（本地 ${updateInfo?.local}）"
+                    } + (if (updateCheckedAt.isNotBlank() && updateBusy.isEmpty()) " · 上次检查 $updateCheckedAt" else ""),
+                    onClick = { checkBodyUpdate(false) },
                 )
+                if (updateInfo?.hasUpdate == true) {
+                    EtaPreferenceDivider()
+                    EtaArrowPreference(
+                        title = "更新本体到 ${updateInfo?.remote}",
+                        summary = if (updateBusy == "更新本体") {
+                            "正在后台更新…"
+                        } else {
+                            "后台下载并替换 bin/magpie（约 60 MB），失败会自动回滚"
+                        },
+                        onClick = { checkBodyUpdate(true) },
+                    )
+                }
                 if (updateLog.isNotBlank()) {
                     EtaPreferenceDivider()
                     EtaPreference(title = "本体更新日志", summary = updateLog)
@@ -281,17 +298,7 @@ internal fun MagpieScreen(onBack: () -> Unit) {
                         title = "API Key",
                         summary = current?.apiKey.orEmpty().ifBlank { "—" },
                     ) { copyText(context, "API Key", current?.apiKey.orEmpty()) }
-                    EtaPreferenceDivider()
-                    EtaArrowPreference(
-                        title = "打开管理面板",
-                        summary = "在 App 内浏览器里打开（不用跳系统浏览器）；插件市场、插件登录、路由都在面板里",
-                    ) { openInAppBrowser(context, current?.webUrlKey.orEmpty()) }
                     if (current?.lanOpen == true) {
-                        EtaPreferenceDivider()
-                        EtaArrowPreference(
-                            title = "局域网面板",
-                            summary = current.lanWebUrl.ifBlank { "—" },
-                        ) { openInAppBrowser(context, current.lanWebUrl) }
                         EtaPreferenceDivider()
                         EtaArrowPreference(
                             title = "局域网 API",
@@ -314,6 +321,18 @@ internal fun MagpieScreen(onBack: () -> Unit) {
             if (showRuntime) item(key = "g-runtime") {
                 val current = status
                 EtaPreferenceGroup {
+                    EtaArrowPreference(
+                        title = "打开管理面板",
+                        summary = "在 App 内浏览器打开：插件市场、插件登录、路由、日志都在这",
+                    ) { openInAppBrowser(context, current?.webUrlKey.orEmpty()) }
+                    if (current?.lanOpen == true) {
+                        EtaPreferenceDivider()
+                        EtaArrowPreference(
+                            title = "局域网面板",
+                            summary = current?.lanWebUrl.orEmpty().ifBlank { "—" },
+                        ) { openInAppBrowser(context, current?.lanWebUrl.orEmpty()) }
+                    }
+                    EtaPreferenceDivider()
                     EtaPreference(title = "本体版本", summary = current?.version.orEmpty().ifBlank { "—" })
                     EtaPreferenceDivider()
                     EtaPreference(
@@ -340,10 +359,9 @@ internal fun MagpieScreen(onBack: () -> Unit) {
                     )
                     EtaPreferenceDivider()
                     EtaArrowPreference(
-                        title = "最近 $LOG_PREVIEW_LINES 行日志",
-                        summary = logs.ifBlank { "（日志为空，服务可能还没启动过）" },
-                        onClick = { round += 1 },
-                    )
+                        title = "查看运行日志",
+                        summary = "单独一页看，可刷新 / 复制 / 清空",
+                    ) { onOpenLog() }
                 }
             }
 
@@ -373,7 +391,7 @@ private fun openInAppBrowser(context: Context, url: String) {
                 context,
                 BrowserSessionRegistry.MANUAL_SESSION_KEY,
                 url,
-            ),
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     }.onFailure {
         Toast.makeText(context, "打不开：${it.message}", Toast.LENGTH_SHORT).show()
@@ -393,6 +411,9 @@ private fun openUrl(context: Context, url: String) {
         Toast.makeText(context, "打不开：${it.message}", Toast.LENGTH_SHORT).show()
     }
 }
+
+private fun nowLabel(): String =
+    java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
 
 private fun formatEpoch(epoch: Long): String {
     if (epoch <= 0L) return "时间未知"

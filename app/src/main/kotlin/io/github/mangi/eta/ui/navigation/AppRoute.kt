@@ -35,6 +35,10 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object Magpie : AppRoute
 
+    /** Magpie 运行日志单独一页，避免把长文本塞进设置列表。 */
+    @Serializable
+    data object MagpieLog : AppRoute
+
     /** 极致自动排查：定时巡检，异常才提醒。 */
     @Serializable
     data object DiagnosticsPatrol : AppRoute

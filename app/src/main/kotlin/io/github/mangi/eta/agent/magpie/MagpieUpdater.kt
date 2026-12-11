@@ -80,8 +80,8 @@ internal object MagpieUpdater {
         for (attempt in 0 until 2) {
             try {
                 val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 10_000
-                    readTimeout = 15_000
+                    connectTimeout = 15_000
+                    readTimeout = 20_000
                     instanceFollowRedirects = true
                     setRequestProperty("User-Agent", "Fta-MagpieUpdater")
                     setRequestProperty("Accept", "application/vnd.github+json")

@@ -122,6 +122,7 @@ import io.github.mangi.eta.ui.screens.home.AgentHomeScreen
 import io.github.mangi.eta.ui.screens.imagegen.ImageGenGalleryScreen
 import io.github.mangi.eta.ui.screens.imagegen.ImageGenSettingsScreen
 import io.github.mangi.eta.ui.screens.market.SkillMarketScreen
+import io.github.mangi.eta.ui.screens.magpie.MagpieLogScreen
 import io.github.mangi.eta.ui.screens.magpie.MagpieScreen
 import io.github.mangi.eta.ui.screens.mcp.McpServerDetailScreen
 import io.github.mangi.eta.ui.screens.mcp.McpServersScreen
@@ -753,7 +754,10 @@ fun AgentAppRoot(
                         FeatureSelfCheckScreen(onBack = ::popRoute)
                     }
                     entry<AppRoute.Magpie>(swipeDismiss = activeSwipeDismiss) {
-                        MagpieScreen(onBack = ::popRoute)
+                        MagpieScreen(onBack = ::popRoute, onOpenLog = { pushRoute(AppRoute.MagpieLog) })
+                    }
+                    entry<AppRoute.MagpieLog>(swipeDismiss = activeSwipeDismiss) {
+                        MagpieLogScreen(onBack = ::popRoute)
                     }
                     entry<AppRoute.DiagnosticsPatrol>(swipeDismiss = activeSwipeDismiss) {
                         DiagnosticsPatrolScreen(onBack = ::popRoute)
