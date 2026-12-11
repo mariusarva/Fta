@@ -169,6 +169,15 @@ internal fun MagpieScreen(onBack: () -> Unit, onOpenLog: () -> Unit) {
         }
 
         // ── ① 安装与更新
+        item(key = "magpie-log-shortcut") {
+            EtaPreferenceGroup {
+                EtaArrowPreference(
+                    title = "查看运行日志",
+                    summary = "单独一页看，可刷新 / 复制 / 清空",
+                ) { onOpenLog() }
+            }
+        }
+
         item(key = "g-install-head") {
             val current = status
             EtaPreferenceGroup {
@@ -357,11 +366,6 @@ internal fun MagpieScreen(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         title = "状态更新时间",
                         summary = current?.updated.orEmpty().ifBlank { "—" },
                     )
-                    EtaPreferenceDivider()
-                    EtaArrowPreference(
-                        title = "查看运行日志",
-                        summary = "单独一页看，可刷新 / 复制 / 清空",
-                    ) { onOpenLog() }
                 }
             }
 
