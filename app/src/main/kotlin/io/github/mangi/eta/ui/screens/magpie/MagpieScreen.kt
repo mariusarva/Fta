@@ -169,8 +169,21 @@ internal fun MagpieScreen(onBack: () -> Unit, onOpenLog: () -> Unit) {
         }
 
         // ── ① 安装与更新
-        item(key = "magpie-log-shortcut") {
+        item(key = "magpie-top-actions") {
+            val current = status
             EtaPreferenceGroup {
+                EtaArrowPreference(
+                    title = "打开管理面板",
+                    summary = "在 App 内浏览器打开：插件市场、插件登录、路由、日志都在这",
+                ) { openInAppBrowser(context, current?.webUrlKey.orEmpty()) }
+                if (current?.lanOpen == true) {
+                    EtaPreferenceDivider()
+                    EtaArrowPreference(
+                        title = "局域网面板",
+                        summary = current?.lanWebUrl.orEmpty().ifBlank { "—" },
+                    ) { openInAppBrowser(context, current?.lanWebUrl.orEmpty()) }
+                }
+                EtaPreferenceDivider()
                 EtaArrowPreference(
                     title = "查看运行日志",
                     summary = "单独一页看，可刷新 / 复制 / 清空",
@@ -330,18 +343,6 @@ internal fun MagpieScreen(onBack: () -> Unit, onOpenLog: () -> Unit) {
             if (showRuntime) item(key = "g-runtime") {
                 val current = status
                 EtaPreferenceGroup {
-                    EtaArrowPreference(
-                        title = "打开管理面板",
-                        summary = "在 App 内浏览器打开：插件市场、插件登录、路由、日志都在这",
-                    ) { openInAppBrowser(context, current?.webUrlKey.orEmpty()) }
-                    if (current?.lanOpen == true) {
-                        EtaPreferenceDivider()
-                        EtaArrowPreference(
-                            title = "局域网面板",
-                            summary = current?.lanWebUrl.orEmpty().ifBlank { "—" },
-                        ) { openInAppBrowser(context, current?.lanWebUrl.orEmpty()) }
-                    }
-                    EtaPreferenceDivider()
                     EtaPreference(title = "本体版本", summary = current?.version.orEmpty().ifBlank { "—" })
                     EtaPreferenceDivider()
                     EtaPreference(
