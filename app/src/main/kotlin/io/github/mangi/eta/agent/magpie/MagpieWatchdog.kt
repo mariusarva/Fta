@@ -28,14 +28,14 @@ internal object MagpieWatchdog {
 
     private const val POLL_MS = 30_000L
     private const val GRACE_MS = 180_000L
+    /** 停止标记路径必须先于引用它的常量声明，且自身也得是 const（MagpieInstaller.ROOT 是 const）。 */
+    private const val STOP_FLAG = "${MagpieInstaller.ROOT}/run/.user_stopped"
     private const val ALIVE_PROBE = "ls -l /proc/[0-9]*/exe 2>/dev/null | grep -c 'eta-magpie/bin/magpie'"
     private const val STOPPED_PROBE = "test -f $STOP_FLAG && echo 1 || echo 0"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val started = AtomicBoolean(false)
     private val lastAttemptMs = AtomicLong(0L)
-
-    private val STOP_FLAG = "${MagpieInstaller.ROOT}/run/.user_stopped"
 
     fun start() {
         if (!started.compareAndSet(false, true)) return
