@@ -30,6 +30,10 @@ internal object MagpieInstaller {
 
     private const val MODULE_DIR = "/data/adb/modules/magpie"
 
+    /** App 模式固定用独立端口，避免和 KSU 模块的 3425/3430 抢端口（真机验证可并存）。 */
+    const val APP_API_PORT = 3445
+    const val APP_WEB_PORT = 3440
+
     private val REQUIRED_ENTRIES = listOf(
         "bin/magpie",
         "bun/magpie-bun",
@@ -154,6 +158,7 @@ internal object MagpieInstaller {
         if (rewritten <= 0) {
             return@withContext InstallResult(false, "没找到可改写的脚本，包结构可能变了")
         }
+        adjustConfig(stageDir)
 
         onProgress(Progress(Phase.Installing, message = "安装到 $ROOT"))
         val command = buildString {
@@ -210,6 +215,28 @@ internal object MagpieInstaller {
             }
         }
         return changed
+    }
+
+    /**
+     * 把 config 里的监听端口改成 App 模式专用端口。
+     * 不改的话默认仍是 0.0.0.0:3425，会和已装 KSU 模块抢端口：模块先占住时，
+     * 新实例只会打印「another magpie serves the gateway there」然后空转。
+     */
+    private fun adjustConfig(root: File) {
+        val config = File(root, "scripts/magpie.config")
+        if (!config.isFile) return
+        val original = runCatching { config.readText() }.getOrNull() ?: return
+        var text = original.replace(
+            Regex("(?m)^MAGPIE_ADDR=.*$"),
+            "MAGPIE_ADDR=\"0.0.0.0:$APP_API_PORT\"",
+        )
+        val webLine = Regex("(?m)^#?\\s*MAGPIE_WEB_ADDR=.*$")
+        text = if (webLine.containsMatchIn(text)) {
+            webLine.replace(text, "MAGPIE_WEB_ADDR=\"0.0.0.0:$APP_WEB_PORT\"")
+        } else {
+            text + "\nMAGPIE_WEB_ADDR=\"0.0.0.0:$APP_WEB_PORT\"\n"
+        }
+        if (text != original) runCatching { config.writeText(text) }
     }
 
     private fun download(url: String, target: File, onProgress: (Progress) -> Unit): DownloadOutcome {
