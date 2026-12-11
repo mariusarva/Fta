@@ -31,6 +31,10 @@ sealed interface AppRoute : NavKey {
     /** 功能自检：逐项检查权限、Root、存储、数据库等运行时状态。 */
     data object SelfCheck : AppRoute
 
+    /** Magpie AI 网关（KernelSU / Magisk 模块）控制面：状态、启停、日志、面板入口。 */
+    @Serializable
+    data object Magpie : AppRoute
+
     /** 极致自动排查：定时巡检，异常才提醒。 */
     @Serializable
     data object DiagnosticsPatrol : AppRoute

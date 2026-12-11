@@ -909,6 +909,7 @@ private fun PaneWorkbenchSection(
         add(WorkbenchEntry(id = "imagegen", icon = Icons.Rounded.AutoAwesome, title = "AI 生图") { onOpenSettingsRoute(AppRoute.ImageGenSettings) })
         add(WorkbenchEntry(id = "linux", icon = Icons.Rounded.Computer, title = "Linux 环境") { onOpenSettingsRoute(AppRoute.LinuxEnvironment) })
         add(WorkbenchEntry(id = "selfcheck", icon = Icons.Rounded.CheckCircle, title = "功能自检") { onOpenSettingsRoute(AppRoute.SelfCheck) })
+        add(WorkbenchEntry(id = "magpie", icon = Icons.Rounded.Hub, title = "Magpie 网关") { onOpenSettingsRoute(AppRoute.Magpie) })
         add(WorkbenchEntry(id = "speech", icon = Icons.Rounded.Mic, title = "语音") { onOpenSettingsRoute(AppRoute.SpeechSettings) })
         add(WorkbenchEntry(id = "subagents", icon = Icons.Rounded.Hub, title = "子智能体") { onOpenSettingsRoute(AppRoute.Subagents) })
         add(WorkbenchEntry(id = "system_enhance", icon = Icons.Rounded.Extension, title = "系统增强") { onOpenSettingsRoute(AppRoute.SystemEnhance) })
