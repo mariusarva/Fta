@@ -1,6 +1,7 @@
 package io.github.mangi.eta.data.repository
 
 import android.content.Context
+import io.github.mangi.eta.agent.magpie.MagpieBackup
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.data.db.EtaDatabase
@@ -131,6 +132,12 @@ internal object EtaFullBackupArchive {
                 }
             }
 
+            // Magpie 网关：两种形态的配置/插件/登录态单独打 tar（约 3.5 MB），
+            // 失败不影响整包，只记一条日志。
+            onPhase("full_magpie")
+            runCatching { MagpieBackup.exportInto(appContext, zip) }
+                .onFailure { AndroidAgentLogger.warn("Magpie backup skipped: type=${it.safeLogType()}") }
+
             onPhase("full_manifest")
             zip.putNextEntry(ZipEntry(MANIFEST_ENTRY).apply { time = System.currentTimeMillis() })
             zip.write(
@@ -199,6 +206,13 @@ internal object EtaFullBackupArchive {
                     zip.closeEntry()
                     continue
                 }
+                if (name.startsWith(MagpieBackup.PREFIX)) {
+                    val target = File(staging, name)
+                    target.parentFile?.mkdirs()
+                    target.outputStream().use { out -> zip.copyTo(out) }
+                    zip.closeEntry()
+                    continue
+                }
                 if (!name.startsWith("$PRIVATE_DIR/")) {
                     // manifest 声明的 privateFiles 用来判断包是否完整：
                     // 旧版本导出缺 flush，EOCD 丢失，ZipInputStream 读到断点就静默结束。
@@ -233,6 +247,11 @@ internal object EtaFullBackupArchive {
                 zip.closeEntry()
                 fileCount++
             }
+        }
+        val magpieDir = File(staging, "magpie")
+        if (magpieDir.isDirectory) {
+            runCatching { MagpieBackup.applyRestore(appContext, magpieDir) }
+                .onFailure { AndroidAgentLogger.warn("Magpie restore failed: type=${it.safeLogType()}") }
         }
         if (manifestPrivateFiles >= 0 && fileCount < manifestPrivateFiles) {
             AndroidAgentLogger.warn(

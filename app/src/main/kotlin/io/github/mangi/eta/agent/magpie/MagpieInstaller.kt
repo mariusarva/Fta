@@ -162,7 +162,10 @@ internal object MagpieInstaller {
 
         onProgress(Progress(Phase.Installing, message = "安装到 $ROOT"))
         val command = buildString {
-            append("rm -rf ").append(ROOT).append("; ")
+            // 只清程序文件，保留 data/ 与 run/：重装不会清掉插件、登录态与恢复的数据
+            append("rm -rf ").append(ROOT).append("/bin ").append(ROOT).append("/bun ")
+            append(ROOT).append("/scripts ").append(ROOT).append("/webroot ")
+            append(ROOT).append("/META-INF ").append(ROOT).append("/*.sh ").append(ROOT).append("/module.prop; ")
             append("mkdir -p ").append(ROOT).append("/data ").append(ROOT).append("/run; ")
             append("cp -a ").append(stageDir.absolutePath).append("/. ").append(ROOT).append("/; ")
             append("chmod 755 ").append(ROOT).append("/bin/magpie ").append(ROOT).append("/bun/magpie-bun; ")

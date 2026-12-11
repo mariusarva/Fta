@@ -1,0 +1,117 @@
+package io.github.mangi.eta.agent.magpie
+
+import android.content.Context
+import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
+import io.github.mangi.eta.core.AndroidAgentLogger
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Magpie 网关数据接进 Fta 的全量备份。
+ *
+ * 只收「配置 / 插件 / 登录态 / 凭据」，不收二进制和缓存：
+ * - 排除 `data/.config/magpie/runtimes`（86 MB 的 Bun 运行时，安装包里有）
+ * - 排除 `data/.config/magpie/icons`（16 MB 图标缓存，可重下）
+ * - 排除 `data/.config/magpie/usage.jsonl`（统计日志）
+ * 实测打包后约 3.5 MB；恢复后 provider 不用重新登录。
+ *
+ * 归档结构：全量包里放 `magpie/appmode.tgz` 与 `magpie/module.tgz`，
+ * 各自是「相对网关根目录」的 tar.gz；恢复时用 su 解回原位并重启服务。
+ */
+internal object MagpieBackup {
+
+    const val PREFIX = "magpie/"
+    const val ENTRY_APPMODE = PREFIX + "appmode.tgz"
+    const val ENTRY_MODULE = PREFIX + "module.tgz"
+
+    private const val APP_ROOT = "/data/local/tmp/eta-magpie"
+    private const val MODULE_ROOT = "/data/adb/magpie"
+
+    private const val EXCLUDES =
+        "--exclude=data/.config/magpie/runtimes " +
+            "--exclude=data/.config/magpie/icons " +
+            "--exclude=data/.config/magpie/usage.jsonl"
+
+    private val APP_INCLUDES = listOf("data/.config", "data/certs", "data/web.key", "scripts/magpie.config")
+    private val MODULE_INCLUDES = listOf("data/.config")
+
+    /** 把两种形态里实际存在的配置打成一个 tar 条目追加到全量 zip。返回写入条目数。 */
+    suspend fun exportInto(context: Context, zip: ZipOutputStream): Int = withContext(Dispatchers.IO) {
+        val tempDir = File(context.cacheDir, "magpie-backup").apply { mkdirs() }
+        var written = 0
+        try {
+            written += exportFlavor(zip, tempDir, APP_ROOT, ENTRY_APPMODE, APP_INCLUDES)
+            written += exportFlavor(zip, tempDir, MODULE_ROOT, ENTRY_MODULE, MODULE_INCLUDES)
+        } finally {
+            runCatching { tempDir.deleteRecursively() }
+        }
+        AndroidAgentLogger.info("Magpie backup entries=$written")
+        written
+    }
+
+    private suspend fun exportFlavor(
+        zip: ZipOutputStream,
+        tempDir: File,
+        root: String,
+        entryName: String,
+        includes: List<String>,
+    ): Int {
+        if (!dirExists(root)) return 0
+        val tgz = File(tempDir, entryName.substringAfterLast('/'))
+        tgz.delete()
+        val command = "tar -czf ${tgz.absolutePath} -C $root $EXCLUDES ${includes.joinToString(" ")} " +
+            "2>/dev/null && echo TAROK"
+        val result = run(command, 120_000L)
+        if (!result.stdout.contains("TAROK") || !tgz.isFile || tgz.length() <= 0L) {
+            AndroidAgentLogger.warn("Magpie backup skip $root: rc=${result.stdout.trim().take(60)}")
+            tgz.delete()
+            return 0
+        }
+        zip.putNextEntry(ZipEntry(entryName).apply { time = System.currentTimeMillis() })
+        tgz.inputStream().use { input -> input.copyTo(zip) }
+        zip.closeEntry()
+        tgz.delete()
+        return 1
+    }
+
+    /** 恢复：把 `magpie/` 下的 tar 解回原位，成功后重启一次服务让配置生效。 */
+    suspend fun applyRestore(context: Context, dir: File): Boolean = withContext(Dispatchers.IO) {
+        var applied = false
+        val appTgz = File(dir, ENTRY_APPMODE.substringAfterLast('/'))
+        if (appTgz.isFile) {
+            val command = "mkdir -p $APP_ROOT; tar -xzf ${appTgz.absolutePath} -C $APP_ROOT " +
+                "&& chown -R 0:0 $APP_ROOT 2>/dev/null; echo TAROK"
+            val result = run(command, 120_000L)
+            if (result.stdout.contains("TAROK")) applied = true
+        }
+        val moduleTgz = File(dir, ENTRY_MODULE.substringAfterLast('/'))
+        if (moduleTgz.isFile) {
+            val command = "mkdir -p $MODULE_ROOT; tar -xzf ${moduleTgz.absolutePath} -C $MODULE_ROOT " +
+                "&& chown -R 0:0 $MODULE_ROOT 2>/dev/null; echo TAROK"
+            val result = run(command, 120_000L)
+            if (result.stdout.contains("TAROK")) applied = true
+        }
+        if (applied) {
+            runCatching { MagpieController.control(MagpieController.Action.Restart) }
+        }
+        AndroidAgentLogger.info("Magpie restore applied=$applied")
+        applied
+    }
+
+    private suspend fun dirExists(path: String): Boolean {
+        val result = run("test -d $path && echo 1 || echo 0", 8_000L)
+        return result.stdout.trim() == "1"
+    }
+
+    private suspend fun run(command: String, timeoutMs: Long) = withContext(Dispatchers.IO) {
+        val executor = BoundedRootCommandExecutor(AndroidAgentLogger)
+        try {
+            executor.execute(command, timeoutMillis = timeoutMs, maxOutputBytes = 8 * 1024)
+        } finally {
+            executor.close()
+        }
+    }
+}
