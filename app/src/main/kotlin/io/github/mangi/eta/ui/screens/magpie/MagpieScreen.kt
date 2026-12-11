@@ -387,20 +387,22 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         title = "退出后自动杀死网关",
                         summary = "Fta 从最近任务移除时立刻停网关，并写停止标记防止复活",
                         checked = exitPolicy == MagpieLifecycle.POLICY_KILL,
-                    ) {
-                        val next = if (it) MagpieLifecycle.POLICY_KILL else MagpieLifecycle.POLICY_NONE
+                        onCheckedChange = { enabled ->
+                        val next = if (enabled) MagpieLifecycle.POLICY_KILL else MagpieLifecycle.POLICY_NONE
                         MagpieLifecycle.setPolicy(context, next)
                         exitPolicy = next
+                        }
                     }
                     EtaPreferenceDivider()
                     EtaSwitchPreference(
                         title = "退出后自动复活网关",
                         summary = "每 5 分钟检查一次；Fta 进程被杀也能把网关拉起（需电池白名单）",
                         checked = exitPolicy == MagpieLifecycle.POLICY_REVIVE,
-                    ) {
-                        val next = if (it) MagpieLifecycle.POLICY_REVIVE else MagpieLifecycle.POLICY_NONE
+                        onCheckedChange = { enabled ->
+                        val next = if (enabled) MagpieLifecycle.POLICY_REVIVE else MagpieLifecycle.POLICY_NONE
                         MagpieLifecycle.setPolicy(context, next)
                         exitPolicy = next
+                        }
                     }
                     EtaPreferenceDivider()
                     EtaPreference(title = "本体版本", summary = current?.version.orEmpty().ifBlank { "—" })
