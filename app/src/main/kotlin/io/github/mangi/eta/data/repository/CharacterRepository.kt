@@ -211,12 +211,30 @@ internal object CharacterRepository {
 
     internal fun avatarBytes(path: String?): ByteArray? {
         if (path == null) return null
-        val file = File(path)
         val root = File(appContext().filesDir, "roleplay").canonicalFile
-        require(file.canonicalPath.startsWith(root.path + File.separator)) {
-            AppStrings.get(R.string.character_repo_invalid_avatar_path, "角色图片路径无效")
-        }
+        val file = resolveAvatarFile(path, root) ?: throw IllegalArgumentException(
+            AppStrings.get(R.string.character_repo_invalid_avatar_path, "角色图片路径无效"),
+        )
         return if (file.isFile) file.inputStream().use { it.readRoleplayBytes() } else null
+    }
+
+    /**
+     * 把角色图片路径解析到当前应用的 roleplay 目录下。
+     *
+     * 数据库里存的是绝对路径，而绝对路径带着包名：换包名（本 fork 分支）或从备份导入到另一个包之后，
+     * 老路径会指向旧包名的 filesDir，直接 startsWith 校验就会判成「角色图片路径无效」。
+     * 这里把路径里 `roleplay/` 之后的部分重挂到当前 filesDir，既兼容旧数据，也仍然防目录穿越。
+     */
+    private fun resolveAvatarFile(path: String, root: File): File? {
+        val direct = runCatching { File(path).canonicalFile }.getOrNull() ?: return null
+        val prefix = root.path + File.separator
+        if (direct.path.startsWith(prefix)) return direct
+        val marker = File.separator + "roleplay" + File.separator
+        val index = direct.path.indexOf(marker)
+        if (index < 0) return null
+        val relative = direct.path.substring(index + marker.length)
+        val mapped = runCatching { File(root, relative).canonicalFile }.getOrNull() ?: return null
+        return if (mapped.path.startsWith(prefix)) mapped else null
     }
 
     internal fun writeAvatar(id: String, bytes: ByteArray, uniqueName: Boolean = false): String {
