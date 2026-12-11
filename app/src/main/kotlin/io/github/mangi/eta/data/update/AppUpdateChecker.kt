@@ -1,5 +1,7 @@
 package io.github.mangi.eta.data.update
 
+import io.github.mangi.eta.BuildConfig
+
 import io.github.mangi.eta.R
 import io.github.mangi.eta.core.AppStrings
 import java.io.IOException
@@ -148,7 +150,16 @@ internal object AppUpdateChecker {
         .readTimeout(8, TimeUnit.SECONDS)
         .build()
 
-    private const val LATEST_RELEASES_URL = "https://api.github.com/repos/mariusarva/Eta/releases?per_page=30"
+    /**
+     * 更新来源跟随构建的 applicationId：
+     * Fta 分支（io.github.spfn.eta）查自己的仓库，主线（io.github.mangi.eta）仍查原仓库。
+     * 否则 Fta 会拿主线 3.6-fork.N 的 tag 来比自己的 1.0，永远报「发现新版本」。
+     */
+    private val UPDATE_REPO: String =
+        if (BuildConfig.APPLICATION_ID == "io.github.spfn.eta") "mariusarva/Fta" else "mariusarva/Eta"
+
+    private val LATEST_RELEASES_URL: String
+        get() = "https://api.github.com/repos/$UPDATE_REPO/releases?per_page=30"
     private val APP_VERSION_TAG = Regex("^v?\\d+(\\.\\d+){1,3}(-fork\\.\\d+)?$")
     private const val USER_AGENT = "Eta-Update-Checker"
 }
