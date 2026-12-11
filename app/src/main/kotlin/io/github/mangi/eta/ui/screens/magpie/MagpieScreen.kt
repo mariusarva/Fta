@@ -6,6 +6,11 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.agent.browser.BrowserSessionRegistry
 import io.github.mangi.eta.agent.magpie.MagpieController
 import io.github.mangi.eta.agent.magpie.MagpieInstaller
@@ -172,13 +178,14 @@ internal fun MagpieScreen(onBack: () -> Unit, onOpenLog: () -> Unit) {
             val current = status
             EtaPreferenceGroup {
                 EtaArrowPreference(
+                    startAction = { StatusDot(statusDotColor(current, busy)) },
                     title = when {
                         current == null -> "正在读取…"
-                        !current.installed -> "● 未安装"
-                        current.error != null -> "● 状态读取异常"
-                        current.running -> "✔ 运行中"
-                        current.userStopped -> "● 已手动停止"
-                        else -> "✘ 未运行"
+                        !current.installed -> "未安装"
+                        current.error != null -> "状态读取异常"
+                        current.running -> "运行中"
+                        current.userStopped -> "已手动停止"
+                        else -> "未运行"
                     },
                     summary = when {
                         busy != null -> "正在$busy…" + (progress?.let { p ->
@@ -271,6 +278,7 @@ internal fun MagpieScreen(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 ) { install() }
                 EtaPreferenceDivider()
                 EtaArrowPreference(
+                    startAction = { StatusDot(updateDotColor(updateInfo)) },
                     title = "检测本体更新",
                     summary = when {
                         updateBusy == "检查更新" -> "正在查上游最新版本…"
@@ -447,6 +455,33 @@ private fun openUrl(context: Context, url: String) {
     }.onFailure {
         Toast.makeText(context, "打不开：${it.message}", Toast.LENGTH_SHORT).show()
     }
+}
+
+/** 状态圆点：绿=运行中，黄=手动停止/忙，橙=未运行，红=异常，灰=未装/未知。 */
+@Composable
+private fun StatusDot(color: Color) {
+    Box(
+        modifier = Modifier
+            .size(10.dp)
+            .background(color, RoundedCornerShape(50)),
+    )
+}
+
+private fun statusDotColor(current: MagpieController.Status?, busy: String?): Color = when {
+    busy != null -> Color(0xFFFFD54F)
+    current == null -> Color(0xFF9E9E9E)
+    !current.installed -> Color(0xFF9E9E9E)
+    current.error != null -> Color(0xFFFF5252)
+    current.running -> Color(0xFF34C759)
+    current.userStopped -> Color(0xFFFFCC00)
+    else -> Color(0xFFFF9800)
+}
+
+private fun updateDotColor(info: MagpieUpdater.Info?): Color = when {
+    info == null -> Color(0xFF9E9E9E)
+    info.error != null -> Color(0xFFFF5252)
+    info.hasUpdate -> Color(0xFFFFCC00)
+    else -> Color(0xFF34C759)
 }
 
 private fun nowLabel(): String =
