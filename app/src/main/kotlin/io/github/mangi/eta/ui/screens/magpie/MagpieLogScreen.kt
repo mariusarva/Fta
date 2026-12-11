@@ -3,6 +3,12 @@ package io.github.mangi.eta.ui.screens.magpie
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
+import io.github.mangi.eta.ui.app.LocalUiStyle
+import io.github.mangi.eta.data.model.AppearanceUiStyle
+import io.github.mangi.eta.ui.components.coui.CouiScaffoldPage
+import io.github.mangi.eta.ui.components.coui.CouiPreferenceGroup
+import io.github.mangi.eta.ui.components.coui.CouiPreference
+import io.github.mangi.eta.ui.components.coui.CouiPageBottomSpacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,7 +35,7 @@ private const val LOG_TAIL_LINES = 200
  * 主页面只留入口，不把日志正文放在设置列表里。
  */
 @Composable
-internal fun MagpieLogScreen(onBack: () -> Unit) {
+private fun MagpieLogScreenMiuix(onBack: () -> Unit) {
     val context = LocalContext.current.applicationContext
     var text by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
@@ -98,5 +104,65 @@ internal fun MagpieLogScreen(onBack: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** 入口：按外观主题切换 COUI / MIUIX。 */
+@Composable
+internal fun MagpieLogScreen(onBack: () -> Unit) {
+    when (LocalUiStyle.current) {
+        AppearanceUiStyle.COUI -> MagpieLogScreenCoui(onBack)
+        AppearanceUiStyle.MIUIX -> MagpieLogScreenMiuix(onBack)
+    }
+}
+
+@Composable
+private fun MagpieLogScreenCoui(onBack: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    var text by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(true) }
+    var round by remember { mutableStateOf(0) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(round) {
+        loading = true
+        text = MagpieController.logs(LOG_TAIL_LINES)
+        loading = false
+    }
+    val lines = remember(text) { text.lines().filter { it.isNotEmpty() } }
+    val chunks = remember(lines) { lines.chunked(LOG_CHUNK_LINES) }
+    CouiScaffoldPage(title = "运行日志", onBack = onBack) {
+        CouiPreferenceGroup {
+            item {
+                CouiPreference(title = "刷新", summary = if (loading) "读取中…" else "最近 ${lines.size} 行 · 点一下重新读取", onClick = { round += 1 })
+            }
+            item {
+                CouiPreference(title = "复制全部", summary = "把当前内容放进剪贴板", onClick = {
+                    context.getSystemService(android.content.ClipboardManager::class.java)
+                        ?.setPrimaryClip(ClipData.newPlainText("magpie.log", text))
+                    Toast.makeText(context, "已复制 ${lines.size} 行", Toast.LENGTH_SHORT).show()
+                })
+            }
+            item {
+                CouiPreference(title = "清空日志", summary = "调 magpie-log-clear.sh", onClick = {
+                    scope.launch {
+                        val message = MagpieController.control(MagpieController.Action.ClearLog)
+                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                        round += 1
+                    }
+                })
+            }
+        }
+        if (chunks.isEmpty()) {
+            CouiPreferenceGroup {
+                item { CouiPreference(title = "没有内容", summary = if (loading) "读取中…" else "服务还没写过日志", showChevron = false) }
+            }
+        } else {
+            chunks.forEachIndexed { index, chunk ->
+                CouiPreferenceGroup(title = "第 ${index + 1} 段") {
+                    item { CouiPreference(title = "日志内容", summary = chunk.joinToString("\n"), showChevron = false) }
+                }
+            }
+        }
+        CouiPageBottomSpacer()
     }
 }

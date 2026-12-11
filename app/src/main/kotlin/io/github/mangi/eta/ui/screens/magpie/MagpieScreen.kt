@@ -12,6 +12,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
+import io.github.mangi.eta.ui.app.LocalUiStyle
+import io.github.mangi.eta.data.model.AppearanceUiStyle
+import io.github.mangi.eta.ui.components.coui.CouiScaffoldPage
+import io.github.mangi.eta.ui.components.coui.CouiPreferenceGroup
+import io.github.mangi.eta.ui.components.coui.CouiPreference
+import io.github.mangi.eta.ui.components.coui.CouiPageBottomSpacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,7 +52,7 @@ private const val MODULE_RELEASES_URL = "https://github.com/mariusarva/magpie/re
  * 3. 三组可折叠配置：① 安装与更新（未装时自动展开）、② 接入、③ 运行与维护。
  */
 @Composable
-internal fun MagpieScreen(onBack: () -> Unit, onOpenLog: () -> Unit) {
+private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
     val context = LocalContext.current.applicationContext
     var status by remember { mutableStateOf<MagpieController.Status?>(null) }
     var busy by remember { mutableStateOf<String?>(null) }
@@ -487,3 +493,232 @@ private fun updateDotColor(info: MagpieUpdater.Info?): Color = when {
 
 private fun nowLabel(): String =
     java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
+
+/** 入口：按当前外观主题走 COUI 或 MIUIX 分支，避免 COUI 下出现 Miuix 老组件。 */
+@Composable
+internal fun MagpieScreen(onBack: () -> Unit, onOpenLog: () -> Unit) {
+    when (LocalUiStyle.current) {
+        AppearanceUiStyle.COUI -> MagpieScreenCoui(onBack, onOpenLog)
+        AppearanceUiStyle.MIUIX -> MagpieScreenMiuix(onBack, onOpenLog)
+    }
+}
+
+/** COUI 版：CouiScaffoldPage + 可折叠 CouiPreferenceGroup，其余逻辑与 MIUIX 版一致。 */
+@Composable
+private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    var status by remember { mutableStateOf<MagpieController.Status?>(null) }
+    var busy by remember { mutableStateOf<String?>(null) }
+    var progress by remember { mutableStateOf<MagpieInstaller.Progress?>(null) }
+    var updateInfo by remember { mutableStateOf<MagpieUpdater.Info?>(null) }
+    var updateBusy by remember { mutableStateOf("") }
+    var updateLog by remember { mutableStateOf("") }
+    var updateCheckedAt by remember { mutableStateOf("") }
+    var updating by remember { mutableStateOf(false) }
+    var updateProgress by remember { mutableStateOf<MagpieUpdater.DownloadProgress?>(null) }
+    var round by remember { mutableStateOf(0) }
+    var installSeeded by remember { mutableStateOf(false) }
+    var showInstall by remember { mutableStateOf(false) }
+    var showAccess by remember { mutableStateOf(false) }
+    var showRuntime by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(round) {
+        val current = MagpieController.status()
+        status = current
+        if (!installSeeded) { showInstall = !current.installed; installSeeded = true }
+        if (current.installed && updateInfo == null) {
+            updateInfo = MagpieUpdater.check(current.version)
+            updateCheckedAt = nowLabel()
+        }
+        if (!current.installed) updateInfo = null
+    }
+    LaunchedEffect(updating) {
+        if (!updating) return@LaunchedEffect
+        val total = updateInfo?.expectedBytes ?: 0L
+        var waited = 0
+        while (waited < 600_000) {
+            delay(1200); waited += 1200
+            updateProgress = MagpieUpdater.downloadProgress(total)
+            val tail = MagpieUpdater.updateLogTail(6)
+            updateLog = tail
+            if (tail.contains("已更新") || tail.contains("已是最新") || tail.contains("下载失败") ||
+                tail.contains("回滚") || tail.contains("取不到上游")) break
+        }
+        updating = false; round += 1
+    }
+
+    fun perform(action: MagpieController.Action, label: String) {
+        if (busy != null) return
+        busy = label
+        scope.launch {
+            val message = MagpieController.control(action)
+            busy = null
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            round += 1
+        }
+    }
+    fun install() {
+        if (busy != null) return
+        busy = "在线安装"
+        var lastPercent = -1
+        MagpieInstaller.install(
+            context,
+            onProgress = { p ->
+                if (p.phase != MagpieInstaller.Phase.Downloading || p.percent != lastPercent) {
+                    lastPercent = p.percent
+                    runCatching { scope.launch { progress = p } }
+                }
+            },
+            onDone = { result ->
+                runCatching {
+                    progress = null; busy = null
+                    Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
+                    round += 1
+                }
+            },
+        )
+    }
+    fun uninstall() {
+        if (busy != null) return
+        busy = "卸载"
+        scope.launch {
+            val result = MagpieInstaller.uninstall()
+            busy = null
+            Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
+            round += 1
+        }
+    }
+    fun checkBodyUpdate(apply: Boolean) {
+        if (updateBusy.isNotEmpty()) return
+        updateBusy = if (apply) "更新本体" else "检查更新"
+        scope.launch {
+            if (apply) {
+                Toast.makeText(context, MagpieUpdater.startUpdate(), Toast.LENGTH_LONG).show()
+                updateLog = MagpieUpdater.updateLogTail(6)
+                updating = true
+            } else {
+                val info = MagpieUpdater.check(status?.version.orEmpty())
+                updateInfo = info; updateCheckedAt = nowLabel()
+                Toast.makeText(context, when {
+                    info.error != null -> info.error
+                    info.hasUpdate -> "本体可更新：${info.local} → ${info.remote}"
+                    else -> "本体已是最新（${info.local}）"
+                }, Toast.LENGTH_LONG).show()
+            }
+            updateBusy = ""
+        }
+    }
+
+    val current = status
+    CouiScaffoldPage(title = "Magpie 网关", onBack = onBack) {
+        CouiPreferenceGroup {
+            item {
+                CouiPreference(
+                    title = when {
+                        current == null -> "正在读取…"
+                        !current.installed -> "未安装"
+                        current.error != null -> "状态读取异常"
+                        current.running -> "运行中"
+                        current.userStopped -> "已手动停止"
+                        else -> "未运行"
+                    },
+                    summary = when {
+                        busy != null -> "正在$busy…"
+                        current == null -> "读取安装状态"
+                        !current.installed -> "还没装：点下面「在线安装」，或在 KSU/Magisk 里装模块"
+                        current.error != null -> current.error
+                        current.running ->
+                            "v${current.version} · pid ${current.pid} · ${current.mem} · 已运行 ${current.uptime}\n" + modeLine(current)
+                        else -> "服务没在跑\n" + modeLine(current)
+                    },
+                    icon = { StatusDot(statusDotColor(current, busy)) },
+                    onClick = { round += 1 },
+                )
+            }
+        }
+        CouiPreferenceGroup(title = "快捷操作") {
+            item {
+                CouiPreference(title = "打开管理面板", summary = "App 内浏览器：插件市场、登录、路由",
+                    onClick = { openInAppBrowser(context, current?.webUrlKey.orEmpty()) })
+            }
+            item {
+                CouiPreference(title = "查看运行日志", summary = "独立一页，可刷新 / 复制 / 清空", onClick = onOpenLog)
+            }
+            item {
+                val running = current?.running == true
+                CouiPreference(title = if (running) "停止服务" else "启动服务",
+                    summary = if (running) "手动停止后守护不再拉起" else "拉起 App 模式实例（3445 / 3440）",
+                    onClick = { if (running) perform(MagpieController.Action.Stop, "停止") else perform(MagpieController.Action.Start, "启动") })
+            }
+        }
+        CouiPreferenceGroup(title = "① 安装与更新", collapsible = true, collapsed = !showInstall,
+            onToggleCollapse = { showInstall = !showInstall }) {
+            item {
+                CouiPreference(title = if (current?.appMode == true) "重新安装 / 更新安装包" else "在线安装（App 模式）",
+                    summary = "下载约 78 MB 模块包，装到 ${MagpieInstaller.ROOT}，不写 /data/adb/modules", onClick = { install() })
+            }
+            item {
+                CouiPreference(title = "检测本体更新",
+                    summary = when {
+                        updateBusy == "检查更新" -> "正在查上游最新版本…"
+                        updateInfo?.error != null -> updateInfo?.error ?: ""
+                        updateInfo == null -> "点一下查 yetone/magpie-releases"
+                        updateInfo?.hasUpdate == true -> "本地 ${updateInfo?.local} · 上游 ${updateInfo?.remote}"
+                        else -> "已是最新（${updateInfo?.local}）"
+                    } + (if (updateCheckedAt.isNotBlank()) " · $updateCheckedAt" else ""),
+                    icon = { StatusDot(updateDotColor(updateInfo)) },
+                    onClick = { checkBodyUpdate(false) })
+            }
+            if (updateInfo?.hasUpdate == true) {
+                item {
+                    CouiPreference(title = "更新本体到 ${updateInfo?.remote}",
+                        summary = if (updating) {
+                            val p = updateProgress
+                            if (p != null && p.total > 0) "下载 ${p.percent}% · ${p.downloaded / 1048576} / ${p.total / 1048576} MB" else "准备下载…"
+                        } else "后台下载替换 bin/magpie（约 60 MB），失败自动回滚",
+                        onClick = { checkBodyUpdate(true) })
+                }
+            }
+            if (updateLog.isNotBlank()) {
+                item { CouiPreference(title = "本体更新日志", summary = updateLog, showChevron = false) }
+            }
+            if (current?.appMode == true) {
+                item { CouiPreference(title = "卸载 App 模式", summary = "停服务并删除 ${MagpieInstaller.ROOT}", onClick = { uninstall() }) }
+            }
+            item { CouiPreference(title = "模块发布页", summary = "手动下载 ZIP 给 KSU / Magisk 用", onClick = { openUrl(context, MODULE_RELEASES_URL) }) }
+        }
+        CouiPreferenceGroup(title = "② 接入", collapsible = true, collapsed = !showAccess,
+            onToggleCollapse = { showAccess = !showAccess }) {
+            item {
+                CouiPreference(title = "API 基址", summary = current?.apiUrl.orEmpty().ifBlank { "—" },
+                    onClick = { copyText(context, "API 基址", current?.apiUrl.orEmpty()) })
+            }
+            item {
+                CouiPreference(title = "API Key", summary = current?.apiKey.orEmpty().ifBlank { "—" },
+                    onClick = { copyText(context, "API Key", current?.apiKey.orEmpty()) })
+            }
+            if (current?.lanOpen == true) {
+                item {
+                    CouiPreference(title = "局域网 API", summary = current.lanApiUrl.orEmpty().ifBlank { "—" },
+                        onClick = { copyText(context, "局域网 API", current.lanApiUrl.orEmpty()) })
+                }
+            }
+        }
+        CouiPreferenceGroup(title = "③ 运行与维护", collapsible = true, collapsed = !showRuntime,
+            onToggleCollapse = { showRuntime = !showRuntime }) {
+            item { CouiPreference(title = "本体版本", summary = current?.version.orEmpty().ifBlank { "—" }, showChevron = false) }
+            item {
+                CouiPreference(title = "进程", summary = current?.takeIf { it.running }?.let {
+                    "pid ${it.pid} · ${it.mem} · 已运行 ${it.uptime}"
+                } ?: "没有进程", showChevron = false)
+            }
+            item { CouiPreference(title = "形态", summary = current?.let { modeLine(it) } ?: "—", showChevron = false) }
+            item { CouiPreference(title = "状态更新时间", summary = current?.updated.orEmpty().ifBlank { "—" }, showChevron = false) }
+            item { CouiPreference(title = "重启服务", summary = "改过 magpie.config 后用这个生效", onClick = { perform(MagpieController.Action.Restart, "重启") }) }
+            item { CouiPreference(title = "刷新状态", summary = "重跑 status.sh", onClick = { perform(MagpieController.Action.Refresh, "刷新状态") }) }
+            item { CouiPreference(title = "清空日志", summary = "只清 run/magpie.log 内容", onClick = { perform(MagpieController.Action.ClearLog, "清空日志") }) }
+        }
+        CouiPageBottomSpacer()
+    }
+}
