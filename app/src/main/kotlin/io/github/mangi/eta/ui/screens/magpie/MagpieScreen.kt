@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import io.github.mangi.eta.agent.browser.BrowserSessionRegistry
 import io.github.mangi.eta.agent.magpie.MagpieController
 import io.github.mangi.eta.agent.magpie.MagpieInstaller
 import io.github.mangi.eta.agent.magpie.MagpieUpdater
@@ -22,6 +23,7 @@ import io.github.mangi.eta.ui.components.EtaPreference
 import io.github.mangi.eta.ui.components.EtaPreferenceDivider
 import io.github.mangi.eta.ui.components.EtaPreferenceGroup
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
+import io.github.mangi.eta.ui.screens.browser.AgentBrowserActivity
 import kotlinx.coroutines.launch
 
 /** 模块发布页：不想用 App 模式在线装时的手动路径。 */
@@ -283,14 +285,14 @@ internal fun MagpieScreen(onBack: () -> Unit) {
                     EtaPreferenceDivider()
                     EtaArrowPreference(
                         title = "打开管理面板",
-                        summary = "插件市场、插件登录、路由都在面板里（本体自带）",
-                    ) { openUrl(context, current?.webUrlKey.orEmpty()) }
+                        summary = "在 App 内浏览器里打开（不用跳系统浏览器）；插件市场、插件登录、路由都在面板里",
+                    ) { openInAppBrowser(context, current?.webUrlKey.orEmpty()) }
                     if (current?.lanOpen == true) {
                         EtaPreferenceDivider()
                         EtaArrowPreference(
                             title = "局域网面板",
                             summary = current.lanWebUrl.ifBlank { "—" },
-                        ) { openUrl(context, current.lanWebUrl) }
+                        ) { openInAppBrowser(context, current.lanWebUrl) }
                         EtaPreferenceDivider()
                         EtaArrowPreference(
                             title = "局域网 API",
@@ -382,8 +384,8 @@ internal fun MagpieScreen(onBack: () -> Unit) {
                     EtaPreferenceDivider()
                     EtaArrowPreference(
                         title = "改定时时间",
-                        summary = "在面板「定时」页改，改完自动生效",
-                    ) { openUrl(context, status?.webUrlKey.orEmpty()) }
+                        summary = "在面板「定时」页改，改完自动生效（App 内浏览器打开）",
+                    ) { openInAppBrowser(context, status?.webUrlKey.orEmpty()) }
                 }
             }
         }
@@ -398,6 +400,25 @@ private fun copyText(context: Context, label: String, text: String) {
     val manager = context.getSystemService(ClipboardManager::class.java)
     manager?.setPrimaryClip(ClipData.newPlainText(label, text))
     Toast.makeText(context, "已复制$label", Toast.LENGTH_SHORT).show()
+}
+
+/** 面板走 Fta 自带浏览器（AgentBrowserActivity），不跳出 App、也不用系统浏览器。 */
+private fun openInAppBrowser(context: Context, url: String) {
+    if (url.isBlank()) {
+        Toast.makeText(context, "面板地址为空（先启动服务）", Toast.LENGTH_SHORT).show()
+        return
+    }
+    runCatching {
+        context.startActivity(
+            AgentBrowserActivity.createLoginIntent(
+                context,
+                BrowserSessionRegistry.MANUAL_SESSION_KEY,
+                url,
+            ),
+        )
+    }.onFailure {
+        Toast.makeText(context, "打不开：${it.message}", Toast.LENGTH_SHORT).show()
+    }
 }
 
 private fun openUrl(context: Context, url: String) {
