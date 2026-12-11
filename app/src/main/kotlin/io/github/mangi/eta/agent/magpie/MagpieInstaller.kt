@@ -1,0 +1,295 @@
+package io.github.mangi.eta.agent.magpie
+
+import android.content.Context
+import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
+import io.github.mangi.eta.core.AndroidAgentLogger
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.zip.ZipFile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+/**
+ * Magpie 网关的「App 模式」安装器：在线下载模块 ZIP，解压到 App 沙盒后经 root 搬到
+ * `/data/local/tmp/eta-magpie`，**不写 `/data/adb/modules`**，因此不需要 KSU/Magisk 模块框架。
+ *
+ * 路径改写：模块脚本里硬编码了 `/data/adb/modules/magpie` 与 `/data/adb/magpie`，
+ * 安装时统一替换成 ROOT；另外 `*magpie*` 进程匹配改成 `*eta-magpie*`，
+ * 这样 App 实例与已装 KSU 模块实例可以并存、各自启停互不误杀（已在真机验证）。
+ */
+internal object MagpieInstaller {
+
+    const val ROOT = "/data/local/tmp/eta-magpie"
+
+    private const val MIRROR_PREFIX = "https://gh-proxy.com/"
+    private const val UPDATE_JSON = "https://raw.githubusercontent.com/mariusarva/magpie/main/update.json"
+    private const val FALLBACK_ZIP = "https://github.com/mariusarva/magpie/releases/download/v2.3/magpie-v2.3.zip"
+
+    private const val MODULE_DIR = "/data/adb/modules/magpie"
+
+    private val REQUIRED_ENTRIES = listOf(
+        "bin/magpie",
+        "bun/magpie-bun",
+        "webroot/index.html",
+        "scripts/magpie.service",
+        "scripts/magpie.config",
+        "service.sh",
+    )
+
+    /** 只改写文本文件，二进制不动。 */
+    private val REWRITE_SUFFIXES = listOf(".sh", ".service", ".config", ".json")
+
+    private val ELF_MAGIC = byteArrayOf(0x7F.toByte(), 0x45.toByte(), 0x4C.toByte(), 0x46.toByte())
+
+    enum class Phase { Checking, Downloading, Verifying, Extracting, Rewriting, Installing, Done }
+
+    data class Progress(
+        val phase: Phase,
+        val percent: Int = 0,
+        val bytes: Long = 0,
+        val total: Long = 0,
+        val message: String = "",
+    )
+
+    data class InstallResult(val ok: Boolean, val message: String, val version: String = "")
+
+    /** App 模式是否已安装（只看我们自己的目录，不看 KSU 模块）。 */
+    suspend fun isAppModeInstalled(): Boolean {
+        val result = run("test -f $ROOT/module.prop && echo 1 || echo 0", 10_000L)
+        return result.ok && result.stdout.trim() == "1"
+    }
+
+    /** KSU/Magisk 模块模式是否存在（决定要不要提示并存冲突）。 */
+    suspend fun isModuleInstalled(): Boolean {
+        val result = run("test -f $MODULE_DIR/module.prop && echo 1 || echo 0", 10_000L)
+        return result.ok && result.stdout.trim() == "1"
+    }
+
+    /** 已装版本的 module.prop `version=` 行（App 模式）。 */
+    suspend fun installedVersion(): String {
+        val result = run("grep -m1 '^version=' $ROOT/module.prop 2>/dev/null", 10_000L)
+        return result.stdout.substringAfter("=", "").trim()
+    }
+
+    /** 读远端 update.json；直连失败再走镜像。 */
+    suspend fun latestVersion(): String? = withContext(Dispatchers.IO) {
+        val text = fetchText(UPDATE_JSON) ?: fetchText(MIRROR_PREFIX + UPDATE_JSON) ?: return@withContext null
+        runCatching { JSONObject(text).optString("version", "") }.getOrNull()?.ifBlank { null }
+    }
+
+    private suspend fun latestZipUrl(): String? = withContext(Dispatchers.IO) {
+        val text = fetchText(UPDATE_JSON) ?: fetchText(MIRROR_PREFIX + UPDATE_JSON) ?: return@withContext FALLBACK_ZIP
+        runCatching { JSONObject(text).optString("zipUrl", "") }.getOrNull()?.ifBlank { FALLBACK_ZIP }
+            ?: FALLBACK_ZIP
+    }
+
+    /**
+     * 完整安装：下载 → 校验 → 解压 → 改写 → 搬到 ROOT。
+     * 直连失败会换镜像再试一次。
+     */
+    suspend fun install(
+        context: Context,
+        onProgress: (Progress) -> Unit,
+    ): InstallResult = withContext(Dispatchers.IO) {
+        onProgress(Progress(Phase.Checking, message = "读取最新版本信息"))
+        val zipUrl = latestZipUrl() ?: FALLBACK_ZIP
+
+        val workDir = File(context.cacheDir, "magpie-install").apply { mkdirs() }
+        val zipFile = File(workDir, "magpie.zip")
+        val stageDir = File(workDir, "stage")
+        zipFile.delete()
+
+        val downloaded = download(zipUrl, zipFile, onProgress)
+        if (!downloaded.ok) {
+            zipFile.delete()
+            val mirrored = download(MIRROR_PREFIX + zipUrl, zipFile, onProgress)
+            if (!mirrored.ok) {
+                return@withContext InstallResult(false, "下载失败：${mirrored.message.ifBlank { downloaded.message }}")
+            }
+        }
+
+        onProgress(Progress(Phase.Verifying, message = "校验压缩包"))
+        val missing = runCatching {
+            ZipFile(zipFile).use { zip -> REQUIRED_ENTRIES.filter { zip.getEntry(it) == null } }
+        }.getOrElse { return@withContext InstallResult(false, "压缩包损坏：${it.message}") }
+        if (missing.isNotEmpty()) {
+            zipFile.delete()
+            return@withContext InstallResult(false, "压缩包缺少文件：${missing.joinToString("、")}")
+        }
+        val elfOk = runCatching {
+            ZipFile(zipFile).use { zip ->
+                val bytes = ByteArray(4)
+                zip.getInputStream(zip.getEntry("bin/magpie")).use { it.read(bytes) }
+                bytes.contentEquals(ELF_MAGIC)
+            }
+        }.getOrDefault(false)
+        if (!elfOk) {
+            zipFile.delete()
+            return@withContext InstallResult(false, "bin/magpie 不是 ELF，包可能被替换")
+        }
+
+        onProgress(Progress(Phase.Extracting, message = "解压到沙盒"))
+        runCatching {
+            stageDir.deleteRecursively()
+            stageDir.mkdirs()
+            ZipFile(zipFile).use { zip ->
+                val entries = zip.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    if (entry.isDirectory) continue
+                    val target = File(stageDir, entry.name)
+                    target.parentFile?.mkdirs()
+                    zip.getInputStream(entry).use { input ->
+                        FileOutputStream(target).use { output -> input.copyTo(output) }
+                    }
+                }
+            }
+        }.getOrElse { return@withContext InstallResult(false, "解压失败：${it.message}") }
+
+        onProgress(Progress(Phase.Rewriting, message = "改写脚本里的路径"))
+        val rewritten = rewritePaths(stageDir)
+        if (rewritten <= 0) {
+            return@withContext InstallResult(false, "没找到可改写的脚本，包结构可能变了")
+        }
+
+        onProgress(Progress(Phase.Installing, message = "安装到 $ROOT"))
+        val command = buildString {
+            append("rm -rf ").append(ROOT).append("; ")
+            append("mkdir -p ").append(ROOT).append("/data ").append(ROOT).append("/run; ")
+            append("cp -a ").append(stageDir.absolutePath).append("/. ").append(ROOT).append("/; ")
+            append("chmod 755 ").append(ROOT).append("/bin/magpie ").append(ROOT).append("/bun/magpie-bun; ")
+            append("chmod 755 ").append(ROOT).append("/*.sh ").append(ROOT).append("/scripts/*.sh 2>/dev/null; ")
+            append("chmod 700 ").append(ROOT).append("; ")
+            append("echo INSTALLED")
+        }
+        val install = run(command, 180_000L, maxBytes = 16 * 1024)
+        if (!install.ok || !install.stdout.contains("INSTALLED")) {
+            return@withContext InstallResult(
+                false,
+                "落地失败：${install.errorCode.ifBlank { install.stderr.trim().take(200) }}",
+            )
+        }
+
+        stageDir.deleteRecursively()
+        zipFile.delete()
+
+        val version = latestVersion().orEmpty()
+        onProgress(Progress(Phase.Done, percent = 100, message = "安装完成"))
+        InstallResult(true, "已安装到 $ROOT", version)
+    }
+
+    /** 卸载 App 模式：先停服务再删目录。KSU 模块不受影响。 */
+    suspend fun uninstall(): InstallResult = withContext(Dispatchers.IO) {
+        val command = "sh $ROOT/scripts/magpie.service stop >/dev/null 2>&1; sleep 1; rm -rf $ROOT; echo REMOVED"
+        val result = run(command, 60_000L, maxBytes = 8 * 1024)
+        if (result.ok && result.stdout.contains("REMOVED")) {
+            InstallResult(true, "已删除 $ROOT")
+        } else {
+            InstallResult(false, "卸载失败：${result.errorCode.ifBlank { result.stderr.trim().take(200) }}")
+        }
+    }
+
+    /** 文本文件里的路径改写，返回改过的文件数。 */
+    private fun rewritePaths(root: File): Int {
+        var changed = 0
+        root.walkTopDown().filter { it.isFile }.forEach { file ->
+            if (REWRITE_SUFFIXES.none { file.name.endsWith(it) }) return@forEach
+            val original = runCatching { file.readText() }.getOrNull() ?: return@forEach
+            if ("/data/adb" !in original && "*magpie*" !in original) return@forEach
+            val rewritten = original
+                .replace("/data/adb/modules_update/magpie", ROOT)
+                .replace("/data/adb/modules/magpie", ROOT)
+                .replace("/data/adb/magpie", ROOT)
+                .replace("*magpie*", "*eta-magpie*")
+            if (rewritten != original) {
+                runCatching { file.writeText(rewritten) }
+                changed += 1
+            }
+        }
+        return changed
+    }
+
+    private fun download(url: String, target: File, onProgress: (Progress) -> Unit): DownloadOutcome {
+        val temp = File(target.parentFile, target.name + ".part")
+        var lastError = ""
+        for (attempt in 0 until 3) {
+            try {
+                temp.delete()
+                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 20_000
+                    readTimeout = 30_000
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "Fta-MagpieInstaller")
+                }
+                val response = connection.responseCode
+                if (response !in 200..299) {
+                    lastError = "HTTP $response"
+                    connection.disconnect()
+                    Thread.sleep(1_500L * (attempt + 1))
+                    continue
+                }
+                val total = connection.contentLengthLong
+                var written = 0L
+                connection.inputStream.use { input ->
+                    FileOutputStream(temp).use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            output.write(buffer, 0, read)
+                            written += read
+                            val percent = if (total > 0) ((written * 100) / total).toInt() else 0
+                            onProgress(Progress(Phase.Downloading, percent, written, total, "下载中"))
+                        }
+                    }
+                }
+                connection.disconnect()
+                if (total > 0 && temp.length() != total) {
+                    lastError = "长度不符（${temp.length()}/$total）"
+                    continue
+                }
+                if (!temp.renameTo(target)) {
+                    temp.copyTo(target, overwrite = true)
+                    temp.delete()
+                }
+                return DownloadOutcome(true, "")
+            } catch (e: Exception) {
+                lastError = e.message ?: e::class.java.simpleName
+                Thread.sleep(1_500L * (attempt + 1))
+            }
+        }
+        return DownloadOutcome(false, lastError)
+    }
+
+    private fun fetchText(url: String): String? = runCatching {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 12_000
+            readTimeout = 12_000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "Fta-MagpieInstaller")
+        }
+        val code = connection.responseCode
+        if (code !in 200..299) {
+            connection.disconnect()
+            return@runCatching null
+        }
+        val text = connection.inputStream.bufferedReader().use { it.readText() }
+        connection.disconnect()
+        text
+    }.getOrNull()
+
+    private data class DownloadOutcome(val ok: Boolean, val message: String)
+
+    private suspend fun run(command: String, timeoutMs: Long, maxBytes: Int = 8192) =
+        withContext(Dispatchers.IO) {
+            val executor = BoundedRootCommandExecutor(AndroidAgentLogger)
+            try {
+                executor.execute(command, timeoutMillis = timeoutMs, maxOutputBytes = maxBytes)
+            } finally {
+                executor.close()
+            }
+        }
+}
