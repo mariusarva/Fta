@@ -53,7 +53,6 @@ internal fun MagpieScreen(onBack: () -> Unit) {
     var showActions by remember { mutableStateOf(true) }
     var showAccess by remember { mutableStateOf(false) }
     var showRuntime by remember { mutableStateOf(false) }
-    var showSchedule by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
 
@@ -348,46 +347,6 @@ internal fun MagpieScreen(onBack: () -> Unit) {
                 }
             }
 
-            // ── ⑤ 定时
-            item(key = "g-schedule-head") {
-                EtaPreferenceGroup {
-                    EtaArrowPreference(
-                        title = "⑤ 定时",
-                        summary = if (showSchedule) "已展开 · 点一下收起" else "已收起 · 每日启停时间",
-                        onClick = { showSchedule = !showSchedule },
-                    )
-                }
-            }
-            if (showSchedule) item(key = "g-schedule") {
-                val schedule = status?.schedule
-                EtaPreferenceGroup {
-                    EtaPreference(
-                        title = "每日启动",
-                        summary = if (schedule?.startEnabled == true) "${schedule.startTime} 已开启" else "未开启",
-                    )
-                    EtaPreferenceDivider()
-                    EtaPreference(
-                        title = "每日停止",
-                        summary = if (schedule?.stopEnabled == true) "${schedule.stopTime} 已开启" else "未开启",
-                    )
-                    EtaPreferenceDivider()
-                    EtaPreference(
-                        title = "下一次动作",
-                        summary = when {
-                            schedule == null -> "—"
-                            schedule.nextAction.isBlank() -> "未排程"
-                            else -> "${if (schedule.nextAction == "start") "启动" else "停止"} · ${
-                                formatEpoch(schedule.nextEpoch)
-                            }"
-                        },
-                    )
-                    EtaPreferenceDivider()
-                    EtaArrowPreference(
-                        title = "改定时时间",
-                        summary = "在面板「定时」页改，改完自动生效（App 内浏览器打开）",
-                    ) { openInAppBrowser(context, status?.webUrlKey.orEmpty()) }
-                }
-            }
         }
     }
 }
