@@ -1,4 +1,4 @@
-name: Eta Fork Release
+name: Fta Fork Release
 
 # 出 R8 优化过的 release 包：debug 变体不开混淆与资源裁剪，Compose 与 Kotlin 也拿不到
 # 发布级优化，界面操作明显更卡。
@@ -88,7 +88,7 @@ jobs:
         shell: bash
         run: |
           shopt -s nullglob
-          apks=(app/build/outputs/apk/release/Eta-v*.apk)
+          apks=(app/build/outputs/apk/release/Fta-v*.apk)
           if [[ ${#apks[@]} -ne 1 ]]; then
             echo "::error::Release APK 数量异常（${#apks[@]}）"
             ls -R app/build/outputs || true
