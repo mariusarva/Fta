@@ -9,6 +9,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.zip.ZipFile
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -161,24 +162,46 @@ internal object MagpieInstaller {
         adjustConfig(stageDir)
 
         onProgress(Progress(Phase.Installing, message = "安装到 $ROOT"))
-        val command = buildString {
-            // 只清程序文件，保留 data/ 与 run/：重装不会清掉插件、登录态与恢复的数据
+        // root 单次调用上限 30 秒（BoundedRootCommandExecutor 的 MAX_TIMEOUT_MS），
+        // 168 MB 的 cp -a 装到一半会被掐断 —— 实测 1.0.20 装完 bin/bun 就停摆，
+        // webroot 没落地、status 读不出来、页面 ②③ 组整个消失。
+        // 所以复制放后台跑，用完成标记轮询，落地后再校验。
+        val marker = "$ROOT/.install-done"
+        val stagePath = stageDir.absolutePath
+        val kickoff = buildString {
             append("rm -rf ").append(ROOT).append("/bin ").append(ROOT).append("/bun ")
             append(ROOT).append("/scripts ").append(ROOT).append("/webroot ")
             append(ROOT).append("/META-INF ").append(ROOT).append("/*.sh ").append(ROOT).append("/module.prop; ")
             append("mkdir -p ").append(ROOT).append("/data ").append(ROOT).append("/run; ")
-            append("cp -a ").append(stageDir.absolutePath).append("/. ").append(ROOT).append("/; ")
+            append("rm -f ").append(marker).append("; ")
+            append("setsid sh -c 'cp -a ").append(stagePath).append("/. ").append(ROOT).append("/; ")
             append("chmod 755 ").append(ROOT).append("/bin/magpie ").append(ROOT).append("/bun/magpie-bun; ")
             append("chmod 755 ").append(ROOT).append("/*.sh ").append(ROOT).append("/scripts/*.sh 2>/dev/null; ")
-            append("chmod 700 ").append(ROOT).append("; ")
-            append("echo INSTALLED")
+            append("chmod 700 ").append(ROOT).append("; echo OK > ").append(marker)
+            append("' >/dev/null 2>&1 & echo STARTED")
         }
-        val install = run(command, 180_000L, maxBytes = 16 * 1024)
-        if (!install.ok || !install.stdout.contains("INSTALLED")) {
-            return@withContext InstallResult(
-                false,
-                "落地失败：${install.errorCode.ifBlank { install.stderr.trim().take(200) }}",
-            )
+        val started = run(kickoff, 15_000L)
+        if (!started.ok || !started.stdout.contains("STARTED")) {
+            return@withContext InstallResult(false, "启动复制失败：${started.errorCode.ifBlank { started.stderr.trim().take(200) }}")
+        }
+        var copied = false
+        var waited = 0L
+        while (waited < 120_000L) {
+            delay(2_000L)
+            waited += 2_000L
+            val probe = run("test -f $marker && echo 1 || echo 0", 8_000L)
+            if (probe.ok && probe.stdout.trim() == "1") {
+                copied = true
+                break
+            }
+        }
+        run("rm -f $marker", 8_000L)
+        if (!copied) {
+            return@withContext InstallResult(false, "复制超时（120 秒未完成），请重试")
+        }
+        val verify = run("test -f $ROOT/module.prop -a -x $ROOT/bin/magpie && echo 1 || echo 0", 10_000L)
+        if (verify.stdout.trim() != "1") {
+            return@withContext InstallResult(false, "落地校验失败：module.prop 或 bin/magpie 缺失")
         }
 
         stageDir.deleteRecursively()

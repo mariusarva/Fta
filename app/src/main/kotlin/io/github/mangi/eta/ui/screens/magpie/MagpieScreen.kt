@@ -197,7 +197,7 @@ internal fun MagpieScreen(onBack: () -> Unit, onOpenLog: () -> Unit) {
         }
 
         // ── 快捷操作（常驻）
-        if (status?.installed == true) {
+        if (status != null) {
             item(key = "shortcuts") {
                 val current = status
                 EtaPreferenceGroup {
@@ -313,7 +313,7 @@ internal fun MagpieScreen(onBack: () -> Unit, onOpenLog: () -> Unit) {
         }
 
         // ── ② 接入
-        if (status?.installed == true) {
+        if (status != null) {
             item(key = "access-head") {
                 EtaPreferenceGroup {
                     EtaArrowPreference(
