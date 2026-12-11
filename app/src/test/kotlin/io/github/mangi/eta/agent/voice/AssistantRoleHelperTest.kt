@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
 class AssistantRoleHelperTest {
 
     @Test
-    fun `held assistant role reports Eta as active default owner`() {
+    fun `held assistant role reports Fta as active default owner`() {
         val controller = Robolectric.buildActivity(Activity::class.java).create()
         val activity = controller.get()
         val gateway = FakeGateway(available = true, held = true)
@@ -58,7 +58,7 @@ class AssistantRoleHelperTest {
     }
 
     @Test
-    fun `unavailable role falls back to secure assistant setting for Eta status`() {
+    fun `unavailable role falls back to secure assistant setting for Fta status`() {
         val controller = Robolectric.buildActivity(Activity::class.java).create()
         val activity = controller.get()
         val component = ComponentName(activity, EtaVoiceInteractionService::class.java)

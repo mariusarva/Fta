@@ -69,8 +69,8 @@ internal object ApprovalRules {
         Regex("""\bmkfs(\.[a-z0-9]+)?\s""") to "尝试格式化分区",
         // dd 写块设备
         Regex("""\bdd\s+.*\bof=/dev/(block|sd|mmcblk)""") to "直接写块设备",
-        // 卸载或清空 Eta 自身
-        Regex("""\bpm\s+(uninstall|clear)\s+io\.github\.mangi\.eta\b""") to "尝试卸载或清空 Eta 自身",
+        // 卸载或清空 Fta 自身
+        Regex("""\bpm\s+(uninstall|clear)\s+io\.github\.mangi\.eta\b""") to "尝试卸载或清空 Fta 自身",
     )
 
     fun assess(toolName: String, argumentsJson: String): ApprovalAssessment {

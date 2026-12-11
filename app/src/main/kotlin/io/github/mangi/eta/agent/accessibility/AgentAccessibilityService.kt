@@ -1125,7 +1125,7 @@ class AgentAccessibilityService : AccessibilityService() {
 
     /**
      * 截取指定 displayId 的完整画面（用于虚拟屏的无障碍截图回退）。
-     * 虚拟屏本身不挂载 Eta 系统浮层，无需逐窗口排除。
+     * 虚拟屏本身不挂载 Fta 系统浮层，无需逐窗口排除。
      */
     fun captureDisplayScreenshot(displayId: Int): ScreenshotCaptureResult {
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -1209,7 +1209,7 @@ class AgentAccessibilityService : AccessibilityService() {
         }
         val screenBounds = Rect(0, 0, screenW, screenH)
 
-        // 只过滤能确认属于 Eta 的无障碍 overlay；第三方 overlay 必须保留，
+        // 只过滤能确认属于 Fta 的无障碍 overlay；第三方 overlay 必须保留，
         // 否则截图与实际接收坐标手势的窗口会不一致。
         val windowPackages = allWindows.associate { window ->
             window.id to window.root?.packageName?.toString()
@@ -1331,7 +1331,7 @@ class AgentAccessibilityService : AccessibilityService() {
                 latch.countDown()
             }
         }
-        // 窗口 ID 已固定并全部提交后即可显示 Eta；后续合并和编码不会再把入口浮层拍进去。
+        // 窗口 ID 已固定并全部提交后即可显示 Fta；后续合并和编码不会再把入口浮层拍进去。
         signalWindowsSubmitted()
         val completed = try {
             latch.await(2, TimeUnit.SECONDS)

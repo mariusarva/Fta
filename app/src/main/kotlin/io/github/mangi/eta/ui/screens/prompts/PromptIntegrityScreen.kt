@@ -111,7 +111,7 @@ internal fun PromptIntegrityScreen(onBack: () -> Unit) {
                     onClick = {
                         val text = buildString {
                             val snapshot = report ?: return@EtaActionPreference
-                            appendLine("Eta 提示词完整性报告 " + formatPromptTime(snapshot.checkedAt))
+                            appendLine("Fta 提示词完整性报告 " + formatPromptTime(snapshot.checkedAt))
                             appendLine("结论：" + snapshot.worst.name + "，共 ${snapshot.findings.size} 条")
                             snapshot.findings.forEach { finding ->
                                 appendLine("- [${finding.level.name}] ${finding.code}：${finding.title}")

@@ -373,7 +373,7 @@ private suspend fun runSelfCheck(context: Context, probeRoot: Boolean): SelfChec
             detail = if (a11yOk) {
                 "界面操作（点击/输入/观察）与灵屏控制可用"
             } else {
-                "未开：所有界面自动化都会失败（不是 Eta 的 bug，是系统没授权）"
+                "未开：所有界面自动化都会失败（不是 Fta 的 bug，是系统没授权）"
             },
             actionUri = if (a11yOk) null else "accessibility:",
         ),

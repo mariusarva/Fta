@@ -3,7 +3,7 @@ package io.github.mangi.eta.core
 import io.github.mangi.eta.BuildConfig
 
 internal object ModuleConfig {
-    const val TAG = "Eta"
+    const val TAG = "Fta"
     const val HOT_PATH_LOG_WINDOW_MS = 60_000L
 
     val ETA_PACKAGE: String = BuildConfig.APPLICATION_ID

@@ -93,12 +93,12 @@ internal object EtaBackupJsonStreams {
             // 先按魔数给出可操作的提示：gzip/tar 与二进制文件不该被笼统报成「格式无效」。
             if (first == 0x1F) {
                 throw EtaBackupException(
-                    "这是 gzip/tar 压缩包，不是 Eta 备份文件。请改用 App 内「全量备份」生成的 .eta-fullbackup.zip",
+                    "这是 gzip/tar 压缩包，不是 Fta 备份文件。请改用 App 内「全量备份」生成的 .eta-fullbackup.zip",
                 )
             }
             if (first != '{'.code) {
                 throw EtaBackupException(
-                    "这不是 Eta 备份文件：内容不是 JSON 对象（首字节 0x${first.toString(16)}）",
+                    "这不是 Fta 备份文件：内容不是 JSON 对象（首字节 0x${first.toString(16)}）",
                 )
             }
             checked.unread(first)

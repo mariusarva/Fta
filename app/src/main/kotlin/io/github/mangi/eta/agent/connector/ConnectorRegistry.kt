@@ -10,7 +10,7 @@ import org.json.JSONObject
  * 通用 API 连接器：把一份 OpenAPI 描述变成可调用的操作。
  *
  * 设计上刻意只用**三个固定工具**（install / list / call），不给每个 operation 生成独立工具名。
- * 原因：Eta 的 `AgentToolRequirements` 要求工具必须先登记，动态工具名没法预登记，
+ * 原因：Fta 的 `AgentToolRequirements` 要求工具必须先登记，动态工具名没法预登记，
  * 一旦漏登记就会在运行时抛 `Missing tool requirements`（fork.30 踩过这个坑）。
  *
  * 存储走独立 SharedPreferences（`eta_connectors`），不建新表：

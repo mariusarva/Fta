@@ -43,7 +43,7 @@ internal class AutoBackupFile(
 }
 
 /**
- * 定期自动备份：把 Eta 数据导出成 `.eta-backup.json`，按保留份数删最旧的。
+ * 定期自动备份：把 Fta 数据导出成 `.eta-backup.json`，按保留份数删最旧的。
  *
  * 目标目录有两种：
  * 1. 用户用系统文件夹选择器选过的 SAF 目录树（[AutoBackupSettings.directoryUri]），可写任意文件夹；
@@ -59,9 +59,9 @@ internal class AutoBackupFile(
 internal object AutoBackupRunner {
 
     const val DIR_NAME = "Eta备份"
-    private const val FILE_PREFIX = "Eta-自动备份-"
+    private const val FILE_PREFIX = "Fta-自动备份-"
     private const val FILE_SUFFIX = ".eta-backup.json"
-    private const val FULL_PREFIX = "Eta-全量备份-"
+    private const val FULL_PREFIX = "Fta-全量备份-"
     private const val FULL_SUFFIX = EtaFullBackupArchive.FULL_SUFFIX
     private const val TEMP_SUFFIX = ".part"
     private const val MIME_JSON = "application/json"
@@ -118,8 +118,8 @@ internal object AutoBackupRunner {
     /**
      * 备份名里的时间戳键（`yyyyMMdd-HHmmss`），排序用。
      *
-     * 不能直接按整串文件名倒序：`Eta-全量备份-` 的「全」在 Unicode 里排在
-     * `Eta-自动备份-` 的「自」之后，两种格式混排时新生成的全量包会被当成最旧的删掉。
+     * 不能直接按整串文件名倒序：`Fta-全量备份-` 的「全」在 Unicode 里排在
+     * `Fta-自动备份-` 的「自」之后，两种格式混排时新生成的全量包会被当成最旧的删掉。
      */
     private fun backupSortKey(name: String): String =
         Regex("(\\d{8}-\\d{6})").find(name)?.groupValues?.get(1) ?: name

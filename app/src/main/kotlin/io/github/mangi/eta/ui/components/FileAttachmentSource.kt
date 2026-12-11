@@ -17,7 +17,7 @@ import kotlinx.coroutines.withContext
  * 文件卡片使用的文件源。
  *
  * 移植自 Nexo 的 `NexoAttachmentSource`，去掉 Nexo 专有的 artifactId / 网络下载分支：
- * Eta 这边已经用 `MarkdownPathLinks` 把路径转成 content:// URI，这里同时接受
+ * Fta 这边已经用 `MarkdownPathLinks` 把路径转成 content:// URI，这里同时接受
  * 绝对路径（AgentFileReference 给的就是绝对路径）与 content/file URI 两种来源。
  *
  * 所有读写都有上限：分享/保存 256 MiB，防止把一次误点的分享变成整盘拷贝。
@@ -71,7 +71,7 @@ internal data class FileAttachmentSource(
      *
      * 必须落到 FileProvider 配置覆盖的目录里，否则抛
      * `IllegalArgumentException: Failed to find configured root`。
-     * Eta 的 eta_file_paths.xml 覆盖了 `cache/shared_images/`，所以统一往这里放。
+     * Fta 的 eta_file_paths.xml 覆盖了 `cache/shared_images/`，所以统一往这里放。
      */
     private suspend fun shareUri(context: Context): Uri = withContext(Dispatchers.IO) {
         val root = File(context.cacheDir, "shared_images").apply { check(isDirectory || mkdirs()) }

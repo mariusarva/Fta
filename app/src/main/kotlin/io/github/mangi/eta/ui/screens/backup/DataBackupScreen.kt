@@ -823,7 +823,7 @@ private fun autoStatusLabel(settings: AutoBackupSettings): String = when {
 }
 
 private fun defaultBackupFileName(): String =
-    "Eta-backup-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())}.eta-backup.json"
+    "Fta-backup-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())}.eta-backup.json"
 
 /**
  * 恢复完成后的诊断报告。

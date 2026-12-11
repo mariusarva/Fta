@@ -7,7 +7,7 @@ import androidx.core.content.FileProvider
 import java.io.File
 
 /**
- * 聊天里可点击的本地路径。移植自 Oo0520/Eta-por。
+ * 聊天里可点击的本地路径。移植自 Oo0520/Fta-por。
  *
  * 规则（严格，宁缺勿滥）：
  * - 只认绝对路径且文件系统里确实存在；

@@ -170,14 +170,14 @@ internal object EtaBackupValidation {
     private fun validateHeader(document: EtaBackupDocument, warnings: MutableList<String>): Set<String> {
         if (document.format != EtaBackupDocument.FORMAT) {
             throw EtaBackupException(
-                AppStrings.get(R.string.backup_err_not_eta_backup, "这不是 Eta 备份文件"),
+                AppStrings.get(R.string.backup_err_not_eta_backup, "这不是 Fta 备份文件"),
             )
         }
         if (document.schemaVersion !in 1..EtaBackupDocument.SCHEMA_VERSION) {
             val message = if (document.schemaVersion > EtaBackupDocument.SCHEMA_VERSION) {
-                "备份来自更新的 Eta 版本（v${document.schemaVersion}），当前最高支持 v${EtaBackupDocument.SCHEMA_VERSION}，请先升级 App"
+                "备份来自更新的 Fta 版本（v${document.schemaVersion}），当前最高支持 v${EtaBackupDocument.SCHEMA_VERSION}，请先升级 App"
             } else {
-                "不支持的 Eta 备份版本：${document.schemaVersion}"
+                "不支持的 Fta 备份版本：${document.schemaVersion}"
             }
             throw EtaBackupException(message)
         }

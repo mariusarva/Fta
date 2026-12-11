@@ -11,7 +11,7 @@ import org.json.JSONObject
 /**
  * 持久目标与计划笔记本。
  *
- * 为什么要它：Eta 现在只有会话内任务清单（`AgentTaskListStore`），关掉会话就没了。
+ * 为什么要它：Fta 现在只有会话内任务清单（`AgentTaskListStore`），关掉会话就没了。
  * 长任务真正需要的是「目标跨轮次存活 + 计划可被逐步推进」，所以这里落盘到
  * `files/workflow/<scopeId>.json`，scopeId 通常就是 conversationId。
  *

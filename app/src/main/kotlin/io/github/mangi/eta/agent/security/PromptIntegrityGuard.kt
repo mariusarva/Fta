@@ -40,7 +40,7 @@ internal data class IntegrityReport(
  */
 internal object PromptIntegrityGuard {
 
-    /** 模块会写进 Eta 私有目录的文件名；出现任意一个就说明有人从外部改提示词链路。 */
+    /** 模块会写进 Fta 私有目录的文件名；出现任意一个就说明有人从外部改提示词链路。 */
     private val plantedFiles = listOf(
         "eta_purge.md",
         "eta_append.md",
@@ -54,7 +54,7 @@ internal object PromptIntegrityGuard {
     private val plantedPrefixes = listOf("eta_")
     private val plantedSuffixes = listOf(".on", ".off")
 
-    // 只查旧版 XposedBridge：Eta 自己是 LSPosed 模块，合法依赖 libxposed API，
+    // 只查旧版 XposedBridge：Fta 自己是 LSPosed 模块，合法依赖 libxposed API，
     // 把 io.github.libxposed.* 算进来会对自身误报。
     private val xposedClasses = listOf(
         "de.robv.android.xposed.XposedBridge",
@@ -108,7 +108,7 @@ internal object PromptIntegrityGuard {
             code = "PLANTED_FILES",
             level = IntegrityLevel.CRITICAL,
             title = "私有目录里出现外部注入文件",
-            detail = "这些文件不是 Eta 自己写的，通常是提示词注入模块落下的：" + suspicious.joinToString("、"),
+            detail = "这些文件不是 Fta 自己写的，通常是提示词注入模块落下的：" + suspicious.joinToString("、"),
         )
     }
 
@@ -120,7 +120,7 @@ internal object PromptIntegrityGuard {
             level = IntegrityLevel.WARNING,
             title = "进程里能加载到旧版 Xposed 类",
             detail = "命中：" + hits.joinToString("、") +
-                "。Eta 自身合法使用 libxposed API，不算异常；旧版 XposedBridge 出现则说明进程被 hook。",
+                "。Fta 自身合法使用 libxposed API，不算异常；旧版 XposedBridge 出现则说明进程被 hook。",
         )
     }
 
@@ -178,7 +178,7 @@ internal object PromptIntegrityGuard {
                 code = "JAILBREAK_MARKER",
                 level = IntegrityLevel.CRITICAL,
                 title = "最近一轮请求里出现越狱提示特征",
-                detail = "命中「$hit」。这份提示不是 Eta 内置的，说明请求在发出前被改写过。",
+                detail = "命中「$hit」。这份提示不是 Fta 内置的，说明请求在发出前被改写过。",
             )
         }
         // 快照里的自定义版本应与当前配置一致，否则说明"看到的"和"生效的"不是同一份。

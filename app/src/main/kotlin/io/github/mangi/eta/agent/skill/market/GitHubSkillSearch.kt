@@ -250,7 +250,7 @@ internal object GitHubSkillSearch {
         val builder = Request.Builder()
             .url(url)
             .header("Accept", "application/vnd.github+json")
-            .header("User-Agent", "Eta-Skill-Market")
+            .header("User-Agent", "Fta-Skill-Market")
             .get()
         if (!token.isNullOrBlank()) builder.header("Authorization", "Bearer $token")
         client.newCall(builder.build()).execute().use { response ->

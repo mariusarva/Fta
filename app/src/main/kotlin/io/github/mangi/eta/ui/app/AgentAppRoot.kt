@@ -879,7 +879,7 @@ fun AgentAppRoot(
                                                             it.execute(
                                                                 "am start --user current -n " +
                                                                     "com.oplus.battery/com.oplus.powermanager.fuelgaue.PowerControlActivity " +
-                                                                    "--es title Eta --es pkgName io.github.mangi.eta --es drainType APP",
+                                                                    "--es title Fta --es pkgName io.github.mangi.eta --es drainType APP",
                                                             )
                                                         }
                                                     }
@@ -1157,7 +1157,7 @@ fun AgentAppRoot(
                     val report = activeCrash
                     if (report != null) {
                         context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
-                            ClipData.newPlainText("Eta Crash Report", report.reportText),
+                            ClipData.newPlainText("Fta Crash Report", report.reportText),
                         )
                         Toast.makeText(
                             context.applicationContext,
@@ -1323,7 +1323,7 @@ fun AgentAppRoot(
                         onClick = {
                             val report = activeCrash ?: return@GlassDialogButton
                             context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
-                                ClipData.newPlainText("Eta Crash Report", report.reportText),
+                                ClipData.newPlainText("Fta Crash Report", report.reportText),
                             )
                             Toast.makeText(
                                 context.applicationContext,

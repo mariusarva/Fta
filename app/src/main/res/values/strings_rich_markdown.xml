@@ -86,7 +86,7 @@
     <string name="task_list_dismiss">Hide task list</string>
 
     <!-- 三期 3C：外层全局界面 ChatGPT 极简化 -->
-    <string name="flat_pane_brand_title">Eta</string>
+    <string name="flat_pane_brand_title">Fta</string>
     <string name="flat_pane_new_chat">New chat</string>
     <string name="flat_pane_search_hint">Search chats</string>
     <string name="flat_pane_search_open">Search conversations</string>

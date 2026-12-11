@@ -61,7 +61,7 @@ internal object DiagnosticsPatrolInterval {
  *  3. 留档：写一份人可读报告 + 一份机器可读结论 JSON，可选再落一份诊断包 zip，
  *     并按保留份数滚动清理（只动自己目录，绝不碰手动存的诊断包）。
  *
- * 移植自 `Oo0520/Eta-por`。与原版的差异：
+ * 移植自 `Oo0520/Fta-por`。与原版的差异：
  * - 原版直接读 `Settings` 里的 `autoBackup*` / `diagPatrol*` 字段，本仓库的
  *   `Settings` 没有这些，改由 [DiagnosticsSource] 收敛；
  * - 原版用 `TextStoreMaintenance.inspect` 逐字段统计字符数，需要
@@ -72,7 +72,7 @@ internal object DiagnosticsPatrol {
     /** 只在这里滚动保留；手动存的诊断包一个都不碰。 */
     const val BASE_DIR = "/storage/emulated/0/ai共享文件夹/诊断包备份/巡检"
 
-    private const val FILE_PREFIX = "Eta-巡检-"
+    private const val FILE_PREFIX = "Fta-巡检-"
     private const val REPORT_SUFFIX = ".md"
     private const val CONCLUSION_SUFFIX = ".json"
     private const val BUNDLE_SUFFIX = ".zip"
@@ -155,7 +155,7 @@ internal object DiagnosticsPatrol {
                         Level.ABNORMAL, "崩溃",
                         "发现新崩溃记录（${baseline.crashCount} → ${crashes.size} 份，最近一份 $latestStamp）",
                         "最近一份：${latest?.name.orEmpty()}（$latestStamp）",
-                        "已把这份崩溃现场写进报告附录；把结论贴给 Eta 可以直接做归因。",
+                        "已把这份崩溃现场写进报告附录；把结论贴给 Fta 可以直接做归因。",
                     )
                 } else if (crashes.isNotEmpty()) {
                     findings += Finding(
@@ -368,7 +368,7 @@ internal object DiagnosticsPatrol {
                     fatal > 0 || native > 0 -> Finding(
                         Level.ABNORMAL, "日志", "日志里抓到 FATAL / native 崩溃",
                         "FATAL $fatal 行，native $native 行",
-                        "报告里已附日志尾部，可直接贴给 Eta 定位。",
+                        "报告里已附日志尾部，可直接贴给 Fta 定位。",
                     )
                     anr > 0 -> Finding(Level.NOTICE, "日志", "日志里有 ANR 记录", "ANR $anr 行", "留意是否固定出现在某功能上")
                     else -> Finding(Level.OK, "日志", "本次采样没有崩溃关键字", "采样 ${lines.size} 行", "无需处理")
@@ -526,7 +526,7 @@ internal object DiagnosticsPatrol {
         deltas: List<String>,
         extra: String,
     ): String = buildString {
-        appendLine("# Eta 巡检报告")
+        appendLine("# Fta 巡检报告")
         appendLine()
         appendLine("- 时间：${stamp(at)}")
         appendLine("- 触发：$reason")
@@ -601,7 +601,7 @@ internal object DiagnosticsPatrol {
             if (manager.getNotificationChannel(CHANNEL_ID) == null) {
                 manager.createNotificationChannel(
                     NotificationChannel(CHANNEL_ID, "自动巡检", NotificationManager.IMPORTANCE_LOW).apply {
-                        description = "Eta 自动巡检发现异常时提醒"
+                        description = "Fta 自动巡检发现异常时提醒"
                     },
                 )
             }
@@ -614,7 +614,7 @@ internal object DiagnosticsPatrol {
             }
             val notification = android.app.Notification.Builder(context, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.stat_sys_warning)
-                .setContentTitle("Eta 巡检：${report.level.label}")
+                .setContentTitle("Fta 巡检：${report.level.label}")
                 .setContentText(report.oneLine())
                 .setAutoCancel(true)
                 .apply { pending?.let { setContentIntent(it) } }

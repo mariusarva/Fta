@@ -98,7 +98,7 @@ class ConversationPanePanelTest {
                     ConversationSummaryUi(
                         id = "conv-today",
                         title = "你好，你是谁呀",
-                        preview = "我是 Eta",
+                        preview = "我是 Fta",
                         timeLabel = "今天",
                         updatedAtMillis = System.currentTimeMillis(),
                         mode = ConversationModeUi.Chat,

@@ -192,7 +192,7 @@ internal object CrashReportStore {
     fun listReports(context: Context): List<File> = listReportFiles(context.applicationContext)
 
     fun buildEnvironmentSummaryText(): String = buildString {
-        append("App: Eta Flat ").append(BuildConfig.VERSION_NAME)
+        append("App: Fta Flat ").append(BuildConfig.VERSION_NAME)
         append(" (").append(BuildConfig.VERSION_CODE).append(")\n")
         append("Package: ").append(BuildConfig.APPLICATION_ID).append('\n')
         append("Device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
@@ -207,7 +207,7 @@ internal object CrashReportStore {
         val latestCrash = listReportFiles(appContext).firstOrNull()
             ?.let { file -> runCatching { file.readText(Charsets.UTF_8) }.getOrNull() }
         return buildString {
-            append("=== Eta Flat Diagnostic Bundle ===\n")
+            append("=== Fta Flat Diagnostic Bundle ===\n")
             append(buildEnvironmentHeader(appContext, appContext.packageName))
             appendBreadcrumbsSection(this)
             if (!latestCrash.isNullOrBlank()) {
@@ -237,7 +237,7 @@ internal object CrashReportStore {
             Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "Eta Flat Diagnostic Report")
+                putExtra(Intent.EXTRA_SUBJECT, "Fta Flat Diagnostic Report")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
         }.getOrNull()
@@ -304,7 +304,7 @@ internal object CrashReportStore {
     }
 
     private fun buildEnvironmentHeader(context: Context, processName: String): String = buildString {
-        append("App: Eta Flat ").append(BuildConfig.VERSION_NAME)
+        append("App: Fta Flat ").append(BuildConfig.VERSION_NAME)
             .append(" (").append(BuildConfig.VERSION_CODE).append(")\n")
         append("Package: ").append(context.packageName).append('\n')
         append("Process: ").append(processName).append('\n')

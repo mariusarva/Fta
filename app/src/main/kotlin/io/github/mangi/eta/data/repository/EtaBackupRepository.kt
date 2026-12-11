@@ -39,7 +39,7 @@ import kotlinx.serialization.builtins.serializer
 import java.io.InputStream
 import java.io.OutputStream
 
-/** Eta 用户数据备份；旧备份没有角色字段时保留设备上的角色库。 */
+/** Fta 用户数据备份；旧备份没有角色字段时保留设备上的角色库。 */
 @Serializable
 internal data class EtaBackupDocument(
     val format: String = FORMAT,

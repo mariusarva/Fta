@@ -229,7 +229,7 @@ private fun decodeRemoteBitmap(url: String, maxDimensionPx: Int): ImageBitmap? =
         connectTimeout = 8_000
         readTimeout = 12_000
         instanceFollowRedirects = true
-        setRequestProperty("User-Agent", "Eta/Android")
+        setRequestProperty("User-Agent", "Fta/Android")
     }
     connection.inputStream.use { input ->
         val bytes = input.readBytes()

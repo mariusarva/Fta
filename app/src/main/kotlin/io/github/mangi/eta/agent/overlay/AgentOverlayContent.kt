@@ -534,7 +534,7 @@ private fun ResultCardActions(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
-        // 复制是图标按钮，主次两个文字按钮分别是"完成"（留在当前应用）与"回到 Eta"或"打开画面"。
+        // 复制是图标按钮，主次两个文字按钮分别是"完成"（留在当前应用）与"回到 Fta"或"打开画面"。
         if (isCoui) {
             val dark = CouiTheme.isDark
             val source = remember { MutableInteractionSource() }

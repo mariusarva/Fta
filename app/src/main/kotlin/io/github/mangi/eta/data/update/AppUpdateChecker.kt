@@ -161,5 +161,5 @@ internal object AppUpdateChecker {
     private val LATEST_RELEASES_URL: String
         get() = "https://api.github.com/repos/$UPDATE_REPO/releases?per_page=30"
     private val APP_VERSION_TAG = Regex("^v?\\d+(\\.\\d+){1,3}(-fork\\.\\d+)?$")
-    private const val USER_AGENT = "Eta-Update-Checker"
+    private const val USER_AGENT = "Fta-Update-Checker"
 }

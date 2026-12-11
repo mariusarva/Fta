@@ -409,7 +409,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                                 is RuntimeConfigUnavailableException ->
                                     AppStrings.get(
                                         R.string.runtime_err_no_model_configured,
-                                        "请先在 Eta 中配置可用的模型",
+                                        "请先在 Fta 中配置可用的模型",
                                     )
                                 else -> AppStrings.get(
                                     R.string.runtime_err_prepare_failed,
@@ -527,7 +527,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                     run,
                     AppStrings.get(
                         R.string.runtime_err_fgs_start_failed,
-                        "无法启动后台执行服务，请返回 Eta 后重试",
+                        "无法启动后台执行服务，请返回 Fta 后重试",
                     ),
                 )
                 return null
@@ -1425,7 +1425,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
      * 窗口需可获焦才能收到返回；卡片外仍是 FLAG_NOT_TOUCH_MODAL，触摸照常穿透到下层。
      */
     /**
-     * 回到 Eta 本体并定位到本次任务的会话。卡片窗口可见时属于前台可见的用户操作，
+     * 回到 Fta 本体并定位到本次任务的会话。卡片窗口可见时属于前台可见的用户操作，
      * 允许从服务启动 Activity；启动失败时保留卡片，不让用户丢失结果。
      */
     private fun openEtaFromResult(run: RuntimeRunRegistry.Run?) {
@@ -1785,7 +1785,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         }
 
         private const val ACTION_KEEP_ALIVE = "io.github.mangi.eta.agent.runtime.KEEP_ALIVE"
-        private const val WAKE_LOCK_TAG = "Eta:AgentRun"
+        private const val WAKE_LOCK_TAG = "Fta:AgentRun"
         private const val LEGACY_STOPPED_ERROR = "已停止"
         private const val SYNTHETIC_STOPPED_ERROR = "eta_status:stopped"
         private const val HIDE_DELAY_MS = 2_500L

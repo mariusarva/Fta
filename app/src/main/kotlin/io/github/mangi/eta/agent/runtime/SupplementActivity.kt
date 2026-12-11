@@ -50,7 +50,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 「插入对话」的轻量输入弹层。
  *
  * 由运行通知上的「插入对话」拉起：独立任务栈 + 透明背景，背后仍是原来的桌面或应用，
- * 不会把 Eta 主界面带到前台。提交后走 [AgentRuntimeClient.steerRun] 插进当前运行。
+ * 不会把 Fta 主界面带到前台。提交后走 [AgentRuntimeClient.steerRun] 插进当前运行。
  */
 internal class SupplementActivity : ComponentActivity() {
 

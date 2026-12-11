@@ -13,7 +13,7 @@ import kotlinx.coroutines.withContext
  * 与自动备份同一套做法：优先精确闹钟，系统没给权限时退回
  * [AlarmManager.setAndAllowWhileIdle]，不报错、不弹窗；没有任何常驻进程或前台服务。
  *
- * 移植自 `Oo0520/Eta-por`，开关与周期改由 [DiagnosticsSource] 读取
+ * 移植自 `Oo0520/Fta-por`，开关与周期改由 [DiagnosticsSource] 读取
  * （原版读 `Settings.diagPatrolEnabled`，本仓库的 `Settings` 没有这个字段）。
  */
 internal object DiagnosticsPatrolAlarm {

@@ -372,7 +372,7 @@ private const val DIAG_PATROL_KEEP_MAX = 60
 
 private fun copyText(context: Context, text: String) {
     val manager = context.getSystemService(ClipboardManager::class.java) ?: return
-    runCatching { manager.setPrimaryClip(ClipData.newPlainText("Eta 巡检报告", text)) }
+    runCatching { manager.setPrimaryClip(ClipData.newPlainText("Fta 巡检报告", text)) }
 }
 
 private fun formatTime(at: Long): String =

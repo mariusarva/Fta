@@ -70,7 +70,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /**
  * 写作/文档全屏详情编辑弹窗：
  * - 独立无模糊 Dialog Window，零毛玻璃、零 WebView；
- * - 支持阅读模式（复用 Eta 原生 StaticMarkdown）与编辑模式无缝切换；
+ * - 支持阅读模式（复用 Fta 原生 StaticMarkdown）与编辑模式无缝切换；
  * - 内置撤销/重做历史栈、实时字数统计、恢复原文、复制全文以及发回 AI 继续润色。
  */
 @Composable

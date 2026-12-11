@@ -25,7 +25,7 @@ internal data class MemoryCleanResult(
 /**
  * 清理内存。
  *
- * **有 Root（Eta 的常态）**：走系统级回收，这是真正意义上的「清理内存」——
+ * **有 Root（Fta 的常态）**：走系统级回收，这是真正意义上的「清理内存」——
  * 1. `am kill-all`：结束所有后台进程（属于 Android 官方命令，等价于系统设置里的「清理后台」）；
  * 2. `sync` + `echo 3 > /proc/sys/vm/drop_caches`：丢弃 page cache / dentries / inodes。
  *

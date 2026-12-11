@@ -3,7 +3,7 @@ package io.github.mangi.eta.agent.skill.market
 import org.json.JSONObject
 
 /*
- * Eta 技能市场目录。
+ * Fta 技能市场目录。
  *
  * 数据源是随 APK 内置的 assets/skill_market.json（schema 1），条目指向公开 GitHub
  * 仓库里 SKILL.md 所在的子目录，安装时下载仓库归档并交给 SkillPackageInstaller

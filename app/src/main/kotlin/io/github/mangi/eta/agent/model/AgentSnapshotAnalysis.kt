@@ -74,11 +74,11 @@ internal object AgentSnapshotAnalysis {
             head.startsWith("<custom_instructions") -> SystemSegmentKind.CUSTOM_INSTRUCTIONS
             head.startsWith("持久记忆已启用") -> SystemSegmentKind.MEMORY
             head.startsWith("已启用 Skills 索引") -> SystemSegmentKind.SKILL
-            head.startsWith("Eta 内置文件与终端工具") -> SystemSegmentKind.TERMINAL
+            head.startsWith("Fta 内置文件与终端工具") -> SystemSegmentKind.TERMINAL
             head.startsWith("查找公开网页") || head.contains("浏览器") && head.contains("web_search") ->
                 SystemSegmentKind.WEB
-            head.startsWith("你是 Eta。") -> SystemSegmentKind.IDENTITY
-            head.startsWith("你是 Eta，") -> SystemSegmentKind.BASE
+            head.startsWith("你是 Fta。") -> SystemSegmentKind.IDENTITY
+            head.startsWith("你是 Fta，") -> SystemSegmentKind.BASE
             else -> SystemSegmentKind.OTHER
         }
     }

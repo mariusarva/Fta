@@ -70,7 +70,7 @@ internal object CommunityCatalogRepository {
             val request = Request.Builder()
                 .url(CATALOG_URL)
                 .header("Accept", "application/json")
-                .header("User-Agent", "Eta-Model-Catalog (+https://github.com/mariusarva/Eta)")
+                .header("User-Agent", "Fta-Model-Catalog (+https://github.com/mariusarva/Eta)")
                 .get()
                 .build()
             // 目录请求不读取也不转发任何已保存的模型服务 API Key。

@@ -136,7 +136,7 @@ internal object PromptConflictAnalyzer {
                 code = "UNRESOLVED_PLACEHOLDER",
                 level = PromptConflictLevel.INFO,
                 title = "存在未替换的占位符",
-                detail = "以下占位符不会被 Eta 展开，会按原样发给模型：${placeholders.joinToString("、") { "{{$it}}" }}",
+                detail = "以下占位符不会被 Fta 展开，会按原样发给模型：${placeholders.joinToString("、") { "{{$it}}" }}",
             )
         }
 

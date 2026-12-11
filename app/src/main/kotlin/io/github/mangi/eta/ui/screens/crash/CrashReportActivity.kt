@@ -133,7 +133,7 @@ class CrashReportActivity : Activity() {
             fg = Color.WHITE,
         ) {
             val cm = getSystemService(ClipboardManager::class.java)
-            cm?.setPrimaryClip(ClipData.newPlainText("Eta Flat Crash Report", reportText))
+            cm?.setPrimaryClip(ClipData.newPlainText("Fta Flat Crash Report", reportText))
             Toast.makeText(this, getString(R.string.crash_copied_toast), Toast.LENGTH_SHORT).show()
         }
 

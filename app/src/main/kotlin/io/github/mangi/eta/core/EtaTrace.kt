@@ -7,7 +7,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Eta 自留运行日志（按天落盘，保留最近 7 天）。
+ * Fta 自留运行日志（按天落盘，保留最近 7 天）。
  *
  * 为什么不靠 logcat：release 构建会删掉 VERBOSE/DEBUG，而且系统环形缓冲只留 2 分钟左右，
  * 出问题时现场常常已经被冲掉。这里把关键状态变化直接写进应用私有文件，诊断包随包带走。
@@ -88,7 +88,7 @@ internal object EtaTrace {
             val perDay = dailyDumps(context)
             if (perDay.isEmpty()) return "（空）还没有记录。\n"
             val body = buildString {
-                append("== Eta 自留日志（按天保留最近 ").append(RETENTION_DAYS)
+                append("== Fta 自留日志（按天保留最近 ").append(RETENTION_DAYS)
                     .append(" 天，实际 ").append(perDay.size).append(" 天）==\n")
                 perDay.forEach { (label, text) ->
                     append("---- ").append(label).append(" ----\n")

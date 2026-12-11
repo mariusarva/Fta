@@ -255,7 +255,7 @@ internal class SkillMarketStore(
     private suspend fun downloadArchive(entry: SkillMarketEntry): File {
         val request = Request.Builder()
             .url(entry.archiveUrl)
-            .header("User-Agent", "Eta-Skill-Market (+https://github.com/Mari0us/Eta)")
+            .header("User-Agent", "Fta-Skill-Market (+https://github.com/Mari0us/Fta)")
             .get()
             .build()
         val directory = File(appContext.cacheDir, "skill-market").also { it.mkdirs() }

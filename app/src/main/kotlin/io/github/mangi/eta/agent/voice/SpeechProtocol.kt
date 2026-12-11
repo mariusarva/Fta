@@ -25,7 +25,7 @@ internal fun Throwable.speechFailure(): SpeechFailure = when (this) {
     )
     is SecurityException -> SpeechFailure(
         SpeechErrorCode.PERMISSION,
-        AppStrings.get(R.string.voice_i18n_mic_permission_required, "请允许 Eta 使用麦克风"),
+        AppStrings.get(R.string.voice_i18n_mic_permission_required, "请允许 Fta 使用麦克风"),
     )
     is kotlinx.coroutines.TimeoutCancellationException -> SpeechFailure(
         SpeechErrorCode.TIMEOUT,

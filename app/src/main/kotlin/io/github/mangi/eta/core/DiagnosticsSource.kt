@@ -8,7 +8,7 @@ import java.io.File
 /**
  * 自检的数据来源适配层。
  *
- * 上游 `Oo0520/Eta-por` 的 `DiagnosticsPatrol` 直接读 `Settings` 数据模型里的
+ * 上游 `Oo0520/Fta-por` 的 `DiagnosticsPatrol` 直接读 `Settings` 数据模型里的
  * `autoBackup*` / `diagPatrol*` 字段，但本仓库的 `Settings` 只有 provider/model/
  * memory/appearance 四项，那些字段分散在 `AutoBackupSettings` 与 `Prefs` 里。
  *
