@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import io.github.mangi.eta.agent.magpie.MagpieController
 import io.github.mangi.eta.agent.magpie.MagpieInstaller
+import io.github.mangi.eta.agent.magpie.MagpiePlugins
 import io.github.mangi.eta.ui.components.EtaArrowPreference
 import io.github.mangi.eta.ui.components.EtaPreference
 import io.github.mangi.eta.ui.components.EtaPreferenceDivider
@@ -39,12 +40,16 @@ internal fun MagpieScreen(onBack: () -> Unit) {
     var logs by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableStateOf<MagpieInstaller.Progress?>(null) }
+    var plugins by remember { mutableStateOf<MagpiePlugins.Snapshot?>(null) }
+    var pluginBusy by remember { mutableStateOf("") }
+    var pluginLog by remember { mutableStateOf("") }
     var round by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(round) {
         status = MagpieController.status()
         logs = MagpieController.logs(60)
+        plugins = MagpiePlugins.snapshot(checkRemote = false)
     }
 
     fun perform(action: MagpieController.Action, label: String) {
@@ -74,6 +79,34 @@ internal fun MagpieScreen(onBack: () -> Unit) {
             busy = null
             Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
             round += 1
+        }
+    }
+
+    fun checkPluginUpdates() {
+        if (pluginBusy.isNotEmpty()) return
+        pluginBusy = "检查更新"
+        scope.launch {
+            val snapshot = MagpiePlugins.snapshot(checkRemote = true)
+            plugins = snapshot
+            pluginBusy = ""
+            val message = when {
+                snapshot.error != null -> snapshot.error
+                snapshot.updatable > 0 -> "有 ${snapshot.updatable} 个插件可更新"
+                else -> "插件都是最新"
+            }
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun updatePlugins() {
+        if (pluginBusy.isNotEmpty()) return
+        pluginBusy = "更新插件"
+        scope.launch {
+            val message = MagpiePlugins.startUpdateAll()
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            // 后台跑，先抓两次日志，其余靠「刷新更新日志」手动拉
+            pluginLog = MagpiePlugins.updateLogTail(40)
+            pluginBusy = ""
         }
     }
 
@@ -291,6 +324,72 @@ internal fun MagpieScreen(onBack: () -> Unit) {
                         title = "magpie.log",
                         summary = logs.ifBlank { "（日志为空，服务可能还没启动过）" },
                     )
+                }
+            }
+
+            item(key = "magpie-plugins-head") {
+                val snapshot = plugins
+                EtaPreferenceGroup {
+                    EtaArrowPreference(
+                        title = "插件与更新",
+                        summary = when {
+                            pluginBusy.isNotEmpty() -> "正在$pluginBusy…"
+                            snapshot == null -> "读取插件清单"
+                            snapshot.error != null -> snapshot.error
+                            snapshot.items.isEmpty() -> "还没有装插件"
+                            snapshot.updatable > 0 -> "已装 ${snapshot.items.size} 个，有 ${snapshot.updatable} 个可更新"
+                            else -> "已装 ${snapshot.items.size} 个，点一下查 npm 最新版本"
+                        },
+                        onClick = { checkPluginUpdates() },
+                    )
+                }
+            }
+            item(key = "magpie-plugins") {
+                val snapshot = plugins
+                EtaPreferenceGroup {
+                    snapshot?.items.orEmpty().forEachIndexed { index, item ->
+                        if (index > 0) EtaPreferenceDivider()
+                        EtaPreference(
+                            title = item.name.substringAfterLast("/"),
+                            summary = buildString {
+                                append(item.name)
+                                append(" · ")
+                                append(item.installed)
+                                when {
+                                    item.hasUpdate -> append(" → ${item.latest}（可更新）")
+                                    item.checkFailed -> append(" · 查不到最新版")
+                                    item.latest != null -> append(" · 最新")
+                                }
+                            },
+                        )
+                    }
+                    if ((snapshot?.items ?: emptyList()).isNotEmpty()) {
+                        EtaPreferenceDivider()
+                        EtaArrowPreference(
+                            title = "更新全部插件",
+                            summary = "后台执行 magpie plugin update，几分钟内完成，日志在 run/plugin-update.log",
+                        ) { updatePlugins() }
+                        EtaPreferenceDivider()
+                        EtaArrowPreference(
+                            title = "刷新更新日志",
+                            summary = pluginLog.ifBlank { "点一下读取 update 日志尾部" },
+                            onClick = {
+                                scope.launch { pluginLog = MagpiePlugins.updateLogTail(40) }
+                            },
+                        )
+                        EtaPreferenceDivider()
+                        EtaPreference(
+                            title = "自动更新间隔",
+                            summary = snapshot?.autoUpdateSeconds?.takeIf { it > 0 }
+                                ?.let { "MAGPIE_PLUGIN_UPDATE_EVERY = ${it} 秒（约 ${it / 3600} 小时）" }
+                                ?: "模块 config 未设置，沿用面板默认",
+                        )
+                        EtaPreferenceDivider()
+                        EtaPreference(
+                            title = "服务侧最近检查",
+                            summary = snapshot?.checkedAt?.ifBlank { "—" } ?: "—",
+                        )
+                    }
                 }
             }
         }

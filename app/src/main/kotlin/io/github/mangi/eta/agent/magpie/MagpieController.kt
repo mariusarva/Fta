@@ -90,6 +90,12 @@ internal object MagpieController {
         }
     }
 
+    /** 当前生效的模块目录（App 模式或 KSU 模块），给插件管理拼 CLI 路径用。 */
+    suspend fun moduleDirOrNull(): String? = withContext(Dispatchers.IO) { resolveLayout()?.moduleDir }
+
+    /** 当前生效的数据目录：脚本配置、插件清单、日志都在它下面。 */
+    suspend fun dataDirOrNull(): String? = withContext(Dispatchers.IO) { resolveLayout()?.dataDir }
+
     suspend fun status(): Status = withContext(Dispatchers.IO) {
         val layout = resolveLayout() ?: return@withContext Status(
             installed = false,
