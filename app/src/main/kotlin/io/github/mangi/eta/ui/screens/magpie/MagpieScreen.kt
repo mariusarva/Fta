@@ -24,6 +24,7 @@ import io.github.mangi.eta.ui.components.EtaPreferenceDivider
 import io.github.mangi.eta.ui.components.EtaPreferenceGroup
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
 import io.github.mangi.eta.ui.screens.browser.AgentBrowserActivity
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** 模块发布页：不用 App 模式在线装时的手动路径。 */
@@ -47,6 +48,8 @@ internal fun MagpieScreen(onBack: () -> Unit, onOpenLog: () -> Unit) {
     var updateBusy by remember { mutableStateOf("") }
     var updateLog by remember { mutableStateOf("") }
     var updateCheckedAt by remember { mutableStateOf("") }
+    var updating by remember { mutableStateOf(false) }
+    var updateProgress by remember { mutableStateOf<MagpieUpdater.DownloadProgress?>(null) }
     var round by remember { mutableStateOf(0) }
 
     // 安装组：首次进页面按是否已装决定展开；之后尊重用户手动开关
@@ -69,6 +72,25 @@ internal fun MagpieScreen(onBack: () -> Unit, onOpenLog: () -> Unit) {
             updateCheckedAt = nowLabel()
         }
         if (!current.installed) updateInfo = null
+    }
+
+    // 本体更新是后台脚本，这里按 magpie.dl 的体积算百分比，直到日志出现结束标记
+    LaunchedEffect(updating) {
+        if (!updating) return@LaunchedEffect
+        val total = updateInfo?.expectedBytes ?: 0L
+        var waited = 0
+        while (waited < 600_000) {
+            delay(1200)
+            waited += 1200
+            updateProgress = MagpieUpdater.downloadProgress(total)
+            val tail = MagpieUpdater.updateLogTail(6)
+            updateLog = tail
+            val finished = tail.contains("已更新") || tail.contains("已是最新") ||
+                tail.contains("下载失败") || tail.contains("回滚") || tail.contains("取不到上游")
+            if (finished) break
+        }
+        updating = false
+        round += 1
     }
 
     fun perform(action: MagpieController.Action, label: String) {
@@ -117,7 +139,8 @@ internal fun MagpieScreen(onBack: () -> Unit, onOpenLog: () -> Unit) {
         scope.launch {
             if (apply) {
                 Toast.makeText(context, MagpieUpdater.startUpdate(), Toast.LENGTH_LONG).show()
-                updateLog = MagpieUpdater.updateLogTail(12)
+                updateLog = MagpieUpdater.updateLogTail(6)
+                updating = true
             } else {
                 val info = MagpieUpdater.check(status?.version.orEmpty())
                 updateInfo = info
@@ -255,10 +278,17 @@ internal fun MagpieScreen(onBack: () -> Unit, onOpenLog: () -> Unit) {
                     EtaPreferenceDivider()
                     EtaArrowPreference(
                         title = "更新本体到 ${updateInfo?.remote}",
-                        summary = if (updateBusy == "更新本体") {
-                            "正在后台更新…"
-                        } else {
-                            "后台下载并替换 bin/magpie（约 60 MB），失败自动回滚"
+                        summary = when {
+                            updating -> {
+                                val p = updateProgress
+                                if (p != null && p.total > 0) {
+                                    "下载 ${p.percent}% · ${p.downloaded / 1048576} / ${p.total / 1048576} MB"
+                                } else {
+                                    "准备下载…"
+                                }
+                            }
+                            updateBusy == "更新本体" -> "正在后台更新…"
+                            else -> "后台下载并替换 bin/magpie（约 60 MB），失败自动回滚"
                         },
                         onClick = { checkBodyUpdate(true) },
                     )

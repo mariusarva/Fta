@@ -19,23 +19,43 @@ internal object MagpieUpdater {
 
     private const val RELEASE_API = "https://api.github.com/repos/yetone/magpie-releases/releases/latest"
     private const val MIRROR_PREFIX = "https://gh-proxy.com/"
+    private const val ARM64_ASSET = "magpie-cli-linux-arm64"
 
     data class Info(
         val local: String = "",
         val remote: String = "",
         val hasUpdate: Boolean = false,
+        /** 上游 arm64 资产字节数，用来算下载百分比；取不到就是 0。 */
+        val expectedBytes: Long = 0L,
         val error: String? = null,
     )
 
+    data class DownloadProgress(val downloaded: Long, val total: Long, val percent: Int)
+
     /** localVersion 来自 status.json 的 version；远端直连失败再走镜像。 */
     suspend fun check(localVersion: String): Info = withContext(Dispatchers.IO) {
-        val remote = fetchRemoteVersion()
+        val release = fetchRelease()
             ?: return@withContext Info(local = localVersion, error = "查不到上游版本（网络或镜像都失败）")
+        val remote = release.first
         Info(
             local = localVersion,
             remote = remote,
             hasUpdate = isNewer(remote, localVersion),
+            expectedBytes = release.second,
         )
+    }
+
+    /**
+     * 下载进度：脚本把二进制下到 `<data>/bin/magpie.dl`，用它的体积除以上游资产体积。
+     * 只读 stat，不干扰脚本自己的下载流程。
+     */
+    suspend fun downloadProgress(expectedBytes: Long): DownloadProgress = withContext(Dispatchers.IO) {
+        val dataDir = MagpieController.dataDirOrNull() ?: return@withContext DownloadProgress(0L, 0L, 0)
+        val result = run("stat -c %s $dataDir/bin/magpie.dl 2>/dev/null || echo 0", 8_000L)
+        val downloaded = result.stdout.trim().toLongOrNull() ?: 0L
+        val total = if (expectedBytes > 0) expectedBytes else 0L
+        val percent = if (total > 0) ((downloaded * 100) / total).toInt().coerceIn(0, 100) else 0
+        DownloadProgress(downloaded, total, percent)
     }
 
     /** 后台执行 bin-update.sh（下载 60+ MB，可能几分钟），日志落 run/bin-update.log。 */
@@ -66,12 +86,25 @@ internal object MagpieUpdater {
         }
     }
 
-    private fun fetchRemoteVersion(): String? {
+    /** 返回（最新版本号, arm64 资产字节数）。 */
+    private fun fetchRelease(): Pair<String, Long>? {
         for (url in listOf(RELEASE_API, MIRROR_PREFIX + RELEASE_API)) {
             val text = fetchText(url) ?: continue
-            val tag = runCatching { JSONObject(text).optString("tag_name", "") }.getOrNull()
-                ?.removePrefix("v")?.trim()
-            if (!tag.isNullOrBlank()) return tag
+            val json = runCatching { JSONObject(text) }.getOrNull() ?: continue
+            val tag = json.optString("tag_name", "").removePrefix("v").trim()
+            if (tag.isBlank()) continue
+            var size = 0L
+            val assets = json.optJSONArray("assets")
+            if (assets != null) {
+                for (i in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(i) ?: continue
+                    if (asset.optString("name") == ARM64_ASSET) {
+                        size = asset.optLong("size", 0L)
+                        break
+                    }
+                }
+            }
+            return tag to size
         }
         return null
     }
