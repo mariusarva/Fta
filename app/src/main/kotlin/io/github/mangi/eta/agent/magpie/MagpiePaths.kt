@@ -71,6 +71,17 @@ internal object MagpiePaths {
         return "$DEFAULT_PARENT/$DIR_NAME"
     }
 
+    /** 是否已有显式配置（新旧键任一存在）；false 时上层可以按已知位置探测。 */
+    fun isConfigured(): Boolean {
+        val context = appContext ?: return false
+        val prefs = runCatching {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        }.getOrNull() ?: return false
+        val root = prefs.getString(KEY_ROOT, null)
+        val parent = prefs.getString(KEY_PARENT, null)
+        return !root.isNullOrBlank() || !parent.isNullOrBlank()
+    }
+
     /** 当前安装目录的父目录（给日志/展示用）。 */
     fun parent(): String = root().substringBeforeLast('/').ifBlank { "/" }
 

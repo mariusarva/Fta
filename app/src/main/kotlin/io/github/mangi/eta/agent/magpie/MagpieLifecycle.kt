@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import io.github.mangi.eta.config.Prefs
+import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.core.AndroidAgentLogger
 
 /**
@@ -43,6 +44,40 @@ internal object MagpieLifecycle {
                 context.stopService(Intent(context, MagpieExitService::class.java))
                 cancelRevive(context)
             }
+        }
+    }
+
+    /**
+     * prefs 被清空（卸载重装、清数据）后，按已知位置把安装目录找回来。
+     *
+     * 网关的数据目录不在 App 私有目录里，卸载 Fta 并不会删它；丢的只是「装在哪」这个设置。
+     */
+    suspend fun detectRootIfMissing(context: Context) {
+        if (MagpiePaths.isConfigured()) return
+        val candidates = listOf(
+            "/data/adb/${MagpiePaths.DIR_NAME}",
+            "${MagpiePaths.DEFAULT_PARENT}/${MagpiePaths.DIR_NAME}",
+            MagpiePaths.CLASSIC_LEGACY_ROOT,
+            "/data/adb/${MagpiePaths.LEGACY_DIR_NAME}",
+        )
+        val executor = BoundedRootCommandExecutor(AndroidAgentLogger)
+        try {
+            for (candidate in candidates) {
+                val result = runCatching {
+                    executor.execute(
+                        "test -f $candidate/module.prop && echo 1 || echo 0",
+                        timeoutMillis = 8_000L,
+                        maxOutputBytes = 16,
+                    )
+                }.getOrNull() ?: continue
+                if (result.stdout.trim() == "1") {
+                    MagpiePaths.setRoot(context, candidate)
+                    AndroidAgentLogger.info("magpie root detected: $candidate")
+                    return
+                }
+            }
+        } finally {
+            runCatching { executor.close() }
         }
     }
 

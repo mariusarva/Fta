@@ -69,6 +69,10 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
         applicationScope.launch { TerminalRuntime.backgroundJobs(this@EtaApp).resume() }
         SettingsDataStore.init(this)
         io.github.mangi.eta.agent.magpie.MagpiePaths.attach(this)
+        // prefs 被清过（卸载重装/清数据）时，按已知位置把网关目录找回来
+        applicationScope.launch {
+            runCatching { io.github.mangi.eta.agent.magpie.MagpieLifecycle.detectRootIfMissing(this@EtaApp) }
+        }
         io.github.mangi.eta.agent.magpie.MagpieWatchdog.start()
         io.github.mangi.eta.agent.magpie.MagpieLifecycle.ensureServices(this)
         // 自动备份：进程起来先排闹钟，再按周期判断要不要补一次（没开启直接跳过）。

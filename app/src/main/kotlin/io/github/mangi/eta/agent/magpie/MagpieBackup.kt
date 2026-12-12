@@ -26,6 +26,8 @@ internal object MagpieBackup {
     const val PREFIX = "magpie/"
     const val ENTRY_APPMODE = PREFIX + "appmode.tgz"
     const val ENTRY_MODULE = PREFIX + "module.tgz"
+    /** 记录导出时的安装目录：恢复端 prefs 可能已被清空，靠它把数据解回原位。 */
+    const val ENTRY_ROOT = PREFIX + "root.txt"
 
     private fun appRoot() = MagpiePaths.root()
     private const val MODULE_ROOT = "/data/adb/magpie"
@@ -45,6 +47,11 @@ internal object MagpieBackup {
         try {
             written += exportFlavor(zip, tempDir, appRoot(), ENTRY_APPMODE, APP_INCLUDES)
             written += exportFlavor(zip, tempDir, MODULE_ROOT, ENTRY_MODULE, MODULE_INCLUDES)
+            if (written > 0) {
+                zip.putNextEntry(ZipEntry(ENTRY_ROOT).apply { time = System.currentTimeMillis() })
+                zip.write((appRoot() + "\n").toByteArray(Charsets.UTF_8))
+                zip.closeEntry()
+            }
         } finally {
             runCatching { tempDir.deleteRecursively() }
         }
@@ -86,6 +93,15 @@ internal object MagpieBackup {
     /** 恢复：把 `magpie/` 下的 tar 解回原位，成功后重启一次服务让配置生效。 */
     suspend fun applyRestore(context: Context, dir: File): Boolean = withContext(Dispatchers.IO) {
         var applied = false
+        // 备份里带着原安装目录：当前目录还没装东西、而备份记录的那个目录有安装，
+        // 就把目录设置改回去——否则数据会解到默认位置，用户以为"恢复没用"。
+        val recorded = File(dir, ENTRY_ROOT.substringAfterLast('/'))
+            .takeIf { it.isFile }?.readText()?.trim()?.takeIf { it.startsWith("/") }
+        // 只有「当前位置没有现成安装」时才采用备份记录的路径：
+        // 用户在别处已经装好并用着，就不该被一份旧备份改回去。
+        if (recorded != null && recorded != MagpiePaths.root() && !installedAt(MagpiePaths.root())) {
+            MagpiePaths.setRoot(context, recorded)
+        }
         val appTgz = File(dir, ENTRY_APPMODE.substringAfterLast('/'))
         if (appTgz.isFile) {
             MagpiePaths.attach(context)
@@ -118,6 +134,9 @@ internal object MagpieBackup {
         val result = run("test -d $path && echo 1 || echo 0", 8_000L)
         return result.stdout.trim() == "1"
     }
+
+    private suspend fun installedAt(path: String): Boolean =
+        run("test -f $path/module.prop && echo 1 || echo 0", 8_000L).stdout.trim() == "1"
 
     private suspend fun run(command: String, timeoutMs: Long) = withContext(Dispatchers.IO) {
         val executor = BoundedRootCommandExecutor(AndroidAgentLogger)
