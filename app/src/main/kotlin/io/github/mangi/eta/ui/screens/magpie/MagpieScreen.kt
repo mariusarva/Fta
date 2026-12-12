@@ -925,7 +925,7 @@ private fun InlineAction(label: String, color: Color, onClick: () -> Unit) {
     Text(
         text = label,
         modifier = Modifier
-            .padding(start = 10.dp, vertical = 6.dp)
+            .padding(start = 10.dp, top = 6.dp, bottom = 6.dp)
             .clickable(onClick = onClick),
         style = MiuixTheme.textStyles.footnote1,
         color = color,
