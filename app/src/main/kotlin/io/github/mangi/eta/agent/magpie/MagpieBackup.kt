@@ -27,7 +27,7 @@ internal object MagpieBackup {
     const val ENTRY_APPMODE = PREFIX + "appmode.tgz"
     const val ENTRY_MODULE = PREFIX + "module.tgz"
 
-    private const val APP_ROOT = "/data/local/tmp/eta-magpie"
+    private fun appRoot() = MagpiePaths.root()
     private const val MODULE_ROOT = "/data/adb/magpie"
 
     private const val EXCLUDES =
@@ -43,7 +43,7 @@ internal object MagpieBackup {
         val tempDir = File(context.cacheDir, "magpie-backup").apply { mkdirs() }
         var written = 0
         try {
-            written += exportFlavor(zip, tempDir, APP_ROOT, ENTRY_APPMODE, APP_INCLUDES)
+            written += exportFlavor(zip, tempDir, appRoot(), ENTRY_APPMODE, APP_INCLUDES)
             written += exportFlavor(zip, tempDir, MODULE_ROOT, ENTRY_MODULE, MODULE_INCLUDES)
         } finally {
             runCatching { tempDir.deleteRecursively() }
@@ -88,8 +88,10 @@ internal object MagpieBackup {
         var applied = false
         val appTgz = File(dir, ENTRY_APPMODE.substringAfterLast('/'))
         if (appTgz.isFile) {
-            val command = "mkdir -p $APP_ROOT; tar -xzf ${appTgz.absolutePath} -C $APP_ROOT " +
-                "&& chown -R 0:0 $APP_ROOT 2>/dev/null && echo TAROK"
+            MagpiePaths.attach(context)
+            val rootPath = appRoot()
+            val command = "mkdir -p $rootPath; tar -xzf ${appTgz.absolutePath} -C $rootPath " +
+                "&& chown -R 0:0 $rootPath 2>/dev/null && echo TAROK"
             val result = run(command, 120_000L)
             if (result.stdout.contains("TAROK")) applied = true
         }

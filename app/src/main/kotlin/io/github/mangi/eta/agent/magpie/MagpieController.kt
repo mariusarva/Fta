@@ -40,7 +40,9 @@ internal object MagpieController {
         val stoppedFlag = "$dataDir/run/.user_stopped"
     }
 
-    private val appLayout = Layout(MagpieInstaller.ROOT, MagpieInstaller.ROOT, appMode = true)
+    /** App 模式布局：根目录可配（见 [MagpiePaths]），每次解析时现取。 */
+    private fun appLayout() = Layout(MagpiePaths.root(), MagpiePaths.root(), appMode = true)
+
     private val moduleLayout = Layout(MODULE_DIR, MODULE_DATA, appMode = false)
 
     data class Status(
@@ -71,12 +73,13 @@ internal object MagpieController {
         // 别用退出码判断：模块被删后最后一条 test 会失败，整条命令退出码 1，
         // 但 App 模式的 APP 标记照样打出来了（实测 `APP` + exit=1），
         // 以前要求 result.ok 就会误判成「未安装」。
-        val command = "test -f ${appLayout.moduleProp} && echo APP; " +
+        val app = appLayout()
+        val command = "test -f ${app.moduleProp} && echo APP; " +
             "test -f ${moduleLayout.moduleProp} && echo MODULE; exit 0"
         val result = run(command, 12_000L, 8 * 1024)
         val text = result.stdout
         return when {
-            text.contains("APP") -> appLayout
+            text.contains("APP") -> app
             text.contains("MODULE") -> moduleLayout
             else -> null
         }

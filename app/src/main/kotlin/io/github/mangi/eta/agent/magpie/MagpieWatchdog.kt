@@ -28,9 +28,10 @@ internal object MagpieWatchdog {
 
     private const val POLL_MS = 30_000L
     private const val GRACE_MS = 180_000L
-    // 路径与 MagpieInstaller.ROOT 保持一致；这里用字面量，避免 const 初始化器里的模板/跨对象引用。
+    // 进程匹配固定认目录名 eta-magpie（安装时把 *magpie* 改写成 *eta-magpie*）；
+    // 停止标记在可配的根目录下，路径每次现取。
     private const val ALIVE_PROBE = "for d in /proc/[0-9]*; do readlink \$d/exe; done 2>/dev/null | grep -c eta-magpie"
-    private const val STOPPED_PROBE = "test -f /data/local/tmp/eta-magpie/run/.user_stopped && echo 1 || echo 0"
+    private fun stoppedProbe() = "test -f ${MagpiePaths.root()}/run/.user_stopped && echo 1 || echo 0"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val started = AtomicBoolean(false)
@@ -50,7 +51,7 @@ internal object MagpieWatchdog {
     private suspend fun pollOnce() {
         val installed = MagpieInstaller.isAppModeInstalled()
         if (!installed) return
-        if (readInt(STOPPED_PROBE) == 1) {
+        if (readInt(stoppedProbe()) == 1) {
             // 用户手动停过：清掉宽限时间，别在标记消失前抢跑
             lastAttemptMs.set(0L)
             return

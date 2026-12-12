@@ -69,7 +69,8 @@ internal object MagpieInstaller {
 
     /** App 模式是否已安装（只看我们自己的目录，不看 KSU 模块）。 */
     suspend fun isAppModeInstalled(): Boolean {
-        val result = run("test -f $ROOT/module.prop && echo 1 || echo 0", 10_000L)
+        val root = MagpiePaths.root()
+        val result = run("test -f $root/module.prop && echo 1 || echo 0", 10_000L)
         return result.ok && result.stdout.trim() == "1"
     }
 
@@ -81,7 +82,8 @@ internal object MagpieInstaller {
 
     /** 已装版本的 module.prop `version=` 行（App 模式）。 */
     suspend fun installedVersion(): String {
-        val result = run("grep -m1 '^version=' $ROOT/module.prop 2>/dev/null", 10_000L)
+        val root = MagpiePaths.root()
+        val result = run("grep -m1 '^version=' $root/module.prop 2>/dev/null", 10_000L)
         return result.stdout.substringAfter("=", "").trim()
     }
 
@@ -113,6 +115,8 @@ internal object MagpieInstaller {
         context: Context,
         onProgress: (Progress) -> Unit,
     ): InstallResult = withContext(Dispatchers.IO) {
+        MagpiePaths.attach(context)
+        val root = MagpiePaths.root()
         onProgress(Progress(Phase.Checking, message = "读取最新版本信息"))
         val zipUrl = latestZipUrl() ?: FALLBACK_ZIP
         val candidates = listOf(
@@ -175,7 +179,7 @@ internal object MagpieInstaller {
         }.getOrElse { return@withContext InstallResult(false, "解压失败：${it.message}") }
 
         onProgress(Progress(Phase.Rewriting, message = "改写脚本里的路径"))
-        val rewritten = rewritePaths(stageDir)
+        val rewritten = rewritePaths(stageDir, root)
         if (rewritten <= 0) {
             return@withContext InstallResult(false, "没找到可改写的脚本，包结构可能变了")
         }
@@ -183,25 +187,25 @@ internal object MagpieInstaller {
         disableSchedule(stageDir)
         patchScripts(stageDir)
 
-        onProgress(Progress(Phase.Installing, message = "安装到 $ROOT"))
+        onProgress(Progress(Phase.Installing, message = "安装到 $root"))
         // root 单次调用上限 30 秒（BoundedRootCommandExecutor 的 MAX_TIMEOUT_MS），
         // 168 MB 的 cp -a 装到一半会被掐断 —— 实测 1.0.20 装完 bin/bun 就停摆，
         // webroot 没落地、status 读不出来、页面 ②③ 组整个消失。
         // 所以复制放后台跑，用完成标记轮询，落地后再校验。
-        val marker = "$ROOT/.install-done"
+        val marker = "$root/.install-done"
         val stagePath = stageDir.absolutePath
         val kickoff = buildString {
-            append("rm -rf ").append(ROOT).append("/bin ").append(ROOT).append("/bun ")
-            append(ROOT).append("/scripts ").append(ROOT).append("/webroot ")
-            append(ROOT).append("/META-INF ").append(ROOT).append("/*.sh ").append(ROOT).append("/module.prop; ")
-            append("mkdir -p ").append(ROOT).append("/data ").append(ROOT).append("/run; ")
+            append("rm -rf ").append(root).append("/bin ").append(root).append("/bun ")
+            append(root).append("/scripts ").append(root).append("/webroot ")
+            append(root).append("/META-INF ").append(root).append("/*.sh ").append(root).append("/module.prop; ")
+            append("mkdir -p ").append(root).append("/data ").append(root).append("/run; ")
             // 重装不该继承「手动停止」，否则 watchdog/复活器都不拉
-            append("rm -f ").append(ROOT).append("/run/.user_stopped; ")
+            append("rm -f ").append(root).append("/run/.user_stopped; ")
             append("rm -f ").append(marker).append("; ")
-            append("setsid sh -c 'cp -a ").append(stagePath).append("/. ").append(ROOT).append("/; ")
-            append("chmod 755 ").append(ROOT).append("/bin/magpie ").append(ROOT).append("/bun/magpie-bun; ")
-            append("chmod 755 ").append(ROOT).append("/*.sh ").append(ROOT).append("/scripts/*.sh 2>/dev/null; ")
-            append("chmod 700 ").append(ROOT).append("; echo OK > ").append(marker)
+            append("setsid sh -c 'cp -a ").append(stagePath).append("/. ").append(root).append("/; ")
+            append("chmod 755 ").append(root).append("/bin/magpie ").append(root).append("/bun/magpie-bun; ")
+            append("chmod 755 ").append(root).append("/*.sh ").append(root).append("/scripts/*.sh 2>/dev/null; ")
+            append("chmod 700 ").append(root).append("; echo OK > ").append(marker)
             append("' >/dev/null 2>&1 & echo STARTED")
         }
         val started = run(kickoff, 15_000L)
@@ -223,7 +227,7 @@ internal object MagpieInstaller {
         if (!copied) {
             return@withContext InstallResult(false, "复制超时（120 秒未完成），请重试")
         }
-        val verify = run("test -f $ROOT/module.prop -a -x $ROOT/bin/magpie && echo 1 || echo 0", 10_000L)
+        val verify = run("test -f $root/module.prop -a -x $root/bin/magpie && echo 1 || echo 0", 10_000L)
         if (verify.stdout.trim() != "1") {
             return@withContext InstallResult(false, "落地校验失败：module.prop 或 bin/magpie 缺失")
         }
@@ -233,31 +237,32 @@ internal object MagpieInstaller {
 
         onProgress(Progress(Phase.Done, percent = 100, message = "安装完成"))
         // 版本从装好的 module.prop 读，不再为拿版本号多发一次网络请求
-        InstallResult(true, "已安装到 $ROOT", installedVersion())
+        InstallResult(true, "已安装到 $root", installedVersion())
     }
 
     /** 卸载 App 模式：先停服务再删目录。KSU 模块不受影响。 */
     suspend fun uninstall(): InstallResult = withContext(Dispatchers.IO) {
-        val command = "sh $ROOT/scripts/magpie.service stop >/dev/null 2>&1; sleep 1; rm -rf $ROOT; echo REMOVED"
+        val root = MagpiePaths.root()
+        val command = "sh $root/scripts/magpie.service stop >/dev/null 2>&1; sleep 1; rm -rf $root; echo REMOVED"
         val result = run(command, 60_000L, maxBytes = 8 * 1024)
         if (result.ok && result.stdout.contains("REMOVED")) {
-            InstallResult(true, "已删除 $ROOT")
+            InstallResult(true, "已删除 $root")
         } else {
             InstallResult(false, "卸载失败：${result.errorCode.ifBlank { result.stderr.trim().take(200) }}")
         }
     }
 
     /** 文本文件里的路径改写，返回改过的文件数。 */
-    private fun rewritePaths(root: File): Int {
+    private fun rewritePaths(root: File, installRoot: String): Int {
         var changed = 0
         root.walkTopDown().filter { it.isFile }.forEach { file ->
             if (REWRITE_SUFFIXES.none { file.name.endsWith(it) }) return@forEach
             val original = runCatching { file.readText() }.getOrNull() ?: return@forEach
             if ("/data/adb" !in original && "*magpie*" !in original) return@forEach
             val rewritten = original
-                .replace("/data/adb/modules_update/magpie", ROOT)
-                .replace("/data/adb/modules/magpie", ROOT)
-                .replace("/data/adb/magpie", ROOT)
+                .replace("/data/adb/modules_update/magpie", installRoot)
+                .replace("/data/adb/modules/magpie", installRoot)
+                .replace("/data/adb/magpie", installRoot)
                 .replace("*magpie*", "*eta-magpie*")
             if (rewritten != original) {
                 runCatching { file.writeText(rewritten) }

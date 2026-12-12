@@ -7,7 +7,9 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,12 +35,16 @@ import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.agent.browser.BrowserSessionRegistry
 import io.github.mangi.eta.agent.magpie.MagpieController
 import io.github.mangi.eta.agent.magpie.MagpieInstaller
+import io.github.mangi.eta.agent.magpie.MagpiePaths
 import io.github.mangi.eta.agent.magpie.MagpieUpdater
 import io.github.mangi.eta.ui.components.EtaArrowPreference
 import io.github.mangi.eta.ui.components.EtaPreference
 import io.github.mangi.eta.ui.components.EtaPreferenceDivider
 import io.github.mangi.eta.ui.components.EtaPreferenceGroup
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
+import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.screens.browser.AgentBrowserActivity
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -73,6 +79,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
     var installSeeded by remember { mutableStateOf(false) }
     var showInstall by remember { mutableStateOf(false) }
     var showAccess by remember { mutableStateOf(false) }
+    var showKey by remember { mutableStateOf(false) }
     var showRuntime by remember { mutableStateOf(false) }
     var showQuick by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
@@ -307,6 +314,17 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
         if (showInstall) item(key = "install-body") {
             val current = status
             EtaPreferenceGroup {
+                EtaPreference(
+                    title = "安装目录",
+                    summary = MagpiePaths.root() +
+                        if (MagpiePaths.parent() == MagpiePaths.DEFAULT_PARENT) {
+                            " · 默认位置，可能被一键清理扫掉"
+                        } else {
+                            " · 自定义位置"
+                        },
+                    onClick = { pickParentDir(context) },
+                )
+                EtaPreferenceDivider()
                 if (current?.appMode == true) {
                     // 已装好就别再把「安装」摆成主操作：标题直接给状态，
                     // 重装降级成下面那条「重新安装」，避免误点又下一遍 78 MB。
@@ -325,7 +343,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 } else {
                     EtaArrowPreference(
                         title = "在线安装（App 模式）",
-                        summary = "下载约 78 MB 模块包，装到 ${MagpieInstaller.ROOT}，不写 /data/adb/modules",
+                        summary = "下载约 78 MB 模块包，装到 ${MagpiePaths.root()}，不写 /data/adb/modules",
                     ) { install() }
                 }
                 EtaPreferenceDivider()
@@ -368,7 +386,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                     EtaPreferenceDivider()
                     EtaArrowPreference(
                         title = "卸载 App 模式",
-                        summary = "停服务并删除 ${MagpieInstaller.ROOT}；KSU 模块不受影响",
+                        summary = "停服务并删除 ${MagpiePaths.root()}；KSU 模块不受影响",
                     ) { uninstall() }
                 }
                 EtaPreferenceDivider()
@@ -398,10 +416,22 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         summary = current?.apiUrl.orEmpty().ifBlank { "—" },
                     ) { copyText(context, "API 基址", current?.apiUrl.orEmpty()) }
                     EtaPreferenceDivider()
-                    EtaArrowPreference(
+                    EtaPreference(
                         title = "API Key",
-                        summary = current?.apiKey.orEmpty().ifBlank { "—" },
-                    ) { copyText(context, "API Key", current?.apiKey.orEmpty()) }
+                        summary = if (showKey) {
+                            current?.apiKey.orEmpty().ifBlank { "—" }
+                        } else {
+                            maskApiKey(current?.apiKey.orEmpty())
+                        },
+                        endActions = {
+                            InlineAction(if (showKey) "隐藏" else "展开", MiuixTheme.colorScheme.primary) {
+                                showKey = !showKey
+                            }
+                            InlineAction("复制", MiuixTheme.colorScheme.primary) {
+                                copyText(context, "API Key", current?.apiKey.orEmpty())
+                            }
+                        },
+                    )
                     if (current?.lanOpen == true) {
                         EtaPreferenceDivider()
                         EtaArrowPreference(
@@ -588,6 +618,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
     var installSeeded by remember { mutableStateOf(false) }
     var showInstall by remember { mutableStateOf(false) }
     var showAccess by remember { mutableStateOf(false) }
+    var showKey by remember { mutableStateOf(false) }
     var showRuntime by remember { mutableStateOf(false) }
     var showQuick by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
@@ -753,6 +784,13 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
         }
         CouiPreferenceGroup(title = "① 安装与更新", collapsible = true, collapsed = !showInstall,
             onToggleCollapse = { showInstall = !showInstall }) {
+            item {
+                CouiPreference(title = "安装目录",
+                    summary = MagpiePaths.root() +
+                        if (MagpiePaths.parent() == MagpiePaths.DEFAULT_PARENT) " · 默认位置，可能被一键清理扫掉"
+                        else " · 自定义位置",
+                    onClick = { pickParentDir(context) })
+            }
             if (current?.appMode == true) {
                 // 已装好就把「安装」从主操作里拿掉：先给状态，重装降级成独立一行。
                 item {
@@ -769,7 +807,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             } else {
                 item {
                     CouiPreference(title = "在线安装（App 模式）",
-                        summary = "下载约 78 MB 模块包，装到 ${MagpieInstaller.ROOT}，不写 /data/adb/modules",
+                        summary = "下载约 78 MB 模块包，装到 ${MagpiePaths.root()}，不写 /data/adb/modules",
                         onClick = { install() })
                 }
             }
@@ -799,7 +837,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 item { CouiPreference(title = "本体更新日志", summary = updateLog, showChevron = false) }
             }
             if (current?.appMode == true) {
-                item { CouiPreference(title = "卸载 App 模式", summary = "停服务并删除 ${MagpieInstaller.ROOT}", onClick = { uninstall() }) }
+                item { CouiPreference(title = "卸载 App 模式", summary = "停服务并删除 ${MagpiePaths.root()}", onClick = { uninstall() }) }
             }
             item { CouiPreference(title = "模块发布页", summary = "手动下载 ZIP 给 KSU / Magisk 用", onClick = { openUrl(context, MODULE_RELEASES_URL) }) }
         }
@@ -810,8 +848,20 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                     onClick = { copyText(context, "API 基址", current?.apiUrl.orEmpty()) })
             }
             item {
-                CouiPreference(title = "API Key", summary = current?.apiKey.orEmpty().ifBlank { "—" },
-                    onClick = { copyText(context, "API Key", current?.apiKey.orEmpty()) })
+                CouiPreference(title = "API Key",
+                    summary = if (showKey) {
+                        current?.apiKey.orEmpty().ifBlank { "—" }
+                    } else {
+                        maskApiKey(current?.apiKey.orEmpty())
+                    },
+                    trailing = {
+                        InlineAction(if (showKey) "隐藏" else "展开", CouiTheme.colorScheme.primary) {
+                            showKey = !showKey
+                        }
+                        InlineAction("复制", CouiTheme.colorScheme.primary) {
+                            copyText(context, "API Key", current?.apiKey.orEmpty())
+                        }
+                    })
             }
             if (current?.lanOpen == true) {
                 item {
@@ -860,4 +910,49 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
         }
         CouiPageBottomSpacer()
     }
+}
+
+/** API Key 默认只露开头，其余打码；点「展开」才显示完整值。 */
+private fun maskApiKey(key: String): String {
+    if (key.isBlank()) return "—"
+    val head = if (key.length > 20) key.take(13) else key.take(4)
+    return head + "•".repeat(12)
+}
+
+/** 行内小动作（展开/隐藏、复制）：贴在 Preference 行右侧，不占整行点击。 */
+@Composable
+private fun InlineAction(label: String, color: Color, onClick: () -> Unit) {
+    Text(
+        text = label,
+        modifier = Modifier
+            .padding(start = 10.dp, vertical = 6.dp)
+            .clickable(onClick = onClick),
+        style = MiuixTheme.textStyles.footnote1,
+        color = color,
+    )
+}
+
+/**
+ * 选安装目录：只换父目录，目录名固定 eta-magpie（守护/复活/看门狗都按这个名字认进程）。
+ * 换完必须重新安装一次才会搬过去；旧目录仍在原处，需要手动删或先卸载。
+ */
+private fun pickParentDir(context: Context) {
+    val presets = MagpiePaths.PRESET_PARENTS
+    val labels = presets.map { parent ->
+        val tag = if (parent == MagpiePaths.DEFAULT_PARENT) "（默认，可能被清理）" else ""
+        "$parent/eta-magpie$tag"
+    }.toTypedArray()
+    android.app.AlertDialog.Builder(context)
+        .setTitle("安装目录")
+        .setItems(labels) { _, which ->
+            val target = presets[which]
+            MagpiePaths.setParent(context, target)
+            Toast.makeText(
+                context,
+                "已切到 ${target}/${MagpiePaths.DIR_NAME}，重新安装后生效；旧目录需要手动删",
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+        .setNegativeButton("取消", null)
+        .show()
 }

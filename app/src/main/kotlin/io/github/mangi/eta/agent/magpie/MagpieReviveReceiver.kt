@@ -33,7 +33,7 @@ internal class MagpieReviveReceiver : BroadcastReceiver() {
                     val executor = BoundedRootCommandExecutor(AndroidAgentLogger)
                     try {
                         val stopped = executor.execute(
-                            "test -f ${MagpieInstaller.ROOT}/run/.user_stopped && echo 1 || echo 0",
+                            "test -f ${MagpiePaths.root()}/run/.user_stopped && echo 1 || echo 0",
                             timeoutMillis = 8_000L,
                             maxOutputBytes = 16,
                         )
