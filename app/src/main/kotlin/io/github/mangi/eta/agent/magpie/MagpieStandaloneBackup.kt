@@ -31,16 +31,20 @@ internal object MagpieStandaloneBackup {
 
     /** 列出已有备份，按时间从新到旧。 */
     suspend fun list(): List<Entry> = withContext(Dispatchers.IO) {
-        val result = run("ls -ln $DIR 2>/dev/null")
-        if (!result.ok) return@withContext emptyList()
+        // 不能解析 `ls -ln`：toybox 把日期打成 "2026-12-12 19:15"（8 列），
+        // busybox 打成 "Dec 12 19:15"（9 列）。按列数过滤必然把其中一种整个丢掉
+        // —— 实测 App 里（toybox）列表恒为空。改为自己拼「名字|字节」。
+        val script = "cd \"$DIR\" 2>/dev/null || exit 0; " +
+            "for f in *.tgz; do [ -f \"\$f\" ] || continue; " +
+            "printf '%s|%s\\n' \"\$f\" \"\$(stat -c %s \"\$f\" 2>/dev/null)\"; done"
+        val result = run(script)
         result.stdout.lineSequence()
             .mapNotNull { line ->
-                val parts = line.trim().split(Regex("\\s+"))
-                if (parts.size < 9) return@mapNotNull null
-                val name = parts.drop(8).joinToString(" ")
+                val index = line.lastIndexOf('|')
+                if (index <= 0) return@mapNotNull null
+                val name = line.substring(0, index).trim()
                 if (!name.endsWith(".tgz")) return@mapNotNull null
-                val size = parts[4].toLongOrNull() ?: 0L
-                // ls -ln 不直接给时间戳，用 stat 兜底排序：这里退化成按名字（名字里含时间）倒序
+                val size = line.substring(index + 1).trim().toLongOrNull() ?: 0L
                 Entry(path = "$DIR/$name", name = name, size = size, modified = 0L)
             }
             .sortedByDescending { it.name }
