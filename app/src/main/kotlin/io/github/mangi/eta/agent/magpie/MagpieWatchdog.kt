@@ -28,9 +28,10 @@ internal object MagpieWatchdog {
 
     private const val POLL_MS = 30_000L
     private const val GRACE_MS = 180_000L
-    // 进程匹配固定认目录名 fta-magpie（安装时把 *magpie* 改写成 *fta-magpie*）；
+    // 进程匹配认「-magpie」（安装时把 *magpie* 改写成 *-magpie*）；
     // 停止标记在可配的根目录下，路径每次现取。
-    private const val ALIVE_PROBE = "for d in /proc/[0-9]*; do readlink \$d/exe; done 2>/dev/null | grep -c fta-magpie"
+    // 认「-magpie」：旧 eta-magpie 与新 fta-magpie 都算本 App 实例；模块路径没有连字符，不误认
+    private const val ALIVE_PROBE = "for d in /proc/[0-9]*; do readlink \$d/exe; done 2>/dev/null | grep -c -- \"-magpie\""
     private fun stoppedProbe() = "test -f ${MagpiePaths.root()}/run/.user_stopped && echo 1 || echo 0"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

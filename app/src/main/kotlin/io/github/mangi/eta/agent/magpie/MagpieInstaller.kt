@@ -199,7 +199,7 @@ internal object MagpieInstaller {
             // 目录名从 eta-magpie 换到 fta-magpie 后第一次安装：先把旧目录整个带过来，
             // 否则 data/（插件清单、登录态）留在旧位置，新实例等于从零开始。
             append("mkdir -p ").append(root).append("; ")
-            append("if [ -d ").append(legacy).append(" ] && [ \"$legacy\" != \"$root\" ]; then ")
+            append("if [ -d ").append(legacy).append(" ] && [ -d ").append(root).append(" ]; then ")
             append("cp -a ").append(legacy).append("/. ").append(root).append("/ 2>/dev/null; fi; ")
             append("rm -rf ").append(root).append("/bin ").append(root).append("/bun ")
             append(root).append("/scripts ").append(root).append("/webroot ")
@@ -269,7 +269,7 @@ internal object MagpieInstaller {
                 .replace("/data/adb/modules_update/magpie", installRoot)
                 .replace("/data/adb/modules/magpie", installRoot)
                 .replace("/data/adb/magpie", installRoot)
-                .replace("*magpie*", "*${MagpiePaths.DIR_NAME}*")
+                .replace("*magpie*", "*-magpie*")
             if (rewritten != original) {
                 runCatching { file.writeText(rewritten) }
                 changed += 1

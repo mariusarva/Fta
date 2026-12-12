@@ -164,8 +164,14 @@ internal object MagpieController {
                 "sh ${layout.serviceScript} stop"
             }
             Action.Start -> {
-                if (layout.appMode) "rm -f ${layout.stoppedFlag}; " + "sh ${layout.serviceScript} start"
-                else "sh ${layout.serviceScript} start"
+                if (layout.appMode) {
+                    // 先 stop 再 start：换目录重装后旧实例可能还占着端口，
+                    // stop 用放宽后的进程匹配能把它杀掉，否则新实例 bind 失败空转。
+                    "rm -f ${layout.stoppedFlag}; " +
+                        "sh ${layout.serviceScript} stop; sh ${layout.serviceScript} start"
+                } else {
+                    "sh ${layout.serviceScript} start"
+                }
             }
             Action.Restart -> if (layout.appMode) {
                 // 手动停止会写 .user_stopped；重启不清掉的话 watchdog/复活器永远不再拉起
