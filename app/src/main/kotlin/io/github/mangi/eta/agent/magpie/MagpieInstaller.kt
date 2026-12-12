@@ -198,13 +198,26 @@ internal object MagpieInstaller {
         val kickoff = buildString {
             // 目录名从 eta-magpie 换到 fta-magpie 后第一次安装：先把旧目录整个带过来，
             // 否则 data/（插件清单、登录态）留在旧位置，新实例等于从零开始。
-            append("mkdir -p ").append(root).append("; ")
-            // 只在目标还没有登录态时搬：先同父目录的 eta-magpie，再兜底经典位置
+            // 迁移只在「目标还没有登录态」时做：先同父目录的 eta-magpie，再兜底经典位置
             // /data/local/tmp/eta-magpie（用户可能把新目录指到别处）。
+            // 每一步都写 $root/run/migrate.log：cp 失败（空间不足、权限）不能静默吞掉。
+            append("mkdir -p ").append(root).append(" ").append(root).append("/run; ")
+            append(": > ").append(root).append("/run/migrate.log 2>/dev/null; ")
+            append("df -k ").append(root).append(" 2>/dev/null | awk 'NR==2{print \"free_kb \"\$4}' >> ")
+            append(root).append("/run/migrate.log; ")
             append("if [ ! -f ").append(root).append("/data/.config/magpie/logins.json ]; then ")
             append("for _l in ").append(legacy).append(" ").append(MagpiePaths.CLASSIC_LEGACY_ROOT).append("; do ")
             append("if [ -d \"\$_l\" ] && [ \"\$_l\" != ").append(root).append(" ]; then ")
-            append("cp -a \"\$_l\"/. ").append(root).append("/ 2>/dev/null; fi; done; fi; ")
+            // 旧实例还在写的时候复制会拿到半截 json，先停一次（best effort）
+            append("if [ -x \"\$_l/scripts/magpie.service\" ]; then ")
+            append("sh \"\$_l/scripts/magpie.service\" stop >/dev/null 2>&1; sleep 1; fi; ")
+            append("if cp -a \"\$_l\"/. ").append(root).append("/ 2>>").append(root).append("/run/migrate.log; then ")
+            append("echo \"migrated from \$_l\" >> ").append(root).append("/run/migrate.log; ")
+            append("else echo \"copy failed from \$_l\" >> ").append(root).append("/run/migrate.log; fi; ")
+            append("fi; done; ")
+            // 旧目录里的 *.lock 搬过来会让新实例以为有别人持锁，迁移后清掉（运行中的实例已停）
+            append("find ").append(root).append("/data/.config/magpie -maxdepth 1 -name '*.lock' -delete 2>/dev/null; ")
+            append("fi; ")
             append("rm -rf ").append(root).append("/bin ").append(root).append("/bun ")
             append(root).append("/scripts ").append(root).append("/webroot ")
             append(root).append("/META-INF ").append(root).append("/*.sh ").append(root).append("/module.prop; ")
@@ -224,7 +237,7 @@ internal object MagpieInstaller {
         }
         var copied = false
         var waited = 0L
-        while (waited < 120_000L) {
+        while (waited < 300_000L) {
             delay(2_000L)
             waited += 2_000L
             val probe = run("test -f $marker && echo 1 || echo 0", 8_000L)
@@ -235,19 +248,29 @@ internal object MagpieInstaller {
         }
         run("rm -f $marker", 8_000L)
         if (!copied) {
-            return@withContext InstallResult(false, "复制超时（120 秒未完成），请重试")
+            return@withContext InstallResult(false, "复制超时（300 秒未完成），请重试")
         }
         val verify = run("test -f $root/module.prop -a -x $root/bin/magpie && echo 1 || echo 0", 10_000L)
         if (verify.stdout.trim() != "1") {
             return@withContext InstallResult(false, "落地校验失败：module.prop 或 bin/magpie 缺失")
         }
+        // 迁移结果要能在界面上看见：失败不能当成"全新安装"糊过去
+        val migrateLog = run("cat $root/run/migrate.log 2>/dev/null | tail -n 20", 8_000L).stdout
+        val hasLogins = run("test -f $root/data/.config/magpie/logins.json && echo 1 || echo 0", 8_000L)
+            .stdout.trim() == "1"
 
         stageDir.deleteRecursively()
         zipFile.delete()
 
         onProgress(Progress(Phase.Done, percent = 100, message = "安装完成"))
         // 版本从装好的 module.prop 读，不再为拿版本号多发一次网络请求
-        InstallResult(true, "已安装到 $root", installedVersion())
+        val note = when {
+            migrateLog.contains("copy failed") -> "；旧数据迁移失败，详见 $root/run/migrate.log"
+            migrateLog.contains("migrated from") -> "；已继承旧目录数据"
+            !hasLogins -> "；未发现旧登录态，插件需要重新登录"
+            else -> ""
+        }
+        InstallResult(true, "已安装到 $root$note", installedVersion())
     }
 
     /** 卸载 App 模式：先停服务再删目录。KSU 模块不受影响。 */
