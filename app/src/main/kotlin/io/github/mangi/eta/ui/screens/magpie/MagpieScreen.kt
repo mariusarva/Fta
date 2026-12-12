@@ -307,10 +307,27 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
         if (showInstall) item(key = "install-body") {
             val current = status
             EtaPreferenceGroup {
-                EtaArrowPreference(
-                    title = if (current?.appMode == true) "重新安装 / 更新安装包" else "在线安装（App 模式）",
-                    summary = "下载约 78 MB 模块包，装到 ${MagpieInstaller.ROOT}，不写 /data/adb/modules",
-                ) { install() }
+                if (current?.appMode == true) {
+                    // 已装好就别再把「安装」摆成主操作：标题直接给状态，
+                    // 重装降级成下面那条「重新安装」，避免误点又下一遍 78 MB。
+                    EtaPreference(
+                        title = "已安装 · App 模式",
+                        summary = listOfNotNull(
+                            current.version.takeIf { it.isNotBlank() }?.let { "v$it" },
+                            "API ${current.apiPort} · 面板 ${current.webPort}",
+                        ).joinToString(" · "),
+                    )
+                    EtaPreferenceDivider()
+                    EtaArrowPreference(
+                        title = "重新安装（覆盖现有安装）",
+                        summary = "文件损坏或要换模块包时才用，会重新下载约 78 MB",
+                    ) { install() }
+                } else {
+                    EtaArrowPreference(
+                        title = "在线安装（App 模式）",
+                        summary = "下载约 78 MB 模块包，装到 ${MagpieInstaller.ROOT}，不写 /data/adb/modules",
+                    ) { install() }
+                }
                 EtaPreferenceDivider()
                 EtaArrowPreference(
                     startAction = { StatusDot(updateDotColor(updateInfo)) },
@@ -736,9 +753,25 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
         }
         CouiPreferenceGroup(title = "① 安装与更新", collapsible = true, collapsed = !showInstall,
             onToggleCollapse = { showInstall = !showInstall }) {
-            item {
-                CouiPreference(title = if (current?.appMode == true) "重新安装 / 更新安装包" else "在线安装（App 模式）",
-                    summary = "下载约 78 MB 模块包，装到 ${MagpieInstaller.ROOT}，不写 /data/adb/modules", onClick = { install() })
+            if (current?.appMode == true) {
+                // 已装好就把「安装」从主操作里拿掉：先给状态，重装降级成独立一行。
+                item {
+                    CouiPreference(title = "已安装 · App 模式",
+                        summary = listOfNotNull(
+                            current?.version?.takeIf { it.isNotBlank() }?.let { "v$it" },
+                            "API ${current?.apiPort} · 面板 ${current?.webPort}",
+                        ).joinToString(" · "))
+                }
+                item {
+                    CouiPreference(title = "重新安装（覆盖现有安装）",
+                        summary = "文件损坏或要换模块包时才用，会重新下载约 78 MB", onClick = { install() })
+                }
+            } else {
+                item {
+                    CouiPreference(title = "在线安装（App 模式）",
+                        summary = "下载约 78 MB 模块包，装到 ${MagpieInstaller.ROOT}，不写 /data/adb/modules",
+                        onClick = { install() })
+                }
             }
             item {
                 CouiPreference(title = "检测本体更新",
