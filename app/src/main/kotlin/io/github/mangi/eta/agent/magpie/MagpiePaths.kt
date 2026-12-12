@@ -3,82 +3,102 @@ package io.github.mangi.eta.agent.magpie
 import android.content.Context
 
 /**
- * Magpie App 模式的安装位置。
+ * Magpie App 模式的安装目录。
  *
- * 为什么可配：默认的 `/data/local/tmp/fta-magpie` 在不少「一键清理 / 深度清理」里会被扫掉，
- * 整个目录连 bin、data、插件一起消失。允许换成 `/data/adb/fta-magpie` 这类不被清理器
- * 扫到的地方。
+ * 语义：存的是**完整安装目录**，不是父目录。
+ * 早期版本存的是父目录、再拼一层 `fta-magpie`，结果是用户填 `/data/local/tmp/eta-magpie`
+ * 这种「已经是目录」的路径时，会被拼成 `.../eta-magpie/fta-magpie`，原来的目录反而读不到。
+ * 现在库里存整路径；只在最后一段不含 `magpie` 时才当作父目录、补一层目录名。
  *
- * 只允许改**父目录**，目录名固定 `fta-magpie`：
- * 模块脚本里对进程的匹配是 `*fta-magpie*`（安装时由 `*magpie*` 改写而来），
- * 守护、复活、watchdog 都依赖这个名字；把名字也开放会让这些判断全部失效。
+ * 为什么目录名必须含 `magpie`：模块脚本对进程的匹配由 `*magpie*` 改写为 `*-magpie*`，
+ * 守护、复活、watchdog 全靠它认进程。名字里没有 magpie 的路径装进去就管不住进程，
+ * 所以填父目录时统一补 `fta-magpie`。
  *
- * 读值不缓存到进程变量，直接问 SharedPreferences（它自己有缓存），
- * 这样切换目录后立刻生效，不需要重启 App。
+ * 兼容旧键 `install_parent`：如果它存的是完整路径（最后一段含 magpie），直接当根用。
  */
 internal object MagpiePaths {
 
-    /** 目录名固定，别改。 */
+    /** 默认目录名；只用于"填了父目录"时的补全。 */
     const val DIR_NAME = "fta-magpie"
-
-    /** 旧版目录名（品牌从 eta 改到 fta 之前用的），仅用于首次安装时继承数据。 */
-    const val LEGACY_DIR_NAME = "eta-magpie"
 
     /** 默认父目录（清理器常扫）。 */
     const val DEFAULT_PARENT = "/data/local/tmp"
 
-    /** 预设：默认、不会被清理器扫到的 adb 目录、以及 tmp 下的子目录。 */
-    val PRESET_PARENTS = listOf(
-        DEFAULT_PARENT,
-        "/data/adb",
-        "/data/local/tmp/fta",
+    /** 旧版目录名（品牌从 eta 改到 fta 之前），只在首次安装时搬数据用。 */
+    const val LEGACY_DIR_NAME = "eta-magpie"
+
+    /** 旧版默认安装位置：换目录重装时兜底从这里搬数据。 */
+    const val CLASSIC_LEGACY_ROOT = "/data/local/tmp/eta-magpie"
+
+    /** 预设：完整安装目录。 */
+    val PRESET_ROOTS = listOf(
+        "$DEFAULT_PARENT/$DIR_NAME",
+        "/data/adb/$DIR_NAME",
     )
 
     private const val PREFS = "eta_magpie"
+    private const val KEY_ROOT = "install_root"
     private const val KEY_PARENT = "install_parent"
 
     @Volatile
     private var appContext: Context? = null
 
-    /**
-     * 进程内挂一次应用上下文。
-     *
-     * 控制面（[MagpieController]）与看门狗是无 context 的 object，靠这里拿 prefs；
-     * UI、Service、Receiver 在调它们之前先 attach 一次即可。未 attach 时退回默认路径，
-     * 不会抛异常——最坏情况是读到默认目录。
-     */
     fun attach(context: Context) {
         if (appContext == null) appContext = context.applicationContext
     }
 
-    fun parent(): String {
-        val context = appContext ?: return DEFAULT_PARENT
-        val stored = runCatching {
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_PARENT, null)
-        }.getOrNull()
-        return sanitize(stored)
+    /** 当前安装目录（完整路径）。 */
+    fun root(): String {
+        val context = appContext ?: return "$DEFAULT_PARENT/$DIR_NAME"
+        val prefs = runCatching {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        }.getOrNull() ?: return "$DEFAULT_PARENT/$DIR_NAME"
+
+        val storedRoot = prefs.getString(KEY_ROOT, null)
+        if (!storedRoot.isNullOrBlank()) {
+            val value = sanitizePath(storedRoot) ?: return "$DEFAULT_PARENT/$DIR_NAME"
+            return value
+        }
+
+        // 旧键：可能是父目录，也可能被当成完整路径填过
+        val legacyParent = prefs.getString(KEY_PARENT, null)
+        if (!legacyParent.isNullOrBlank()) {
+            val path = sanitizePath(legacyParent) ?: return "$DEFAULT_PARENT/$DIR_NAME"
+            val last = path.substringAfterLast('/')
+            return if (last.contains("magpie")) path else "$path/$DIR_NAME"
+        }
+
+        return "$DEFAULT_PARENT/$DIR_NAME"
     }
 
-    fun root(): String = "${parent()}/$DIR_NAME"
+    /** 当前安装目录的父目录（给日志/展示用）。 */
+    fun parent(): String = root().substringBeforeLast('/').ifBlank { "/" }
 
-    /** 旧目录（eta-magpie）；首次换到新名字时把里面的 data 带过来。 */
+    /** 旧目录（同一父目录下的 eta-magpie）；首次换名安装时把数据带过来。 */
     fun legacyRoot(): String = "${parent()}/$LEGACY_DIR_NAME"
 
-    /** 只接受绝对路径；`/` 结尾会被去掉，空值/相对路径退回默认。 */
-    fun sanitize(raw: String?): String {
-        val value = raw?.trim()?.trimEnd('/') ?: return DEFAULT_PARENT
-        if (!value.startsWith("/") || value.isEmpty()) return DEFAULT_PARENT
-        if (value == "/") return DEFAULT_PARENT
+    /** 写完整安装目录；填父目录时自动补 `fta-magpie`。返回最终采用的路径。 */
+    fun setRoot(context: Context, raw: String): String {
+        attach(context)
+        val value = normalizeRoot(raw)
+        runCatching {
+            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putString(KEY_ROOT, value).apply()
+        }
         return value
     }
 
-    fun setParent(context: Context, raw: String): String {
-        attach(context)
-        val value = sanitize(raw)
-        runCatching {
-            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().putString(KEY_PARENT, value).apply()
-        }
+    /** 用户输入 → 最终目录：绝对路径；最后一段不含 magpie 就补一层。 */
+    fun normalizeRoot(raw: String?): String {
+        val path = sanitizePath(raw) ?: return "$DEFAULT_PARENT/$DIR_NAME"
+        val last = path.substringAfterLast('/')
+        return if (last.contains("magpie")) path else "$path/$DIR_NAME"
+    }
+
+    /** 只接受绝对路径，去掉结尾 `/`；空值/相对路径返回 null。 */
+    private fun sanitizePath(raw: String?): String? {
+        val value = raw?.trim()?.trimEnd('/') ?: return null
+        if (!value.startsWith("/") || value == "/") return null
         return value
     }
 }

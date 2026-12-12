@@ -199,8 +199,12 @@ internal object MagpieInstaller {
             // 目录名从 eta-magpie 换到 fta-magpie 后第一次安装：先把旧目录整个带过来，
             // 否则 data/（插件清单、登录态）留在旧位置，新实例等于从零开始。
             append("mkdir -p ").append(root).append("; ")
-            append("if [ -d ").append(legacy).append(" ] && [ -d ").append(root).append(" ]; then ")
-            append("cp -a ").append(legacy).append("/. ").append(root).append("/ 2>/dev/null; fi; ")
+            // 只在目标还没有登录态时搬：先同父目录的 eta-magpie，再兜底经典位置
+            // /data/local/tmp/eta-magpie（用户可能把新目录指到别处）。
+            append("if [ ! -f ").append(root).append("/data/.config/magpie/logins.json ]; then ")
+            append("for _l in ").append(legacy).append(" ").append(MagpiePaths.CLASSIC_LEGACY_ROOT).append("; do ")
+            append("if [ -d \"\$_l\" ] && [ \"\$_l\" != ").append(root).append(" ]; then ")
+            append("cp -a \"\$_l\"/. ").append(root).append("/ 2>/dev/null; fi; done; fi; ")
             append("rm -rf ").append(root).append("/bin ").append(root).append("/bun ")
             append(root).append("/scripts ").append(root).append("/webroot ")
             append(root).append("/META-INF ").append(root).append("/*.sh ").append(root).append("/module.prop; ")

@@ -951,44 +951,40 @@ private fun pickParentDir(context: Context) {
     // 必须是 Activity：application context 没有 window token，AlertDialog.show() 会抛
     // BadTokenException 直接把进程带走（1.0.51 实测崩过一次）。
     val host = context.findActivity() ?: context
-    val presets = MagpiePaths.PRESET_PARENTS
-    val labels = (presets.map { parent -> "$parent/${MagpiePaths.DIR_NAME}" } + "自定义…").toTypedArray()
+    val presets = MagpiePaths.PRESET_ROOTS
+    val labels = (presets + "自定义…").toTypedArray()
     try {
         android.app.AlertDialog.Builder(host)
             .setTitle("安装目录")
             .setItems(labels) { _, which ->
-                if (which == presets.size) {
-                    askCustomParent(host, context)
-                } else {
-                    applyParent(context, presets[which])
-                }
+                if (which == presets.size) askCustomDir(host, context)
+                else applyDir(context, presets[which])
             }
             .setNegativeButton("取消", null)
             .show()
     } catch (failure: RuntimeException) {
-        // 页面已不在前台（切走、旋转）时仍可能失败，这种情形只提示，不让它崩
         Toast.makeText(context, "界面已离开，稍后再试", Toast.LENGTH_SHORT).show()
     }
 }
 
-/** 自定义父目录：只填父目录，程序在下面再建 fta-magpie。 */
-private fun askCustomParent(host: Context, appContext: Context) {
+/** 自定义安装目录：填完整路径；只填父目录时自动补一层 fta-magpie。 */
+private fun askCustomDir(host: Context, appContext: Context) {
     val input = android.widget.EditText(host).apply {
-        hint = "/data/local/tmp"
-        setText(MagpiePaths.parent())
+        hint = "/data/local/tmp/fta-magpie"
+        setText(MagpiePaths.root())
         setSelection(text.length)
     }
     try {
         android.app.AlertDialog.Builder(host)
-            .setTitle("自定义父目录")
-            .setMessage("只填父目录，会在其下创建 ${MagpiePaths.DIR_NAME}")
+            .setTitle("自定义安装目录")
+            .setMessage("填完整目录，例如 /data/adb/fta-magpie；只填父目录时会自动补 /${MagpiePaths.DIR_NAME}")
             .setView(input)
             .setPositiveButton("应用") { _, _ ->
                 val raw = input.text?.toString().orEmpty().trim()
                 if (!raw.startsWith("/")) {
-                    Toast.makeText(host, "请填写绝对路径，例如 /data/adb", Toast.LENGTH_LONG).show()
+                    Toast.makeText(host, "请填写绝对路径，例如 /data/adb/fta-magpie", Toast.LENGTH_LONG).show()
                 } else {
-                    applyParent(appContext, raw)
+                    applyDir(appContext, raw)
                 }
             }
             .setNegativeButton("取消", null)
@@ -998,11 +994,11 @@ private fun askCustomParent(host: Context, appContext: Context) {
     }
 }
 
-private fun applyParent(context: Context, raw: String) {
-    val parent = MagpiePaths.setParent(context, raw)
+private fun applyDir(context: Context, raw: String) {
+    val dir = MagpiePaths.setRoot(context, raw)
     Toast.makeText(
         context,
-        "已切到 $parent/${MagpiePaths.DIR_NAME}，重新安装后生效；旧目录需要手动删",
+        "已切到 $dir，重新安装后生效；旧目录需要手动删",
         Toast.LENGTH_LONG,
     ).show()
 }
