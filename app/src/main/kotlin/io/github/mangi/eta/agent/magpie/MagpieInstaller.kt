@@ -193,6 +193,8 @@ internal object MagpieInstaller {
             append(ROOT).append("/scripts ").append(ROOT).append("/webroot ")
             append(ROOT).append("/META-INF ").append(ROOT).append("/*.sh ").append(ROOT).append("/module.prop; ")
             append("mkdir -p ").append(ROOT).append("/data ").append(ROOT).append("/run; ")
+            // 重装不该继承「手动停止」，否则 watchdog/复活器都不拉
+            append("rm -f ").append(ROOT).append("/run/.user_stopped; ")
             append("rm -f ").append(marker).append("; ")
             append("setsid sh -c 'cp -a ").append(stagePath).append("/. ").append(ROOT).append("/; ")
             append("chmod 755 ").append(ROOT).append("/bin/magpie ").append(ROOT).append("/bun/magpie-bun; ")

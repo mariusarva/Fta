@@ -80,18 +80,22 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(round) {
-        val current = MagpieController.status()
-        status = current
-        refreshing = false
-        if (!installSeeded) {
-            showInstall = !current.installed
-            installSeeded = true
+        try {
+            val current = MagpieController.status()
+            status = current
+            if (!installSeeded) {
+                showInstall = !current.installed
+                installSeeded = true
+            }
+            if (current.installed && updateInfo == null) {
+                updateInfo = MagpieUpdater.check(current.version)
+                updateCheckedAt = nowLabel()
+            }
+            if (!current.installed) updateInfo = null
+        } finally {
+            // 读取异常也要复位，否则卡片会永远停在「正在刷新状态…」
+            refreshing = false
         }
-        if (current.installed && updateInfo == null) {
-            updateInfo = MagpieUpdater.check(current.version)
-            updateCheckedAt = nowLabel()
-        }
-        if (!current.installed) updateInfo = null
     }
 
     // 本体更新是后台脚本，这里按 magpie.dl 的体积算百分比，直到日志出现结束标记
@@ -210,7 +214,6 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         else -> "未运行"
                     },
                     summary = when {
-                        refreshing -> "正在刷新状态…"
                         busy != null -> "正在$busy…" + (progress?.let { p ->
                             if (p.phase == MagpieInstaller.Phase.Downloading) {
                                 " ${p.percent}% · ${p.bytes / 1048576} / ${p.total / 1048576} MB"
@@ -218,6 +221,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                                 " ${p.message}"
                             }
                         } ?: "")
+                        refreshing -> "正在刷新状态…"
                         current == null -> "读取安装状态"
                         !current.installed ->
                             "还没装：点「① 安装与更新 → 在线安装」，或在 KSU/Magisk 里装模块"
@@ -227,7 +231,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         current.userStopped -> "服务被手动停止过，守护不会自动拉起\n" + modeLine(current)
                         else -> "已安装但没有进程在跑，点下面「启动服务」\n" + modeLine(current)
                     },
-                    onClick = { refreshing = true; round += 1 },
+                    onClick = { if (busy == null && !refreshing) { refreshing = true; round += 1 } },
                 )
             }
         }
@@ -280,7 +284,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                     EtaArrowPreference(
                         title = "打开管理面板",
                         summary = "App 内浏览器打开：插件市场、插件登录、路由、日志都在这",
-                    ) { openInAppBrowser(context, current?.webUrlKey.orEmpty()) }
+                    ) { openInAppBrowser(context, current?.let { it.webUrlKey.ifBlank { it.webUrl } }.orEmpty()) }
                     if (current?.lanOpen == true) {
                         EtaPreferenceDivider()
                         EtaArrowPreference(
@@ -340,7 +344,6 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 ) { install() }
                 EtaPreferenceDivider()
                 if (updateLog.isNotBlank()) {
-                    EtaPreferenceDivider()
                     EtaPreference(title = "本体更新日志", summary = updateLog)
                 }
                 if (current?.appMode == true) {
@@ -573,15 +576,21 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(round) {
-        val current = MagpieController.status()
-        status = current
-        refreshing = false
-        if (!installSeeded) { showInstall = !current.installed; installSeeded = true }
-        if (current.installed && updateInfo == null) {
-            updateInfo = MagpieUpdater.check(current.version)
-            updateCheckedAt = nowLabel()
+        try {
+            val current = MagpieController.status()
+            status = current
+            if (!installSeeded) {
+                showInstall = !current.installed
+                installSeeded = true
+            }
+            if (current.installed && updateInfo == null) {
+                updateInfo = MagpieUpdater.check(current.version)
+                updateCheckedAt = nowLabel()
+            }
+            if (!current.installed) updateInfo = null
+        } finally {
+            refreshing = false
         }
-        if (!current.installed) updateInfo = null
     }
     LaunchedEffect(updating) {
         if (!updating) return@LaunchedEffect
@@ -683,8 +692,8 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         else -> "未运行"
                     },
                     summary = when {
-                        refreshing -> "正在刷新状态…"
                         busy != null -> "正在$busy…"
+                        refreshing -> "正在刷新状态…"
                         current == null -> "读取安装状态"
                         !current.installed -> "还没装：点下面「在线安装」，或在 KSU/Magisk 里装模块"
                         current.error != null -> current.error + "\n" + modeLine(current)
@@ -694,7 +703,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         else -> "服务没在跑，点「启动服务」\n" + modeLine(current)
                     },
                     icon = { StatusDot(statusDotColor(current, busy)) },
-                    onClick = { refreshing = true; round += 1 },
+                    onClick = { if (busy == null && !refreshing) { refreshing = true; round += 1 } },
                 )
             }
         }
@@ -728,7 +737,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             }
             item {
                 CouiPreference(title = "打开管理面板", summary = "App 内浏览器：插件市场、登录、路由",
-                    onClick = { openInAppBrowser(context, current?.webUrlKey.orEmpty()) })
+                    onClick = { openInAppBrowser(context, current?.let { it.webUrlKey.ifBlank { it.webUrl } }.orEmpty()) })
             }
             if (current?.lanOpen == true) {
                 item {

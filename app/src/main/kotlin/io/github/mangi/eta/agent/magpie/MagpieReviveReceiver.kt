@@ -42,7 +42,8 @@ internal class MagpieReviveReceiver : BroadcastReceiver() {
                             timeoutMillis = 8_000L,
                             maxOutputBytes = 16,
                         )
-                        val shouldStart = stopped.stdout.trim() != "1" &&
+                        // 标记读取失败不要当成「没停过」，否则违背用户的手动停止
+                        val shouldStart = stopped.ok && stopped.stdout.trim() != "1" &&
                             (alive.stdout.trim().toIntOrNull() ?: 0) == 0
                         if (shouldStart) {
                             AndroidAgentLogger.info("magpie revive: 进程不在，拉起")

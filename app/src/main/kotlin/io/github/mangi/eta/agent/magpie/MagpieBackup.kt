@@ -60,9 +60,15 @@ internal object MagpieBackup {
         includes: List<String>,
     ): Int {
         if (!dirExists(root)) return 0
+        // tar 遇到不存在的路径会整体失败：先过滤掉还没生成的文件（web.key、certs 可能首启后才有）
+        val present = includes.filter { pathExists("$root/$it") }
+        if (present.isEmpty()) {
+            AndroidAgentLogger.info("Magpie backup skip $root: 没有可打包内容")
+            return 0
+        }
         val tgz = File(tempDir, entryName.substringAfterLast('/'))
         tgz.delete()
-        val command = "tar -czf ${tgz.absolutePath} -C $root $EXCLUDES ${includes.joinToString(" ")} " +
+        val command = "tar -czf ${tgz.absolutePath} -C $root $EXCLUDES ${present.joinToString(" ")} " +
             "2>/dev/null && echo TAROK"
         val result = run(command, 120_000L)
         if (!result.stdout.contains("TAROK") || !tgz.isFile || tgz.length() <= 0L) {
@@ -99,6 +105,11 @@ internal object MagpieBackup {
         }
         AndroidAgentLogger.info("Magpie restore applied=$applied")
         applied
+    }
+
+    private suspend fun pathExists(path: String): Boolean {
+        val result = run("test -e $path && echo 1 || echo 0", 8_000L)
+        return result.stdout.trim() == "1"
     }
 
     private suspend fun dirExists(path: String): Boolean {

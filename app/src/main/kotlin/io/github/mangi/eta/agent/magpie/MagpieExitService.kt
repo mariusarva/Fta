@@ -41,12 +41,15 @@ internal class MagpieExitService : Service() {
             .build()
         runCatching {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        }.onFailure {
-            AndroidAgentLogger.warn("Magpie exit service foreground failed: type=${it::class.java.simpleName}")
+        }.onFailure { error ->
+            AndroidAgentLogger.warn("Magpie exit service specialUse failed: ${error::class.java.simpleName}")
+            // 调过 startForegroundService 却没 startForeground，系统 10 秒后会以 RemoteServiceException 杀进程
+            runCatching { startForeground(NOTIFICATION_ID, notification) }
+                .onFailure { stopSelf() }
         }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         if (MagpieLifecycle.policy(this) != MagpieLifecycle.POLICY_KILL) {

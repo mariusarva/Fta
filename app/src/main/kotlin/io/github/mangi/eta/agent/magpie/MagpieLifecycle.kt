@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import io.github.mangi.eta.config.Prefs
+import io.github.mangi.eta.core.AndroidAgentLogger
 
 /**
  * Magpie 网关与 Fta 退出行为：
@@ -53,14 +54,17 @@ internal object MagpieLifecycle {
             Intent(context, MagpieReviveReceiver::class.java).setAction(ACTION_REVIVE_CHECK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        manager.setExactAndAllowWhileIdle(
-            AlarmManager.ELAPSED_REALTIME_WAKEUP,
-            SystemClock.elapsedRealtime() + 5 * 60 * 1000L,
-            pending,
-        )
+        val triggerAt = SystemClock.elapsedRealtime() + 5 * 60 * 1000L
+        runCatching {
+            manager.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pending)
+        }.onFailure { error ->
+            // 精确闹钟权限被撤时会抛 SecurityException，降级成非精确，保证复活链不断
+            AndroidAgentLogger.warn("magpie revive exact alarm failed: ${error::class.java.simpleName}")
+            runCatching { manager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pending) }
+        }
     }
 
-    private fun cancelRevive(context: Context) {
+    fun cancelRevive(context: Context) {
         val manager = context.getSystemService(AlarmManager::class.java) ?: return
         val pending = PendingIntent.getBroadcast(
             context, ALARM_REQUEST,
@@ -68,5 +72,20 @@ internal object MagpieLifecycle {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         manager.cancel(pending)
+    }
+
+    /** App 启动时按当前策略补对齐：退出即杀要常驻前台服务，复活要保证闹钟链在。 */
+    fun ensureServices(context: Context) {
+        val app = context.applicationContext
+        when (policy(app)) {
+            POLICY_KILL -> runCatching {
+                app.startForegroundService(Intent(app, MagpieExitService::class.java))
+            }.onFailure {
+                AndroidAgentLogger.warn("magpie exit service restore failed: ${it::class.java.simpleName}")
+            }
+            POLICY_REVIVE -> runCatching { scheduleRevive(app) }
+                .onFailure { AndroidAgentLogger.warn("magpie revive restore failed: ${it::class.java.simpleName}") }
+            else -> Unit
+        }
     }
 }

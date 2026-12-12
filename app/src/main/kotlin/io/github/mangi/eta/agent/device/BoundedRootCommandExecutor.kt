@@ -169,7 +169,7 @@ internal class BoundedRootCommandExecutor(
 
     private companion object {
         const val DEFAULT_TIMEOUT_MS = 8_000L
-        const val MAX_TIMEOUT_MS = 30_000L
+        const val MAX_TIMEOUT_MS = 180_000L
         const val DEFAULT_MAX_OUTPUT_BYTES = 256 * 1024
         const val MAX_MAX_OUTPUT_BYTES = 2 * 1024 * 1024
         const val IO_JOIN_TIMEOUT_MS = 2_000L

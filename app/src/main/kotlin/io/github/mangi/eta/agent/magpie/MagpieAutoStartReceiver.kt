@@ -21,7 +21,9 @@ class MagpieAutoStartReceiver : BroadcastReceiver() {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             runCatching {
-                if (MagpieInstaller.isAppModeInstalled() && !isUserStopped()) {
+                // 复活策略交给 MagpieReviveReceiver 的检查器，避免两路同时拉起抢 3445
+                val reviveMode = MagpieLifecycle.policy(context) == MagpieLifecycle.POLICY_REVIVE
+                if (!reviveMode && MagpieInstaller.isAppModeInstalled() && !isUserStopped()) {
                     AndroidAgentLogger.info("magpie autostart: 开机拉起 App 实例")
                     MagpieController.control(MagpieController.Action.Start)
                 }
