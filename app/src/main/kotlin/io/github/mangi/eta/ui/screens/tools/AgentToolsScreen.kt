@@ -49,6 +49,7 @@ import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.approval.AgentPermissionMode
 import io.github.mangi.eta.agent.approval.ApprovalSettings
+import io.github.mangi.eta.agent.approval.TaskApprovalGrant
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.ui.app.LocalUiStyle
@@ -105,6 +106,7 @@ fun AgentToolsScreen(
     val localPrefs = remember { Prefs.localAgentPreferences() }
     var disabledTools by remember { mutableStateOf(Prefs.disabledTools(localPrefs)) }
     var permissionMode by remember { mutableStateOf(ApprovalSettings.mode(context)) }
+    var taskGrant by remember { mutableStateOf(TaskApprovalGrant.isOn()) }
     DisposableEffect(localPrefs) {
         val target = localPrefs ?: return@DisposableEffect onDispose {}
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { changed, key ->
@@ -223,6 +225,22 @@ fun AgentToolsScreen(
                                         },
                                     )
                                 }
+                            }
+                            item {
+                                CouiPreference(
+                                    title = "本次任务允许",
+                                    summary = if (taskGrant) {
+                                        "已开启：这一轮不再弹审批（硬红线仍拒绝），运行结束自动关闭"
+                                    } else {
+                                        "开启后这一轮不打断，运行结束自动回到「${permissionMode.label}」"
+                                    },
+                                    value = if (taskGrant) "已开启" else "",
+                                    onClick = {
+                                        val next = !taskGrant
+                                        TaskApprovalGrant.set(next)
+                                        taskGrant = next
+                                    },
+                                )
                             }
                             item {
                                 CouiPreference(
@@ -407,6 +425,20 @@ fun AgentToolsScreen(
                                                 },
                                             )
                                         }
+                                        ArrowPreference(
+                                            title = "本次任务允许",
+                                            summary = if (taskGrant) {
+                                                "已开启：这一轮不再弹审批（硬红线仍拒绝），运行结束自动关闭"
+                                            } else {
+                                                "开启后这一轮不打断，运行结束自动回到「${permissionMode.label}」"
+                                            },
+                                            endActions = { Text(if (taskGrant) "已开启" else "") },
+                                            onClick = {
+                                                val next = !taskGrant
+                                                TaskApprovalGrant.set(next)
+                                                taskGrant = next
+                                            },
+                                        )
                                     }
                                 }
                             }

@@ -19,6 +19,7 @@ import io.github.mangi.eta.agent.approval.ApprovalSettings
 import io.github.mangi.eta.agent.approval.PendingApprovalStore
 import io.github.mangi.eta.agent.approval.PolicyEngine
 import io.github.mangi.eta.agent.approval.PolicyVerdict
+import io.github.mangi.eta.agent.approval.TaskApprovalGrant
 import io.github.mangi.eta.agent.ask.AskOption
 import io.github.mangi.eta.agent.ask.PendingAsk
 import io.github.mangi.eta.agent.ask.PendingAskStore
@@ -191,6 +192,8 @@ internal class AgentLocalTools(
         if (!closed.compareAndSet(false, true)) return
         // 运行结束：把还挂在审批闸门上的调用放行成「已取消」，避免线程永久等待。
         PendingApprovalStore.cancelAll()
+        // 「本次任务允许」只活这一轮，运行收尾就收回，下次回到原审批档位。
+        TaskApprovalGrant.clear()
         publishedObservation.set(PublishedObservation())
         if (browserSessionRef.isInitialized()) browserSessionRef.value.interruptAgentAction(browserRunId)
         webTools.close()
@@ -263,13 +266,19 @@ internal class AgentLocalTools(
                 toolCall.argumentsJson,
                 ApprovalSettings.mode(context),
             )
-            when (approvalVerdict) {
+            // 本次任务允许：只把 AskUser 变放行；Deny（硬红线）照旧拒绝。
+            val effectiveVerdict = if (approvalVerdict is PolicyVerdict.AskUser && TaskApprovalGrant.isOn()) {
+                PolicyVerdict.Allow
+            } else {
+                approvalVerdict
+            }
+            when (effectiveVerdict) {
                 PolicyVerdict.Allow -> Unit
                 is PolicyVerdict.Deny -> return@runCatching textResult(
-                    errorResult(approvalVerdict.code, approvalVerdict.message),
+                    errorResult(effectiveVerdict.code, effectiveVerdict.message),
                 )
                 is PolicyVerdict.AskUser -> {
-                    val assessment = approvalVerdict.assessment
+                    val assessment = effectiveVerdict.assessment
                     val request = ApprovalRequest(
                         toolName = toolCall.name,
                         argumentsSummary = PolicyEngine.summarizeArguments(toolCall.name, toolCall.argumentsJson),

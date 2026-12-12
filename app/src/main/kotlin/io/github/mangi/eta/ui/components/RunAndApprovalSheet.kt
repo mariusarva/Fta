@@ -35,6 +35,7 @@ import io.github.mangi.eta.agent.approval.AgentPermissionMode
 import io.github.mangi.eta.agent.approval.AgentRunMode
 import io.github.mangi.eta.agent.approval.ApprovalSettings
 import io.github.mangi.eta.agent.approval.RunModeSettings
+import io.github.mangi.eta.agent.approval.TaskApprovalGrant
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -53,6 +54,7 @@ internal fun RunAndApprovalChip(
     var showPanel by remember { mutableStateOf(false) }
     var runMode by remember { mutableStateOf(RunModeSettings.mode(context)) }
     var permissionMode by remember { mutableStateOf(ApprovalSettings.mode(context)) }
+    var taskGrant by remember { mutableStateOf(TaskApprovalGrant.isOn()) }
 
     val colors = MiuixTheme.colorScheme
     val isDark = colors.surface.luminance() < 0.5f
@@ -81,10 +83,14 @@ internal fun RunAndApprovalChip(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = when (permissionMode) {
-                    AgentPermissionMode.FULL_ACCESS -> "⚡"
-                    AgentPermissionMode.SMART_APPROVAL -> "🛡"
-                    AgentPermissionMode.MANUAL_APPROVAL -> "✋"
+                text = if (taskGrant) {
+                    "🔓"
+                } else {
+                    when (permissionMode) {
+                        AgentPermissionMode.FULL_ACCESS -> "⚡"
+                        AgentPermissionMode.SMART_APPROVAL -> "🛡"
+                        AgentPermissionMode.MANUAL_APPROVAL -> "✋"
+                    }
                 },
                 style = MiuixTheme.textStyles.footnote1.copy(fontSize = 11.sp, lineHeight = 13.sp),
                 color = ink,
@@ -103,6 +109,11 @@ internal fun RunAndApprovalChip(
                     ApprovalSettings.setMode(context, mode)
                     permissionMode = mode
                 },
+                taskGrant = taskGrant,
+                onToggleTaskGrant = { on ->
+                    TaskApprovalGrant.set(on)
+                    taskGrant = on
+                },
                 onDismiss = { showPanel = false },
             )
         }
@@ -113,8 +124,10 @@ internal fun RunAndApprovalChip(
 private fun RunAndApprovalPanel(
     runMode: AgentRunMode,
     permissionMode: AgentPermissionMode,
+    taskGrant: Boolean,
     onPickRunMode: (AgentRunMode) -> Unit,
     onPickPermission: (AgentPermissionMode) -> Unit,
+    onToggleTaskGrant: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
@@ -177,6 +190,20 @@ private fun RunAndApprovalPanel(
                     onClick = { onPickPermission(mode) },
                 )
             }
+
+            Spacer(modifier = Modifier.height(6.dp))
+            GroupLabel("本次任务", colors.primary)
+            PanelItem(
+                emoji = if (taskGrant) "🔓" else "🔒",
+                title = "本次任务允许",
+                summary = if (taskGrant) {
+                    "已开启：这一轮不再弹审批（硬红线仍拒绝），运行结束自动关闭"
+                } else {
+                    "开启后这一轮不打断，运行结束自动回到「${permissionMode.label}」"
+                },
+                selected = taskGrant,
+                onClick = { onToggleTaskGrant(!taskGrant) },
+            )
         }
     }
 }

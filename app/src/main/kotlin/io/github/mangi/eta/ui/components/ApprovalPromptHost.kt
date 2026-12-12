@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import io.github.mangi.eta.agent.approval.ApprovalRequest
 import io.github.mangi.eta.agent.approval.PendingApprovalStore
+import io.github.mangi.eta.agent.approval.TaskApprovalGrant
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.coui.CouiConfirmDialog
@@ -45,6 +46,10 @@ internal fun ApprovalPromptHost() {
         append(request.toolName)
         append("\n参数：")
         append(request.argumentsSummary)
+        // 只在还没开「本次任务允许」时提示一句：这条路径比每次点「允许一次」省事。
+        if (!TaskApprovalGrant.isOn()) {
+            append("\n\n想这一轮都不再问：输入栏左侧「运行与审批」→ 本次任务允许。")
+        }
     }
     val onAllow = { PendingApprovalStore.approve(request.id) }
     val onDeny = { PendingApprovalStore.deny(request.id) }
