@@ -180,6 +180,7 @@ internal object MagpieInstaller {
             return@withContext InstallResult(false, "没找到可改写的脚本，包结构可能变了")
         }
         adjustConfig(stageDir)
+        disableSchedule(stageDir)
 
         onProgress(Progress(Phase.Installing, message = "安装到 $ROOT"))
         // root 单次调用上限 30 秒（BoundedRootCommandExecutor 的 MAX_TIMEOUT_MS），
@@ -285,6 +286,28 @@ internal object MagpieInstaller {
             text + "\nMAGPIE_WEB_ADDR=\"0.0.0.0:$APP_WEB_PORT\"\n"
         }
         if (text != original) runCatching { config.writeText(text) }
+    }
+
+    /**
+     * 彻底去掉模块自带的定时启停：把 service.sh 里 `magpie-schedule.sh ensure` 那行注释掉，
+     * 并移除调度脚本本体。否则每次启动 service.sh 都会把调度器拉起来，跟「已移除」自相矛盾。
+     */
+    private fun disableSchedule(root: File) {
+        val serviceSh = File(root, "service.sh")
+        if (serviceSh.isFile) {
+            val text = runCatching { serviceSh.readText() }.getOrNull()
+            if (text != null) {
+                val patched = text.lines().joinToString("\n") { line ->
+                    if (line.contains("magpie-schedule.sh") && !line.trimStart().startsWith("#")) {
+                        "# 定时启停已由 Fta 移除：$line"
+                    } else {
+                        line
+                    }
+                }
+                if (patched != text) runCatching { serviceSh.writeText(patched) }
+            }
+        }
+        File(root, "scripts/magpie-schedule.sh").delete()
     }
 
     private fun download(url: String, target: File, onProgress: (Progress) -> Unit): DownloadOutcome {

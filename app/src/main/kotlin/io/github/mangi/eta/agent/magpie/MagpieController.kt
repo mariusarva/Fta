@@ -12,7 +12,8 @@ import org.json.JSONObject
  * - **模块模式**：KSU/Magisk 模块，目录 `/data/adb/modules/magpie`，数据 `/data/adb/magpie`
  * - **App 模式**：由 [MagpieInstaller] 在线装到 `/data/local/tmp/eta-magpie`，不进 `/data/adb/modules`
  *
- * 只调用磁盘上的固定脚本，不接受外部拼接的命令；读取面是模块自己写的 status/schedule JSON。
+ * 只调用磁盘上的固定脚本，不接受外部拼接的命令；读取面是模块自己写的 status JSON。
+ * 定时启停已移除：不再读 schedule.json，安装时也会清掉模块的调度脚本。
  */
 internal object MagpieController {
 
@@ -35,22 +36,12 @@ internal object MagpieController {
         val statusScript = "$moduleDir/scripts/status.sh"
         val logClearScript = "$moduleDir/scripts/magpie-log-clear.sh"
         val statusJson = "$moduleDir/webroot/status.json"
-        val scheduleJson = "$moduleDir/webroot/schedule.json"
         val logFile = "$dataDir/run/magpie.log"
         val stoppedFlag = "$dataDir/run/.user_stopped"
     }
 
     private val appLayout = Layout(MagpieInstaller.ROOT, MagpieInstaller.ROOT, appMode = true)
     private val moduleLayout = Layout(MODULE_DIR, MODULE_DATA, appMode = false)
-
-    data class Schedule(
-        val startEnabled: Boolean = false,
-        val startTime: String = "",
-        val stopEnabled: Boolean = false,
-        val stopTime: String = "",
-        val nextAction: String = "",
-        val nextEpoch: Long = 0L,
-    )
 
     data class Status(
         val installed: Boolean = false,
@@ -72,7 +63,6 @@ internal object MagpieController {
         val lanApiUrl: String = "",
         val updated: String = "",
         val userStopped: Boolean = false,
-        val schedule: Schedule = Schedule(),
         val error: String? = null,
     )
 
@@ -105,7 +95,6 @@ internal object MagpieController {
         )
         val command = buildString {
             append("printf '\\001'; cat ").append(layout.statusJson).append(" 2>/dev/null; ")
-            append("printf '\\001'; cat ").append(layout.scheduleJson).append(" 2>/dev/null; ")
             append("printf '\\001'; test -f ").append(layout.stoppedFlag).append(" && echo 1 || echo 0; ")
             append("printf '\\001'")
         }
@@ -119,7 +108,7 @@ internal object MagpieController {
             )
         }
         val parts = result.stdout.split(SEP)
-        if (parts.size < 5) {
+        if (parts.size < 4) {
             return@withContext Status(
                 installed = true,
                 appMode = layout.appMode,
@@ -128,23 +117,13 @@ internal object MagpieController {
             )
         }
         val statusJson = runCatching { JSONObject(parts[1].trim()) }.getOrNull()
-        val scheduleJson = runCatching { JSONObject(parts[2].trim()) }.getOrNull()
-        val stopped = parts[3].trim() == "1"
-        val schedule = if (scheduleJson == null) Schedule() else Schedule(
-            startEnabled = scheduleJson.optInt("startEnabled", 0) != 0,
-            startTime = scheduleJson.optString("startTime", ""),
-            stopEnabled = scheduleJson.optInt("stopEnabled", 0) != 0,
-            stopTime = scheduleJson.optString("stopTime", ""),
-            nextAction = scheduleJson.optString("nextAction", ""),
-            nextEpoch = scheduleJson.optLong("nextEpoch", 0L),
-        )
+        val stopped = parts[2].trim() == "1"
         if (statusJson == null) {
             return@withContext Status(
                 installed = true,
                 appMode = layout.appMode,
                 moduleMode = !layout.appMode,
                 userStopped = stopped,
-                schedule = schedule,
                 error = "读不到 status.json（服务还没跑过）",
             )
         }
@@ -168,7 +147,6 @@ internal object MagpieController {
             lanApiUrl = statusJson.optString("lanApiUrl", ""),
             updated = statusJson.optString("updated", ""),
             userStopped = stopped,
-            schedule = schedule,
         )
     }
 
