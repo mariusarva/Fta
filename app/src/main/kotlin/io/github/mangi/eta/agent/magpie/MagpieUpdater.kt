@@ -34,6 +34,11 @@ internal object MagpieUpdater {
 
     /** localVersion 来自 status.json 的 version；远端直连失败再走镜像。 */
     suspend fun check(localVersion: String): Info = withContext(Dispatchers.IO) {
+        // 本地版本读不到时不能当成「已是最新」：isNewer 对空串返回 false，
+        // 界面就会显示「已是最新」，把「网关根本没启动过」说成「不用更新」。
+        if (localVersion.isBlank()) {
+            return@withContext Info(error = "读不到本地版本：先在下面启动一次网关，或确认已安装")
+        }
         val release = fetchRelease()
             ?: return@withContext Info(local = localVersion, error = "查不到上游版本（网络或镜像都失败）")
         val remote = release.first
