@@ -269,7 +269,8 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                             },
                             onClick = { checkBodyUpdate(true) },
                         )
-                    }                    EtaArrowPreference(
+                    }
+                    EtaArrowPreference(
                         title = "打开管理面板",
                         summary = "App 内浏览器打开：插件市场、插件登录、路由、日志都在这",
                     ) { openInAppBrowser(context, current?.webUrlKey.orEmpty()) }
