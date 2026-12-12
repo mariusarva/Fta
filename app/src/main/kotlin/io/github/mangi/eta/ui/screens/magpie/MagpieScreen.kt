@@ -74,6 +74,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
     var showInstall by remember { mutableStateOf(false) }
     var showAccess by remember { mutableStateOf(false) }
     var showRuntime by remember { mutableStateOf(false) }
+    var showQuick by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
 
@@ -215,13 +216,13 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         current.userStopped -> "服务被手动停止过，守护不会自动拉起\n" + modeLine(current)
                         else -> "已安装但没有进程在跑，点下面「启动服务」\n" + modeLine(current)
                     },
-                    onClick = { round += 1 },
+                    onClick = { showQuick = !showQuick },
                 )
             }
         }
 
-        // ── 快捷操作（常驻）
-        if (status != null) {
+        // ── 快捷操作：点击状态卡展开/折叠
+        if (showQuick && status != null) {
             item(key = "shortcuts") {
                 val current = status
                 EtaPreferenceGroup {
@@ -547,6 +548,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
     var showInstall by remember { mutableStateOf(false) }
     var showAccess by remember { mutableStateOf(false) }
     var showRuntime by remember { mutableStateOf(false) }
+    var showQuick by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(round) {
@@ -659,11 +661,11 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         else -> "服务没在跑\n" + modeLine(current)
                     },
                     icon = { StatusDot(statusDotColor(current, busy)) },
-                    onClick = { round += 1 },
+                    onClick = { showQuick = !showQuick },
                 )
             }
         }
-        CouiPreferenceGroup(title = "快捷操作") {
+        if (showQuick) CouiPreferenceGroup(title = "快捷操作") {
             item {
                 CouiPreference(title = "打开管理面板", summary = "App 内浏览器：插件市场、登录、路由",
                     onClick = { openInAppBrowser(context, current?.webUrlKey.orEmpty()) })
