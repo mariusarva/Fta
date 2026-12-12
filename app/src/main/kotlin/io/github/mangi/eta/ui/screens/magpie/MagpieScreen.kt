@@ -122,12 +122,18 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
             updateLog = tail
             val exit = MagpieUpdater.exitCodeOf(tail)
             if (exit != null) {
-                if (exit == 0) {
-                    // 成功后收起日志并清掉「可更新」，否则界面还显示旧的上游版本
-                    updateLog = ""
-                    updateInfo = null
-                    updateProgress = null
-                    updateCheckedAt = nowLabel()
+                // 非 0 必须说出来：EXIT=3 是「已有更新在跑」，其它是下载/校验失败。
+                // 以前一律静默 break，界面表现就是进度条闪一下就没了。
+                when (exit) {
+                    0 -> {
+                        // 成功后收起日志并清掉「可更新」，否则界面还显示旧的上游版本
+                        updateLog = ""
+                        updateInfo = null
+                        updateCheckedAt = nowLabel()
+                        Toast.makeText(context, "本体已更新", Toast.LENGTH_SHORT).show()
+                    }
+                    3 -> Toast.makeText(context, "已有更新在跑（EXIT=3），本次跳过", Toast.LENGTH_LONG).show()
+                    else -> Toast.makeText(context, "本体更新未完成（EXIT=$exit），详情见下方日志", Toast.LENGTH_LONG).show()
                 }
                 break
             }
@@ -653,12 +659,18 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             updateLog = tail
             val exit = MagpieUpdater.exitCodeOf(tail)
             if (exit != null) {
-                if (exit == 0) {
-                    // 成功后收起日志并清掉「可更新」，否则界面还显示旧的上游版本
-                    updateLog = ""
-                    updateInfo = null
-                    updateProgress = null
-                    updateCheckedAt = nowLabel()
+                // 非 0 必须说出来：EXIT=3 是「已有更新在跑」，其它是下载/校验失败。
+                // 以前一律静默 break，界面表现就是进度条闪一下就没了。
+                when (exit) {
+                    0 -> {
+                        // 成功后收起日志并清掉「可更新」，否则界面还显示旧的上游版本
+                        updateLog = ""
+                        updateInfo = null
+                        updateCheckedAt = nowLabel()
+                        Toast.makeText(context, "本体已更新", Toast.LENGTH_SHORT).show()
+                    }
+                    3 -> Toast.makeText(context, "已有更新在跑（EXIT=3），本次跳过", Toast.LENGTH_LONG).show()
+                    else -> Toast.makeText(context, "本体更新未完成（EXIT=$exit），详情见下方日志", Toast.LENGTH_LONG).show()
                 }
                 break
             }

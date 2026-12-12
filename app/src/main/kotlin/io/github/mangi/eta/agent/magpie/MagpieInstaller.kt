@@ -387,6 +387,38 @@ write_state() { # ${'$'}1=版本(空则读二进制) ${'$'}2=stage(默认 done)
   return ${'$'}_rc
 }"""
         if (oldRun in out) out = out.replace(oldRun, newRun)
+
+        // 3) 锁只认「活着」，不认「活着但卡死」：实测有 shell 收不到 SIGCHLD 挂在 sigsuspend，
+        //    锁一直占着，之后所有更新都立即 EXIT=3 退出。加锁龄接管，并在每次下载尝试时刷新锁龄。
+        val oldGuard = """    if lock_holder_alive "${'$'}_p" "magpie-bin-update.sh"; then
+      return 1
+    fi
+    _mt=${'$'}(stat -c %Y "${'$'}LOCKDIR" 2>/dev/null)
+    _age=0
+    [ -n "${'$'}_mt" ] && _age=${'$'}(( ${'$'}(date +%s) - _mt ))
+    log "清理失效锁（pid=${'$'}{_p:-空} 不属于更新进程，锁龄 ${'$'}_age}s）"
+    rm -rf "${'$'}LOCKDIR" 2>/dev/null"""
+        val newGuard = """    _mt=${'$'}(stat -c %Y "${'$'}LOCKDIR" 2>/dev/null)
+    _age=0
+    [ -n "${'$'}_mt" ] && _age=${'$'}(( ${'$'}(date +%s) - _mt ))
+    if lock_holder_alive "${'$'}_p" "magpie-bin-update.sh"; then
+      if [ "${'$'}_age" -lt "${'$'}{MAGPIE_LOCK_MAX_AGE:-900}" ]; then
+        return 1
+      fi
+      log "接管卡死的更新锁（pid=${'$'}{_p:-空}，锁龄 ${'$'}_age}s）"
+    else
+      log "清理失效锁（pid=${'$'}{_p:-空} 不属于更新进程，锁龄 ${'$'}_age}s）"
+    fi
+    rm -rf "${'$'}LOCKDIR" 2>/dev/null"""
+        if (oldGuard in out) out = out.replace(oldGuard, newGuard)
+
+        val oldTry = """    while [ "${'$'}_try" -lt 3 ]; do
+      _try=${'$'}((_try + 1))"""
+        val newTry = """    while [ "${'$'}_try" -lt 3 ]; do
+      _try=${'$'}((_try + 1))
+      touch "${'$'}LOCKDIR" 2>/dev/null"""
+        if (oldTry in out) out = out.replace(oldTry, newTry)
+
         if (out != text) runCatching { file.writeText(out) }
     }
 
