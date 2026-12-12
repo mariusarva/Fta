@@ -29,7 +29,6 @@ internal object MagpieWatchdog {
     private const val POLL_MS = 30_000L
     private const val GRACE_MS = 180_000L
     // 路径与 MagpieInstaller.ROOT 保持一致；这里用字面量，避免 const 初始化器里的模板/跨对象引用。
-    private const val STOP_FLAG = "/data/local/tmp/eta-magpie/run/.user_stopped"
     private const val ALIVE_PROBE = "for d in /proc/[0-9]*; do readlink \$d/exe; done 2>/dev/null | grep -c eta-magpie"
     private const val STOPPED_PROBE = "test -f /data/local/tmp/eta-magpie/run/.user_stopped && echo 1 || echo 0"
 

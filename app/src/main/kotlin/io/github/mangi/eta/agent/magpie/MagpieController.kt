@@ -186,18 +186,21 @@ internal object MagpieController {
                 if (layout.appMode) "rm -f ${layout.stoppedFlag}; " + "sh ${layout.serviceScript} start"
                 else "sh ${layout.serviceScript} start"
             }
-            Action.Restart -> "sh ${layout.serviceScript} restart"
+            Action.Restart -> if (layout.appMode) {
+                // 手动停止会写 .user_stopped；重启不清掉的话 watchdog/复活器永远不再拉起
+                "rm -f ${layout.stoppedFlag}; sh ${layout.serviceScript} restart"
+            } else {
+                "sh ${layout.serviceScript} restart"
+            }
             Action.Refresh -> "sh ${layout.statusScript}"
             Action.ClearLog -> "sh ${layout.logClearScript}"
         }
-        val timeout = when (action) {
-            Action.Start, Action.Stop, Action.Restart -> 45_000L
-            else -> 20_000L
-        }
+        val longAction = action == Action.Start || action == Action.Stop || action == Action.Restart
+        val timeout = if (longAction) 45_000L else 20_000L
         val result = run(command, timeout, 32 * 1024)
         if (!result.ok) {
             return@withContext when {
-                result.timedOut -> "超时：${nameOf(action)} 45 秒内没返回"
+                result.timedOut -> "超时：${nameOf(action)} ${timeout / 1000} 秒内没返回"
                 result.errorCode.isNotBlank() -> "失败：${result.errorCode}"
                 else -> "失败（exit=${result.exitCode}）：${result.stderr.trim().take(300)}"
             }

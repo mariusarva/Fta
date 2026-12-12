@@ -227,9 +227,9 @@ internal object MagpieInstaller {
         stageDir.deleteRecursively()
         zipFile.delete()
 
-        val version = latestVersion().orEmpty()
         onProgress(Progress(Phase.Done, percent = 100, message = "安装完成"))
-        InstallResult(true, "已安装到 $ROOT", version)
+        // 版本从装好的 module.prop 读，不再为拿版本号多发一次网络请求
+        InstallResult(true, "已安装到 $ROOT", installedVersion())
     }
 
     /** 卸载 App 模式：先停服务再删目录。KSU 模块不受影响。 */

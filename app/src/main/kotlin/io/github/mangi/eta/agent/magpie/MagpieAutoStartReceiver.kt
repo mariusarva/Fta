@@ -25,6 +25,8 @@ class MagpieAutoStartReceiver : BroadcastReceiver() {
                     AndroidAgentLogger.info("magpie autostart: 开机拉起 App 实例")
                     MagpieController.control(MagpieController.Action.Start)
                 }
+                // 复活策略下，开机要把一次性闹钟链重新排上（重启会清掉 AlarmManager 里的闹钟）
+                MagpieLifecycle.scheduleRevive(context.applicationContext)
             }
         }
     }

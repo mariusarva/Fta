@@ -75,12 +75,14 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
     var showAccess by remember { mutableStateOf(false) }
     var showRuntime by remember { mutableStateOf(false) }
     var showQuick by remember { mutableStateOf(false) }
+    var refreshing by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(round) {
         val current = MagpieController.status()
         status = current
+        refreshing = false
         if (!installSeeded) {
             showInstall = !current.installed
             installSeeded = true
@@ -103,11 +105,15 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
             updateProgress = MagpieUpdater.downloadProgress(total)
             val tail = MagpieUpdater.updateLogTail(6)
             updateLog = tail
-            val succeeded = tail.contains("已更新") || tail.contains("已是最新")
-            val failed = tail.contains("下载失败") || tail.contains("回滚") || tail.contains("取不到上游")
-            if (succeeded || failed) {
-                // 成功后自动收起更新日志；失败保留日志便于排查
-                if (succeeded) updateLog = ""
+            val exit = MagpieUpdater.exitCodeOf(tail)
+            if (exit != null) {
+                if (exit == 0) {
+                    // 成功后收起日志并清掉「可更新」，否则界面还显示旧的上游版本
+                    updateLog = ""
+                    updateInfo = null
+                    updateProgress = null
+                    updateCheckedAt = nowLabel()
+                }
                 break
             }
         }
@@ -204,6 +210,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         else -> "未运行"
                     },
                     summary = when {
+                        refreshing -> "正在刷新状态…"
                         busy != null -> "正在$busy…" + (progress?.let { p ->
                             if (p.phase == MagpieInstaller.Phase.Downloading) {
                                 " ${p.percent}% · ${p.bytes / 1048576} / ${p.total / 1048576} MB"
@@ -220,7 +227,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         current.userStopped -> "服务被手动停止过，守护不会自动拉起\n" + modeLine(current)
                         else -> "已安装但没有进程在跑，点下面「启动服务」\n" + modeLine(current)
                     },
-                    onClick = { round += 1 },
+                    onClick = { refreshing = true; round += 1 },
                 )
             }
         }
@@ -562,11 +569,13 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
     var showAccess by remember { mutableStateOf(false) }
     var showRuntime by remember { mutableStateOf(false) }
     var showQuick by remember { mutableStateOf(false) }
+    var refreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(round) {
         val current = MagpieController.status()
         status = current
+        refreshing = false
         if (!installSeeded) { showInstall = !current.installed; installSeeded = true }
         if (current.installed && updateInfo == null) {
             updateInfo = MagpieUpdater.check(current.version)
@@ -583,10 +592,15 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             updateProgress = MagpieUpdater.downloadProgress(total)
             val tail = MagpieUpdater.updateLogTail(6)
             updateLog = tail
-            val succeeded = tail.contains("已更新") || tail.contains("已是最新")
-            val failed = tail.contains("下载失败") || tail.contains("回滚") || tail.contains("取不到上游")
-            if (succeeded || failed) {
-                if (succeeded) updateLog = ""
+            val exit = MagpieUpdater.exitCodeOf(tail)
+            if (exit != null) {
+                if (exit == 0) {
+                    // 成功后收起日志并清掉「可更新」，否则界面还显示旧的上游版本
+                    updateLog = ""
+                    updateInfo = null
+                    updateProgress = null
+                    updateCheckedAt = nowLabel()
+                }
                 break
             }
         }
@@ -669,16 +683,18 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         else -> "未运行"
                     },
                     summary = when {
+                        refreshing -> "正在刷新状态…"
                         busy != null -> "正在$busy…"
                         current == null -> "读取安装状态"
                         !current.installed -> "还没装：点下面「在线安装」，或在 KSU/Magisk 里装模块"
-                        current.error != null -> current.error
+                        current.error != null -> current.error + "\n" + modeLine(current)
                         current.running ->
                             "v${current.version} · pid ${current.pid} · ${current.mem}\n" + modeLine(current)
-                        else -> "服务没在跑\n" + modeLine(current)
+                        current.userStopped -> "服务被手动停止过，守护不会自动拉起\n" + modeLine(current)
+                        else -> "服务没在跑，点「启动服务」\n" + modeLine(current)
                     },
                     icon = { StatusDot(statusDotColor(current, busy)) },
-                    onClick = { round += 1 },
+                    onClick = { refreshing = true; round += 1 },
                 )
             }
         }
@@ -696,7 +712,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         updateInfo == null -> "点一下查 yetone/magpie-releases"
                         updateInfo?.hasUpdate == true -> "本地 ${updateInfo?.local} · 上游 ${updateInfo?.remote}"
                         else -> "已是最新（${updateInfo?.local}）"
-                    } + (if (updateCheckedAt.isNotBlank()) " · $updateCheckedAt" else ""),
+                    } + (if (updateCheckedAt.isNotBlank() && updateBusy.isEmpty()) " · 上次检查 $updateCheckedAt" else ""),
                     icon = { StatusDot(updateDotColor(updateInfo)) },
                     onClick = { checkBodyUpdate(false) })
             }
@@ -713,6 +729,12 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             item {
                 CouiPreference(title = "打开管理面板", summary = "App 内浏览器：插件市场、登录、路由",
                     onClick = { openInAppBrowser(context, current?.webUrlKey.orEmpty()) })
+            }
+            if (current?.lanOpen == true) {
+                item {
+                    CouiPreference(title = "局域网面板", summary = current?.lanWebUrl.orEmpty().ifBlank { "—" },
+                        onClick = { openInAppBrowser(context, current?.lanWebUrl.orEmpty()) })
+                }
             }
             item {
                 CouiPreference(title = "查看运行日志", summary = "独立一页，可刷新 / 复制 / 清空", onClick = onOpenLog)

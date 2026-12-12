@@ -12,8 +12,10 @@ import kotlinx.coroutines.launch
 
 /**
  * 「退出后自动复活」检查器：由 AlarmManager 每 5 分钟唤醒，也接 BOOT_COMPLETED。
+ *
  * 条件：策略为 revive、App 模式已装、用户没手动停过、网关进程不在 → su 拉起。
- * 然后重新排下一次闹钟（闹钟唤醒一次就失效）。
+ * 每次触发都会重排下一次闹钟（一次性闹钟不会自己重复），并且重排放在 finally，
+ * 不受提前 return 或异常影响，否则闹钟链断掉后复活永久失效。
  */
 internal class MagpieReviveReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -21,34 +23,41 @@ internal class MagpieReviveReceiver : BroadcastReceiver() {
             intent.action != MagpieLifecycle.ACTION_REVIVE_CHECK
         ) return
         val app = context.applicationContext
+        // goAsync 让进程在这段工作完成前不被回收（su 命令要几百毫秒）
+        val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            runCatching {
-                if (MagpieLifecycle.policy(app) != MagpieLifecycle.POLICY_REVIVE) return@runCatching
-                if (!MagpieInstaller.isAppModeInstalled()) return@runCatching
-                val executor = BoundedRootCommandExecutor(AndroidAgentLogger)
-                try {
-                    val stopped = executor.execute(
-                        "test -f ${MagpieInstaller.ROOT}/run/.user_stopped && echo 1 || echo 0",
-                        timeoutMillis = 8_000L,
-                        maxOutputBytes = 16,
-                    )
-                    val alive = executor.execute(
-                        "ls -l /proc/[0-9]*/exe 2>/dev/null | grep -c eta-magpie",
-                        timeoutMillis = 8_000L,
-                        maxOutputBytes = 16,
-                    )
-                    val shouldStart = stopped.stdout.trim() != "1" &&
-                        (alive.stdout.trim().toIntOrNull() ?: 0) == 0
-                    if (shouldStart) {
-                        AndroidAgentLogger.info("magpie revive: 进程不在，拉起")
-                        MagpieController.control(MagpieController.Action.Start)
+            try {
+                if (MagpieLifecycle.policy(app) == MagpieLifecycle.POLICY_REVIVE &&
+                    MagpieInstaller.isAppModeInstalled()
+                ) {
+                    val executor = BoundedRootCommandExecutor(AndroidAgentLogger)
+                    try {
+                        val stopped = executor.execute(
+                            "test -f ${MagpieInstaller.ROOT}/run/.user_stopped && echo 1 || echo 0",
+                            timeoutMillis = 8_000L,
+                            maxOutputBytes = 16,
+                        )
+                        val alive = executor.execute(
+                            "for d in /proc/[0-9]*; do readlink \$d/exe; done 2>/dev/null | grep -c eta-magpie",
+                            timeoutMillis = 8_000L,
+                            maxOutputBytes = 16,
+                        )
+                        val shouldStart = stopped.stdout.trim() != "1" &&
+                            (alive.stdout.trim().toIntOrNull() ?: 0) == 0
+                        if (shouldStart) {
+                            AndroidAgentLogger.info("magpie revive: 进程不在，拉起")
+                            MagpieController.control(MagpieController.Action.Start)
+                        }
+                    } finally {
+                        executor.close()
                     }
-                } finally {
-                    executor.close()
                 }
-                if (intent.action == MagpieLifecycle.ACTION_REVIVE_CHECK) {
-                    MagpieLifecycle.scheduleRevive(app)
-                }
+            } catch (error: Throwable) {
+                AndroidAgentLogger.warn("magpie revive failed: type=${error::class.java.simpleName}")
+            } finally {
+                // 无论成功、失败还是提前退出，都要把下一次闹钟排上
+                runCatching { MagpieLifecycle.scheduleRevive(app) }
+                pending.finish()
             }
         }
     }

@@ -83,14 +83,14 @@ internal object MagpieBackup {
         val appTgz = File(dir, ENTRY_APPMODE.substringAfterLast('/'))
         if (appTgz.isFile) {
             val command = "mkdir -p $APP_ROOT; tar -xzf ${appTgz.absolutePath} -C $APP_ROOT " +
-                "&& chown -R 0:0 $APP_ROOT 2>/dev/null; echo TAROK"
+                "&& chown -R 0:0 $APP_ROOT 2>/dev/null && echo TAROK"
             val result = run(command, 120_000L)
             if (result.stdout.contains("TAROK")) applied = true
         }
         val moduleTgz = File(dir, ENTRY_MODULE.substringAfterLast('/'))
         if (moduleTgz.isFile) {
             val command = "mkdir -p $MODULE_ROOT; tar -xzf ${moduleTgz.absolutePath} -C $MODULE_ROOT " +
-                "&& chown -R 0:0 $MODULE_ROOT 2>/dev/null; echo TAROK"
+                "&& chown -R 0:0 $MODULE_ROOT 2>/dev/null && echo TAROK"
             val result = run(command, 120_000L)
             if (result.stdout.contains("TAROK")) applied = true
         }

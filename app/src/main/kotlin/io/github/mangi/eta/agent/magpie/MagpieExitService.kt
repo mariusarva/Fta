@@ -4,7 +4,6 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
-import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
@@ -12,13 +11,18 @@ import io.github.mangi.eta.core.AndroidAgentLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
  * 策略为「退出即杀」时启动的轻量前台服务。
- * 用户在最近任务里划掉 Fta 时会回调 [onTaskRemoved]，这里停掉网关并写停止标记，
- * 防止 App 内 watchdog 在下次启动时又把它拉回来。
+ *
+ * 用户在最近任务里划掉 Fta 时会回调 [onTaskRemoved]：这里停掉网关并写停止标记，
+ * 防止下次打开 Fta 时 watchdog 又把它拉回来。
+ *
+ * 注意两点（都是踩过的坑）：
+ * - 不能在 onTaskRemoved 里 `scope.launch{}` 之后立刻 stopSelf + onDestroy 里 scope.cancel()，
+ *   那样停止命令没跑完就被掐断，策略等于没生效；
+ * - 因此 onDestroy 不再 cancel，改由协程跑完后自己 [stopSelf]。
  */
 internal class MagpieExitService : Service() {
 
@@ -45,22 +49,29 @@ internal class MagpieExitService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (MagpieLifecycle.policy(this) == MagpieLifecycle.POLICY_KILL) {
-            scope.launch {
-                runCatching {
-                    val message = MagpieController.control(MagpieController.Action.Stop)
-                    AndroidAgentLogger.info("magpie exit-kill: $message")
-                }
+        if (MagpieLifecycle.policy(this) != MagpieLifecycle.POLICY_KILL) {
+            stopSelf()
+            super.onTaskRemoved(rootIntent)
+            return
+        }
+        scope.launch {
+            try {
+                val message = MagpieController.control(MagpieController.Action.Stop)
+                AndroidAgentLogger.info("magpie exit-kill: $message")
+            } catch (error: Throwable) {
+                AndroidAgentLogger.warn("magpie exit-kill failed: type=${error::class.java.simpleName}")
+            } finally {
+                stopSelf()
             }
         }
-        stopSelf()
         super.onTaskRemoved(rootIntent)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        scope.cancel()
+        // 故意不 cancel：协程还在跑停止命令时被取消，策略就白做了。
+        // 进程被回收时 scope 随进程一起结束，不会泄漏。
         super.onDestroy()
     }
 

@@ -75,6 +75,12 @@ internal object MagpieUpdater {
         }
     }
 
+    /** 从更新日志尾部解析 `EXIT=n`；还没结束时返回 null。 */
+    fun exitCodeOf(tail: String): Int? {
+        val match = Regex("EXIT=(-?\\d+)").findAll(tail).lastOrNull() ?: return null
+        return match.groupValues[1].toIntOrNull()
+    }
+
     suspend fun updateLogTail(lines: Int = 20): String = withContext(Dispatchers.IO) {
         val dataDir = MagpieController.dataDirOrNull() ?: return@withContext "没有安装 Magpie"
         val count = lines.coerceIn(5, 100)
