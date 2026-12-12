@@ -314,7 +314,7 @@ internal object MagpieInstaller {
     /**
      * App 模式脚本补丁：在 stage 里打，重装自动重打，不改上游 zip。
      *
-     * 1) magpie-selfcheck.sh 的 bun 探测只认 `data/.cache/magpie/bun/*​/magpie-bun`，
+     * 1) magpie-selfcheck.sh 的 bun 探测只认 `data/.cache/magpie/bun/<ver>/magpie-bun`，
      *    而 App 模式的 bun 由 magpie 自己落在 `data/.config/magpie/runtimes/bun/<ver>/`，
      *    不补就一路 `× 找不到 Android 版 Bun` + `结论: bun 缺失, 插件装不上`（实测误报）。
      * 2) magpie-bin-update.sh 收尾不写 `webroot/update.json`，面板更新区块永远显示
