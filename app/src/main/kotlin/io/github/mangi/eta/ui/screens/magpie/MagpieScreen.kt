@@ -942,14 +942,21 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
 /** 单独备份 Magpie 数据（不走 Fta 全量包）。 */
 private fun runMagpieBackup(scope: CoroutineScope, context: Context) {
     scope.launch {
-        Toast.makeText(context, MagpieStandaloneBackup.create(), Toast.LENGTH_LONG).show()
+        // 这里任何一个异常都会把进程带走（协程里没人接）：统一兜住，用 Toast 报错。
+        val message = runCatching { MagpieStandaloneBackup.create() }
+            .getOrElse { "备份失败：${it.message ?: it.javaClass.simpleName}" }
+        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
     }
 }
 
 /** 列出备份目录里的 .tgz，选中后恢复并重启网关。 */
 private fun showMagpieRestore(host: Context, appContext: Context, scope: CoroutineScope) {
     scope.launch {
-        val entries = MagpieStandaloneBackup.list()
+        val entries = runCatching { MagpieStandaloneBackup.list() }
+            .getOrElse {
+                Toast.makeText(appContext, "读取备份目录失败：${it.message ?: it.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+                return@launch
+            }
         if (entries.isEmpty()) {
             Toast.makeText(appContext, "还没有备份（${MagpieStandaloneBackup.DIR}）", Toast.LENGTH_LONG).show()
             return@launch
@@ -960,11 +967,10 @@ private fun showMagpieRestore(host: Context, appContext: Context, scope: Corouti
                 .setTitle("选择 Magpie 备份")
                 .setItems(labels) { _, which ->
                     scope.launch {
-                        Toast.makeText(
-                            appContext,
-                            MagpieStandaloneBackup.restore(appContext, entries[which].path),
-                            Toast.LENGTH_LONG,
-                        ).show()
+                        val message = runCatching {
+                            MagpieStandaloneBackup.restore(appContext, entries[which].path)
+                        }.getOrElse { "恢复失败：${it.message ?: it.javaClass.simpleName}" }
+                        Toast.makeText(appContext, message, Toast.LENGTH_LONG).show()
                     }
                 }
                 .setNegativeButton("取消", null)

@@ -58,11 +58,16 @@ internal object MagpieStandaloneBackup {
         val command = "mkdir -p $DIR; tar -czf $target -C $root $EXCLUDES ${present.joinToString(" ")} " +
             "2>/dev/null && echo OK && stat -c %s $target"
         val result = run(command, 180_000L)
-        val size = result.stdout.lineSequence().lastOrNull { it.trim().all(Char::isDigit) }?.trim()
-        if (result.stdout.contains("OK") && size != null) {
-            "已备份到 $target（${size.toLong() / 1024} KB）"
-        } else {
-            "备份失败：${result.errorCode.ifBlank { result.stderr.trim().take(160) }}"
+        // all(Char::isDigit) 对空串恒为 true：stat 输出末尾的换行会产出一个空行，
+        // 之前就这样把 size 取成 ""，随后 toLong() 抛 NumberFormatException 把 App 带走。
+        val size = result.stdout.lineSequence()
+            .map { it.trim() }
+            .lastOrNull { it.isNotEmpty() && it.all(Char::isDigit) }
+        when {
+            !result.stdout.contains("OK") ->
+                "备份失败：${result.errorCode.ifBlank { result.stderr.trim().take(160) }}"
+            size == null -> "已备份到 $target"
+            else -> "已备份到 $target（${size.toLong() / 1024} KB）"
         }
     }
 
