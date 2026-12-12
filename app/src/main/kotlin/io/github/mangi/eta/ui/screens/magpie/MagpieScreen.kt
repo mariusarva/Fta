@@ -236,6 +236,36 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 val current = status
                 EtaPreferenceGroup {
                     EtaArrowPreference(
+                        startAction = { StatusDot(updateDotColor(updateInfo)) },
+                        title = "检测本体更新",
+                        summary = when {
+                            updateBusy == "检查更新" -> "正在查上游最新版本…"
+                            updateInfo?.error != null -> updateInfo?.error ?: ""
+                            updateInfo == null -> "点一下查 yetone/magpie-releases 的最新版本"
+                            updateInfo?.hasUpdate == true -> "本地 ${updateInfo?.local} · 上游 ${updateInfo?.remote}"
+                            else -> "已是最新（本地 ${updateInfo?.local}）"
+                        } + (if (updateCheckedAt.isNotBlank() && updateBusy.isEmpty()) " · 上次检查 $updateCheckedAt" else ""),
+                        onClick = { checkBodyUpdate(false) },
+                    )
+                    if (updateInfo?.hasUpdate == true) {
+                        EtaPreferenceDivider()
+                        EtaArrowPreference(
+                            title = "更新本体到 ${updateInfo?.remote}",
+                            summary = when {
+                                updating -> {
+                                    val p = updateProgress
+                                    if (p != null && p.total > 0) {
+                                        "下载 ${p.percent}% · ${p.downloaded / 1048576} / ${p.total / 1048576} MB"
+                                    } else {
+                                        "准备下载…"
+                                    }
+                                }
+                                updateBusy == "更新本体" -> "正在后台更新…"
+                                else -> "后台下载并替换 bin/magpie（约 60 MB），失败自动回滚"
+                            },
+                            onClick = { checkBodyUpdate(true) },
+                        )
+                    }                    EtaArrowPreference(
                         title = "打开管理面板",
                         summary = "App 内浏览器打开：插件市场、插件登录、路由、日志都在这",
                     ) { openInAppBrowser(context, current?.webUrlKey.orEmpty()) }
@@ -297,37 +327,6 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                     summary = "下载约 78 MB 模块包，装到 ${MagpieInstaller.ROOT}，不写 /data/adb/modules",
                 ) { install() }
                 EtaPreferenceDivider()
-                EtaArrowPreference(
-                    startAction = { StatusDot(updateDotColor(updateInfo)) },
-                    title = "检测本体更新",
-                    summary = when {
-                        updateBusy == "检查更新" -> "正在查上游最新版本…"
-                        updateInfo?.error != null -> updateInfo?.error ?: ""
-                        updateInfo == null -> "点一下查 yetone/magpie-releases 的最新版本"
-                        updateInfo?.hasUpdate == true -> "本地 ${updateInfo?.local} · 上游 ${updateInfo?.remote}"
-                        else -> "已是最新（本地 ${updateInfo?.local}）"
-                    } + (if (updateCheckedAt.isNotBlank() && updateBusy.isEmpty()) " · 上次检查 $updateCheckedAt" else ""),
-                    onClick = { checkBodyUpdate(false) },
-                )
-                if (updateInfo?.hasUpdate == true) {
-                    EtaPreferenceDivider()
-                    EtaArrowPreference(
-                        title = "更新本体到 ${updateInfo?.remote}",
-                        summary = when {
-                            updating -> {
-                                val p = updateProgress
-                                if (p != null && p.total > 0) {
-                                    "下载 ${p.percent}% · ${p.downloaded / 1048576} / ${p.total / 1048576} MB"
-                                } else {
-                                    "准备下载…"
-                                }
-                            }
-                            updateBusy == "更新本体" -> "正在后台更新…"
-                            else -> "后台下载并替换 bin/magpie（约 60 MB），失败自动回滚"
-                        },
-                        onClick = { checkBodyUpdate(true) },
-                    )
-                }
                 if (updateLog.isNotBlank()) {
                     EtaPreferenceDivider()
                     EtaPreference(title = "本体更新日志", summary = updateLog)
@@ -681,26 +680,6 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             onToggleCollapse = { showQuick = !showQuick },
         ) {
             item {
-                CouiPreference(title = "打开管理面板", summary = "App 内浏览器：插件市场、登录、路由",
-                    onClick = { openInAppBrowser(context, current?.webUrlKey.orEmpty()) })
-            }
-            item {
-                CouiPreference(title = "查看运行日志", summary = "独立一页，可刷新 / 复制 / 清空", onClick = onOpenLog)
-            }
-            item {
-                val running = current?.running == true
-                CouiPreference(title = if (running) "停止服务" else "启动服务",
-                    summary = if (running) "手动停止后守护不再拉起" else "拉起 App 模式实例（3445 / 3440）",
-                    onClick = { if (running) perform(MagpieController.Action.Stop, "停止") else perform(MagpieController.Action.Start, "启动") })
-            }
-        }
-        CouiPreferenceGroup(title = "① 安装与更新", collapsible = true, collapsed = !showInstall,
-            onToggleCollapse = { showInstall = !showInstall }) {
-            item {
-                CouiPreference(title = if (current?.appMode == true) "重新安装 / 更新安装包" else "在线安装（App 模式）",
-                    summary = "下载约 78 MB 模块包，装到 ${MagpieInstaller.ROOT}，不写 /data/adb/modules", onClick = { install() })
-            }
-            item {
                 CouiPreference(title = "检测本体更新",
                     summary = when {
                         updateBusy == "检查更新" -> "正在查上游最新版本…"
@@ -721,6 +700,26 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         } else "后台下载替换 bin/magpie（约 60 MB），失败自动回滚",
                         onClick = { checkBodyUpdate(true) })
                 }
+            }
+            item {
+                CouiPreference(title = "打开管理面板", summary = "App 内浏览器：插件市场、登录、路由",
+                    onClick = { openInAppBrowser(context, current?.webUrlKey.orEmpty()) })
+            }
+            item {
+                CouiPreference(title = "查看运行日志", summary = "独立一页，可刷新 / 复制 / 清空", onClick = onOpenLog)
+            }
+            item {
+                val running = current?.running == true
+                CouiPreference(title = if (running) "停止服务" else "启动服务",
+                    summary = if (running) "手动停止后守护不再拉起" else "拉起 App 模式实例（3445 / 3440）",
+                    onClick = { if (running) perform(MagpieController.Action.Stop, "停止") else perform(MagpieController.Action.Start, "启动") })
+            }
+        }
+        CouiPreferenceGroup(title = "① 安装与更新", collapsible = true, collapsed = !showInstall,
+            onToggleCollapse = { showInstall = !showInstall }) {
+            item {
+                CouiPreference(title = if (current?.appMode == true) "重新安装 / 更新安装包" else "在线安装（App 模式）",
+                    summary = "下载约 78 MB 模块包，装到 ${MagpieInstaller.ROOT}，不写 /data/adb/modules", onClick = { install() })
             }
             if (updateLog.isNotBlank()) {
                 item { CouiPreference(title = "本体更新日志", summary = updateLog, showChevron = false) }

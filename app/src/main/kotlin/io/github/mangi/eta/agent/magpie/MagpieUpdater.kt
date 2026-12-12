@@ -65,7 +65,7 @@ internal object MagpieUpdater {
         val script = "$moduleDir/scripts/magpie-bin-update.sh"
         val log = "$dataDir/run/bin-update.log"
         val command = "mkdir -p $dataDir/run; : > $log; " +
-            "setsid sh -c 'cd $dataDir && sh $script >> $log 2>&1; echo EXIT=\$? >> $log' " +
+            "setsid sh -c 'cd $dataDir && sh $script --force >> $log 2>&1; echo EXIT=\$? >> $log' " +
             ">/dev/null 2>&1 & echo STARTED"
         val result = run(command, 15_000L)
         if (!result.ok || !result.stdout.contains("STARTED")) {
