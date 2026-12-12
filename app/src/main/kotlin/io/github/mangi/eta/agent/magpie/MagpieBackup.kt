@@ -29,6 +29,9 @@ internal object MagpieBackup {
     /** 记录导出时的安装目录：恢复端 prefs 可能已被清空，靠它把数据解回原位。 */
     const val ENTRY_ROOT = PREFIX + "root.txt"
 
+    /** 换目录后旧目录可能还留着数据：一并打包，恢复端不自动解（避免覆盖当前实例）。 */
+    const val ENTRY_LEGACY_APPMODE = PREFIX + "legacy-appmode.tgz"
+
     private fun appRoot() = MagpiePaths.root()
     private const val MODULE_ROOT = "/data/adb/magpie"
 
@@ -47,6 +50,10 @@ internal object MagpieBackup {
         try {
             written += exportFlavor(zip, tempDir, appRoot(), ENTRY_APPMODE, APP_INCLUDES)
             written += exportFlavor(zip, tempDir, MODULE_ROOT, ENTRY_MODULE, MODULE_INCLUDES)
+            val legacy = MagpiePaths.CLASSIC_LEGACY_ROOT
+            if (legacy != appRoot()) {
+                written += exportFlavor(zip, tempDir, legacy, ENTRY_LEGACY_APPMODE, APP_INCLUDES)
+            }
             if (written > 0) {
                 zip.putNextEntry(ZipEntry(ENTRY_ROOT).apply { time = System.currentTimeMillis() })
                 zip.write((appRoot() + "\n").toByteArray(Charsets.UTF_8))

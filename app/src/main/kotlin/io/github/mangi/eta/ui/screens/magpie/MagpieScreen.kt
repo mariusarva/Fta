@@ -38,6 +38,7 @@ import io.github.mangi.eta.agent.browser.BrowserSessionRegistry
 import io.github.mangi.eta.agent.magpie.MagpieController
 import io.github.mangi.eta.agent.magpie.MagpieInstaller
 import io.github.mangi.eta.agent.magpie.MagpiePaths
+import io.github.mangi.eta.agent.magpie.MagpieStandaloneBackup
 import io.github.mangi.eta.agent.magpie.MagpieUpdater
 import io.github.mangi.eta.ui.components.EtaArrowPreference
 import io.github.mangi.eta.ui.components.EtaPreference
@@ -49,6 +50,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.screens.browser.AgentBrowserActivity
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /** 模块发布页：不用 App 模式在线装时的手动路径。 */
@@ -509,6 +511,18 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                     EtaArrowPreference(title = "清空日志", summary = "只清 run/magpie.log 内容") {
                         perform(MagpieController.Action.ClearLog, "清空日志")
                     }
+                    EtaPreferenceDivider()
+                    EtaPreference(
+                        title = "备份 Magpie 数据",
+                        summary = "配置/插件/登录态 → Download/FtaMagpie备份（约 4-5 MB）",
+                        onClick = { runMagpieBackup(scope, context) },
+                    )
+                    EtaPreferenceDivider()
+                    EtaPreference(
+                        title = "从备份恢复",
+                        summary = "选 Download/FtaMagpie备份 里的 .tgz，恢复后自动重启",
+                        onClick = { showMagpieRestore(uiContext, context, scope) },
+                    )
                 }
             }
         }
@@ -918,8 +932,46 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             item { CouiPreference(title = "重启服务", summary = "改过 magpie.config 后用这个生效", onClick = { perform(MagpieController.Action.Restart, "重启") }) }
             item { CouiPreference(title = "刷新状态", summary = "重跑 status.sh", onClick = { perform(MagpieController.Action.Refresh, "刷新状态") }) }
             item { CouiPreference(title = "清空日志", summary = "只清 run/magpie.log 内容", onClick = { perform(MagpieController.Action.ClearLog, "清空日志") }) }
+            item { CouiPreference(title = "备份 Magpie 数据", summary = "配置/插件/登录态 → Download/FtaMagpie备份（约 4-5 MB）", onClick = { runMagpieBackup(scope, context) }) }
+            item { CouiPreference(title = "从备份恢复", summary = "选 Download/FtaMagpie备份 里的 .tgz，恢复后自动重启", onClick = { showMagpieRestore(uiContext, context, scope) }) }
         }
         CouiPageBottomSpacer()
+    }
+}
+
+/** 单独备份 Magpie 数据（不走 Fta 全量包）。 */
+private fun runMagpieBackup(scope: CoroutineScope, context: Context) {
+    scope.launch {
+        Toast.makeText(context, MagpieStandaloneBackup.create(), Toast.LENGTH_LONG).show()
+    }
+}
+
+/** 列出备份目录里的 .tgz，选中后恢复并重启网关。 */
+private fun showMagpieRestore(host: Context, appContext: Context, scope: CoroutineScope) {
+    scope.launch {
+        val entries = MagpieStandaloneBackup.list()
+        if (entries.isEmpty()) {
+            Toast.makeText(appContext, "还没有备份（${MagpieStandaloneBackup.DIR}）", Toast.LENGTH_LONG).show()
+            return@launch
+        }
+        val labels = entries.map { "${it.name}  ·  ${it.size / 1024} KB" }.toTypedArray()
+        try {
+            android.app.AlertDialog.Builder(host)
+                .setTitle("选择 Magpie 备份")
+                .setItems(labels) { _, which ->
+                    scope.launch {
+                        Toast.makeText(
+                            appContext,
+                            MagpieStandaloneBackup.restore(appContext, entries[which].path),
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                }
+                .setNegativeButton("取消", null)
+                .show()
+        } catch (failure: RuntimeException) {
+            Toast.makeText(host, "界面已离开，稍后再试", Toast.LENGTH_SHORT).show()
+        }
     }
 }
 
