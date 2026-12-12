@@ -2,7 +2,9 @@ package io.github.mangi.eta.ui.screens.magpie
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -322,7 +324,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         } else {
                             " · 自定义位置"
                         },
-                    onClick = { pickParentDir(context) },
+                    onClick = { pickParentDir(LocalContext.current) },
                 )
                 EtaPreferenceDivider()
                 if (current?.appMode == true) {
@@ -789,7 +791,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                     summary = MagpiePaths.root() +
                         if (MagpiePaths.parent() == MagpiePaths.DEFAULT_PARENT) " · 默认位置，可能被一键清理扫掉"
                         else " · 自定义位置",
-                    onClick = { pickParentDir(context) })
+                    onClick = { pickParentDir(LocalContext.current) })
             }
             if (current?.appMode == true) {
                 // 已装好就把「安装」从主操作里拿掉：先给状态，重装降级成独立一行。
@@ -937,22 +939,40 @@ private fun InlineAction(label: String, color: Color, onClick: () -> Unit) {
  * 换完必须重新安装一次才会搬过去；旧目录仍在原处，需要手动删或先卸载。
  */
 private fun pickParentDir(context: Context) {
+    // 必须是 Activity：application context 没有 window token，AlertDialog.show() 会抛
+    // BadTokenException 直接把进程带走（1.0.51 实测崩过一次）。
+    val host = context.findActivity() ?: context
     val presets = MagpiePaths.PRESET_PARENTS
     val labels = presets.map { parent ->
         val tag = if (parent == MagpiePaths.DEFAULT_PARENT) "（默认，可能被清理）" else ""
         "$parent/eta-magpie$tag"
     }.toTypedArray()
-    android.app.AlertDialog.Builder(context)
-        .setTitle("安装目录")
-        .setItems(labels) { _, which ->
-            val target = presets[which]
-            MagpiePaths.setParent(context, target)
-            Toast.makeText(
-                context,
-                "已切到 ${target}/${MagpiePaths.DIR_NAME}，重新安装后生效；旧目录需要手动删",
-                Toast.LENGTH_LONG,
-            ).show()
-        }
-        .setNegativeButton("取消", null)
-        .show()
+    try {
+        android.app.AlertDialog.Builder(host)
+            .setTitle("安装目录")
+            .setItems(labels) { _, which ->
+                val target = presets[which]
+                MagpiePaths.setParent(context, target)
+                Toast.makeText(
+                    context,
+                    "已切到 ${target}/${MagpiePaths.DIR_NAME}，重新安装后生效；旧目录需要手动删",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    } catch (failure: RuntimeException) {
+        // 页面已不在前台（切走、旋转）时仍可能失败，这种情形只提示，不让它崩
+        Toast.makeText(context, "界面已离开，稍后再试", Toast.LENGTH_SHORT).show()
+    }
+}
+
+/** 从任意 Context 往上找 Activity，找不到返回 null（调用方自行退化为静默处理）。 */
+private fun Context.findActivity(): Activity? {
+    var ctx: Context? = this
+    while (ctx is ContextWrapper) {
+        if (ctx is Activity) return ctx
+        ctx = ctx.baseContext
+    }
+    return null
 }
