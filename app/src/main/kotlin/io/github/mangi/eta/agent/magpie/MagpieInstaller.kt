@@ -181,6 +181,7 @@ internal object MagpieInstaller {
         }
         adjustConfig(stageDir)
         disableSchedule(stageDir)
+        patchScripts(stageDir)
 
         onProgress(Progress(Phase.Installing, message = "安装到 $ROOT"))
         // root 单次调用上限 30 秒（BoundedRootCommandExecutor 的 MAX_TIMEOUT_MS），
@@ -308,6 +309,74 @@ internal object MagpieInstaller {
             }
         }
         File(root, "scripts/magpie-schedule.sh").delete()
+    }
+
+    /**
+     * App 模式脚本补丁：在 stage 里打，重装自动重打，不改上游 zip。
+     *
+     * 1) magpie-selfcheck.sh 的 bun 探测只认 `data/.cache/magpie/bun/*​/magpie-bun`，
+     *    而 App 模式的 bun 由 magpie 自己落在 `data/.config/magpie/runtimes/bun/<ver>/`，
+     *    不补就一路 `× 找不到 Android 版 Bun` + `结论: bun 缺失, 插件装不上`（实测误报）。
+     * 2) magpie-bin-update.sh 收尾不写 `webroot/update.json`，面板更新区块永远显示
+     *    安装包自带的老版本号（实测 0.1.6147，真实 0.1.6275）。补一个 write_state，
+     *    每次更新流程成功后回写真实版本。
+     */
+    private fun patchScripts(root: File) {
+        patchSelfcheckBun(root)
+        patchBinUpdateState(root)
+    }
+
+    private fun patchSelfcheckBun(root: File) {
+        val file = File(root, "scripts/magpie-selfcheck.sh")
+        val text = runCatching { file.readText() }.getOrNull() ?: return
+        if ("runtimes/bun" in text) return
+        val oldBun = ".cache/magpie/bun\"/*/magpie-bun 2>/dev/null | head -1)"
+        val newBun = ".cache/magpie/bun\"/*/magpie-bun \"\$MP/data/.config/magpie/runtimes/bun\"/*/magpie-bun 2>/dev/null | head -1)"
+        val oldCache = "export BUN_INSTALL_CACHE_DIR=\"\$MP/data/.cache/magpie/bun/install-cache\""
+        val newCache = "case \"\$_bun\" in */.config/magpie/runtimes/bun/*) BUNROOT=\$(dirname \"\$(dirname \"\$_bun\")\") ;; " +
+            "*) BUNROOT=\"\$MP/data/.cache/magpie/bun\" ;; esac; " +
+            "export BUN_INSTALL_CACHE_DIR=\"\$BUNROOT/install-cache\""
+        var out = text
+        if (oldBun in out) out = out.replace(oldBun, newBun)
+        if (oldCache in out) out = out.replace(oldCache, newCache)
+        if (out != text) runCatching { file.writeText(out) }
+    }
+
+    private fun patchBinUpdateState(root: File) {
+        val file = File(root, "scripts/magpie-bin-update.sh")
+        val text = runCatching { file.readText() }.getOrNull() ?: return
+        if ("write_state()" in text) return
+        val anchor = "  printf '%s\\n' \"\$_v\" > \"\$VERFILE\" 2>/dev/null\n}"
+        if (anchor !in text) return
+        val stateFn = anchor + """
+
+# 面板更新区块读 webroot/update.json 显示「已是最新 X」；本脚本原先完全不碰它，
+# 于是 CLI/App 触发更新后面板仍显示安装包自带的老版本号。
+write_state() { # ${'$'}1=版本(空则读二进制) ${'$'}2=stage(默认 done)
+  _st="${'$'}MODDIR/webroot/update.json"
+  [ -d "${'$'}MODDIR/webroot" ] || return 0
+  _sv=${'$'}{1:-${'$'}(ver_of "${'$'}BIN")}
+  [ -n "${'$'}_sv" ] || return 0
+  _now=${'$'}(date +%s)
+  printf '{"running":false,"stage":"%s","msg":"已是最新 %s","current":"%s","latest":"%s","ts":%s,"hb":%s}\n' \
+    "${'$'}{2:-done}" "${'$'}_sv" "${'$'}_sv" "${'$'}_sv" "${'$'}_now" "${'$'}_now" > "${'$'}_st" 2>/dev/null
+  chmod 644 "${'$'}_st" 2>/dev/null
+  return 0
+}"""
+        var out = text.replace(anchor, stateFn)
+        val oldRun = """  _do_update "${'$'}@"
+  _rc=${'$'}?
+  release
+  return ${'$'}_rc
+}"""
+        val newRun = """  _do_update "${'$'}@"
+  _rc=${'$'}?
+  release
+  [ "${'$'}_rc" = "0" ] && write_state "" done
+  return ${'$'}_rc
+}"""
+        if (oldRun in out) out = out.replace(oldRun, newRun)
+        if (out != text) runCatching { file.writeText(out) }
     }
 
     private fun download(url: String, target: File, onProgress: (Progress) -> Unit): DownloadOutcome {
