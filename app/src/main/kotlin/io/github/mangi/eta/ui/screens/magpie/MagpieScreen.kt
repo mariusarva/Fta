@@ -65,6 +65,8 @@ private const val MODULE_RELEASES_URL = "https://github.com/mariusarva/magpie/re
 @Composable
 private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
     val context = LocalContext.current.applicationContext
+    // 弹窗必须带 Activity 的 window token；applicationContext 弹 AlertDialog 会崩
+    val uiContext = LocalContext.current
     var status by remember { mutableStateOf<MagpieController.Status?>(null) }
     var busy by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableStateOf<MagpieInstaller.Progress?>(null) }
@@ -318,13 +320,8 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
             EtaPreferenceGroup {
                 EtaPreference(
                     title = "安装目录",
-                    summary = MagpiePaths.root() +
-                        if (MagpiePaths.parent() == MagpiePaths.DEFAULT_PARENT) {
-                            " · 默认位置，可能被一键清理扫掉"
-                        } else {
-                            " · 自定义位置"
-                        },
-                    onClick = { pickParentDir(LocalContext.current) },
+                    summary = MagpiePaths.root(),
+                    onClick = { pickParentDir(uiContext) },
                 )
                 EtaPreferenceDivider()
                 if (current?.appMode == true) {
@@ -606,6 +603,8 @@ internal fun MagpieScreen(onBack: () -> Unit, onOpenLog: () -> Unit) {
 @Composable
 private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
     val context = LocalContext.current.applicationContext
+    // 弹窗必须带 Activity 的 window token；applicationContext 弹 AlertDialog 会崩
+    val uiContext = LocalContext.current
     var status by remember { mutableStateOf<MagpieController.Status?>(null) }
     var busy by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableStateOf<MagpieInstaller.Progress?>(null) }
@@ -788,10 +787,8 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             onToggleCollapse = { showInstall = !showInstall }) {
             item {
                 CouiPreference(title = "安装目录",
-                    summary = MagpiePaths.root() +
-                        if (MagpiePaths.parent() == MagpiePaths.DEFAULT_PARENT) " · 默认位置，可能被一键清理扫掉"
-                        else " · 自定义位置",
-                    onClick = { pickParentDir(LocalContext.current) })
+                    summary = MagpiePaths.root(),
+                    onClick = { pickParentDir(uiContext) })
             }
             if (current?.appMode == true) {
                 // 已装好就把「安装」从主操作里拿掉：先给状态，重装降级成独立一行。
@@ -943,10 +940,7 @@ private fun pickParentDir(context: Context) {
     // BadTokenException 直接把进程带走（1.0.51 实测崩过一次）。
     val host = context.findActivity() ?: context
     val presets = MagpiePaths.PRESET_PARENTS
-    val labels = presets.map { parent ->
-        val tag = if (parent == MagpiePaths.DEFAULT_PARENT) "（默认，可能被清理）" else ""
-        "$parent/eta-magpie$tag"
-    }.toTypedArray()
+    val labels = presets.map { parent -> "$parent/${MagpiePaths.DIR_NAME}" }.toTypedArray()
     try {
         android.app.AlertDialog.Builder(host)
             .setTitle("安装目录")
