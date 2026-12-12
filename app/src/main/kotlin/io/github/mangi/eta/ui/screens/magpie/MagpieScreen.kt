@@ -103,9 +103,13 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
             updateProgress = MagpieUpdater.downloadProgress(total)
             val tail = MagpieUpdater.updateLogTail(6)
             updateLog = tail
-            val finished = tail.contains("已更新") || tail.contains("已是最新") ||
-                tail.contains("下载失败") || tail.contains("回滚") || tail.contains("取不到上游")
-            if (finished) break
+            val succeeded = tail.contains("已更新") || tail.contains("已是最新")
+            val failed = tail.contains("下载失败") || tail.contains("回滚") || tail.contains("取不到上游")
+            if (succeeded || failed) {
+                // 成功后自动收起更新日志；失败保留日志便于排查
+                if (succeeded) updateLog = ""
+                break
+            }
         }
         updating = false
         round += 1
@@ -578,8 +582,12 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             updateProgress = MagpieUpdater.downloadProgress(total)
             val tail = MagpieUpdater.updateLogTail(6)
             updateLog = tail
-            if (tail.contains("已更新") || tail.contains("已是最新") || tail.contains("下载失败") ||
-                tail.contains("回滚") || tail.contains("取不到上游")) break
+            val succeeded = tail.contains("已更新") || tail.contains("已是最新")
+            val failed = tail.contains("下载失败") || tail.contains("回滚") || tail.contains("取不到上游")
+            if (succeeded || failed) {
+                if (succeeded) updateLog = ""
+                break
+            }
         }
         updating = false; round += 1
     }
