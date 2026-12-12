@@ -38,7 +38,7 @@ internal class MagpieReviveReceiver : BroadcastReceiver() {
                             maxOutputBytes = 16,
                         )
                         val alive = executor.execute(
-                            "for d in /proc/[0-9]*; do readlink \$d/exe; done 2>/dev/null | grep -c eta-magpie",
+                            "for d in /proc/[0-9]*; do readlink \$d/exe; done 2>/dev/null | grep -c fta-magpie",
                             timeoutMillis = 8_000L,
                             maxOutputBytes = 16,
                         )

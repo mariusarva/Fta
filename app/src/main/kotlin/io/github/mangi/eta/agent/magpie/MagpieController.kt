@@ -10,7 +10,7 @@ import org.json.JSONObject
  * Magpie AI 网关的控制面，支持两种安装形态：
  *
  * - **模块模式**：KSU/Magisk 模块，目录 `/data/adb/modules/magpie`，数据 `/data/adb/magpie`
- * - **App 模式**：由 [MagpieInstaller] 在线装到 `/data/local/tmp/eta-magpie`，不进 `/data/adb/modules`
+ * - **App 模式**：由 [MagpieInstaller] 在线装到 `/data/local/tmp/fta-magpie`（父目录可配），不进 `/data/adb/modules`
  *
  * 只调用磁盘上的固定脚本，不接受外部拼接的命令；读取面是模块自己写的 status JSON。
  * 定时启停已移除：不再读 schedule.json，安装时也会清掉模块的调度脚本。

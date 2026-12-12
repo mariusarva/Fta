@@ -5,12 +5,12 @@ import android.content.Context
 /**
  * Magpie App 模式的安装位置。
  *
- * 为什么可配：默认的 `/data/local/tmp/eta-magpie` 在不少「一键清理 / 深度清理」里会被扫掉，
- * 整个目录连 bin、data、插件一起消失。允许换成 `/data/adb/eta-magpie` 这类不被清理器
+ * 为什么可配：默认的 `/data/local/tmp/fta-magpie` 在不少「一键清理 / 深度清理」里会被扫掉，
+ * 整个目录连 bin、data、插件一起消失。允许换成 `/data/adb/fta-magpie` 这类不被清理器
  * 扫到的地方。
  *
- * 只允许改**父目录**，目录名固定 `eta-magpie`：
- * 模块脚本里对进程的匹配是 `*eta-magpie*`（安装时由 `*magpie*` 改写而来），
+ * 只允许改**父目录**，目录名固定 `fta-magpie`：
+ * 模块脚本里对进程的匹配是 `*fta-magpie*`（安装时由 `*magpie*` 改写而来），
  * 守护、复活、watchdog 都依赖这个名字；把名字也开放会让这些判断全部失效。
  *
  * 读值不缓存到进程变量，直接问 SharedPreferences（它自己有缓存），
@@ -19,7 +19,10 @@ import android.content.Context
 internal object MagpiePaths {
 
     /** 目录名固定，别改。 */
-    const val DIR_NAME = "eta-magpie"
+    const val DIR_NAME = "fta-magpie"
+
+    /** 旧版目录名（品牌从 eta 改到 fta 之前用的），仅用于首次安装时继承数据。 */
+    const val LEGACY_DIR_NAME = "eta-magpie"
 
     /** 默认父目录（清理器常扫）。 */
     const val DEFAULT_PARENT = "/data/local/tmp"
@@ -28,7 +31,7 @@ internal object MagpiePaths {
     val PRESET_PARENTS = listOf(
         DEFAULT_PARENT,
         "/data/adb",
-        "/data/local/tmp/eta",
+        "/data/local/tmp/fta",
     )
 
     private const val PREFS = "eta_magpie"
@@ -57,6 +60,9 @@ internal object MagpiePaths {
     }
 
     fun root(): String = "${parent()}/$DIR_NAME"
+
+    /** 旧目录（eta-magpie）；首次换到新名字时把里面的 data 带过来。 */
+    fun legacyRoot(): String = "${parent()}/$LEGACY_DIR_NAME"
 
     /** 只接受绝对路径；`/` 结尾会被去掉，空值/相对路径退回默认。 */
     fun sanitize(raw: String?): String {

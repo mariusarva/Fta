@@ -22,15 +22,15 @@ import kotlinx.coroutines.withContext
  * - 30 秒一轮，只在 App 模式装了且没写 .user_stopped 时才管；
  * - 刚拉起后 180 秒宽限（npm-heal 预热要几十秒，这期间查不到进程属正常，
  *   没宽限就会反复拉起、互抢 3445 端口形成重启风暴）；
- * - 只认可执行路径指向 eta-magpie/bin/magpie 的进程，模块实例不算。
+ * - 只认可执行路径指向 fta-magpie/bin/magpie 的进程，模块实例不算。
  */
 internal object MagpieWatchdog {
 
     private const val POLL_MS = 30_000L
     private const val GRACE_MS = 180_000L
-    // 进程匹配固定认目录名 eta-magpie（安装时把 *magpie* 改写成 *eta-magpie*）；
+    // 进程匹配固定认目录名 fta-magpie（安装时把 *magpie* 改写成 *fta-magpie*）；
     // 停止标记在可配的根目录下，路径每次现取。
-    private const val ALIVE_PROBE = "for d in /proc/[0-9]*; do readlink \$d/exe; done 2>/dev/null | grep -c eta-magpie"
+    private const val ALIVE_PROBE = "for d in /proc/[0-9]*; do readlink \$d/exe; done 2>/dev/null | grep -c fta-magpie"
     private fun stoppedProbe() = "test -f ${MagpiePaths.root()}/run/.user_stopped && echo 1 || echo 0"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

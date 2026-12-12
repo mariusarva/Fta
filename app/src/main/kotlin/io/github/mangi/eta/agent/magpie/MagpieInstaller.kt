@@ -18,10 +18,10 @@ import org.json.JSONObject
 
 /**
  * Magpie 网关的「App 模式」安装器：在线下载模块 ZIP，解压到 App 沙盒后经 root 搬到
- * `/data/local/tmp/eta-magpie`，**不写 `/data/adb/modules`**，因此不需要 KSU/Magisk 模块框架。
+ * `/data/local/tmp/fta-magpie`（父目录可配，见 [MagpiePaths]），**不写 `/data/adb/modules`**。
  *
  * 路径改写：模块脚本里硬编码了 `/data/adb/modules/magpie` 与 `/data/adb/magpie`，
- * 安装时统一替换成 ROOT；另外 `*magpie*` 进程匹配改成 `*eta-magpie*`，
+ * 安装时统一替换成 ROOT；另外 `*magpie*` 进程匹配改成 `*fta-magpie*`，
  * 这样 App 实例与已装 KSU 模块实例可以并存、各自启停互不误杀（已在真机验证）。
  */
 internal object MagpieInstaller {
@@ -29,7 +29,7 @@ internal object MagpieInstaller {
     /** 安装是分钟级操作：挂在自己的 scope 上，离开页面也不会被取消。 */
     private val installScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    const val ROOT = "/data/local/tmp/eta-magpie"
+    const val ROOT = "/data/local/tmp/fta-magpie"
 
     private const val MIRROR_PREFIX = "https://gh-proxy.com/"
     private const val UPDATE_JSON = "https://raw.githubusercontent.com/mariusarva/magpie/main/update.json"
@@ -194,7 +194,13 @@ internal object MagpieInstaller {
         // 所以复制放后台跑，用完成标记轮询，落地后再校验。
         val marker = "$root/.install-done"
         val stagePath = stageDir.absolutePath
+        val legacy = MagpiePaths.legacyRoot()
         val kickoff = buildString {
+            // 目录名从 eta-magpie 换到 fta-magpie 后第一次安装：先把旧目录整个带过来，
+            // 否则 data/（插件清单、登录态）留在旧位置，新实例等于从零开始。
+            append("mkdir -p ").append(root).append("; ")
+            append("if [ -d ").append(legacy).append(" ] && [ \"$legacy\" != \"$root\" ]; then ")
+            append("cp -a ").append(legacy).append("/. ").append(root).append("/ 2>/dev/null; fi; ")
             append("rm -rf ").append(root).append("/bin ").append(root).append("/bun ")
             append(root).append("/scripts ").append(root).append("/webroot ")
             append(root).append("/META-INF ").append(root).append("/*.sh ").append(root).append("/module.prop; ")
@@ -263,7 +269,7 @@ internal object MagpieInstaller {
                 .replace("/data/adb/modules_update/magpie", installRoot)
                 .replace("/data/adb/modules/magpie", installRoot)
                 .replace("/data/adb/magpie", installRoot)
-                .replace("*magpie*", "*eta-magpie*")
+                .replace("*magpie*", "*${MagpiePaths.DIR_NAME}*")
             if (rewritten != original) {
                 runCatching { file.writeText(rewritten) }
                 changed += 1
