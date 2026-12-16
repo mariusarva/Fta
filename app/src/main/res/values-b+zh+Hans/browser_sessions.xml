@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="browser_clear_shared_data">清除全部浏览器数据</string>
-    <string name="browser_clear_shared_data_message">所有页面将被关闭，Cookie、缓存和网站数据（含登录状态）都会被清除。</string>
-    <string name="browser_user_action_failed">浏览器操作未能完成，请重试。</string>
     <string name="browser_stage_running">Eta 正在浏览</string>
     <string name="browser_stage_user_controlling">你正在控制</string>
     <string name="browser_stage_takeover">接管</string>
