@@ -31,6 +31,11 @@ class AgentBrowserActivity : ComponentActivity() {
         val session = BrowserSessionRegistry.get(sessionKey)
         lifecycleScope.launch {
             val initialAppearance = AppearanceSettingsRepository.settings()
+            if (!initialUrl.isNullOrBlank()) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { session.navigateFromUser(applicationContext, initialUrl) }
+                }
+            }
             setContent {
                 val appearance by AppearanceSettingsRepository.settingsFlow().collectAsState(initialAppearance)
                 AgentAppTheme(
@@ -51,8 +56,6 @@ class AgentBrowserActivity : ComponentActivity() {
                     AgentBrowserScreen(
                         session = session,
                         onBack = ::finish,
-                        initialUrl = initialUrl,
-                        initialDesktopMode = initialDesktopMode,
                     )
                 }
             }

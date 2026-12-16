@@ -325,7 +325,7 @@ internal object BrowserDomScripts {
             if (isBlock) emit(state, '\n\n');
           }
           function readableTarget() {
-            var selectors = ['article','main','[role="main"]','[itemprop="articleBody"]','.article','.post','.entry-content','.entry','.content','.markdown-body','.post-content','.article-content','.rich_media_content','.content-body','#content','#main','.detail'];
+            var selectors = ['article','main','[role="main"]','.article','.post','.entry-content','.content'];
             var candidates = [];
             var seen = new Set();
             var deadline = Date.now() + 300;
@@ -493,16 +493,84 @@ internal object BrowserDomScripts {
         val selectorLiteral = selector?.let(JSONObject::quote) ?: "null"
         return """
         var selector = $selectorLiteral;
-        var target = selector ? document.querySelector(selector) : (document.scrollingElement || document.documentElement);
-        if (!target || (selector && !visible(target))) throw new Error('TARGET_NOT_VISIBLE');
         var delta = ${if (direction == "up") -amount else amount};
-        var documentTarget = target === document.scrollingElement || target === document.documentElement || target === document.body;
-        var before = documentTarget ? window.scrollY : target.scrollTop;
-        if (documentTarget) window.scrollBy(0, delta); else target.scrollBy(0, delta);
-        var after = documentTarget ? window.scrollY : target.scrollTop;
+        function readScrollTop(el, isDoc) {
+          if (!isDoc) return el.scrollTop || 0;
+          return window.scrollY || (document.scrollingElement ? document.scrollingElement.scrollTop : 0) ||
+            (document.documentElement ? document.documentElement.scrollTop : 0) ||
+            (document.body ? document.body.scrollTop : 0) || 0;
+        }
+        function readMetrics(el, isDoc) {
+          var se = isDoc ? (document.scrollingElement || document.documentElement || document.body) : el;
+          var sh = se ? (se.scrollHeight || 0) : 0;
+          var ch = isDoc ? (window.innerHeight || (se ? se.clientHeight : 0) || 0) : (se ? (se.clientHeight || 0) : 0);
+          return { scrollHeight: sh, clientHeight: ch, maxScroll: Math.max(0, sh - ch) };
+        }
+        function applyInstantScroll(el, isDoc, before, offset) {
+          if (isDoc) {
+            try { window.scrollBy({ left: 0, top: offset, behavior: 'instant' }); }
+            catch (_) { window.scrollBy(0, offset); }
+            var afterWin = readScrollTop(el, true);
+            if (Math.abs(afterWin - before) < 0.5) {
+              var se = document.scrollingElement || document.documentElement || document.body;
+              if (se) se.scrollTop = Math.max(0, before + offset);
+            }
+            return readScrollTop(el, true);
+          } else {
+            try { el.scrollBy({ left: 0, top: offset, behavior: 'instant' }); }
+            catch (_) { el.scrollTop = Math.max(0, before + offset); }
+            var afterEl = el.scrollTop || 0;
+            if (Math.abs(afterEl - before) < 0.5) {
+              el.scrollTop = Math.max(0, before + offset);
+            }
+            return el.scrollTop || 0;
+          }
+        }
+        function findPrimaryInnerScroller() {
+          var vh = window.innerHeight || 600;
+          var best = null;
+          var bestArea = 0;
+          var nodes = document.querySelectorAll('main, section, article, div');
+          var deadline = Date.now() + 120;
+          for (var i = 0; i < nodes.length && i < 600 && Date.now() <= deadline; i++) {
+            var n = nodes[i];
+            if (n.scrollHeight <= n.clientHeight + 20) continue;
+            var st = window.getComputedStyle(n);
+            if (st.overflowY !== 'auto' && st.overflowY !== 'scroll') continue;
+            var r = n.getBoundingClientRect();
+            if (r.height < vh * 0.35 || r.width < 120) continue;
+            var area = r.width * r.height;
+            if (area > bestArea) { bestArea = area; best = n; }
+          }
+          return best;
+        }
+        var target = selector ? document.querySelector(selector) : (document.scrollingElement || document.documentElement || document.body);
+        if (!target || (selector && !visible(target))) throw new Error('TARGET_NOT_VISIBLE');
+        var documentTarget = !selector && (target === document.scrollingElement || target === document.documentElement || target === document.body);
+        var metrics = readMetrics(target, documentTarget);
+        var before = readScrollTop(target, documentTarget);
+        var after = applyInstantScroll(target, documentTarget, before, delta);
+        if (documentTarget && Math.abs(after - before) < 0.5 && metrics.maxScroll < 2) {
+          var inner = findPrimaryInnerScroller();
+          if (inner) {
+            target = inner;
+            documentTarget = false;
+            metrics = readMetrics(target, false);
+            before = readScrollTop(target, false);
+            after = applyInstantScroll(target, false, before, delta);
+          }
+        }
+        var moved = Math.abs(after - before) >= 0.5;
         return {
           selector_used: selector || selectorFor(target),
-          direction: ${JSONObject.quote(direction)}, amount: $amount, before: before, after: after
+          direction: ${JSONObject.quote(direction)},
+          amount: $amount,
+          before: Math.round(before),
+          after: Math.round(after),
+          moved: moved,
+          max_scroll: Math.round(metrics.maxScroll),
+          at_top: after <= 1,
+          at_bottom: after >= Math.max(0, metrics.maxScroll - 1)
         };
         """.trimIndent()
     }
@@ -521,209 +589,6 @@ internal object BrowserDomScripts {
           canonical_url: canonical ? absoluteUrl(canonical.getAttribute('href')) : null
         };
         """.trimIndent()
-
-    fun selectOption(selector: String?, x: Int?, y: Int?, value: String?, label: String?): String {
-        val selectorLiteral = selector?.let(JSONObject::quote) ?: "null"
-        val xLiteral = x?.toString() ?: "null"
-        val yLiteral = y?.toString() ?: "null"
-        val valueLiteral = value?.let(JSONObject::quote) ?: "null"
-        val labelLiteral = label?.let(JSONObject::quote) ?: "null"
-        return """
-        var selector = $selectorLiteral;
-        var wantedValue = $valueLiteral;
-        var wantedLabel = $labelLiteral;
-        var target = resolveTarget(selector, $xLiteral, $yLiteral);
-        if (!target) throw new Error('TARGET_NOT_FOUND');
-        if (String(target.tagName || '').toLowerCase() !== 'select') throw new Error('TARGET_NOT_SELECT');
-        if (!visible(target)) throw new Error('TARGET_NOT_VISIBLE');
-        var options = Array.prototype.slice.call(target.options || []);
-        var chosen = null;
-        for (var i = 0; i < options.length; i++) {
-          if (wantedValue !== null && options[i].value === wantedValue) { chosen = options[i]; break; }
-          if (wantedLabel !== null && cleanInline(options[i].textContent, 240) === cleanInline(wantedLabel, 240)) { chosen = options[i]; break; }
-        }
-        if (!chosen && wantedLabel !== null) {
-          for (var j = 0; j < options.length; j++) {
-            if (cleanInline(options[j].textContent, 240).indexOf(cleanInline(wantedLabel, 240)) >= 0) { chosen = options[j]; break; }
-          }
-        }
-        if (!chosen) throw new Error('OPTION_NOT_FOUND');
-        target.value = chosen.value;
-        chosen.selected = true;
-        target.dispatchEvent(new Event('input', { bubbles: true }));
-        target.dispatchEvent(new Event('change', { bubbles: true }));
-        return {
-          value: cleanInline(chosen.value, 160),
-          label: cleanInline(chosen.textContent, 160),
-          index: chosen.index,
-          options_count: options.length
-        };
-        """.trimIndent()
-    }
-
-    fun hover(selector: String?, x: Int?, y: Int?): String {
-        val selectorLiteral = selector?.let(JSONObject::quote) ?: "null"
-        val xLiteral = x?.toString() ?: "null"
-        val yLiteral = y?.toString() ?: "null"
-        return """
-        var target = resolveTarget($selectorLiteral, $xLiteral, $yLiteral);
-        if (!target) throw new Error('TARGET_NOT_FOUND');
-        if (!visible(target)) throw new Error('TARGET_NOT_VISIBLE');
-        var rect = target.getBoundingClientRect();
-        var cx = rect.left + rect.width / 2;
-        var cy = rect.top + rect.height / 2;
-        ['mouseover', 'mouseenter', 'mousemove'].forEach(function(type) {
-          target.dispatchEvent(new MouseEvent(type, {
-            bubbles: true, cancelable: true, view: window, clientX: cx, clientY: cy
-          }));
-        });
-        return {
-          hovered: true,
-          tag: String(target.tagName || '').toLowerCase(),
-          text: cleanInline(target.textContent, 80)
-        };
-        """.trimIndent()
-    }
-
-    fun pressKey(key: String): String {
-        val keyLiteral = JSONObject.quote(key)
-        val keyCode = when (key) {
-            "Enter" -> 13
-            "Escape" -> 27
-            "Tab" -> 9
-            "Backspace" -> 8
-            "Delete" -> 46
-            "ArrowUp" -> 38
-            "ArrowDown" -> 40
-            "ArrowLeft" -> 37
-            "ArrowRight" -> 39
-            "Space", " " -> 32
-            "Home" -> 36
-            "End" -> 35
-            "PageUp" -> 33
-            "PageDown" -> 34
-            else -> key.first().code
-        }
-        return """
-        var keyName = $keyLiteral;
-        var keyCode = $keyCode;
-        var target = document.activeElement || document.body || document.documentElement;
-        if (!target) throw new Error('TARGET_NOT_FOUND');
-        var info = { key: keyName, keyCode: keyCode, which: keyCode, bubbles: true, cancelable: true };
-        target.dispatchEvent(new KeyboardEvent('keydown', info));
-        if (keyName.length === 1) target.dispatchEvent(new KeyboardEvent('keypress', info));
-        target.dispatchEvent(new KeyboardEvent('keyup', info));
-        return {
-          key: keyName,
-          key_code: keyCode,
-          tag: String(target.tagName || '').toLowerCase(),
-          id: target.id || null
-        };
-        """.trimIndent()
-    }
-
-    fun darkMode(enabled: Boolean): String {
-        val on = if (enabled) "true" else "false"
-        return """
-        var existing = document.getElementById('eta-night-mode');
-        if ($on) {
-          if (!existing) {
-            var style = document.createElement('style');
-            style.id = 'eta-night-mode';
-            style.textContent = 'html { background: #111 !important; filter: invert(1) hue-rotate(180deg); } img, video, picture, canvas, svg { filter: invert(1) hue-rotate(180deg); }';
-            (document.head || document.documentElement).appendChild(style);
-          }
-        } else if (existing) {
-          existing.remove();
-        }
-        return { dark_mode: $on };
-        """.trimIndent()
-    }
-
-    fun clickText(text: String, nth: Int): String {
-        val textLiteral = JSONObject.quote(text)
-        return """
-        var wanted = $textLiteral.toLowerCase();
-        var nth = $nth;
-        var nodes = document.querySelectorAll('a,button,[role="button"],input[type="submit"],input[type="button"],summary,[onclick],label');
-        var matches = [];
-        for (var i = 0; i < nodes.length && matches.length < 200; i++) {
-          var el = nodes[i];
-          if (!visible(el)) continue;
-          var label = cleanInline(el.innerText || el.textContent || el.getAttribute('aria-label') || el.getAttribute('title') || el.value || '', 200);
-          if (label.toLowerCase().indexOf(wanted) >= 0) matches.push({ el: el, label: label });
-        }
-        if (!matches.length) throw new Error('TARGET_NOT_FOUND');
-        var pick = matches[Math.min(nth, matches.length - 1)];
-        pick.el.scrollIntoView({ block: 'center', inline: 'center' });
-        pick.el.click();
-        return {
-          matches: matches.length,
-          text: pick.label,
-          tag: String(pick.el.tagName || '').toLowerCase(),
-          href: pick.el.getAttribute ? (pick.el.getAttribute('href') || null) : null
-        };
-        """.trimIndent()
-    }
-
-    fun findElementsDeep(selector: String?): String {
-        val selectorLiteral = JSONObject.quote(
-            selector ?: "a,button,input,textarea,select,[role=\"button\"],[role=\"link\"],[contenteditable=\"true\"],[tabindex]"
-        )
-        return """
-        var selector = $selectorLiteral;
-        var elements = [];
-        var scanned = 0;
-        var deadline = Date.now() + 500;
-        var seenRoots = [];
-        function walk(root) {
-          if (!root || Date.now() > deadline) return;
-          var matches;
-          try { matches = root.querySelectorAll(selector); } catch (_) { return; }
-          for (var i = 0; i < matches.length && i < 3000 && elements.length < 16 && Date.now() <= deadline; i++) {
-            scanned++;
-            elements.push(describe(matches[i], deadline));
-          }
-          var all = root.querySelectorAll('*');
-          for (var j = 0; j < all.length && Date.now() <= deadline; j++) {
-            var el = all[j];
-            if (el.shadowRoot && seenRoots.indexOf(el.shadowRoot) < 0) {
-              seenRoots.push(el.shadowRoot);
-              walk(el.shadowRoot);
-            }
-            if (String(el.tagName || '').toLowerCase() === 'iframe') {
-              try {
-                var doc = el.contentDocument;
-                if (doc && seenRoots.indexOf(doc) < 0) {
-                  seenRoots.push(doc);
-                  walk(doc);
-                }
-              } catch (_) {}
-            }
-          }
-        }
-        walk(document);
-        return {
-          selector_used: selector,
-          element_count: elements.length,
-          scanned_elements: scanned,
-          pierced: true,
-          truncated: scanned >= 3000 || elements.length >= 16,
-          elements: elements
-        };
-        """.trimIndent()
-    }
-
-    fun elementRect(selector: String): String {
-        val selectorLiteral = JSONObject.quote(selector)
-        return """
-        var el = document.querySelector($selectorLiteral);
-        if (!el) throw new Error('TARGET_NOT_FOUND');
-        el.scrollIntoView({ block: 'center', inline: 'center' });
-        var r = el.getBoundingClientRect();
-        return { x: r.left, y: r.top, w: r.width, h: r.height, vw: window.innerWidth, vh: window.innerHeight };
-        """.trimIndent()
-    }
 
     fun selectorState(selector: String): String =
         """
