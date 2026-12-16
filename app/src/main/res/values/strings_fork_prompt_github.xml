@@ -2,11 +2,9 @@
 <!-- fork 回填：提示词 Studio 与 GitHub 账号相关的字符串资源 -->
 <resources>
     <string name="action_move_to_category">Move to category</string>
-    <string name="appearance_interface_scale">Interface scale</string>
     <string name="appearance_interface_scale_dialog_summary">Enter an integer from 80 to 110</string>
     <string name="appearance_interface_scale_dialog_title">Interface scale</string>
     <string name="appearance_interface_scale_input_label">Percentage</string>
-    <string name="appearance_interface_scale_summary" formatted="false">Adjust the global display scale (80%–110%)</string>
     <string name="conversation_category_none">No category</string>
     <string name="data_usage_archive">归档运行</string>
     <string name="data_usage_clear_archive">清空归档运行</string>
