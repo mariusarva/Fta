@@ -29,7 +29,7 @@ import androidx.room.migration.Migration
         ScheduledTaskEntity::class,
         ScheduledTaskRunEntity::class,
     ],
-    version = 32,
+    version = 33,
     exportSchema = false,
 )
 internal abstract class EtaDatabase : RoomDatabase() {
@@ -84,6 +84,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
                         MIGRATION_29_30,
                         MIGRATION_30_31,
                         MIGRATION_31_32,
+                        MIGRATION_32_33,
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
@@ -108,7 +109,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
          *
          * 一致性由 [verifySchemaVersion] 在运行时兜底校验。
          */
-        internal const val DB_VERSION: Int = 32
+        internal const val DB_VERSION: Int = 33
 
         /**
          * 校验常量与 Room 实际生成的实现类版本一致。
@@ -452,6 +453,11 @@ internal abstract class EtaDatabase : RoomDatabase() {
          * 占用了，所以这里单开一版。`runCatching` 是为了兼容那些被
          * 旧的 `fallbackToDestructiveMigration` 重建过、已经带该列的表。
          */
+        internal val MIGRATION_32_33 = Migration(32, 33) { database ->
+            database.execSQL("ALTER TABLE provider_models ADD COLUMN max_output_tokens INTEGER")
+            database.execSQL("ALTER TABLE provider_models ADD COLUMN max_output_tokens_override INTEGER")
+        }
+
         internal val MIGRATION_31_32 = Migration(31, 32) { database ->
             runCatching {
                 database.execSQL(

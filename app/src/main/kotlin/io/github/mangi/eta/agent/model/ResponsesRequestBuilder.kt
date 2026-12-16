@@ -38,6 +38,9 @@ internal object ResponsesRequestBuilder {
         request.remove("reasoning")
         ProviderReasoning.applyResponsesRequest(request, config)
         SubscriptionResponsesRequest.configure(request, config)
+        config.knownMaxOutputTokens?.let { limit ->
+            if (!request.has("max_output_tokens")) request.put("max_output_tokens", limit)
+        }
         return request
     }
 

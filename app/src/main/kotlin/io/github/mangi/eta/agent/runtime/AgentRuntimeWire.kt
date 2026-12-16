@@ -146,6 +146,7 @@ internal object AgentRuntimeWire {
     private const val KEY_REASONING_EFFORT = "reasoning_effort"
     private const val KEY_REASONING_CAPABILITIES_JSON = "reasoning_capabilities_json"
     private const val KEY_EXTRA_BODY_JSON = "extra_body_json"
+    private const val KEY_MAX_OUTPUT_TOKENS = "max_output_tokens"
     private const val KEY_CUSTOM_HEADERS_JSON = "custom_headers_json"
     private const val KEY_CUSTOM_BODY_JSON = "custom_body_json"
     private const val KEY_IMAGES = "images"
@@ -378,6 +379,7 @@ internal object AgentRuntimeWire {
             putString(KEY_REASONING_CAPABILITIES_JSON, json.encodeToString(it))
         }
         putString(KEY_EXTRA_BODY_JSON, request.config.extraBodyJson)
+        request.config.maxOutputTokens?.let { putInt(KEY_MAX_OUTPUT_TOKENS, it) }
         putString(KEY_CUSTOM_HEADERS_JSON, json.encodeToString(request.config.customHeaders))
         putString(KEY_CUSTOM_BODY_JSON, json.encodeToString(request.config.customBody))
         request.handoff?.let { putBundle(KEY_HANDOFF, toBundle(it)) }
@@ -544,6 +546,7 @@ internal object AgentRuntimeWire {
                     bundle.getString(KEY_REASONING_CAPABILITIES_JSON)
                 ),
                 extraBodyJson = bundle.getString(KEY_EXTRA_BODY_JSON).orEmpty(),
+                maxOutputTokens = bundle.let { if (it.containsKey(KEY_MAX_OUTPUT_TOKENS)) it.getInt(KEY_MAX_OUTPUT_TOKENS, 0).takeIf { v -> v > 0 } else null },
                 customHeaders = decodeCustomHeaders(bundle.getString(KEY_CUSTOM_HEADERS_JSON)),
                 customBody = decodeCustomBody(bundle.getString(KEY_CUSTOM_BODY_JSON))
             ),

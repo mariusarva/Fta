@@ -335,6 +335,9 @@ internal object AgentModelClient {
         require(model.isNotBlank()) {
             AppStrings.get(R.string.model_err_model_required, "请先配置模型名")
         }
+        require(maxOutputTokens == null || maxOutputTokens > 0) {
+            "最大输出长度必须是正整数"
+        }
         require(
             reasoningCapabilities?.mandatory != true ||
                 effectiveReasoningEffort != ReasoningEffort.OFF
@@ -384,6 +387,7 @@ internal object AgentModelClient {
         val model: String,
         val modelDisplayName: String = "",
         val contextWindow: Int? = null,
+        val maxOutputTokens: Int? = null,
         val systemPrompt: String,
         val anthropicVersion: String = AnthropicProviderSetting.DEFAULT_ANTHROPIC_VERSION,
         val openAiEndpointMode: String = OpenAiEndpointMode.CHAT_COMPLETIONS,
@@ -423,6 +427,9 @@ internal object AgentModelClient {
         /** 未知窗口不阻断对话：只关闭依赖窗口的自动压缩，手动压缩与服务商溢出错误照常可用。 */
         val knownContextWindow: Int?
             get() = contextWindow?.takeIf { it > 0 }
+
+        val knownMaxOutputTokens: Int?
+            get() = maxOutputTokens?.takeIf { it > 0 }
     }
 
     @Serializable

@@ -50,6 +50,9 @@ internal object ModelRepository {
                 "上下文长度必须是正整数",
             )
         }
+        require(draft.maxOutputTokensOverride == null || draft.maxOutputTokensOverride > 0) {
+            "最大输出长度必须是正整数"
+        }
         require(
             models.none { existing ->
                 existing.id != draft.id && existing.modelId.trim().equals(modelId, ignoreCase = true)

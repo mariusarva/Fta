@@ -96,6 +96,11 @@ internal object VertexGenerateContentRequest {
             thinking.put("thinkingLevel", effort.wireValue.uppercase())
         }
         generation.put("thinkingConfig", thinking)
+        config.knownMaxOutputTokens?.let { limit ->
+            if (!generation.has("maxOutputTokens") && !generation.has("max_output_tokens")) {
+                generation.put("maxOutputTokens", limit)
+            }
+        }
         body.put("generationConfig", generation)
         return body
     }

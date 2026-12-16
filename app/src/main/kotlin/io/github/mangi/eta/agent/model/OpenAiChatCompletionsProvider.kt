@@ -149,6 +149,11 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
                 }
                 mergeExtraBody(request, config.extraBodyJson)
                 RequestBodyMerge.mergeCustomBody(request, config.customBody)
+                config.knownMaxOutputTokens?.let { limit ->
+                    if (!request.has("max_tokens") && !request.has("max_completion_tokens")) {
+                        request.put("max_tokens", limit)
+                    }
+                }
                 ProviderReasoning.applyOpenAiCompatibleRequest(request, config)
             }
     }

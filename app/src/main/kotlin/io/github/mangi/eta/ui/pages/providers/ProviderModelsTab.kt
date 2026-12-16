@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import io.github.mangi.eta.agent.model.CustomBodyFilter
 import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.auth.ProviderAuthException
@@ -1037,6 +1038,28 @@ private fun ModelEditDialog(
         )
     }
     val contextError = contextWindowInputError(contextWindowOverrideTextState.text.toString())
+    val maxOutputTokensTextState = remember(model.id, isNew) {
+        TextFieldState((model.maxOutputTokensOverride ?: model.maxOutputTokens)?.toString().orEmpty())
+    }
+    val maxOutputError = runCatching {
+        maxOutputTokensTextState.text.toString().trim().takeIf(String::isNotEmpty)?.toInt()?.takeIf { it > 0 }
+            ?: maxOutputTokensTextState.text.toString().trim().takeIf(String::isNotEmpty)?.let { -1 }
+    }.getOrNull()
+    val customBodyTextState = remember(model.id, isNew) {
+        TextFieldState(CustomBodyFilter.formatJsonObject(model.customBody))
+    }
+    val customBodyError = remember(customBodyTextState.text) {
+        when (val parsed = CustomBodyFilter.parseJsonObject(customBodyTextState.text.toString())) {
+            is CustomBodyFilter.ParseResult.Valid -> null
+            is CustomBodyFilter.ParseResult.Invalid -> when (val detail = parsed.error) {
+                CustomBodyFilter.CustomBodyValidationError.TooLarge -> "自定义请求体超过 16 KB"
+                CustomBodyFilter.CustomBodyValidationError.InvalidJson -> "自定义请求体不是合法 JSON"
+                CustomBodyFilter.CustomBodyValidationError.NotJsonObject -> "自定义请求体必须是 JSON 对象"
+                CustomBodyFilter.CustomBodyValidationError.BlankKey -> "自定义请求体字段名不能为空"
+                is CustomBodyFilter.CustomBodyValidationError.ProtectedKey -> "字段 ${detail.key} 由协议控制，不能覆盖"
+            }
+        }
+    }
 
     fun resetAutomaticReasoning() {
         reasoningOverrideActive = false
@@ -1057,6 +1080,10 @@ private fun ModelEditDialog(
         contextWindowOverride = contextWindowOverrideTextState.text.toString().trim()
             .takeIf(String::isNotEmpty)
             ?.toInt(),
+        maxOutputTokensOverride = maxOutputTokensTextState.text.toString().trim()
+            .takeIf(String::isNotEmpty)
+            ?.toInt(),
+        customBody = (CustomBodyFilter.parseJsonObject(customBodyTextState.text.toString()) as? CustomBodyFilter.ParseResult.Valid)?.entries.orEmpty(),
         reasoningOverride = reasoningEnabled.takeIf { reasoningOverrideActive },
         reasoningCapabilitiesOverride = if (reasoningOverrideActive && reasoningEnabled) {
             val canDisable = !nativeGemini && ReasoningEffort.OFF in selectedReasoningEfforts
@@ -1085,7 +1112,9 @@ private fun ModelEditDialog(
         displayNameState.text.isNotBlank() &&
         modelIdState.text.isNotBlank() &&
         modelIdError == null &&
-        contextError == null
+        contextError == null &&
+        maxOutputError != -1 &&
+        customBodyError == null
     val contextValue = contextWindowOverrideTextState.text.toString().toIntOrNull()
     val thinkingTitle = stringResource(
         if (nativeGemini) R.string.provider_i18n_gemini_thinking_levels else R.string.ui_support_thinking_5b9e4c,
@@ -1176,6 +1205,27 @@ private fun ModelEditDialog(
                                 )
                             }
                         }
+                        CouiTextField(
+                            state = maxOutputTokensTextState,
+                            inputTransformation = DecimalDigits,
+                            label = "最大输出长度（tokens，可选）",
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number,
+                                imeAction = ImeAction.Done,
+                            ),
+                        )
+                        if (maxOutputError == -1) {
+                            CouiText(
+                                text = "最大输出长度必须是正整数",
+                                kind = CouiTextKind.ItemSummary,
+                                color = StatusError,
+                            )
+                        }
+                        ProviderCustomBodyEditor(
+                            raw = customBodyTextState.text.toString(),
+                            onRawChange = { customBodyTextState.setTextAndPlaceCursorAtEnd(it) },
+                        )
                     }
 
                     CouiDivider()
@@ -1366,6 +1416,29 @@ private fun ModelEditDialog(
                                 MiuixTheme.colorScheme.onSurfaceVariantSummary
                             },
                             modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+                        )
+                        GlassTextField(
+                            state = maxOutputTokensTextState,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            inputTransformation = DecimalDigits,
+                            label = "最大输出长度（tokens，可选）",
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number,
+                                imeAction = ImeAction.Done,
+                            ),
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                        )
+                        if (maxOutputError == -1) {
+                            Text(
+                                text = "最大输出长度必须是正整数",
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = StatusError,
+                                modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                            )
+                        }
+                        ProviderCustomBodyEditor(
+                            raw = customBodyTextState.text.toString(),
+                            onRawChange = { customBodyTextState.setTextAndPlaceCursorAtEnd(it) },
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Row(

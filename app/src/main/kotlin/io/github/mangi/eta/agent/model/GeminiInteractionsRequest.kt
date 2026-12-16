@@ -86,6 +86,11 @@ internal object GeminiInteractionsRequest {
             generation.put("thinking_level", effort.wireValue)
         }
         generation.put("thinking_summaries", "auto")
+        config.knownMaxOutputTokens?.let { limit ->
+            if (!generation.has("max_output_tokens") && !generation.has("maxOutputTokens")) {
+                generation.put("max_output_tokens", limit)
+            }
+        }
         body.put("generation_config", generation)
         return body
     }

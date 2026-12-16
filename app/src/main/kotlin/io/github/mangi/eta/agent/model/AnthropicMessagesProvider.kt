@@ -148,7 +148,7 @@ internal object AnthropicMessagesProvider : AgentProviderClient {
         }
         return JSONObject()
             .put("model", config.model)
-            .put("max_tokens", defaultMaxTokens(config.model))
+            .put("max_tokens", config.knownMaxOutputTokens ?: defaultMaxTokens(config.model))
             .put("stream", true)
             .put("messages", anthropicMessages)
             .also { request ->
