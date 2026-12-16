@@ -204,6 +204,7 @@ internal class ShellProcessSupervisor(
                 command = managedCommand,
                 sharedMounts = linuxSharedMounts,
                 termType = if (pty) PTY_TERM_TYPE else "dumb",
+                interactivePty = pty && command == null,
             )
         }
 
@@ -289,9 +290,10 @@ internal class ShellProcessSupervisor(
         command: String?,
         sharedMounts: List<SharedFolderMount> = emptyList(),
         termType: String = "dumb",
+        interactivePty: Boolean = false,
     ): String {
         if (LinuxEnvironmentPaths.backendOf(rootfsPath) == LinuxExecutionBackend.PROOT) {
-            return ProotCommandBuilder.payload(rootfsPath, command, sharedMounts, termType)
+            return ProotCommandBuilder.payload(rootfsPath, command, sharedMounts, termType, interactivePty)
         }
         val rootfs = shellQuote(rootfsPath)
         val mode = if (command == null) "session" else "command"

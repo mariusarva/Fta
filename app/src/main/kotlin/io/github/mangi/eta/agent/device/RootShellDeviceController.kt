@@ -28,6 +28,7 @@ internal class RootShellDeviceController(
     private val logger: AgentLogger,
     private val screenshotExcludedPackages: () -> Set<String> = { emptySet() },
     private val rootAvailable: () -> Boolean = { RootAccess.isGranted },
+    private val supportsImageInput: () -> Boolean = { true },
 ) : AutoCloseable {
     private val processSupervisor = ShellProcessSupervisor(rootAvailable = rootAvailable)
 
@@ -116,6 +117,7 @@ internal class RootShellDeviceController(
         includeUiTree: Boolean,
         maxNodes: Int,
         displayId: Int = Display.DEFAULT_DISPLAY,
+        allowAutoScreenshotFallback: Boolean = false,
     ): Observation {
         val accessibility = AgentAccessibilityService.current()
         if (accessibility == null && !rootAvailable()) {
@@ -191,7 +193,17 @@ internal class RootShellDeviceController(
                 }
             }
         }
-        val capture = if (includeScreenshot) captureScreenshot(displayId) else ScreenCapture.notRequested()
+        val observedPkg = focus.optString("package")
+        val excludedPackages = screenshotExcludedPackages()
+        val autoScreenshotFallback = ScreenObservationMetadata.shouldAutoAttachScreenshot(
+            includeScreenshotRequested = includeScreenshot,
+            includeUiTree = includeUiTree,
+            uiNodeCount = nodes.size,
+            supportsImageInput = supportsImageInput(),
+            isExcludedPackage = observedPkg.isNotBlank() && observedPkg in excludedPackages,
+            allowAutoFallback = allowAutoScreenshotFallback,
+        )
+        val capture = if (includeScreenshot || autoScreenshotFallback) captureScreenshot(displayId) else ScreenCapture.notRequested()
         val image = capture.image
         val coordinateSpace = if (image?.width != null && image.height != null) {
             CoordinateSpace(

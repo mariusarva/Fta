@@ -5,7 +5,7 @@ import org.json.JSONObject
 
 /** 将 Fta 会话消息投影为 OpenAI-compatible 请求所需的系统指令结构。 */
 internal object OpenAiRequestMessages {
-    fun forChatCompletions(source: JSONArray): JSONArray {
+    fun forChatCompletions(source: JSONArray, mistralToolIds: Boolean = false): JSONArray {
         val system = collectInstructions(source, SYSTEM_ROLES)
         val copied = JSONArray().also { messages ->
             for (index in 0 until source.length()) {
@@ -16,6 +16,7 @@ internal object OpenAiRequestMessages {
         // system 合并前保留原始边界，不能把跨消息的工具结果误配为完整批次。
         ChatToolCallHistory.repairCompleteBatches(copied)
         normalizeToolCallArguments(copied)
+        if (mistralToolIds) normalizeToolCallIdsAlnum9(copied)
         return JSONArray().also { messages ->
             if (system.isNotBlank()) {
                 messages.put(JSONObject().put("role", "system").put("content", system))
@@ -65,6 +66,34 @@ internal object OpenAiRequestMessages {
                 val call = calls.optJSONObject(callIndex) ?: continue
                 val function = call.optJSONObject("function") ?: continue
                 if (function.optString("arguments").isBlank()) function.put("arguments", "{}")
+            }
+        }
+    }
+
+    /** Mistral 要求工具调用 id 为 9 位字母数字；按原 id 哈希稳定映射，并同步改写 tool 消息引用。 */
+    private fun normalizeToolCallIdsAlnum9(messages: JSONArray) {
+        val mapping = HashMap<String, String>()
+        fun mapped(original: String): String = mapping.getOrPut(original) {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(original.toByteArray()).take(5)
+                .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+            digest.take(9).uppercase()
+        }
+        for (index in 0 until messages.length()) {
+            val message = messages.optJSONObject(index) ?: continue
+            when (message.optString("role")) {
+                "assistant" -> {
+                    val calls = message.optJSONArray("tool_calls") ?: continue
+                    for (callIndex in 0 until calls.length()) {
+                        val call = calls.optJSONObject(callIndex) ?: continue
+                        val id = call.optString("id").takeIf(String::isNotBlank) ?: continue
+                        call.put("id", mapped(id))
+                    }
+                }
+                "tool" -> {
+                    val id = message.optString("tool_call_id").takeIf(String::isNotBlank) ?: continue
+                    message.put("tool_call_id", mapped(id))
+                }
             }
         }
     }

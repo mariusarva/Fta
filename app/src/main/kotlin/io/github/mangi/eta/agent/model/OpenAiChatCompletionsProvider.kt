@@ -123,7 +123,7 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
                 COMPACTION_FORBIDDEN_FIELDS.forEach(request::remove)
                 request.put("model", config.model)
                 request.put("stream", true)
-                request.put("messages", OpenAiRequestMessages.forChatCompletions(messages))
+                request.put("messages", OpenAiRequestMessages.forChatCompletions(messages, mistralToolIds = sourceType == ProviderSourceTypes.MISTRAL))
                 if (tools.length() > 0) {
                     request.put("tools", tools)
                     request.put("tool_choice", "none")
@@ -131,7 +131,7 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
                     request.remove("tools")
                     request.remove("tool_choice")
                 }
-                if (sourceType != ProviderSourceTypes.OPENROUTER) {
+                if (sourceType != ProviderSourceTypes.OPENROUTER && sourceType != ProviderSourceTypes.MISTRAL) {
                     request.put("stream_options", JSONObject().put("include_usage", true))
                 }
                 ProviderReasoning.applyOpenAiCompatibleRequest(request, config)
@@ -140,11 +140,11 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
         return JSONObject()
             .put("model", config.model)
             .put("stream", true)
-            .put("messages", OpenAiRequestMessages.forChatCompletions(messages))
+            .put("messages", OpenAiRequestMessages.forChatCompletions(messages, mistralToolIds = sourceType == ProviderSourceTypes.MISTRAL))
             .put("tools", tools)
             .put("tool_choice", "auto")
             .also { request ->
-                if (sourceType != ProviderSourceTypes.OPENROUTER) {
+                if (sourceType != ProviderSourceTypes.OPENROUTER && sourceType != ProviderSourceTypes.MISTRAL) {
                     request.put("stream_options", JSONObject().put("include_usage", true))
                 }
                 mergeExtraBody(request, config.extraBodyJson)

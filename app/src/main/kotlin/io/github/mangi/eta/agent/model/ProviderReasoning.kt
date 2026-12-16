@@ -37,6 +37,7 @@ internal object ProviderReasoning {
             ProviderSourceTypes.OPENAI -> applyNamedReasoningEffort(request, effort)
             ProviderSourceTypes.XAI -> applyNamedReasoningEffort(request, effort)
             ProviderSourceTypes.CUSTOM -> applyNamedReasoningEffort(request, effort)
+            ProviderSourceTypes.MISTRAL -> applyNamedReasoningEffort(request, effort)
         }
     }
 
@@ -331,6 +332,7 @@ internal object ProviderReasoning {
             ProviderSourceTypes.OPENROUTER -> true
             ProviderSourceTypes.MINIMAX,
             ProviderSourceTypes.SILICONFLOW,
+            ProviderSourceTypes.MISTRAL,
             ProviderSourceTypes.CUSTOM -> false
             else -> false
         }

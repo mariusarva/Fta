@@ -212,6 +212,7 @@ internal class AgentRuntimeRunExecutor(
                 imageBudgetProvider = {
                     io.github.mangi.eta.agent.media.ModelImageBudget.forProviderType(request.config.providerType)
                 },
+                supportsImageInput = { request.config.supportsImageInput },
                 browserToolsEnabled = {
                     request.config.browserTools && currentPermissions().browserTools
                 },

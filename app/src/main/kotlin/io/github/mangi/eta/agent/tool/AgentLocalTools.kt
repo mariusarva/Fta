@@ -133,6 +133,7 @@ internal class AgentLocalTools(
     private val guiControl: GuiControlCoordinator.RunControl? = null,
     /** 当前运行的会话 ID；`ask_user` 用它把待答问题挂到对应会话上。 */
     private val conversationId: String? = null,
+    private val supportsImageInput: () -> Boolean = { true },
     private val imageBudgetProvider: () -> io.github.mangi.eta.agent.media.ModelImageBudget = {
         io.github.mangi.eta.agent.media.ModelImageBudget.DEFAULT
     },
@@ -143,7 +144,7 @@ internal class AgentLocalTools(
     @Volatile
     private var activeDisplayId: Int = Display.DEFAULT_DISPLAY
     private val browserSessionRef = lazy { browserSession ?: AgentBrowserSession() }
-    private val deviceController = RootShellDeviceController(logger, screenshotExcludedPackages, rootAvailable)
+    private val deviceController = RootShellDeviceController(logger, screenshotExcludedPackages, rootAvailable, supportsImageInput)
     private val rootCommandExecutor = BoundedRootCommandExecutor(logger, rootAvailable = rootAvailable)
     private val structuredDeviceTools = AgentStructuredDeviceTools(
         context = context,
@@ -696,6 +697,7 @@ internal class AgentLocalTools(
                 includeUiTree = options.includeUiTree,
                 maxNodes = options.maxNodes,
                 displayId = displayId,
+                allowAutoScreenshotFallback = true,
             )
         publishObservation(
             PublishedObservation(
