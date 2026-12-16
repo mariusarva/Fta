@@ -16,6 +16,7 @@ import io.github.mangi.eta.data.model.AppearanceAccentColor
 import io.github.mangi.eta.data.model.AutoBackupSettings
 import io.github.mangi.eta.data.model.AppearancePaletteStyle
 import io.github.mangi.eta.data.model.AppearanceSettings
+import io.github.mangi.eta.data.model.DEFAULT_INTERFACE_SCALE
 import io.github.mangi.eta.data.model.AppearanceThemeMode
 import io.github.mangi.eta.data.model.AppearanceTopBarBlurStyle
 import io.github.mangi.eta.data.model.AppearanceUiStyle
@@ -263,6 +264,12 @@ internal object SettingsDataStore {
         stringPreferencesKey("appearance_empty_state_suggestion_mode")
     private val APPEARANCE_CUSTOM_QUICK_PROMPTS =
         stringPreferencesKey("appearance_custom_quick_prompts")
+    private val APPEARANCE_ENTER_TO_SEND_ENABLED =
+        booleanPreferencesKey("appearance_enter_to_send_enabled")
+    private val APPEARANCE_INTERFACE_SCALE =
+        floatPreferencesKey("appearance_interface_scale")
+    private val APPEARANCE_HIDE_EMPTY_GREETING =
+        booleanPreferencesKey("appearance_hide_empty_greeting")
     private const val SELECTED_MODEL_BY_PROVIDER_PREFIX = "selected_model_id_by_provider."
 
     internal object DefaultUiStyleMigration : DataMigration<Preferences> {
@@ -502,6 +509,9 @@ internal object SettingsDataStore {
                     runCatching { speechJson.decodeFromString<List<CustomQuickPrompt>>(raw) }.getOrNull()
                 }
                 .orEmpty(),
+            enterToSendEnabled = this[APPEARANCE_ENTER_TO_SEND_ENABLED] ?: false,
+            interfaceScale = this[APPEARANCE_INTERFACE_SCALE] ?: DEFAULT_INTERFACE_SCALE,
+            hideEmptyStateGreeting = this[APPEARANCE_HIDE_EMPTY_GREETING] ?: false,
         ),
     )
 
@@ -525,5 +535,8 @@ internal object SettingsDataStore {
         this[APPEARANCE_EMPTY_STATE_SUGGESTION_MODE] = settings.emptyStateSuggestionMode.persistedValue
         this[APPEARANCE_CUSTOM_QUICK_PROMPTS] =
             speechJson.encodeToString(settings.customQuickPrompts)
+        this[APPEARANCE_ENTER_TO_SEND_ENABLED] = settings.enterToSendEnabled
+        this[APPEARANCE_INTERFACE_SCALE] = settings.interfaceScale
+        this[APPEARANCE_HIDE_EMPTY_GREETING] = settings.hideEmptyStateGreeting
     }
 }

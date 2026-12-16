@@ -1799,4 +1799,11 @@
   <string name="browser_tab_new">New tab</string>
   <string name="browser_tab_close">Close tab</string>
   <string name="browser_tab_untitled">New tab</string>
+  <string name="appearance_enter_to_send">Enter to send</string>
+  <string name="appearance_enter_to_send_summary">Press Enter to send immediately (hardware keyboard uses Shift+Enter for newline)</string>
+  <string name="appearance_interface_scale">Interface scale</string>
+  <string name="appearance_interface_scale_summary">Adjust global display scale (75%–120%), applied on release</string>
+  <string name="appearance_interface_scale_reset">Reset</string>
+  <string name="appearance_hide_greeting">Hide greeting</string>
+  <string name="appearance_hide_greeting_summary">Hide the welcome greeting when suggestions are hidden</string>
 </resources>

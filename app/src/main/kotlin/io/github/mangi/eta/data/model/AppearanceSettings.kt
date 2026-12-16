@@ -1,6 +1,19 @@
 package io.github.mangi.eta.data.model
 
+import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
+
+const val MIN_INTERFACE_SCALE = 0.75f
+const val MAX_INTERFACE_SCALE = 1.20f
+const val DEFAULT_INTERFACE_SCALE = 1.0f
+
+fun normalizeInterfaceScale(value: Float): Float =
+    if (value.isFinite()) {
+        val clamped = value.coerceIn(MIN_INTERFACE_SCALE, MAX_INTERFACE_SCALE)
+        (clamped * 100f).roundToInt() / 100f
+    } else {
+        DEFAULT_INTERFACE_SCALE
+    }
 
 @Serializable
 data class AppearanceSettings(
@@ -23,7 +36,17 @@ data class AppearanceSettings(
     val emptyStateSuggestionMode: EmptyStateSuggestionMode = EmptyStateSuggestionMode.SMART,
     /** 自定义快捷词，最多 6 条。 */
     val customQuickPrompts: List<CustomQuickPrompt> = emptyList(),
-)
+    /** 回车直接发送（硬件键盘 Shift+Enter 换行）。 */
+    val enterToSendEnabled: Boolean = false,
+    /** 全局界面缩放 75%–120%，松手生效。 */
+    val interfaceScale: Float = DEFAULT_INTERFACE_SCALE,
+    /** 隐藏空会话欢迎语（仅在建议模式为隐藏时生效）。 */
+    val hideEmptyStateGreeting: Boolean = false,
+) {
+    fun normalized(): AppearanceSettings = copy(
+        interfaceScale = normalizeInterfaceScale(interfaceScale),
+    )
+}
 
 @Serializable
 enum class EmptyStateSuggestionMode(val persistedValue: String) {

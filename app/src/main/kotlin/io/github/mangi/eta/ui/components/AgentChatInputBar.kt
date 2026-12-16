@@ -65,6 +65,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.ui.focus.onFocusChanged
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
@@ -249,6 +260,9 @@ internal fun AgentChatInputBar(
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val hapticFeedback = LocalHapticFeedback.current
+    val appearance = LocalAppearanceSettings.current
+    val enterToSend = appearance.enterToSendEnabled
+    var isInputFocused by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     // 优先用上层提供的 composer：引用追问要把引用写进同一个输入框。
     // 无上层的场景（概览浮窗）退回自建，行为不变。
@@ -586,12 +600,46 @@ internal fun AgentChatInputBar(
                             color = hintColor,
                         )
                     }
+                    val submitDraftFromKeyboard: () -> Unit = {
+                        if (canSend && !isCompacting) {
+                            dictation.cancel()
+                            val submittedText = textFieldState.text.toString()
+                            textFieldState.clearText()
+                            if (isStreaming) {
+                                onInterruptAndSubmit(submittedText)
+                            } else {
+                                onSubmit(submittedText)
+                            }
+                        }
+                    }
                     BasicTextField(
                         state = textFieldState,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .focusRequester(focusRequester),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
+                            .focusRequester(focusRequester)
+                            .onFocusChanged { isInputFocused = it.isFocused }
+                            .onPreviewKeyEvent { keyEvent ->
+                                if (enterToSend &&
+                                    keyEvent.type == KeyEventType.KeyDown &&
+                                    (keyEvent.key == Key.Enter || keyEvent.key == Key.NumPadEnter) &&
+                                    !keyEvent.isShiftPressed &&
+                                    !keyEvent.isCtrlPressed &&
+                                    !keyEvent.isAltPressed
+                                ) {
+                                    submitDraftFromKeyboard()
+                                    true
+                                } else {
+                                    false
+                                }
+                            },
+                        keyboardOptions = KeyboardOptions(
+                            imeAction = if (enterToSend) ImeAction.Send else ImeAction.Default,
+                        ),
+                        onKeyboardAction = if (enterToSend) {
+                            KeyboardActionHandler { submitDraftFromKeyboard() }
+                        } else {
+                            null
+                        },
                         textStyle = inputTextStyle.copy(color = MiuixTheme.colorScheme.onSurface),
                         cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
                         lineLimits = TextFieldLineLimits.MultiLine(

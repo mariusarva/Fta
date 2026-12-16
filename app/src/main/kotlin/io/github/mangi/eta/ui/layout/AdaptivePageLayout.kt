@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import io.github.mangi.eta.ui.app.LocalPlatformDensity
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
@@ -36,7 +37,7 @@ private val FloatingBottomMaxCornerTotalPadding = 26.dp
 @Composable
 fun rememberIsWideScreen(): Boolean {
     val containerSize = LocalWindowInfo.current.containerSize
-    val density = LocalDensity.current
+    val density = LocalPlatformDensity.current ?: LocalDensity.current
     return isWideScreen(containerSize.width, density)
 }
 
@@ -88,6 +89,7 @@ fun rememberFloatingBottomBarInsets(
     maxCornerTotalPadding: Dp = FloatingBottomMaxCornerTotalPadding,
 ): WindowInsets {
     val view = LocalView.current
+    val platformDensity = LocalPlatformDensity.current
     var attachVersion by remember(view) {
         mutableIntStateOf(if (view.isAttachedToWindow) 1 else 0)
     }
@@ -114,6 +116,7 @@ fun rememberFloatingBottomBarInsets(
         fixedBottomPadding,
         minTotalPadding,
         maxCornerTotalPadding,
+        platformDensity,
     ) {
         FloatingBottomBarWindowInsets(
             view = view,
@@ -121,6 +124,7 @@ fun rememberFloatingBottomBarInsets(
             fixedBottomPadding = fixedBottomPadding,
             minTotalPadding = minTotalPadding,
             maxCornerTotalPadding = maxCornerTotalPadding,
+            platformDensity = platformDensity,
         )
     }
 }
@@ -160,6 +164,7 @@ private class FloatingBottomBarWindowInsets(
     private val fixedBottomPadding: Dp,
     private val minTotalPadding: Dp,
     private val maxCornerTotalPadding: Dp,
+    private val platformDensity: Density? = null,
 ) : WindowInsets {
     override fun getLeft(density: Density, layoutDirection: LayoutDirection): Int =
         baseInsets.getLeft(density, layoutDirection)
@@ -175,7 +180,7 @@ private class FloatingBottomBarWindowInsets(
         val cornerRadiusPx = readBottomScreenCornerRadiusPx(view)
         val fixedBottomPx = with(density) { fixedBottomPadding.roundToPx() }
         val minTotalPx = with(density) { minTotalPadding.roundToPx() }
-        val maxCornerTotalPx = with(density) { maxCornerTotalPadding.roundToPx() }
+        val maxCornerTotalPx = with(platformDensity ?: density) { maxCornerTotalPadding.roundToPx() }
         return computeFloatingBottomExtraInsetPx(
             baseBottomInsetPx = baseBottomPx,
             bottomCornerRadiusPx = cornerRadiusPx,
@@ -192,7 +197,8 @@ private class FloatingBottomBarWindowInsets(
             baseInsets == other.baseInsets &&
             fixedBottomPadding == other.fixedBottomPadding &&
             minTotalPadding == other.minTotalPadding &&
-            maxCornerTotalPadding == other.maxCornerTotalPadding
+            maxCornerTotalPadding == other.maxCornerTotalPadding &&
+            platformDensity == other.platformDensity
     }
 
     override fun hashCode(): Int {
@@ -201,6 +207,7 @@ private class FloatingBottomBarWindowInsets(
         result = 31 * result + fixedBottomPadding.hashCode()
         result = 31 * result + minTotalPadding.hashCode()
         result = 31 * result + maxCornerTotalPadding.hashCode()
+        result = 31 * result + (platformDensity?.hashCode() ?: 0)
         return result
     }
 }

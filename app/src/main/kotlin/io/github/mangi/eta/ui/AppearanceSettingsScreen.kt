@@ -20,7 +20,40 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import io.github.mangi.eta.data.model.DEFAULT_INTERFACE_SCALE
+import io.github.mangi.eta.data.model.MAX_INTERFACE_SCALE
+import io.github.mangi.eta.data.model.MIN_INTERFACE_SCALE
+import io.github.mangi.eta.data.model.normalizeInterfaceScale
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import io.github.mangi.eta.data.model.AppearanceAccentColor
 import io.github.mangi.eta.data.model.AppearancePaletteStyle
 import io.github.mangi.eta.data.model.AppearanceSettings
@@ -39,6 +72,7 @@ import io.github.mangi.eta.ui.components.coui.CouiSwitchPreference
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
@@ -161,6 +195,24 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                             },
                         )
                     }
+                    item {
+                        CouiSwitchPreference(
+                            title = stringResource(R.string.appearance_enter_to_send),
+                            summary = stringResource(R.string.appearance_enter_to_send_summary),
+                            checked = appearance.enterToSendEnabled,
+                            onCheckedChange = { enabled ->
+                                update { current -> current.copy(enterToSendEnabled = enabled) }
+                            },
+                        )
+                    }
+                    item {
+                        InterfaceScalePreferenceItem(
+                            scale = appearance.interfaceScale,
+                            onCommitScale = { scale ->
+                                update { current -> current.copy(interfaceScale = scale) }
+                            },
+                        )
+                    }
                 }
 
                 CouiPreferenceGroup(title = stringResource(R.string.appearance_group_empty_state)) {
@@ -175,6 +227,18 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                                 }
                             },
                         )
+                    }
+                    if (appearance.emptyStateSuggestionMode == EmptyStateSuggestionMode.HIDDEN) {
+                        item {
+                            CouiSwitchPreference(
+                                title = stringResource(R.string.appearance_hide_greeting),
+                                summary = stringResource(R.string.appearance_hide_greeting_summary),
+                                checked = appearance.hideEmptyStateGreeting,
+                                onCheckedChange = { enabled ->
+                                    update { current -> current.copy(hideEmptyStateGreeting = enabled) }
+                                },
+                            )
+                        }
                     }
                     if (appearance.emptyStateSuggestionMode == EmptyStateSuggestionMode.CUSTOM) {
                         item {
@@ -299,6 +363,16 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                                 }
                             },
                         )
+                        if (appearance.emptyStateSuggestionMode == EmptyStateSuggestionMode.HIDDEN) {
+                            SwitchPreference(
+                                title = stringResource(R.string.appearance_hide_greeting),
+                                summary = stringResource(R.string.appearance_hide_greeting_summary),
+                                checked = appearance.hideEmptyStateGreeting,
+                                onCheckedChange = { enabled ->
+                                    update { current -> current.copy(hideEmptyStateGreeting = enabled) }
+                                },
+                            )
+                        }
                         if (appearance.emptyStateSuggestionMode == EmptyStateSuggestionMode.CUSTOM) {
                             ArrowPreference(
                                 title = stringResource(R.string.appearance_quick_prompts),
@@ -340,6 +414,20 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                             },
                         )
                         SwitchPreference(
+                            title = stringResource(R.string.appearance_enter_to_send),
+                            summary = stringResource(R.string.appearance_enter_to_send_summary),
+                            checked = appearance.enterToSendEnabled,
+                            onCheckedChange = { enabled ->
+                                update { current -> current.copy(enterToSendEnabled = enabled) }
+                            },
+                        )
+                        InterfaceScalePreferenceItem(
+                            scale = appearance.interfaceScale,
+                            onCommitScale = { scale ->
+                                update { current -> current.copy(interfaceScale = scale) }
+                            },
+                        )
+                        SwitchPreference(
                             title = stringResource(R.string.appearance_message_timestamp),
                             summary = stringResource(R.string.appearance_message_timestamp_summary),
                             checked = appearance.showMessageTimestamp,
@@ -372,4 +460,194 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
             showPromptEditor = false
         },
     )
+}
+
+
+private val InterfaceScalePresets = floatArrayOf(0.85f, 0.95f, 1.0f, 1.10f)
+
+@Composable
+private fun InterfaceScalePreferenceItem(
+    scale: Float,
+    onCommitScale: (Float) -> Unit,
+) {
+    val persistedScale = normalizeInterfaceScale(scale)
+    var draftScale by remember { mutableFloatStateOf(persistedScale) }
+    LaunchedEffect(persistedScale) {
+        draftScale = persistedScale
+    }
+    val latestPersistedScale by rememberUpdatedState(persistedScale)
+    val currentCommit by rememberUpdatedState(onCommitScale)
+    val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
+    val primary = MiuixTheme.colorScheme.primary
+    val secondaryInk = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    val primaryInk = MiuixTheme.colorScheme.onSurface
+    val trackBg = if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.10f)
+    val knobCore = if (isDark) Color(0xFF1E1F22) else Color.White
+    val density = LocalDensity.current
+    val trackHeight = with(density) { 5.dp.toPx() }
+    val knobRadius = with(density) { 9.dp.toPx() }
+    val span = MAX_INTERFACE_SCALE - MIN_INTERFACE_SCALE
+    fun resolveScaleAt(x: Float, width: Float): Float {
+        if (width <= 0f) return draftScale
+        val raw = MIN_INTERFACE_SCALE + (x / width).coerceIn(0f, 1f) * span
+        return normalizeInterfaceScale(raw)
+    }
+    val draftPercent = (draftScale * 100f).roundToInt()
+    val isDefault = abs(draftScale - DEFAULT_INTERFACE_SCALE) < 0.005f
+    val fraction = ((draftScale - MIN_INTERFACE_SCALE) / span).coerceIn(0f, 1f)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.appearance_interface_scale),
+                    style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                    color = primaryInk,
+                )
+                Text(
+                    text = stringResource(R.string.appearance_interface_scale_summary),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = secondaryInk,
+                )
+            }
+            Text(
+                text = "$draftPercent%",
+                style = MiuixTheme.textStyles.body2.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                ),
+                color = primary,
+            )
+            if (!isDefault) {
+                val resetShape = RoundedCornerShape(10.dp)
+                Box(
+                    modifier = Modifier
+                        .clip(resetShape)
+                        .background(primary.copy(alpha = 0.12f), resetShape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                        ) {
+                            draftScale = DEFAULT_INTERFACE_SCALE
+                            currentCommit(DEFAULT_INTERFACE_SCALE)
+                        }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.appearance_interface_scale_reset),
+                        style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.Medium),
+                        color = primary,
+                    )
+                }
+            }
+        }
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(28.dp)
+                .pointerInput(Unit) {
+                    detectTapGestures { offset ->
+                        val next = resolveScaleAt(offset.x, size.width.toFloat())
+                        draftScale = next
+                        currentCommit(next)
+                    }
+                }
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { offset ->
+                            draftScale = resolveScaleAt(offset.x, size.width.toFloat())
+                        },
+                        onHorizontalDrag = { change, _ ->
+                            change.consume()
+                            draftScale = resolveScaleAt(change.position.x, size.width.toFloat())
+                        },
+                        onDragEnd = {
+                            currentCommit(draftScale)
+                        },
+                        onDragCancel = {
+                            draftScale = latestPersistedScale
+                        },
+                    )
+                },
+        ) {
+            val centerY = size.height / 2f
+            val usable = (size.width - knobRadius * 2f).coerceAtLeast(1f)
+            val startX = knobRadius
+            val knobX = startX + usable * fraction
+            val top = centerY - trackHeight / 2f
+            drawRoundRect(
+                color = trackBg,
+                topLeft = Offset(startX, top),
+                size = Size(usable, trackHeight),
+                cornerRadius = CornerRadius(trackHeight / 2f, trackHeight / 2f),
+            )
+            if (fraction > 0f) {
+                drawRoundRect(
+                    color = primary,
+                    topLeft = Offset(startX, top),
+                    size = Size(usable * fraction, trackHeight),
+                    cornerRadius = CornerRadius(trackHeight / 2f, trackHeight / 2f),
+                )
+            }
+            drawCircle(color = primary, radius = knobRadius, center = Offset(knobX, centerY))
+            drawCircle(color = knobCore, radius = knobRadius * 0.52f, center = Offset(knobX, centerY))
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            InterfaceScalePresets.forEach { preset ->
+                val selected = abs(draftScale - preset) < 0.005f
+                val chipShape = RoundedCornerShape(10.dp)
+                val chipBg = if (selected) {
+                    primary.copy(alpha = 0.14f)
+                } else {
+                    if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.04f)
+                }
+                val chipBorder = if (selected) {
+                    primary.copy(alpha = 0.36f)
+                } else {
+                    if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(chipShape)
+                        .background(chipBg, chipShape)
+                        .border(0.6.dp, chipBorder, chipShape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                        ) {
+                            draftScale = preset
+                            currentCommit(preset)
+                        }
+                        .padding(vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "${(preset * 100f).roundToInt()}%",
+                        style = MiuixTheme.textStyles.footnote2.copy(
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                        color = if (selected) primary else secondaryInk,
+                    )
+                }
+            }
+        }
+    }
 }

@@ -102,6 +102,7 @@ import io.github.mangi.eta.ui.components.custom.LocalCustomComposer
 import io.github.mangi.eta.ui.components.custom.LocalCustomContinue
 import io.github.mangi.eta.agent.browser.BrowserSessionSnapshot
 import io.github.mangi.eta.agent.imagegen.ImageGenToolCatalog
+import io.github.mangi.eta.data.model.EmptyStateSuggestionMode
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.repository.ConversationBranchBoundary
@@ -1730,7 +1731,9 @@ private fun EmptyChatState(
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
-            } else {
+            } else if (!appearance.hideEmptyStateGreeting ||
+                appearance.emptyStateSuggestionMode != EmptyStateSuggestionMode.HIDDEN
+            ) {
                 Text(
                     text = stringResource(R.string.ui_how_can_i_help_you_e75391),
                     style = MiuixTheme.textStyles.title2.copy(

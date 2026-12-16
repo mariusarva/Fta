@@ -18,7 +18,11 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Density
+import io.github.mangi.eta.data.model.DEFAULT_INTERFACE_SCALE
+import io.github.mangi.eta.data.model.normalizeInterfaceScale
 import io.github.mangi.eta.data.model.AppearanceAccentColor
 import io.github.mangi.eta.data.model.AppearancePaletteStyle
 import io.github.mangi.eta.data.model.AppearanceSettings
@@ -186,10 +190,24 @@ fun AgentAppTheme(
 
         val browserTopLayer = remember { TopLayerState() }
         MiuixTheme(colors = themedMiuixColors) {
+            val platformDensity = LocalDensity.current
+            val interfaceScale = normalizeInterfaceScale(appearance.interfaceScale)
+            val appDensity = remember(platformDensity, interfaceScale, systemOverlay) {
+                if (!systemOverlay && interfaceScale != DEFAULT_INTERFACE_SCALE) {
+                    Density(
+                        density = platformDensity.density * interfaceScale,
+                        fontScale = platformDensity.fontScale,
+                    )
+                } else {
+                    platformDensity
+                }
+            }
             CompositionLocalProvider(
                 LocalContentColor provides themedMiuixColors.onBackground,
                 LocalAppearanceSettings provides appearance,
                 LocalUiStyle provides effectiveStyle,
+                LocalPlatformDensity provides platformDensity,
+                LocalDensity provides appDensity,
                 LocalTopLayer provides browserTopLayer,
             ) {
                 // COUI 主题无条件提供：会话分类、GitHub 账号两个页面只写了 COUI 版式，

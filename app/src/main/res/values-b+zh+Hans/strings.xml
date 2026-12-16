@@ -2064,4 +2064,11 @@
   <string name="browser_tab_new">新建标签页</string>
   <string name="browser_tab_close">关闭标签页</string>
   <string name="browser_tab_untitled">新标签页</string>
+  <string name="appearance_enter_to_send">回车发送</string>
+  <string name="appearance_enter_to_send_summary">按回车立即发送消息（硬件键盘 Shift+回车 换行）</string>
+  <string name="appearance_interface_scale">界面缩放</string>
+  <string name="appearance_interface_scale_summary">调整全局显示比例（75%–120%），松手生效</string>
+  <string name="appearance_interface_scale_reset">重置</string>
+  <string name="appearance_hide_greeting">隐藏欢迎语</string>
+  <string name="appearance_hide_greeting_summary">建议来源为隐藏时，同时隐藏空会话欢迎语</string>
 </resources>
