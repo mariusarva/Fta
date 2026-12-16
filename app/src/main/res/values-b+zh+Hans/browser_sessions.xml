@@ -29,4 +29,9 @@
     <string name="browser_find_no_result">无匹配</string>
     <string name="browser_qr_title">页面二维码</string>
     <string name="browser_qr_hint">扫码打开当前页面</string>
+    <string name="browser_menu_bookmark_this">收藏当前页</string>
+    <string name="browser_menu_bookmarks">书签</string>
+    <string name="browser_menu_history">历史记录</string>
+    <string name="browser_bookmark_added">已收藏</string>
+    <string name="browser_bookmark_exists">已在书签中</string>
 </resources>

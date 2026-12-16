@@ -86,6 +86,9 @@ internal fun BrowserAddressBar(
     onFindInPage: () -> Unit = {},
     onShareLink: () -> Unit = {},
     onShowQrCode: () -> Unit = {},
+    onBookmarkPage: () -> Unit = {},
+    onOpenBookmarks: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
 ) {
     val colors = MiuixTheme.colorScheme
     val addressLabel = stringResource(R.string.browser_search_or_address)
@@ -198,6 +201,21 @@ internal fun BrowserAddressBar(
                     text = stringResource(R.string.browser_menu_find_in_page),
                     enabled = snapshot.hasCommittedPage,
                     onClick = onFindInPage,
+                ),
+                DropdownItem(
+                    text = stringResource(R.string.browser_menu_bookmark_this),
+                    enabled = snapshot.url.startsWith("http://") || snapshot.url.startsWith("https://"),
+                    onClick = onBookmarkPage,
+                ),
+                DropdownItem(
+                    text = stringResource(R.string.browser_menu_bookmarks),
+                    enabled = true,
+                    onClick = onOpenBookmarks,
+                ),
+                DropdownItem(
+                    text = stringResource(R.string.browser_menu_history),
+                    enabled = true,
+                    onClick = onOpenHistory,
                 ),
                 DropdownItem(
                     text = stringResource(R.string.browser_menu_share_link),

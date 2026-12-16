@@ -31,6 +31,10 @@ import com.google.zxing.qrcode.QRCodeWriter
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.squircle.squircleSurface
+import io.github.mangi.eta.agent.browser.BrowserBookmark
+import io.github.mangi.eta.agent.browser.BrowserBookmarkStore
+import io.github.mangi.eta.agent.browser.BrowserHistoryEntry
+import io.github.mangi.eta.agent.browser.BrowserHistoryStore
 import io.github.mangi.eta.agent.browser.BrowserViewportMode
 import io.github.mangi.eta.ui.components.browser.BrowserPendingDialogBanner
 import io.github.mangi.eta.ui.components.browser.BrowserStageActionPill
@@ -91,6 +95,10 @@ internal fun AgentBrowserScreen(
     var actionPending by remember(session) { mutableStateOf(false) }
     var showClearDataDialog by remember { mutableStateOf(false) }
     var showQrCode by remember { mutableStateOf(false) }
+    var showBookmarks by remember { mutableStateOf(false) }
+    var showHistory by remember { mutableStateOf(false) }
+    var bookmarks by remember { mutableStateOf(emptyList<BrowserBookmark>()) }
+    var historyEntries by remember { mutableStateOf(emptyList<BrowserHistoryEntry>()) }
     var findVisible by remember(session) { mutableStateOf(false) }
     var findQuery by remember(session) { mutableStateOf("") }
     var findTotal by remember(session) { mutableStateOf(0) }
@@ -106,6 +114,11 @@ internal fun AgentBrowserScreen(
     }
     DisposableEffect(session) {
         onDispose { session.clearFindInPageFromUser() }
+    }
+    LaunchedEffect(snapshot.hasCommittedPage, snapshot.url, snapshot.title) {
+        if (snapshot.hasCommittedPage && (snapshot.url.startsWith("http://") || snapshot.url.startsWith("https://"))) {
+            BrowserHistoryStore.record(context, snapshot.url, snapshot.title)
+        }
     }
 
     // 编辑期间不覆盖用户输入；非编辑态仅显示域名，进入编辑时还原完整地址。
@@ -149,6 +162,13 @@ internal fun AgentBrowserScreen(
         focusManager.clearFocus()
         keyboard?.hide()
         launchBrowserAction { session.navigateFromUser(context.applicationContext, target) }
+    }
+
+    fun openUrl(url: String) {
+        if (url.isBlank() || actionPending) return
+        focusManager.clearFocus()
+        keyboard?.hide()
+        launchBrowserAction { session.navigateFromUser(context.applicationContext, url) }
     }
 
     val onConfirmClear: () -> Unit = {
@@ -226,6 +246,25 @@ internal fun AgentBrowserScreen(
                 }
             },
             onShowQrCode = { showQrCode = true },
+            onBookmarkPage = {
+                val url = snapshot.url
+                if (url.startsWith("http://") || url.startsWith("https://")) {
+                    val added = BrowserBookmarkStore.add(context, url, snapshot.title)
+                    Toast.makeText(
+                        context,
+                        if (added) R.string.browser_bookmark_added else R.string.browser_bookmark_exists,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            },
+            onOpenBookmarks = {
+                bookmarks = BrowserBookmarkStore.load(context)
+                showBookmarks = true
+            },
+            onOpenHistory = {
+                historyEntries = BrowserHistoryStore.load(context)
+                showHistory = true
+            },
         )
         if (findVisible) {
             BrowserFindBar(
@@ -306,6 +345,36 @@ internal fun AgentBrowserScreen(
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
         }
+    }
+
+    if (showBookmarks) {
+        BrowserBookmarksDialog(
+            bookmarks = bookmarks,
+            onDismiss = { showBookmarks = false },
+            onPick = { bookmark ->
+                showBookmarks = false
+                openUrl(bookmark.url)
+            },
+            onDelete = { bookmark ->
+                BrowserBookmarkStore.remove(context, bookmark.id)
+                bookmarks = BrowserBookmarkStore.load(context)
+            },
+        )
+    }
+
+    if (showHistory) {
+        BrowserHistoryDialog(
+            entries = historyEntries,
+            onDismiss = { showHistory = false },
+            onPick = { entry ->
+                showHistory = false
+                openUrl(entry.url)
+            },
+            onClear = {
+                BrowserHistoryStore.clear(context)
+                historyEntries = emptyList()
+            },
+        )
     }
 }
 
