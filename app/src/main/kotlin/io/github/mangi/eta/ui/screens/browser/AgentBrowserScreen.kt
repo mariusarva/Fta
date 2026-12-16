@@ -67,6 +67,16 @@ internal fun AgentBrowserScreen(
     var actionPending by remember(session) { mutableStateOf(false) }
     var showClearDataDialog by remember { mutableStateOf(false) }
     var initialUrlDispatched by remember(session, initialUrl) { mutableStateOf(false) }
+    var shortcuts by remember { mutableStateOf(BrowserShortcutStore.load(context)) }
+    var showAddShortcut by remember { mutableStateOf(false) }
+    var searchEngine by remember { mutableStateOf(BrowserSearchEngineStore.defaultEngine) }
+    var showSearchEngineDialog by remember { mutableStateOf(false) }
+    var externalBrowsers by remember { mutableStateOf<List<ExternalBrowserEntry>>(emptyList()) }
+    var showExternalChooser by remember { mutableStateOf(false) }
+
+    LaunchedEffect(context) {
+        searchEngine = BrowserSearchEngineStore.load(context)
+    }
 
     LaunchedEffect(session, initialUrl, initialDesktopMode) {
         val target = initialUrl?.trim()?.takeIf { it.isNotEmpty() }
@@ -130,7 +140,7 @@ internal fun AgentBrowserScreen(
         val target = if (input.isNotBlank() && input == snapshot.displayUrl) {
             snapshot.url
         } else {
-            resolveBrowserAddress(input) ?: return
+            resolveBrowserAddress(input, searchEngine) ?: return
         }
         if (target.isBlank() || actionPending) return
         focusManager.clearFocus()
@@ -173,10 +183,11 @@ internal fun AgentBrowserScreen(
                 },
                 onOpenExternal = {
                     if (snapshot.url.startsWith("http://") || snapshot.url.startsWith("https://")) {
-                        try {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, snapshot.url.toUri()))
-                        } catch (_: android.content.ActivityNotFoundException) {
+                        externalBrowsers = queryExternalBrowsers(context)
+                        if (externalBrowsers.isEmpty()) {
                             Toast.makeText(context, noExternalAppMessage, Toast.LENGTH_SHORT).show()
+                        } else {
+                            showExternalChooser = true
                         }
                     }
                 },
@@ -186,6 +197,7 @@ internal fun AgentBrowserScreen(
                     launchBrowserAction { session.resetFromUser() }
                 },
                 onClearData = { showClearDataDialog = true },
+                onOpenSearchEngineSettings = { showSearchEngineDialog = true },
             )
             // 没有标签时也显示（只剩 + 号），否则空白首页根本找不到新建标签的入口
             BrowserTabStrip(
@@ -194,7 +206,25 @@ internal fun AgentBrowserScreen(
                 onClose = { index -> launchBrowserAction { session.closeTabFromUser(index) } },
                 onNew = { launchBrowserAction { session.newTabFromUser() } },
             )
-            BrowserWebViewHost(session = session, modifier = Modifier.weight(1f))
+            val showHomepage = snapshot.url.isBlank() && snapshot.displayUrl.isBlank() && !snapshot.isLoading
+            if (showHomepage) {
+                BrowserHomepage(
+                    shortcuts = shortcuts,
+                    onOpen = { shortcut ->
+                        focusManager.clearFocus()
+                        keyboard?.hide()
+                        launchBrowserAction { session.navigateFromUser(context.applicationContext, shortcut.url) }
+                    },
+                    onAdd = { showAddShortcut = true },
+                    onDelete = { shortcut ->
+                        shortcuts = shortcuts.filterNot { it.id == shortcut.id }
+                        BrowserShortcutStore.save(context, shortcuts)
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                BrowserWebViewHost(session = session, modifier = Modifier.weight(1f))
+            }
         }
     }
 
@@ -236,4 +266,44 @@ internal fun AgentBrowserScreen(
             }
         }
     }
+
+    BrowserShortcutAddDialog(
+        show = showAddShortcut,
+        onDismiss = { showAddShortcut = false },
+        onConfirm = { title, url ->
+            val item = BrowserShortcut(
+                id = "sc-" + java.util.UUID.randomUUID(),
+                title = title,
+                url = url,
+            )
+            shortcuts = shortcuts + item
+            BrowserShortcutStore.save(context, shortcuts)
+            showAddShortcut = false
+        },
+    )
+
+    BrowserSearchEngineDialog(
+        show = showSearchEngineDialog,
+        current = searchEngine,
+        onDismiss = { showSearchEngineDialog = false },
+        onConfirm = { engine ->
+            searchEngine = engine
+            BrowserSearchEngineStore.save(context, engine)
+            showSearchEngineDialog = false
+        },
+    )
+
+    if (showExternalChooser) {
+        BrowserExternalDialog(
+            browsers = externalBrowsers,
+            onDismiss = { showExternalChooser = false },
+            onPick = { entry ->
+                showExternalChooser = false
+                if (!launchExternalBrowser(context, entry, snapshot.url)) {
+                    Toast.makeText(context, noExternalAppMessage, Toast.LENGTH_SHORT).show()
+                }
+            },
+        )
+    }
+
 }
