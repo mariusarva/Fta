@@ -98,8 +98,15 @@ internal fun AgentBrowserScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MiuixTheme.colorScheme.surface),
+            .background(MiuixTheme.colorScheme.surface)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
     ) {
+        BrowserTabStripBar(
+            activeKey = activeKey,
+            onSelect = { BrowserTabStore.select(it) },
+            onClose = { BrowserTabStore.close(it) },
+            onNewTab = { BrowserTabStore.newTab() },
+        )
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             key(activeKey) {
                 AgentBrowserTabContent(
@@ -109,12 +116,6 @@ internal fun AgentBrowserScreen(
                 )
             }
         }
-        BrowserTabStripBar(
-            activeKey = activeKey,
-            onSelect = { BrowserTabStore.select(it) },
-            onClose = { BrowserTabStore.close(it) },
-            onNewTab = { BrowserTabStore.newTab() },
-        )
     }
 }
 
@@ -125,20 +126,21 @@ private fun BrowserTabStripBar(
     onClose: (String) -> Unit,
     onNewTab: () -> Unit,
 ) {
+    val colors = MiuixTheme.colorScheme
     val tabs = BrowserTabStore.keys()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MiuixTheme.colorScheme.surfaceContainer)
-            .navigationBarsPadding()
-            .padding(horizontal = 6.dp, vertical = 4.dp),
+            .height(30.dp)
+            .background(colors.surfaceContainer)
+            .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
             modifier = Modifier
                 .weight(1f)
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             tabs.forEach { tabKey ->
@@ -152,7 +154,19 @@ private fun BrowserTabStripBar(
                 }
             }
         }
-        IconButton(onClick = onNewTab) { Text("+") }
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onNewTab),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "+",
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.onSurfaceVariantSummary,
+            )
+        }
     }
 }
 
@@ -169,29 +183,31 @@ private fun BrowserTabPill(
     val label = snap.title.ifBlank { snap.host.ifBlank { stringResource(R.string.browser_tab_new) } }
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
+            .height(24.dp)
+            .clip(RoundedCornerShape(8.dp))
             .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh)
             .clickable(onClick = onSelect)
-            .padding(start = 10.dp, end = 2.dp),
+            .padding(start = 8.dp, end = 1.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
-            style = MiuixTheme.textStyles.footnote1,
+            style = MiuixTheme.textStyles.footnote2,
             color = if (selected) colors.onPrimaryContainer else colors.onSurface,
             maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 120.dp),
+            modifier = Modifier.widthIn(max = 96.dp),
         )
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .clickable(onClick = onClose)
-                .padding(horizontal = 6.dp, vertical = 4.dp),
+                .size(22.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .clickable(onClick = onClose),
+            contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = "×",
-                style = MiuixTheme.textStyles.footnote1,
+                style = MiuixTheme.textStyles.footnote2,
                 color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariantSummary,
             )
         }
@@ -309,7 +325,6 @@ private fun AgentBrowserTabContent(
         modifier = modifier
             .fillMaxSize()
             .background(MiuixTheme.colorScheme.surface)
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .imePadding()
             .navigationBarsPadding(),
     ) {
