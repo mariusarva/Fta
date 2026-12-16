@@ -133,9 +133,6 @@ internal fun buildUpdatedProvider(
         is OpenAiCompatibleProviderSetting -> source.copy(
             customHeaders = customHeaders.map { it.copy(name = it.name.trim()) },
             customBody = CustomBodyFilter.sanitize(customBody),
-            customBody = CustomBodyFilter.sanitize(customBody),
-            customBody = CustomBodyFilter.sanitize(customBody),
-            customBody = CustomBodyFilter.sanitize(customBody),
             name = name.trim(),
             baseUrl = profile?.baseUrl ?: baseUrl.trim(),
             apiKey = apiKey.trim(),
@@ -147,6 +144,7 @@ internal fun buildUpdatedProvider(
         )
         is CustomProviderSetting -> source.copy(
             customHeaders = customHeaders.map { it.copy(name = it.name.trim()) },
+            customBody = CustomBodyFilter.sanitize(customBody),
             name = name.trim(),
             baseUrl = profile?.baseUrl ?: baseUrl.trim(),
             apiKey = apiKey.trim(),
@@ -158,6 +156,7 @@ internal fun buildUpdatedProvider(
         )
         is GeminiProviderSetting -> source.copy(
             customHeaders = customHeaders.map { it.copy(name = it.name.trim()) },
+            customBody = CustomBodyFilter.sanitize(customBody),
             name = name.trim(),
             baseUrl = baseUrl.trim(),
             apiKey = apiKey.trim(),
@@ -170,6 +169,7 @@ internal fun buildUpdatedProvider(
         )
         is AnthropicProviderSetting -> source.copy(
             customHeaders = customHeaders.map { it.copy(name = it.name.trim()) },
+            customBody = CustomBodyFilter.sanitize(customBody),
             name = name.trim(),
             baseUrl = baseUrl.trim(),
             apiKey = apiKey.trim(),
