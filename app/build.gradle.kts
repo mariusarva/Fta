@@ -174,6 +174,7 @@ dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
     // Vosk 引擎已移除（只保留 SenseVoice Q8_0）；其 AAR 会带入 9.6MB libvosk.so。
     implementation(libs.jsoup)
+    implementation(libs.zxing.core)
     implementation(libs.commons.compress)
     implementation(libs.xz)
     compileOnly(libs.libxposed.api)

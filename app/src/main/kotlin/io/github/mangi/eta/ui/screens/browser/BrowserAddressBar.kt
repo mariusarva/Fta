@@ -82,6 +82,10 @@ internal fun BrowserAddressBar(
     onOpenExternal: () -> Unit,
     onClosePage: () -> Unit,
     onClearData: () -> Unit,
+    onCopyLink: () -> Unit = {},
+    onFindInPage: () -> Unit = {},
+    onShareLink: () -> Unit = {},
+    onShowQrCode: () -> Unit = {},
 ) {
     val colors = MiuixTheme.colorScheme
     val addressLabel = stringResource(R.string.browser_search_or_address)
@@ -179,6 +183,31 @@ internal fun BrowserAddressBar(
                     ),
                     enabled = !actionPending,
                     onClick = onToggleViewportMode,
+                ),
+                DropdownItem(
+                    text = stringResource(if (snapshot.isLoading) R.string.browser_stop_loading else R.string.browser_refresh),
+                    enabled = snapshot.available && (snapshot.isLoading || !actionPending),
+                    onClick = onRefreshOrStop,
+                ),
+                DropdownItem(
+                    text = stringResource(R.string.browser_menu_copy_link),
+                    enabled = snapshot.url.isNotBlank(),
+                    onClick = onCopyLink,
+                ),
+                DropdownItem(
+                    text = stringResource(R.string.browser_menu_find_in_page),
+                    enabled = snapshot.hasCommittedPage,
+                    onClick = onFindInPage,
+                ),
+                DropdownItem(
+                    text = stringResource(R.string.browser_menu_share_link),
+                    enabled = snapshot.url.startsWith("http://") || snapshot.url.startsWith("https://"),
+                    onClick = onShareLink,
+                ),
+                DropdownItem(
+                    text = stringResource(R.string.browser_menu_qr_code),
+                    enabled = snapshot.url.startsWith("http://") || snapshot.url.startsWith("https://"),
+                    onClick = onShowQrCode,
                 ),
                 DropdownItem(
                     text = stringResource(R.string.browser_open_external),

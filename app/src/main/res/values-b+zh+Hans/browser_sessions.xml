@@ -19,4 +19,17 @@
     <string name="browser_stage_receipt_strip">最近浏览器操作</string>
     <string name="browser_stage_sensitive_hidden">敏感输入已隐藏</string>
     <string name="browser_stage_companion_title">浏览器工作区</string>
+    <string name="browser_menu_copy_link">复制链接</string>
+    <string name="browser_link_copied">已复制链接</string>
+    <string name="browser_menu_find_in_page">页面内查找</string>
+    <string name="browser_menu_share_link">分享链接</string>
+    <string name="browser_menu_qr_code">显示二维码</string>
+    <string name="browser_find_placeholder">在页面中查找</string>
+    <string name="browser_find_prev">上一个</string>
+    <string name="browser_find_next">下一个</string>
+    <string name="browser_find_close">关闭查找</string>
+    <string name="browser_find_counter">%1$d / %2$d</string>
+    <string name="browser_find_no_result">无匹配</string>
+    <string name="browser_qr_title">页面二维码</string>
+    <string name="browser_qr_hint">扫码打开当前页面</string>
 </resources>

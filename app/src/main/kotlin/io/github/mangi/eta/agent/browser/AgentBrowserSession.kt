@@ -306,6 +306,40 @@ internal class AgentBrowserSession(
         return toolResult(baseEnvelope("stop", ok = true, status = "ok"))
     }
 
+    /** 页面内查找：高亮匹配并回调 (activeMatchOrdinal, total)。 */
+    fun findInPageFromUser(query: String, onResult: (Int, Int) -> Unit) {
+        if (closed) return
+        val view = webView ?: return
+        runOnMain {
+            if (webView !== view) return@runOnMain
+            resumeWebViewIfPausedOnMain(view)
+            view.setFindListener { activeOrdinal, total, done ->
+                if (done) mainHandler.post { onResult(activeOrdinal.coerceAtLeast(0), total.coerceAtLeast(0)) }
+            }
+            if (query.isEmpty()) {
+                view.clearMatches()
+                onResult(0, 0)
+            } else {
+                view.findAllAsync(query)
+            }
+        }
+    }
+
+    fun findNextInPageFromUser(forward: Boolean) {
+        val view = webView ?: return
+        runOnMain { if (webView === view) view.findNext(forward) }
+    }
+
+    fun clearFindInPageFromUser() {
+        val view = webView ?: return
+        runOnMain {
+            if (webView === view) {
+                view.clearMatches()
+                view.setFindListener(null)
+            }
+        }
+    }
+
     fun resetFromUser(): BrowserToolResult {
         val context = appContext
             ?: return errorResult("reset", "BROWSER_NOT_INITIALIZED", "浏览器尚未初始化")

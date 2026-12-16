@@ -11,6 +11,26 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
+import android.content.ClipData
+import android.content.ClipboardManager
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.squircle.squircleSurface
 import io.github.mangi.eta.agent.browser.BrowserViewportMode
 import io.github.mangi.eta.ui.components.browser.BrowserPendingDialogBanner
 import io.github.mangi.eta.ui.components.browser.BrowserStageActionPill
@@ -70,6 +90,23 @@ internal fun AgentBrowserScreen(
     var addressFocused by remember(session) { mutableStateOf(false) }
     var actionPending by remember(session) { mutableStateOf(false) }
     var showClearDataDialog by remember { mutableStateOf(false) }
+    var showQrCode by remember { mutableStateOf(false) }
+    var findVisible by remember(session) { mutableStateOf(false) }
+    var findQuery by remember(session) { mutableStateOf("") }
+    var findTotal by remember(session) { mutableStateOf(0) }
+    var findActive by remember(session) { mutableStateOf(0) }
+
+    LaunchedEffect(findVisible, findQuery) {
+        if (findVisible) {
+            session.findInPageFromUser(findQuery) { active, total ->
+                findActive = active
+                findTotal = total
+            }
+        }
+    }
+    DisposableEffect(session) {
+        onDispose { session.clearFindInPageFromUser() }
+    }
 
     // 编辑期间不覆盖用户输入；非编辑态仅显示域名，进入编辑时还原完整地址。
     LaunchedEffect(address, addressFocused) {
@@ -167,7 +204,46 @@ internal fun AgentBrowserScreen(
                 launchBrowserAction { session.resetFromUser() }
             },
             onClearData = { showClearDataDialog = true },
+            onCopyLink = {
+                val url = snapshot.url
+                if (url.isNotBlank()) {
+                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                    clipboard?.setPrimaryClip(ClipData.newPlainText("url", url))
+                    Toast.makeText(context, R.string.browser_link_copied, Toast.LENGTH_SHORT).show()
+                }
+            },
+            onFindInPage = { findVisible = true },
+            onShareLink = {
+                val url = snapshot.url
+                if (url.startsWith("http://") || url.startsWith("https://")) {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, url)
+                    }
+                    runCatching {
+                        context.startActivity(Intent.createChooser(send, context.getString(R.string.browser_menu_share_link)))
+                    }
+                }
+            },
+            onShowQrCode = { showQrCode = true },
         )
+        if (findVisible) {
+            BrowserFindBar(
+                query = findQuery,
+                onQueryChange = { findQuery = it },
+                total = findTotal,
+                active = findActive,
+                onPrev = { session.findNextInPageFromUser(false) },
+                onNext = { session.findNextInPageFromUser(true) },
+                onClose = {
+                    findVisible = false
+                    findQuery = ""
+                    findTotal = 0
+                    findActive = 0
+                    session.clearFindInPageFromUser()
+                },
+            )
+        }
         snapshot.pendingDialog?.let { dialog ->
             BrowserPendingDialogBanner(
                 dialog = dialog,
@@ -209,5 +285,129 @@ internal fun AgentBrowserScreen(
             onCancel = { showClearDataDialog = false },
             onConfirm = onConfirmClear,
         )
+    }
+
+    GlassDialog(
+        show = showQrCode,
+        backdrop = currentGlassOverlayBackdrop(),
+        title = stringResource(R.string.browser_qr_title),
+        summary = snapshot.url,
+        onDismissRequest = { showQrCode = false },
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            BrowserQrCode(content = snapshot.url, modifier = Modifier.size(220.dp))
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = stringResource(R.string.browser_qr_hint),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BrowserFindBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    total: Int,
+    active: Int,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp).padding(bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .height(40.dp)
+                .squircleSurface(color = colors.surfaceContainerHigh, cornerRadius = 20.dp)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = MiuixTheme.textStyles.body2.copy(color = colors.onSurface),
+                cursorBrush = SolidColor(colors.primary),
+                modifier = Modifier.weight(1f),
+                decorationBox = { inner ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (query.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.browser_find_placeholder),
+                                style = MiuixTheme.textStyles.body2,
+                                color = colors.onSurfaceVariantSummary,
+                                maxLines = 1,
+                            )
+                        }
+                        inner()
+                    }
+                },
+            )
+            if (query.isNotEmpty()) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = if (total > 0) {
+                        stringResource(R.string.browser_find_counter, active, total)
+                    } else {
+                        stringResource(R.string.browser_find_no_result)
+                    },
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = colors.onSurfaceVariantSummary,
+                )
+            }
+        }
+        IconButton(onClick = onPrev, enabled = total > 0) { Text("↑") }
+        IconButton(onClick = onNext, enabled = total > 0) { Text("↓") }
+        IconButton(onClick = onClose) { Text("×") }
+    }
+}
+
+@Composable
+private fun BrowserQrCode(content: String, modifier: Modifier = Modifier) {
+    val matrix = remember(content) {
+        runCatching {
+            val hints = mapOf(
+                EncodeHintType.MARGIN to 1,
+                EncodeHintType.CHARACTER_SET to "UTF-8",
+            )
+            QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, 512, 512, hints)
+        }.getOrNull()
+    }
+    Box(
+        modifier = modifier
+            .background(Color.White, RoundedCornerShape(16.dp))
+            .padding(12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (matrix != null) {
+            Canvas(Modifier.fillMaxSize()) {
+                val n = matrix.width
+                val cell = size.minDimension / n
+                val originX = (size.width - cell * n) / 2f
+                val originY = (size.height - cell * n) / 2f
+                for (y in 0 until n) {
+                    for (x in 0 until n) {
+                        if (matrix.get(x, y)) {
+                            drawRect(
+                                color = Color.Black,
+                                topLeft = Offset(originX + x * cell, originY + y * cell),
+                                size = Size(cell + 0.5f, cell + 0.5f),
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
