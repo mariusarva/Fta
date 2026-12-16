@@ -19,7 +19,7 @@
   <string name="overlay_result_open_virtual_app">打开画面</string>
   <string name="browser_switch_desktop_site">桌面版网站</string>
   <string name="browser_switch_mobile_site">移动版网站</string>
-  <string name="browser_clear_shared_data">清除全部浏览器数据</string>
+  <string name="browser_clear_shared_data">清除记录</string>
   <string name="browser_clear_shared_data_message">将关闭全部页面，清除 Cookie、缓存和网站数据，包括登录状态。</string>
   <string name="browser_user_action_failed">浏览器操作未完成，请重试。</string>
   <string name="permission_local_network_title">局域网访问</string>

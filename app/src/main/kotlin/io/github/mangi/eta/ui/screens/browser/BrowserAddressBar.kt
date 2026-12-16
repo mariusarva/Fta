@@ -88,6 +88,8 @@ internal fun BrowserAddressBar(
     onClearData: () -> Unit,
     onOpenSearchEngineSettings: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
+    onAddBookmark: () -> Unit = {},
+    onOpenBookmarks: () -> Unit = {},
 ) {
     val colors = MiuixTheme.colorScheme
     val addressLabel = stringResource(R.string.browser_search_or_address)
@@ -189,6 +191,16 @@ internal fun BrowserAddressBar(
                     text = "搜索引擎",
                     enabled = !actionPending,
                     onClick = onOpenSearchEngineSettings,
+                ),
+                DropdownItem(
+                    text = "收藏当前页",
+                    enabled = snapshot.url.startsWith("http://") || snapshot.url.startsWith("https://"),
+                    onClick = onAddBookmark,
+                ),
+                DropdownItem(
+                    text = "书签",
+                    enabled = true,
+                    onClick = onOpenBookmarks,
                 ),
                 DropdownItem(
                     text = "历史记录",

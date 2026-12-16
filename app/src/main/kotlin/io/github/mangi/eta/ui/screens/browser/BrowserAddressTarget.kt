@@ -22,3 +22,14 @@ internal fun resolveBrowserAddress(
     }
     return BrowserSearchEngineStore.searchUrl(engine, value)
 }
+
+/** 地址栏输入是否属于「搜索词」（不是 URL/域名）；搜索走新标签打开时用它判断。 */
+internal fun isSearchQuery(input: String): Boolean {
+    val value = input.trim()
+    if (value.isEmpty()) return false
+    if (AddressScheme.containsMatchIn(value)) return false
+    val address = Uri.parse("https://$value")
+    val authority = address.encodedAuthority.orEmpty()
+    return !(value.none(Char::isWhitespace) &&
+        (Patterns.WEB_URL.matcher(authority).matches() || address.host.equals("localhost", ignoreCase = true)))
+}

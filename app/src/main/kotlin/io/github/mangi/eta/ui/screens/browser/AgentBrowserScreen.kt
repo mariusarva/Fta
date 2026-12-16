@@ -3,6 +3,8 @@ package io.github.mangi.eta.ui.screens.browser
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -29,11 +31,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.net.toUri
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.browser.AgentBrowserSession
 import io.github.mangi.eta.agent.browser.BrowserHistoryEntry
 import io.github.mangi.eta.agent.browser.BrowserHistoryStore
+import io.github.mangi.eta.agent.browser.BrowserBookmark
+import io.github.mangi.eta.agent.browser.BrowserBookmarkStore
 import io.github.mangi.eta.agent.browser.BrowserSessionRegistry
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
@@ -78,6 +83,8 @@ internal fun AgentBrowserScreen(
     var showExternalChooser by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
     var historyEntries by remember { mutableStateOf<List<BrowserHistoryEntry>>(emptyList()) }
+    var bookmarks by remember { mutableStateOf<List<BrowserBookmark>>(emptyList()) }
+    var showBookmarks by remember { mutableStateOf(false) }
 
     LaunchedEffect(context) {
         searchEngine = BrowserSearchEngineStore.load(context)
@@ -119,6 +126,9 @@ internal fun AgentBrowserScreen(
     LaunchedEffect(address, snapshot.displayUrl, snapshot.host, addressFocused) {
         if (!addressFocused) address.setTextAndPlaceCursorAtEnd(snapshot.host.ifBlank { snapshot.displayUrl })
     }
+    LaunchedEffect(addressFocused) {
+        if (addressFocused) historyEntries = BrowserHistoryStore.load(context)
+    }
     LaunchedEffect(snapshot.error) {
         snapshot.error?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     }
@@ -150,7 +160,12 @@ internal fun AgentBrowserScreen(
         if (target.isBlank() || actionPending) return
         focusManager.clearFocus()
         keyboard?.hide()
-        launchBrowserAction { session.navigateFromUser(context.applicationContext, target) }
+        // 地址栏里搜索（非 URL/域名）时在新标签打开，不覆盖当前页；当前没有页面则直接在当前空白标签打开
+        val searchInNewTab = isSearchQuery(input) && snapshot.url.isNotBlank()
+        launchBrowserAction {
+            if (searchInNewTab) session.newTabFromUser()
+            session.navigateFromUser(context.applicationContext, target)
+        }
     }
 
     val pageContent: @Composable (Modifier) -> Unit = { bodyModifier ->
@@ -211,7 +226,69 @@ internal fun AgentBrowserScreen(
                     historyEntries = BrowserHistoryStore.load(context)
                     showHistory = true
                 },
+                onAddBookmark = {
+                    val url = snapshot.url
+                    if (url.startsWith("http://") || url.startsWith("https://")) {
+                        val added = BrowserBookmarkStore.add(context, url, snapshot.title)
+                        bookmarks = BrowserBookmarkStore.load(context)
+                        Toast.makeText(
+                            context,
+                            if (added) "已收藏" else "已经收藏过了",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                },
+                onOpenBookmarks = {
+                    bookmarks = BrowserBookmarkStore.load(context)
+                    showBookmarks = true
+                },
             )
+            if (addressFocused) {
+                val query = address.text.toString().trim()
+                if (query.isNotEmpty()) {
+                    val matches = remember(query, shortcuts, historyEntries) {
+                        buildAddressSuggestions(query, shortcuts, historyEntries)
+                    }
+                    if (matches.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MiuixTheme.colorScheme.surface),
+                        ) {
+                            matches.forEach { (title, url) ->
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            focusManager.clearFocus()
+                                            keyboard?.hide()
+                                            addressFocused = false
+                                            launchBrowserAction {
+                                                session.navigateFromUser(context.applicationContext, url)
+                                            }
+                                        }
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                ) {
+                                    Text(
+                                        text = title,
+                                        style = MiuixTheme.textStyles.body2,
+                                        color = MiuixTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = url,
+                                        style = MiuixTheme.textStyles.footnote2,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             // 没有标签时也显示（只剩 + 号），否则空白首页根本找不到新建标签的入口
             BrowserTabStrip(
                 tabs = tabs,
@@ -343,4 +420,35 @@ internal fun AgentBrowserScreen(
         )
     }
 
+
+    if (showBookmarks) {
+        BrowserBookmarksDialog(
+            bookmarks = bookmarks,
+            onDismiss = { showBookmarks = false },
+            onPick = { bookmark ->
+                showBookmarks = false
+                focusManager.clearFocus()
+                keyboard?.hide()
+                launchBrowserAction { session.navigateFromUser(context.applicationContext, bookmark.url) }
+            },
+            onDelete = { bookmark ->
+                BrowserBookmarkStore.remove(context, bookmark.id)
+                bookmarks = BrowserBookmarkStore.load(context)
+            },
+        )
+    }
+
+}
+
+/** 地址栏联想：历史 + 快捷方式按标题或 URL 包含匹配，最多 6 条。 */
+private fun buildAddressSuggestions(
+    query: String,
+    shortcuts: List<BrowserShortcut>,
+    history: List<BrowserHistoryEntry>,
+): List<Pair<String, String>> {
+    val q = query.lowercase()
+    return (history.map { it.title to it.url } + shortcuts.map { it.title to it.url })
+        .distinctBy { it.second }
+        .filter { it.first.lowercase().contains(q) || it.second.lowercase().contains(q) }
+        .take(6)
 }
