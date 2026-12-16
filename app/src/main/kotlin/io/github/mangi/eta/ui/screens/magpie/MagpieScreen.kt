@@ -4,8 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.app.Activity
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
@@ -686,18 +684,17 @@ private fun openInAppBrowser(context: Context, url: String) {
     val appContext = context.applicationContext
     runCatching {
         val session = BrowserSessionRegistry.get(BrowserSessionRegistry.MANUAL_SESSION_KEY)
+        context.startActivity(
+            AgentBrowserActivity.createIntent(context, BrowserSessionRegistry.MANUAL_SESSION_KEY)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
         Thread {
-            runCatching { session.navigateFromUser(appContext, url) }
-            Handler(Looper.getMainLooper()).post {
-                runCatching {
-                    context.startActivity(
-                        AgentBrowserActivity.createIntent(context, BrowserSessionRegistry.MANUAL_SESSION_KEY)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    )
-                }.onFailure {
-                    Toast.makeText(context, "打不开：${it.message}", Toast.LENGTH_SHORT).show()
-                }
+            // 等官方浏览器页面真正挂载（接管态置位）后再导航，避免 attachTo 打断刚开始的页面加载。
+            val deadline = System.currentTimeMillis() + 5000L
+            while (!session.snapshots.value.isUserControlling && System.currentTimeMillis() < deadline) {
+                Thread.sleep(50L)
             }
+            runCatching { session.navigateFromUser(appContext, url) }
         }.start()
     }.onFailure {
         Toast.makeText(context, "打不开：${it.message}", Toast.LENGTH_SHORT).show()
