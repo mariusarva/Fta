@@ -5,6 +5,7 @@ import androidx.compose.ui.res.stringResource
 import com.itos.coui.layout.Divider
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.AppearanceUiStyle
+import io.github.mangi.eta.data.model.FishTtsModel
 import io.github.mangi.eta.data.model.GeminiTtsModel
 import io.github.mangi.eta.data.model.MiniMaxTtsModel
 import io.github.mangi.eta.data.model.SpeechCredentialField
@@ -137,6 +138,48 @@ internal fun DeepSeekTtsConnectionSection(store: SpeechSettingsStore) {
 }
 
 @Composable
+internal fun FishTtsConnectionSection(store: SpeechSettingsStore) {
+    val config = store.settings.fishTts
+    val items = FishTtsModel.entries.map { it.apiId }
+    SpeechApiKeyConnectionSection(
+        baseUrl = config.baseUrl,
+        apiKey = store.credentials.fishTts,
+        onBaseUrl = { store.edit(store.settings.copy(fishTts = config.copy(baseUrl = it))) },
+        onApiKey = { store.credential(SpeechCredentialField.FISH_TTS, it) },
+        note = "填写 Fish Audio 控制台生成的 API Key；基础地址默认 https://api.fish.audio，不附加 /v1 路径。",
+    ) {
+        when (LocalUiStyle.current) {
+            AppearanceUiStyle.COUI -> {
+                CouiDropdownPreference(
+                    title = stringResource(R.string.speech_tts_model),
+                    items = items,
+                    selectedIndex = config.model.ordinal,
+                    onSelectedIndexChange = { index ->
+                        FishTtsModel.entries.getOrNull(index)?.let {
+                            store.edit(store.settings.copy(fishTts = config.copy(model = it)))
+                        }
+                    },
+                )
+                Divider()
+            }
+            AppearanceUiStyle.MIUIX -> {
+                GlassDropdownPreference(
+                    title = stringResource(R.string.speech_tts_model),
+                    items = items,
+                    selectedIndex = config.model.ordinal,
+                    backdrop = currentGlassOverlayBackdrop(),
+                    onSelectedIndexChange = { index ->
+                        FishTtsModel.entries.getOrNull(index)?.let {
+                            store.edit(store.settings.copy(fishTts = config.copy(model = it)))
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
 internal fun SpeechDeliveryFields(store: SpeechSettingsStore) {
     when (store.settings.tts) {
         TtsProvider.GEMINI, TtsProvider.MIMO -> {
@@ -214,6 +257,6 @@ internal fun SpeechDeliveryFields(store: SpeechSettingsStore) {
             }
         }
         TtsProvider.SYSTEM -> Unit // 离线系统 TTS 无云端字段
-        TtsProvider.NONE, TtsProvider.QWEN, TtsProvider.DOUBAO -> Unit
+        TtsProvider.NONE, TtsProvider.QWEN, TtsProvider.DOUBAO, TtsProvider.FISH -> Unit
     }
 }

@@ -41,6 +41,10 @@ internal suspend fun recognizeSpeechFile(
                 recognizeQwenShortAudio(settings, credentials, wav)
             }
             AsrProvider.QWEN_FILE -> recognizeQwenFile(context, settings, credentials, wav, onProgress)
+            AsrProvider.FISH -> {
+                onProgress("正在识别")
+                recognizeFishSpeech(settings.fishAsr, credentials.fishAsr, wav)
+            }
             AsrProvider.QWEN_REALTIME, AsrProvider.DOUBAO ->
                 throw SpeechFailure(SpeechErrorCode.CONFIGURATION, "当前语音服务需要流式识别")
         }

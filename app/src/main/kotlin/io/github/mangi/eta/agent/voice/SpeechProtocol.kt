@@ -78,6 +78,11 @@ internal fun validateSpeechSettings(
                 required(settings.deepseekTts.voice, "音色")
                 speechBaseUrl(settings.deepseekTts.baseUrl)
             }
+            TtsProvider.FISH -> {
+                required(secrets.fishTts, "Fish Audio 播报 API Key")
+                required(settings.fishTts.voice, "音色")
+                speechBaseUrl(settings.fishTts.baseUrl)
+            }
         }
     } else when (settings.asr) {
         AsrProvider.LOCAL, AsrProvider.SHERPA_NCNN, AsrProvider.QWEN3_LOCAL -> Unit // 本地引擎无凭据/URL/云端校验
@@ -110,6 +115,10 @@ internal fun validateSpeechSettings(
                     settings.oss.prefix.split('/').any { it == ".." || it == "." }
                 ) throw SpeechFailure(SpeechErrorCode.CONFIGURATION, "请检查 OSS Bucket 和目录前缀")
             }
+        }
+        AsrProvider.FISH -> {
+            required(secrets.fishAsr, "Fish Audio 识别 API Key")
+            speechBaseUrl(settings.fishAsr.baseUrl)
         }
     }
 }
