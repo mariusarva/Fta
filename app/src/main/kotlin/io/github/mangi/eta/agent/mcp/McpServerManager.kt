@@ -7,13 +7,11 @@ import io.github.mangi.eta.data.model.McpServerSetting
 import io.github.mangi.eta.data.repository.McpServerRepository
 
 internal object McpServerManager {
-    private const val MIN_CACHE_TTL_MS = 60_000L
-
     fun discover(
         server: McpServerSetting,
         bearerToken: String?,
-        enableAllDiscovered: Boolean = false,
-    ): McpServerSetting = McpHttpClient(server, bearerToken).use { client ->
+        onUnauthorizedRefresh: ((rejectedToken: String) -> String?)? = null,
+    ): McpServerSetting = McpHttpClient(server, bearerToken, onUnauthorizedRefresh).use { client ->
         val discovery = client.discoverTools()
         discovery.truncation?.let { reason ->
             AndroidAgentLogger.warn(
@@ -21,20 +19,14 @@ internal object McpServerManager {
                     "imported=${discovery.tools.size}, reason=${reason.wireValue}",
             )
         }
-        val availableNames = discovery.tools.mapTo(linkedSetOf()) { it.name }
+        val availableNames = discovery.tools.mapTo(mutableSetOf()) { it.name }
         val refreshedAt = System.currentTimeMillis()
-        val effectiveTtlMs = discovery.cacheTtlMs?.coerceAtLeast(MIN_CACHE_TTL_MS)
-        val enabledTools = if (enableAllDiscovered) {
-            availableNames
-        } else {
-            server.enabledToolNames.intersect(availableNames)
-        }
         server.copy(
             tools = discovery.tools,
-            enabledToolNames = enabledTools,
+            enabledToolNames = server.enabledToolNames.intersect(availableNames),
             lastRefreshedAt = refreshedAt,
             lastProtocolVersion = discovery.protocolVersion,
-            toolsExpireAt = effectiveTtlMs?.let { ttl ->
+            toolsExpireAt = discovery.cacheTtlMs?.let { ttl ->
                 if (ttl > Long.MAX_VALUE - refreshedAt) Long.MAX_VALUE else refreshedAt + ttl
             },
             toolsTruncationReason = discovery.truncation,
@@ -45,7 +37,12 @@ internal object McpServerManager {
         val server = requireNotNull(McpServerRepository.serverById(serverId)) {
             AppStrings.get(R.string.mcp_err_server_not_found, "MCP 服务器不存在")
         }
-        val refreshed = discover(server, McpServerRepository.bearerToken(serverId))
+        val accessToken = McpOAuthManager.resolveAccessToken(server)
+        val refreshed = discover(
+            server = server,
+            bearerToken = accessToken,
+            onUnauthorizedRefresh = { rejected -> McpOAuthManager.refreshOnUnauthorized(server, rejected) },
+        )
         McpServerRepository.update(refreshed)
         return refreshed
     }
