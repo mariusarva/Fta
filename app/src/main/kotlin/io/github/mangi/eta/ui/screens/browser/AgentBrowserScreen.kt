@@ -234,6 +234,8 @@ private fun AgentBrowserTabContent(
     var showQrCode by remember { mutableStateOf(false) }
     var showBookmarks by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
+    var showSearchEngineDialog by remember { mutableStateOf(false) }
+    var searchEngine by remember { mutableStateOf(BrowserSearchEngineStore.load(context)) }
     var bookmarks by remember { mutableStateOf(emptyList<BrowserBookmark>()) }
     var historyEntries by remember { mutableStateOf(emptyList<BrowserHistoryEntry>()) }
     var findVisible by remember(session) { mutableStateOf(false) }
@@ -301,7 +303,7 @@ private fun AgentBrowserTabContent(
         val target = if (input.isNotBlank() && input == snapshot.displayUrl) {
             snapshot.url
         } else {
-            resolveBrowserAddress(input) ?: return
+            resolveBrowserAddress(input, searchEngine) ?: return
         }
         if (target.isBlank() || actionPending) return
         focusManager.clearFocus()
@@ -410,6 +412,7 @@ private fun AgentBrowserTabContent(
                 historyEntries = BrowserHistoryStore.load(context)
                 showHistory = true
             },
+            onOpenSearchEngine = { showSearchEngineDialog = true },
         )
         if (findVisible) {
             BrowserFindBar(
@@ -491,6 +494,17 @@ private fun AgentBrowserTabContent(
             )
         }
     }
+
+    BrowserSearchEngineDialog(
+        show = showSearchEngineDialog,
+        current = searchEngine,
+        onDismiss = { showSearchEngineDialog = false },
+        onConfirm = { engine ->
+            BrowserSearchEngineStore.save(context, engine)
+            searchEngine = engine
+            showSearchEngineDialog = false
+        },
+    )
 
     if (showBookmarks) {
         BrowserBookmarksDialog(

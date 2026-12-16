@@ -89,6 +89,7 @@ internal fun BrowserAddressBar(
     onBookmarkPage: () -> Unit = {},
     onOpenBookmarks: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
+    onOpenSearchEngine: () -> Unit = {},
 ) {
     val colors = MiuixTheme.colorScheme
     val addressLabel = stringResource(R.string.browser_search_or_address)
@@ -196,6 +197,11 @@ internal fun BrowserAddressBar(
                     text = stringResource(R.string.browser_menu_find_in_page),
                     enabled = snapshot.hasCommittedPage,
                     onClick = onFindInPage,
+                ),
+                DropdownItem(
+                    text = stringResource(R.string.browser_menu_search_engine),
+                    enabled = true,
+                    onClick = onOpenSearchEngine,
                 ),
                 DropdownItem(
                     text = stringResource(R.string.browser_menu_copy_link),
