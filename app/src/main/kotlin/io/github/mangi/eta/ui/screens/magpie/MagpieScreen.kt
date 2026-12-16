@@ -130,7 +130,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 showInstall = !current.installed
                 installSeeded = true
             }
-            if (current.installed && (updateInfo == null || updateInfo.local != current.version)) {
+            if (current.installed && updateInfo?.local != current.version) {
                 updateInfo = MagpieUpdater.check(current.version)
                 updateCheckedAt = nowLabel()
             }
@@ -872,7 +872,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 showInstall = !current.installed
                 installSeeded = true
             }
-            if (current.installed && (updateInfo == null || updateInfo.local != current.version)) {
+            if (current.installed && updateInfo?.local != current.version) {
                 updateInfo = MagpieUpdater.check(current.version)
                 updateCheckedAt = nowLabel()
             }

@@ -177,6 +177,17 @@ internal fun BrowserAddressBar(
         BrowserOverflowMenu(
             items = listOf(
                 DropdownItem(
+                    text = stringResource(
+                        if (snapshot.viewportMode == BrowserViewportMode.DESKTOP) {
+                            R.string.browser_stage_mobile_mode
+                        } else {
+                            R.string.browser_stage_desktop_mode
+                        },
+                    ),
+                    enabled = !actionPending,
+                    onClick = onToggleViewportMode,
+                ),
+                DropdownItem(
                     text = stringResource(if (snapshot.isLoading) R.string.browser_stop_loading else R.string.browser_refresh),
                     enabled = snapshot.available && (snapshot.isLoading || !actionPending),
                     onClick = onRefreshOrStop,
@@ -215,17 +226,6 @@ internal fun BrowserAddressBar(
                     text = stringResource(R.string.browser_menu_history),
                     enabled = true,
                     onClick = onOpenHistory,
-                ),
-                DropdownItem(
-                    text = stringResource(
-                        if (snapshot.viewportMode == BrowserViewportMode.DESKTOP) {
-                            R.string.browser_stage_mobile_mode
-                        } else {
-                            R.string.browser_stage_desktop_mode
-                        },
-                    ),
-                    enabled = !actionPending,
-                    onClick = onToggleViewportMode,
                 ),
                 DropdownItem(
                     text = stringResource(R.string.browser_open_external),
