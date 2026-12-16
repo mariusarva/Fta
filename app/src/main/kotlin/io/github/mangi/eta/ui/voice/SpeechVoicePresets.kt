@@ -96,6 +96,7 @@ internal object SpeechVoicePresets {
         TtsProvider.MINIMAX -> minimax
         TtsProvider.MIMO -> mimo
         TtsProvider.DEEPSEEK -> deepseek
+        TtsProvider.FISH -> emptyList()
         TtsProvider.NONE -> emptyList()
     }
 }

@@ -39,7 +39,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-internal fun AsrProvider.label(): String = stringResource(
+internal fun AsrProvider.label(): String = if (this == AsrProvider.FISH) "Fish Audio" else stringResource(
     when (this) {
         AsrProvider.QWEN_REALTIME -> R.string.speech_asr_qwen_realtime
         AsrProvider.QWEN_FLASH -> R.string.speech_asr_qwen_flash
@@ -47,12 +47,13 @@ internal fun AsrProvider.label(): String = stringResource(
         AsrProvider.DOUBAO -> R.string.speech_asr_doubao
         AsrProvider.MIMO -> R.string.speech_asr_mimo
         AsrProvider.DEEPSEEK -> R.string.speech_asr_deepseek
+        AsrProvider.FISH -> error("Fish Audio 已在分支外处理")
         AsrProvider.LOCAL, AsrProvider.SHERPA_NCNN, AsrProvider.QWEN3_LOCAL -> R.string.speech_asr_local_engine
     },
 )
 
 @Composable
-internal fun TtsProvider.label(): String = stringResource(
+internal fun TtsProvider.label(): String = if (this == TtsProvider.FISH) "Fish Audio" else stringResource(
     when (this) {
         TtsProvider.NONE -> R.string.speech_tts_none
         TtsProvider.QWEN -> R.string.speech_tts_qwen
@@ -61,6 +62,7 @@ internal fun TtsProvider.label(): String = stringResource(
         TtsProvider.MINIMAX -> R.string.speech_tts_minimax
         TtsProvider.MIMO -> R.string.speech_tts_mimo
         TtsProvider.DEEPSEEK -> R.string.speech_tts_deepseek
+        TtsProvider.FISH -> error("Fish Audio 已在分支外处理")
         TtsProvider.SYSTEM -> R.string.speech_tts_system
     },
 )

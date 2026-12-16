@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.AppearanceUiStyle
+import io.github.mangi.eta.data.model.FishAsrModel
 import io.github.mangi.eta.data.model.MimoAsrLanguage
 import io.github.mangi.eta.data.model.SpeechCredentialField
 import io.github.mangi.eta.ui.app.LocalUiStyle
@@ -76,4 +77,46 @@ internal fun DeepSeekAsrConnectionSection(store: SpeechSettingsStore) {
             },
         ),
     )
+}
+
+@Composable
+internal fun FishAsrConnectionSection(store: SpeechSettingsStore) {
+    val config = store.settings.fishAsr
+    val items = FishAsrModel.entries.map { it.apiId }
+    SpeechApiKeyConnectionSection(
+        baseUrl = config.baseUrl,
+        apiKey = store.credentials.fishAsr,
+        onBaseUrl = { store.edit(store.settings.copy(fishAsr = config.copy(baseUrl = it))) },
+        onApiKey = { store.credential(SpeechCredentialField.FISH_ASR, it) },
+        note = "填写 Fish Audio 控制台生成的 API Key；录音整段上传到 /v1/asr，单次上限 60 分钟。",
+    ) {
+        when (LocalUiStyle.current) {
+            AppearanceUiStyle.COUI -> {
+                CouiDropdownPreference(
+                    title = stringResource(R.string.speech_tts_model),
+                    items = items,
+                    selectedIndex = config.model.ordinal,
+                    onSelectedIndexChange = { index ->
+                        FishAsrModel.entries.getOrNull(index)?.let {
+                            store.edit(store.settings.copy(fishAsr = config.copy(model = it)))
+                        }
+                    },
+                )
+                Divider()
+            }
+            AppearanceUiStyle.MIUIX -> {
+                GlassDropdownPreference(
+                    title = stringResource(R.string.speech_tts_model),
+                    items = items,
+                    selectedIndex = config.model.ordinal,
+                    backdrop = currentGlassOverlayBackdrop(),
+                    onSelectedIndexChange = { index ->
+                        FishAsrModel.entries.getOrNull(index)?.let {
+                            store.edit(store.settings.copy(fishAsr = config.copy(model = it)))
+                        }
+                    },
+                )
+            }
+        }
+    }
 }
