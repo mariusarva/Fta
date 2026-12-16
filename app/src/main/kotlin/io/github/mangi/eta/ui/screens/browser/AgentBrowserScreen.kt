@@ -236,6 +236,14 @@ private fun AgentBrowserTabContent(
     DisposableEffect(session) {
         onDispose { session.clearFindInPageFromUser() }
     }
+    LaunchedEffect(session) {
+        val saved = BrowserViewportPreference.load(context)
+        if (saved != null && saved != snapshot.viewportMode) {
+            withContext(Dispatchers.IO) {
+                runCatching { session.setViewportModeFromUser(context.applicationContext, saved) }
+            }
+        }
+    }
     LaunchedEffect(snapshot.hasCommittedPage, snapshot.url, snapshot.title) {
         if (snapshot.hasCommittedPage && (snapshot.url.startsWith("http://") || snapshot.url.startsWith("https://"))) {
             BrowserHistoryStore.record(context, snapshot.url, snapshot.title)
@@ -328,6 +336,7 @@ private fun AgentBrowserTabContent(
                 } else {
                     BrowserViewportMode.DESKTOP
                 }
+                BrowserViewportPreference.save(context.applicationContext, next)
                 launchBrowserAction { session.setViewportModeFromUser(context.applicationContext, next) }
             },
             onOpenExternal = {
