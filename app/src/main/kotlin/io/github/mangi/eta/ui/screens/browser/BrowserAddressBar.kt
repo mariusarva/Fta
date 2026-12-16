@@ -177,20 +177,14 @@ internal fun BrowserAddressBar(
         BrowserOverflowMenu(
             items = listOf(
                 DropdownItem(
-                    text = stringResource(
-                        if (snapshot.viewportMode == BrowserViewportMode.DESKTOP) {
-                            R.string.browser_stage_mobile_mode
-                        } else {
-                            R.string.browser_stage_desktop_mode
-                        },
-                    ),
-                    enabled = !actionPending,
-                    onClick = onToggleViewportMode,
-                ),
-                DropdownItem(
                     text = stringResource(if (snapshot.isLoading) R.string.browser_stop_loading else R.string.browser_refresh),
                     enabled = snapshot.available && (snapshot.isLoading || !actionPending),
                     onClick = onRefreshOrStop,
+                ),
+                DropdownItem(
+                    text = stringResource(R.string.browser_menu_find_in_page),
+                    enabled = snapshot.hasCommittedPage,
+                    onClick = onFindInPage,
                 ),
                 DropdownItem(
                     text = stringResource(R.string.browser_menu_copy_link),
@@ -198,9 +192,14 @@ internal fun BrowserAddressBar(
                     onClick = onCopyLink,
                 ),
                 DropdownItem(
-                    text = stringResource(R.string.browser_menu_find_in_page),
-                    enabled = snapshot.hasCommittedPage,
-                    onClick = onFindInPage,
+                    text = stringResource(R.string.browser_menu_share_link),
+                    enabled = snapshot.url.startsWith("http://") || snapshot.url.startsWith("https://"),
+                    onClick = onShareLink,
+                ),
+                DropdownItem(
+                    text = stringResource(R.string.browser_menu_qr_code),
+                    enabled = snapshot.url.startsWith("http://") || snapshot.url.startsWith("https://"),
+                    onClick = onShowQrCode,
                 ),
                 DropdownItem(
                     text = stringResource(R.string.browser_menu_bookmark_this),
@@ -218,14 +217,15 @@ internal fun BrowserAddressBar(
                     onClick = onOpenHistory,
                 ),
                 DropdownItem(
-                    text = stringResource(R.string.browser_menu_share_link),
-                    enabled = snapshot.url.startsWith("http://") || snapshot.url.startsWith("https://"),
-                    onClick = onShareLink,
-                ),
-                DropdownItem(
-                    text = stringResource(R.string.browser_menu_qr_code),
-                    enabled = snapshot.url.startsWith("http://") || snapshot.url.startsWith("https://"),
-                    onClick = onShowQrCode,
+                    text = stringResource(
+                        if (snapshot.viewportMode == BrowserViewportMode.DESKTOP) {
+                            R.string.browser_stage_mobile_mode
+                        } else {
+                            R.string.browser_stage_desktop_mode
+                        },
+                    ),
+                    enabled = !actionPending,
+                    onClick = onToggleViewportMode,
                 ),
                 DropdownItem(
                     text = stringResource(R.string.browser_open_external),
