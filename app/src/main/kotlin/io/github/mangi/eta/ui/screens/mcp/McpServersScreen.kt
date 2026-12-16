@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -30,6 +31,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeout
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.mcp.McpHttpStatusException
 import io.github.mangi.eta.agent.mcp.McpOAuthClient
@@ -260,6 +272,66 @@ internal fun McpServersScreen(
         }
     }
 
+    var testingServers by remember { mutableStateOf(false) }
+    val serverTestStates = remember { mutableStateMapOf<String, McpTestState>() }
+    val onTestServers: () -> Unit = {
+        if (!testingServers && servers.isNotEmpty()) {
+            scope.launch {
+                testingServers = true
+                serverTestStates.clear()
+                val snapshot = servers
+                snapshot.forEach { serverTestStates[it.id] = McpTestState.Testing }
+                val results = coroutineScope {
+                    snapshot.map { server ->
+                        async(Dispatchers.IO) {
+                            val outcome = runCatching {
+                                withTimeout(20_000L) {
+                                    McpServerManager.refresh(server.id)
+                                }
+                            }
+                            server.id to outcome.fold(
+                                onSuccess = { McpTestState.Connected },
+                                onFailure = { failure ->
+                                    McpTestState.Failed(
+                                        failure.message?.take(120) ?: failure.javaClass.simpleName,
+                                    )
+                                },
+                            )
+                        }
+                    }.awaitAll()
+                }
+                results.forEach { (id, state) -> serverTestStates[id] = state }
+                testingServers = false
+                val connected = results.count { it.second == McpTestState.Connected }
+                Toast.makeText(
+                    context,
+                    resources.getString(R.string.mcp_test_summary, connected, snapshot.size),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
+
+    val onTestServer: (String) -> Unit = { serverId ->
+        val state = serverTestStates[serverId]
+        if (!testingServers && state != McpTestState.Testing) {
+            scope.launch {
+                serverTestStates[serverId] = McpTestState.Testing
+                val outcome = withContext(Dispatchers.IO) {
+                    runCatching {
+                        withTimeout(20_000L) { McpServerManager.refresh(serverId) }
+                    }
+                }
+                serverTestStates[serverId] = outcome.fold(
+                    onSuccess = { McpTestState.Connected },
+                    onFailure = { failure ->
+                        McpTestState.Failed(failure.message?.take(120) ?: failure.javaClass.simpleName)
+                    },
+                )
+            }
+        }
+    }
+
     ScaffoldPage(
         title = stringResource(R.string.route_mcp_servers),
         onBack = onBack,
@@ -402,6 +474,13 @@ internal fun McpServersScreen(
                         },
                     )
                 }
+                if (servers.isNotEmpty()) {
+                    McpTestAllPill(
+                        testing = testingServers,
+                        enabled = !testingServers,
+                        onClick = onTestServers,
+                    )
+                }
                 if (totalTools > 0) {
                     GroupBatchTogglePill(
                         allEnabled = allServersToolsEnabled,
@@ -447,8 +526,22 @@ internal fun McpServersScreen(
                         }
                         ArrowPreference(
                             title = server.name,
-                            summary = summaryText,
+                            summary = mcpServerSummary(summaryText, serverTestStates[server.id]),
                             onClick = { onNavigate(AppRoute.McpServerDetail(server.id)) },
+                            endActions = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    McpStatusDot(serverTestStates[server.id])
+                                    McpRowTestButton(
+                                        testing = serverTestStates[server.id] == McpTestState.Testing,
+                                        enabled = !testingServers &&
+                                            serverTestStates[server.id] != McpTestState.Testing,
+                                        onClick = { onTestServer(server.id) },
+                                    )
+                                }
+                            },
                         )
                     }
                 }
@@ -464,4 +557,96 @@ internal fun McpServersScreen(
             }
         }
     }
+}
+
+/** MCP 连通测试的单个结果。 */
+private sealed interface McpTestState {
+    data object Testing : McpTestState
+    data object Connected : McpTestState
+    data class Failed(val reason: String?) : McpTestState
+}
+
+/** 列表上方的「测试连通」入口：一次探测全部已配置服务。 */
+@Composable
+private fun McpTestAllPill(
+    testing: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val label = stringResource(if (testing) R.string.mcp_testing else R.string.mcp_test_connection)
+    val active = enabled && !testing
+    val tint = if (active) {
+        MiuixTheme.colorScheme.primary
+    } else {
+        MiuixTheme.colorScheme.onSurfaceVariantActions.copy(alpha = 0.5f)
+    }
+    Text(
+        text = label,
+        style = MiuixTheme.textStyles.footnote2,
+        color = tint,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(enabled = active, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    )
+}
+
+/** 行摘要末尾追加连通状态；没测过就保持原样。 */
+@Composable
+private fun mcpServerSummary(base: String, state: McpTestState?): String = when (state) {
+    null -> base
+    McpTestState.Testing -> base + " · " + stringResource(R.string.mcp_testing)
+    McpTestState.Connected -> base + " · " + stringResource(R.string.mcp_test_connected)
+    is McpTestState.Failed -> {
+        val detail = state.reason?.takeIf { it.isNotBlank() }
+        base + " · " + if (detail != null) {
+            stringResource(R.string.mcp_test_failed_reason, detail)
+        } else {
+            stringResource(R.string.mcp_test_failed)
+        }
+    }
+}
+
+/** 单条服务的「测试」按钮：只探测这一条。 */
+@Composable
+private fun McpRowTestButton(
+    testing: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val label = stringResource(if (testing) R.string.mcp_testing else R.string.mcp_test_this_server)
+    Text(
+        text = label,
+        style = MiuixTheme.textStyles.footnote2,
+        color = if (enabled) {
+            MiuixTheme.colorScheme.primary
+        } else {
+            MiuixTheme.colorScheme.onSurfaceVariantActions.copy(alpha = 0.5f)
+        },
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    )
+}
+
+/** 未连通用警示黄，不用红：MCP 服务连不上多半是服务没起，不是错误。 */
+private val McpWarningYellow = Color(0xFFF5A623)
+private val McpConnectedGreen = Color(0xFF34A853)
+
+/** 行尾状态圆点：绿=已连通，黄=未连通，灰=测试中，没测过不画。 */
+@Composable
+private fun McpStatusDot(state: McpTestState?) {
+    val color = when (state) {
+        McpTestState.Connected -> McpConnectedGreen
+        is McpTestState.Failed -> McpWarningYellow
+        McpTestState.Testing -> MiuixTheme.colorScheme.onSurfaceVariantActions.copy(alpha = 0.4f)
+        null -> return
+    }
+    Box(
+        modifier = Modifier
+            .size(8.dp)
+            .clip(CircleShape)
+            .background(color),
+    )
 }
