@@ -188,11 +188,15 @@ internal fun AgentBrowserScreen(
                 },
                 onOpenExternal = {
                     if (snapshot.url.startsWith("http://") || snapshot.url.startsWith("https://")) {
-                        externalBrowsers = queryExternalBrowsers(context)
-                        if (externalBrowsers.isEmpty()) {
-                            Toast.makeText(context, noExternalAppMessage, Toast.LENGTH_SHORT).show()
-                        } else {
-                            showExternalChooser = true
+                        val saved = BrowserExternalBrowserStore.load(context)
+                        if (saved == null || !launchExternalBrowser(context, saved, snapshot.url)) {
+                            if (saved != null) BrowserExternalBrowserStore.clear(context)
+                            externalBrowsers = queryExternalBrowsers(context)
+                            if (externalBrowsers.isEmpty()) {
+                                Toast.makeText(context, noExternalAppMessage, Toast.LENGTH_SHORT).show()
+                            } else {
+                                showExternalChooser = true
+                            }
                         }
                     }
                 },
@@ -308,13 +312,16 @@ internal fun AgentBrowserScreen(
     if (showExternalChooser) {
         BrowserExternalDialog(
             browsers = externalBrowsers,
+            defaultEntry = BrowserExternalBrowserStore.load(context),
             onDismiss = { showExternalChooser = false },
-            onPick = { entry ->
+            onPick = { entry, always ->
                 showExternalChooser = false
+                if (always) BrowserExternalBrowserStore.save(context, entry)
                 if (!launchExternalBrowser(context, entry, snapshot.url)) {
                     Toast.makeText(context, noExternalAppMessage, Toast.LENGTH_SHORT).show()
                 }
             },
+            onClearDefault = { BrowserExternalBrowserStore.clear(context) },
         )
     }
 

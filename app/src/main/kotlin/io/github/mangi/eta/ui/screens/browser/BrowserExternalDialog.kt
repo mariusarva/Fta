@@ -12,6 +12,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,6 +69,37 @@ internal fun queryExternalBrowsers(context: Context): List<ExternalBrowserEntry>
         .sortedBy { it.label }
 }
 
+internal object BrowserExternalBrowserStore {
+    private const val FILE = "eta_browser_external_browser"
+    private const val KEY = "default"
+    private const val SEP = "\u0001"
+
+    fun load(context: Context): ExternalBrowserEntry? {
+        val raw = context.applicationContext
+            .getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getString(KEY, null) ?: return null
+        val parts = raw.split(SEP)
+        if (parts.size < 2) return null
+        val label = parts.getOrElse(2) { parts[0] }
+        val entry = ExternalBrowserEntry(label = label, packageName = parts[0], activityName = parts[1])
+        return if (entry.packageName.isNotBlank() && entry.activityName.isNotBlank()) entry else null
+    }
+
+    fun save(context: Context, entry: ExternalBrowserEntry) {
+        context.applicationContext
+            .getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY, listOf(entry.packageName, entry.activityName, entry.label).joinToString(SEP))
+            .apply()
+    }
+
+    fun clear(context: Context) {
+        context.applicationContext
+            .getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit().remove(KEY).apply()
+    }
+}
+
 internal fun launchExternalBrowser(context: Context, entry: ExternalBrowserEntry, url: String): Boolean =
     runCatching {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
@@ -76,9 +113,12 @@ internal fun launchExternalBrowser(context: Context, entry: ExternalBrowserEntry
 @Composable
 internal fun BrowserExternalDialog(
     browsers: List<ExternalBrowserEntry>,
+    defaultEntry: ExternalBrowserEntry? = null,
     onDismiss: () -> Unit,
-    onPick: (ExternalBrowserEntry) -> Unit,
+    onPick: (ExternalBrowserEntry, Boolean) -> Unit,
+    onClearDefault: () -> Unit = {},
 ) {
+    var always by remember { mutableStateOf(false) }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -110,7 +150,7 @@ internal fun BrowserExternalDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
-                        .clickable { onPick(entry) }
+                        .clickable { onPick(entry, always) }
                         .padding(horizontal = 4.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -118,6 +158,55 @@ internal fun BrowserExternalDialog(
                         text = entry.label,
                         style = MiuixTheme.textStyles.body2,
                         color = MiuixTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { always = !always }
+                    .padding(vertical = 6.dp, horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(
+                            if (always) MiuixTheme.colorScheme.primary
+                            else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (always) {
+                        Text(
+                            text = "✓",
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.surface,
+                        )
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "总是用这个浏览器打开",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+            }
+            if (defaultEntry != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onClearDefault() }
+                        .padding(vertical = 6.dp, horizontal = 4.dp),
+                ) {
+                    Text(
+                        text = "当前默认：" + defaultEntry.label + " · 点此恢复每次选择",
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.primary,
                     )
                 }
             }
