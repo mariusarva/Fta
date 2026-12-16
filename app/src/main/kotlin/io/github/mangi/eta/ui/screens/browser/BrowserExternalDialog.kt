@@ -37,9 +37,22 @@ internal data class ExternalBrowserEntry(
 /** 列出本机所有能处理 http(s) 链接的应用（Via、小米浏览器、Chrome…），由用户自选。 */
 internal fun queryExternalBrowsers(context: Context): List<ExternalBrowserEntry> {
     val pm = context.packageManager
-    val probe = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))
-    val resolved = runCatching { pm.queryIntentActivities(probe, 0) }.getOrDefault(emptyList())
-    return resolved.mapNotNull { info ->
+    fun resolve(scheme: String): List<android.content.pm.ResolveInfo> {
+        val probe = Intent(Intent.ACTION_VIEW, Uri.parse("$scheme://example.com"))
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+        return runCatching { pm.queryIntentActivities(probe, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY) }
+            .getOrDefault(emptyList())
+    }
+    fun key(info: android.content.pm.ResolveInfo): String? {
+        val activity = info.activityInfo ?: return null
+        return activity.packageName + "/" + activity.name
+    }
+    // 真浏览器同时声明 http 与 https；只声明 https 的通常是 App Link / 深链（如电商 App），会冒充「浏览器」
+    val httpKeys = resolve("http").mapNotNull(::key).toSet()
+    val httpsList = resolve("https")
+    val filtered = httpsList.filter { info -> key(info)?.let { it in httpKeys } == true }
+    val picked = filtered.ifEmpty { httpsList }
+    return picked.mapNotNull { info ->
         val activity = info.activityInfo ?: return@mapNotNull null
         val label = runCatching { info.loadLabel(pm)?.toString() }
             .getOrNull()
