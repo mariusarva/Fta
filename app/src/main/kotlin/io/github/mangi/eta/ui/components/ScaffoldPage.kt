@@ -81,7 +81,6 @@ fun ScaffoldPage(
     val captureActive = isTopBarGlassActive || demandPageBackdrop?.isActive == true
     if (demandPageBackdrop != null) {
         SideEffect {
-            demandPageBackdrop.fallbackColor = surfaceColor
             demandPageBackdrop.setDelegateAttached(captureActive)
         }
     }
@@ -180,7 +179,6 @@ fun PageScaffold(
     val captureActive = isTopBarGlassActive || demandPageBackdrop?.isActive == true
     if (demandPageBackdrop != null) {
         SideEffect {
-            demandPageBackdrop.fallbackColor = surfaceColor
             demandPageBackdrop.setDelegateAttached(captureActive)
         }
     }

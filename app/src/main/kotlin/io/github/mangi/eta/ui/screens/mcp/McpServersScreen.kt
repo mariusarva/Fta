@@ -265,7 +265,7 @@ internal fun McpServersScreen(
         onBack = onBack,
         actions = {
             TopBarActionButton(
-                icon = rememberSymbolVector(MiuixIcons.Symbol.Add),
+                icon = MiuixIcons.Symbol.Add,
                 contentDescription = stringResource(R.string.mcp_add_server),
                 onClick = { showAdd = true },
             )

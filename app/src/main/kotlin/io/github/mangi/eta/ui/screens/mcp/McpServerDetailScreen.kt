@@ -403,7 +403,7 @@ internal fun McpServerDetailScreen(
         onBack = onBack,
         actions = {
             TopBarActionButton(
-                icon = rememberSymbolVector(MiuixIcons.Symbol.Refresh),
+                icon = MiuixIcons.Symbol.Refresh,
                 contentDescription = stringResource(R.string.mcp_refresh_tools),
                 enabled = server != null && !working && !authorizing,
                 onClick = onRefresh,
