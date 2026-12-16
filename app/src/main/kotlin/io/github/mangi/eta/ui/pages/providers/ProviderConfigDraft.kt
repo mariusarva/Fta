@@ -2,6 +2,7 @@ package io.github.mangi.eta.ui.pages.providers
 
 import androidx.compose.runtime.saveable.mapSaver
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.model.CustomBodyFilter
 import io.github.mangi.eta.agent.model.CustomHeaderFilter
 import io.github.mangi.eta.agent.model.ProviderUrls
 import io.github.mangi.eta.data.model.GeminiEndpointMode
@@ -34,6 +35,7 @@ internal data class ProviderConfigDraft(
     val hostedWebSearchEnabled: Boolean,
     val anthropicVersion: String,
     val headers: List<ProviderHeaderDraft> = emptyList(),
+    val customBodyText: String = "",
     val authMode: String = ProviderAuthModes.API_KEY,
     val vertexProject: String = "",
     val vertexLocation: String = GeminiProviderSetting.DEFAULT_VERTEX_LOCATION,
@@ -43,6 +45,7 @@ internal data class ProviderConfigDraft(
             val profile = ProviderConnectionProfile.forAuthMode(provider.authMode)
             return ProviderConfigDraft(
                 headers = provider.customHeaders.map { ProviderHeaderDraft(header = it) },
+                customBodyText = CustomBodyFilter.formatJsonObject(provider.customBody),
                 name = provider.name,
                 baseUrl = profile?.baseUrl ?: provider.baseUrl,
                 apiKey = provider.apiKey,
@@ -71,6 +74,7 @@ internal val ProviderConfigDraftSaver = mapSaver(
     save = { draft ->
         mapOf(
             "headers" to ArrayList(draft.headers.flatMap { listOf(it.id, it.header.name, it.header.value) }),
+            "customBodyText" to draft.customBodyText,
             "name" to draft.name,
             "baseUrl" to draft.baseUrl,
             "apiKey" to draft.apiKey,
@@ -89,6 +93,7 @@ internal val ProviderConfigDraftSaver = mapSaver(
             headers = (state["headers"] as? List<*>)?.chunked(3)?.map {
                 ProviderHeaderDraft(it[0] as String, CustomHeader(it[1] as String, it[2] as String))
             }.orEmpty(),
+            customBodyText = state["customBodyText"] as? String ?: "",
             name = state.getValue("name") as String,
             baseUrl = state.getValue("baseUrl") as String,
             apiKey = state.getValue("apiKey") as String,
@@ -117,6 +122,7 @@ internal fun buildUpdatedProvider(
     hostedWebSearchEnabled: Boolean,
     anthropicVersion: String,
     customHeaders: List<CustomHeader>,
+    customBody: List<io.github.mangi.eta.data.model.CustomBody> = emptyList(),
     authMode: String = source.authMode,
     vertexProject: String = "",
     vertexLocation: String = GeminiProviderSetting.DEFAULT_VERTEX_LOCATION,
@@ -126,6 +132,10 @@ internal fun buildUpdatedProvider(
     return when (source) {
         is OpenAiCompatibleProviderSetting -> source.copy(
             customHeaders = customHeaders.map { it.copy(name = it.name.trim()) },
+            customBody = CustomBodyFilter.sanitize(customBody),
+            customBody = CustomBodyFilter.sanitize(customBody),
+            customBody = CustomBodyFilter.sanitize(customBody),
+            customBody = CustomBodyFilter.sanitize(customBody),
             name = name.trim(),
             baseUrl = profile?.baseUrl ?: baseUrl.trim(),
             apiKey = apiKey.trim(),
@@ -181,6 +191,7 @@ internal fun ProviderConfigDraft.toProvider(source: ProviderSetting): ProviderSe
     hostedWebSearchEnabled = hostedWebSearchEnabled,
     anthropicVersion = anthropicVersion,
     customHeaders = headers.map { it.header },
+    customBody = (CustomBodyFilter.parseJsonObject(customBodyText) as? CustomBodyFilter.ParseResult.Valid)?.entries.orEmpty(),
     authMode = authMode,
     vertexProject = vertexProject,
     vertexLocation = vertexLocation,
@@ -257,5 +268,15 @@ internal fun validateProviderDraft(context: android.content.Context, draft: Prov
             return failure.message ?: context.getString(R.string.provider_i18n_vertex_config_invalid)
         }
     }
-    return CustomHeaderFilter.validationError(draft.headers.map { it.header })
+    CustomHeaderFilter.validationError(draft.headers.map { it.header })?.let { return it }
+    return when (val body = CustomBodyFilter.parseJsonObject(draft.customBodyText)) {
+        is CustomBodyFilter.ParseResult.Valid -> null
+        is CustomBodyFilter.ParseResult.Invalid -> when (val error = body.error) {
+            CustomBodyFilter.CustomBodyValidationError.TooLarge -> "自定义请求体超过 16 KB"
+            CustomBodyFilter.CustomBodyValidationError.InvalidJson -> "自定义请求体不是合法 JSON"
+            CustomBodyFilter.CustomBodyValidationError.NotJsonObject -> "自定义请求体必须是 JSON 对象"
+            CustomBodyFilter.CustomBodyValidationError.BlankKey -> "自定义请求体字段名不能为空"
+            is CustomBodyFilter.CustomBodyValidationError.ProtectedKey -> "字段 ${error.key} 由协议控制，不能覆盖"
+        }
+    }
 }

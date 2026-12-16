@@ -569,6 +569,13 @@ private fun ProviderConfigTab(
             onHeadersChange = { onDraftChange(draft.copy(headers = it)) },
         )
 
+        item(key = "custom_body") {
+            ProviderCustomBodyEditor(
+                raw = draft.customBodyText,
+                onRawChange = { onDraftChange(draft.copy(customBodyText = it)) },
+            )
+        }
+
         item(key = "preferences_and_prompt") {
             ProviderSection(title = stringResource(R.string.ui_preferences_and_strategies_2abd3c)) {
                 if (uiStyle == AppearanceUiStyle.COUI) {
