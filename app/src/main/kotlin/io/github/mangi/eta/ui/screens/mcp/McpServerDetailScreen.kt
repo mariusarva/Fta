@@ -54,8 +54,9 @@ import io.github.mangi.eta.data.model.McpOAuthCredential
 import io.github.mangi.eta.data.model.McpToolDefinition
 import io.github.mangi.eta.data.repository.McpServerRepository
 import io.github.mangi.eta.ui.components.DialogActions
+import io.github.mangi.eta.ui.components.rememberSymbolVector
 import io.github.mangi.eta.ui.components.FooterHint
-import io.github.mangi.eta.ui.components.GlassSpinnerPreference
+import io.github.mangi.eta.ui.components.EtaGlassSpinnerPreference
 import io.github.mangi.eta.ui.components.ListEmptyState
 import io.github.mangi.eta.ui.components.PreferenceGroupItem
 import io.github.mangi.eta.ui.components.ScaffoldPage
@@ -402,7 +403,7 @@ internal fun McpServerDetailScreen(
         onBack = onBack,
         actions = {
             TopBarActionButton(
-                icon = MiuixIcons.Symbol.Refresh,
+                icon = rememberSymbolVector(MiuixIcons.Symbol.Refresh),
                 contentDescription = stringResource(R.string.mcp_refresh_tools),
                 enabled = server != null && !working && !authorizing,
                 onClick = onRefresh,
@@ -506,7 +507,7 @@ internal fun McpServerDetailScreen(
                     checked = optimisticServerEnabled,
                     onCheckedChange = onToggleServerEnabled,
                 )
-                GlassSpinnerPreference(
+                EtaGlassSpinnerPreference(
                     title = stringResource(R.string.mcp_auth_method),
                     items = authLabels,
                     selectedIndex = selectedAuthIndex,
@@ -620,7 +621,7 @@ internal fun McpServerDetailScreen(
                     ListEmptyState(
                         title = stringResource(R.string.mcp_no_tools),
                         summary = stringResource(R.string.mcp_refresh_tools_hint),
-                        icon = MiuixIcons.Symbol.Refresh,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Refresh),
                     )
                 }
             }

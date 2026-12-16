@@ -45,6 +45,7 @@ import io.github.mangi.eta.data.model.McpProtocolMode
 import io.github.mangi.eta.data.model.McpServerSetting
 import io.github.mangi.eta.data.repository.McpServerRepository
 import io.github.mangi.eta.ui.components.DialogActions
+import io.github.mangi.eta.ui.components.rememberSymbolVector
 import io.github.mangi.eta.ui.components.FooterHint
 import io.github.mangi.eta.ui.components.ListEmptyState
 import io.github.mangi.eta.ui.components.ScaffoldPage
@@ -264,7 +265,7 @@ internal fun McpServersScreen(
         onBack = onBack,
         actions = {
             TopBarActionButton(
-                icon = MiuixIcons.Symbol.Add,
+                icon = rememberSymbolVector(MiuixIcons.Symbol.Add),
                 contentDescription = stringResource(R.string.mcp_add_server),
                 onClick = { showAdd = true },
             )
@@ -417,7 +418,7 @@ internal fun McpServersScreen(
                     ListEmptyState(
                         title = stringResource(R.string.mcp_empty_title),
                         summary = stringResource(R.string.mcp_empty_summary),
-                        icon = MiuixIcons.Symbol.MoreConnections,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.MoreConnections),
                         action = {
                             TextButton(
                                 text = stringResource(R.string.mcp_add_server),
