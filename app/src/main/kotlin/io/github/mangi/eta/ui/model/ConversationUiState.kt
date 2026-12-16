@@ -11,6 +11,17 @@ data class ConversationPaneUiState(
     val categories: List<ConversationCategoryUi> = emptyList(),
     /** 非空时侧栏只显示该分类下的会话。 */
     val categoryFilterId: String? = null,
+    val projects: List<ProjectSummaryUi> = emptyList(),
+    val activeProjectId: String? = null,
+)
+
+@Immutable
+data class ProjectSummaryUi(
+    val id: String,
+    val name: String,
+    val workingDirLabel: String? = null,
+    val hasInstructions: Boolean = false,
+    val conversationCount: Int = 0,
 )
 
 /** 侧栏用的分类行：名字 + 归属会话数。 */
@@ -37,6 +48,9 @@ data class ConversationSummaryUi(
     val characterAvatarPath: String? = null,
     /** 所属分类；null 表示未分类。 */
     val categoryId: String? = null,
+    /** 所属项目；null 表示未分组。 */
+    val projectId: String? = null,
+    val projectName: String? = null,
 )
 
 @Immutable

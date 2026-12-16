@@ -1035,6 +1035,13 @@ private fun SettingsPageContent(
                     }
                     item {
                         CouiPreference(
+                            title = stringResource(R.string.token_usage_title),
+                            icon = { CouiSettingsIcon(Icons.Rounded.Dashboard, SettingsIconColors.Purple) },
+                            onClick = { onNavigate(AppRoute.TokenUsage) },
+                        )
+                    }
+                    item {
+                        CouiPreference(
                             title = stringResource(R.string.app_icon_settings_title),
                             icon = { CouiSettingsIcon(Icons.Rounded.Star, SettingsIconColors.Yellow) },
                             onClick = { onNavigate(AppRoute.AppIconSettings) },

@@ -11,7 +11,10 @@ import kotlinx.serialization.Serializable
 @Serializable
 @Entity(
     tableName = "conversations",
-    indices = [Index(name = "index_conversations_category_id", value = ["category_id"])],
+    indices = [
+        Index(name = "index_conversations_category_id", value = ["category_id"]),
+        Index(name = "index_conversations_project_id", value = ["project_id"]),
+    ],
 )
 internal data class ConversationEntity(
     @PrimaryKey val id: String,
@@ -30,6 +33,7 @@ internal data class ConversationEntity(
     @ColumnInfo(name = "is_pinned", defaultValue = "0") val isPinned: Boolean = false,
     /** 所属会话分类；null 表示未分类。 */
     @ColumnInfo(name = "category_id") val categoryId: String? = null,
+    @ColumnInfo(name = "project_id") val projectId: String? = null,
 )
 
 internal data class ConversationMetadata(
@@ -44,6 +48,7 @@ internal data class ConversationMetadata(
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     @ColumnInfo(name = "model_id") val modelId: String? = null,
     @ColumnInfo(name = "is_pinned") val isPinned: Boolean = false,
+    @ColumnInfo(name = "project_id") val projectId: String? = null,
 )
 
 /** 会话侧栏只读取定长预览，不读取上下文、角色卡与修订正文。 */
@@ -61,6 +66,7 @@ internal data class ConversationIndexRow(
     @ColumnInfo(name = "has_roleplay") val hasRoleplay: Boolean,
     @ColumnInfo(name = "is_pinned") val isPinned: Boolean = false,
     @ColumnInfo(name = "category_id") val categoryId: String? = null,
+    @ColumnInfo(name = "project_id") val projectId: String? = null,
 )
 
 internal data class ConversationIdentity(
@@ -71,6 +77,7 @@ internal data class ConversationIdentity(
     @ColumnInfo(name = "is_pinned") val isPinned: Boolean = false,
     /** 保存会话时用来回填分类归属：整行 upsert 会把没带上的列写成默认值。 */
     @ColumnInfo(name = "category_id") val categoryId: String? = null,
+    @ColumnInfo(name = "project_id") val projectId: String? = null,
 )
 
 internal data class ConversationMessageContent(val id: String, val content: String)

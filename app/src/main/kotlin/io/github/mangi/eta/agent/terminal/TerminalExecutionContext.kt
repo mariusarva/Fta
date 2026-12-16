@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.terminal
 
+import android.content.Context
+import io.github.mangi.eta.data.repository.LinuxEnvironmentSettingsRepository
 import java.io.File
 import org.json.JSONObject
 
@@ -9,6 +11,9 @@ internal data class TerminalExecutionContext(
     val linuxRootfsPath: String?,
     val userWorkspacePath: String = TerminalRuntime.userWorkspacePath,
     val sharedMounts: List<SharedFolderMount> = emptyList(),
+    val projectAndroidCwd: String? = null,
+    val projectLinuxCwd: String? = null,
+    val publicStorageGranted: Boolean? = null,
 ) {
     init {
         require(linuxEnvironment.isLinux)
@@ -29,6 +34,16 @@ internal data class TerminalExecutionContext(
     val linuxHostWorkspacePath: String
         get() = if (linuxIdentity == "root") TerminalRuntime.rootWorkspacePath else userWorkspacePath
 
+    /** Linux 中能否看到宿主共享存储：chroot 始终挂载，PRoot 仅在授予所有文件访问权限后挂载。 */
+    val sharedStorageVisible: Boolean
+        get() = linuxBackend == LinuxExecutionBackend.CHROOT || (publicStorageGranted ?: TerminalRuntime.publicStorageGranted)
+
+    val effectiveLinuxCwd: String
+        get() = projectLinuxCwd?.takeIf { it.isNotBlank() } ?: linuxWorkspacePath
+
+    val effectiveAndroidCwd: String
+        get() = projectAndroidCwd?.takeIf { it.isNotBlank() } ?: androidWorkspacePath
+
     val linuxReady: Boolean
         get() = LinuxEnvironmentPaths.rootfsReady(linuxRootfsPath)
 
@@ -46,6 +61,21 @@ internal data class TerminalExecutionContext(
                 if (linuxApkAnalysisReady(rootfs)) add(APK_ANALYSIS_PROFILE_ID)
             }
         }
+
+    companion object {
+        private const val APK_ANALYSIS_PROFILE_ID = "apk_analysis"
+
+        fun capture(context: Context): TerminalExecutionContext {
+            val appContext = context.applicationContext
+            val distribution = LinuxEnvironmentSettingsRepository.current(appContext)
+            val backend = LinuxEnvironmentSettingsRepository.backend(appContext, distribution)
+            return TerminalExecutionContext(
+                linuxEnvironment = distribution.terminalEnvironment,
+                linuxRootfsPath = LinuxEnvironmentPaths.rootfsDir(appContext, distribution, backend).absolutePath,
+                sharedMounts = SharedFolderMounts.current(),
+            )
+        }
+    }
 
     fun identityFor(environment: TerminalEnvironment, rootAvailable: Boolean): String =
         if (environment.isLinux) linuxIdentity else if (rootAvailable) "root" else "user"
@@ -99,7 +129,4 @@ internal data class TerminalExecutionContext(
         append("Linux 路径按 Linux 环境解释。")
     }
 
-    private companion object {
-        const val APK_ANALYSIS_PROFILE_ID = "apk_analysis"
-    }
 }

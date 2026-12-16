@@ -271,6 +271,8 @@ internal object SettingsDataStore {
         floatPreferencesKey("appearance_interface_scale")
     private val APPEARANCE_HIDE_EMPTY_GREETING =
         booleanPreferencesKey("appearance_hide_empty_greeting")
+    private val APPEARANCE_DAILY_TOKEN_BUDGET =
+        longPreferencesKey("appearance_daily_token_budget")
     private const val SELECTED_MODEL_BY_PROVIDER_PREFIX = "selected_model_id_by_provider."
 
     internal object DefaultUiStyleMigration : DataMigration<Preferences> {
@@ -513,6 +515,7 @@ internal object SettingsDataStore {
             enterToSendEnabled = this[APPEARANCE_ENTER_TO_SEND_ENABLED] ?: false,
             interfaceScale = this[APPEARANCE_INTERFACE_SCALE] ?: DEFAULT_INTERFACE_SCALE,
             hideEmptyStateGreeting = this[APPEARANCE_HIDE_EMPTY_GREETING] ?: false,
+            dailyTokenBudget = (this[APPEARANCE_DAILY_TOKEN_BUDGET] ?: 0L).coerceAtLeast(0L),
         ),
     )
 
@@ -539,5 +542,6 @@ internal object SettingsDataStore {
         this[APPEARANCE_ENTER_TO_SEND_ENABLED] = settings.enterToSendEnabled
         this[APPEARANCE_INTERFACE_SCALE] = settings.interfaceScale
         this[APPEARANCE_HIDE_EMPTY_GREETING] = settings.hideEmptyStateGreeting
+        this[APPEARANCE_DAILY_TOKEN_BUDGET] = settings.dailyTokenBudget.coerceAtLeast(0L)
     }
 }

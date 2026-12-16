@@ -42,9 +42,12 @@ data class AppearanceSettings(
     val interfaceScale: Float = DEFAULT_INTERFACE_SCALE,
     /** 隐藏空会话欢迎语（仅在建议模式为隐藏时生效）。 */
     val hideEmptyStateGreeting: Boolean = false,
+    /** 每日 Token 预算（0 表示不限额），供 Token 用量页设置。 */
+    val dailyTokenBudget: Long = 0L,
 ) {
     fun normalized(): AppearanceSettings = copy(
         interfaceScale = normalizeInterfaceScale(interfaceScale),
+        dailyTokenBudget = dailyTokenBudget.coerceAtLeast(0L),
     )
 }
 
