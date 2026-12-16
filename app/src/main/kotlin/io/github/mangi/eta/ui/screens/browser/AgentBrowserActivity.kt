@@ -26,6 +26,7 @@ class AgentBrowserActivity : ComponentActivity() {
         }
         enableEdgeToEdge()
         val session = BrowserSessionRegistry.get(sessionKey)
+        BrowserTabStore.open(sessionKey)
         lifecycleScope.launch {
             val initialAppearance = AppearanceSettingsRepository.settings()
             setContent {
@@ -45,7 +46,7 @@ class AgentBrowserActivity : ComponentActivity() {
                         enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                     },
                 ) {
-                    AgentBrowserScreen(session = session, onBack = ::finish)
+                    AgentBrowserScreen(initialSessionKey = sessionKey, onBack = ::finish)
                 }
             }
         }

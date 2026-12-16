@@ -31,6 +31,12 @@ import com.google.zxing.qrcode.QRCodeWriter
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.squircle.squircleSurface
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.key
+import androidx.compose.ui.draw.clip
 import io.github.mangi.eta.agent.browser.BrowserBookmark
 import io.github.mangi.eta.agent.browser.BrowserBookmarkStore
 import io.github.mangi.eta.agent.browser.BrowserHistoryEntry
@@ -77,9 +83,121 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** 挂载会话原有的 WebView，页面自身持有地址栏及系统栏 Insets。 */
+/** 浏览器入口：维护标签栏并在活动标签的会话之间切换。 */
 @Composable
 internal fun AgentBrowserScreen(
+    initialSessionKey: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val activeKey = BrowserTabStore.activeKey ?: initialSessionKey
+    val session = remember(activeKey) { BrowserSessionRegistry.get(activeKey) }
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MiuixTheme.colorScheme.surface),
+    ) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            key(activeKey) {
+                AgentBrowserTabContent(
+                    session = session,
+                    onBack = onBack,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        BrowserTabStripBar(
+            activeKey = activeKey,
+            onSelect = { BrowserTabStore.select(it) },
+            onClose = { BrowserTabStore.close(it) },
+            onNewTab = { BrowserTabStore.newTab() },
+        )
+    }
+}
+
+@Composable
+private fun BrowserTabStripBar(
+    activeKey: String,
+    onSelect: (String) -> Unit,
+    onClose: (String) -> Unit,
+    onNewTab: () -> Unit,
+) {
+    val tabs = BrowserTabStore.keys()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MiuixTheme.colorScheme.surfaceContainer)
+            .navigationBarsPadding()
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tabs.forEach { tabKey ->
+                key(tabKey) {
+                    BrowserTabPill(
+                        tabKey = tabKey,
+                        selected = tabKey == activeKey,
+                        onSelect = { onSelect(tabKey) },
+                        onClose = { onClose(tabKey) },
+                    )
+                }
+            }
+        }
+        IconButton(onClick = onNewTab) { Text("+") }
+    }
+}
+
+@Composable
+private fun BrowserTabPill(
+    tabKey: String,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val session = remember(tabKey) { BrowserSessionRegistry.get(tabKey) }
+    val snap by session.snapshots.collectAsStateWithLifecycle()
+    val label = snap.title.ifBlank { snap.host.ifBlank { stringResource(R.string.browser_tab_new) } }
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh)
+            .clickable(onClick = onSelect)
+            .padding(start = 10.dp, end = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.footnote1,
+            color = if (selected) colors.onPrimaryContainer else colors.onSurface,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 120.dp),
+        )
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .clickable(onClick = onClose)
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+        ) {
+            Text(
+                text = "×",
+                style = MiuixTheme.textStyles.footnote1,
+                color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariantSummary,
+            )
+        }
+    }
+}
+
+/** 挂载会话原有的 WebView，页面自身持有地址栏及系统栏 Insets。 */
+@Composable
+private fun AgentBrowserTabContent(
     session: AgentBrowserSession,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
