@@ -37,5 +37,4 @@
     <string name="browser_menu_history">History</string>
     <string name="browser_bookmark_added">Bookmarked</string>
     <string name="browser_bookmark_exists">Already bookmarked</string>
-    <string name="browser_tab_new">New tab</string>
 </resources>

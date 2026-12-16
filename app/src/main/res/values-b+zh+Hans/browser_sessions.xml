@@ -34,5 +34,4 @@
     <string name="browser_menu_history">历史记录</string>
     <string name="browser_bookmark_added">已收藏</string>
     <string name="browser_bookmark_exists">已在书签中</string>
-    <string name="browser_tab_new">新标签页</string>
 </resources>

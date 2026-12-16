@@ -304,7 +304,7 @@ class UiStyleThemeAndScreensTest {
                             22 -> LinuxFilesScreen(context = activity, distribution = "alpine", onBack = { backPressedCount++ })
                             23 -> SharedFoldersScreen(context = activity, onBack = { backPressedCount++ })
                             24 -> WorkspaceScreen(onBack = { backPressedCount++ })
-                            25 -> AgentBrowserScreen(session = browserSession, onBack = { backPressedCount++ })
+                            25 -> AgentBrowserScreen(initialSessionKey = "browser:test", onBack = { backPressedCount++ })
                             26 -> AgentResultCard(
                                 state = AgentOverlayState(
                                     phase = AgentOverlayPhase.FINISHED,

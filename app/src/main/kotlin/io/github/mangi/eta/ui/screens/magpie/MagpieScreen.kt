@@ -184,6 +184,8 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 updateInfo = null
                 updateCheckedAt = nowLabel()
                 Toast.makeText(context, "网关已更新", Toast.LENGTH_SHORT).show()
+                // 二进制已替换但旧进程仍在跑旧版本：自动重启网关，状态卡和管理中心才会反映新版本。
+                runCatching { MagpieController.control(MagpieController.Action.Restart) }
                 break
             }
             if (exit != null && exit != 3) {
@@ -921,6 +923,8 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 updateInfo = null
                 updateCheckedAt = nowLabel()
                 Toast.makeText(context, "网关已更新", Toast.LENGTH_SHORT).show()
+                // 二进制已替换但旧进程仍在跑旧版本：自动重启网关，状态卡和管理中心才会反映新版本。
+                runCatching { MagpieController.control(MagpieController.Action.Restart) }
                 break
             }
             if (exit != null && exit != 3) {

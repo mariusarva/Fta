@@ -37,6 +37,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.key
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.withTransform
 import io.github.mangi.eta.agent.browser.BrowserBookmark
 import io.github.mangi.eta.agent.browser.BrowserBookmarkStore
 import io.github.mangi.eta.agent.browser.BrowserHistoryEntry
@@ -562,14 +565,26 @@ private fun BrowserFindBar(
 
 @Composable
 private fun BrowserQrCode(content: String, modifier: Modifier = Modifier) {
+    // 以 0x0 请求最小模块矩阵：用 512x512 会得到 26 万像素级矩阵，逐格 drawRect 直接卡死主线程 ANR。
     val matrix = remember(content) {
         runCatching {
             val hints = mapOf(
                 EncodeHintType.MARGIN to 1,
                 EncodeHintType.CHARACTER_SET to "UTF-8",
             )
-            QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, 512, 512, hints)
+            QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, 0, 0, hints)
         }.getOrNull()
+    }
+    val path = remember(matrix) {
+        matrix?.let { m ->
+            Path().apply {
+                for (y in 0 until m.height) {
+                    for (x in 0 until m.width) {
+                        if (m.get(x, y)) addRect(Rect(x.toFloat(), y.toFloat(), x + 1f, y + 1f))
+                    }
+                }
+            }
+        }
     }
     Box(
         modifier = modifier
@@ -577,22 +592,15 @@ private fun BrowserQrCode(content: String, modifier: Modifier = Modifier) {
             .padding(12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        if (matrix != null) {
+        if (matrix != null && path != null) {
             Canvas(Modifier.fillMaxSize()) {
                 val n = matrix.width
                 val cell = size.minDimension / n
-                val originX = (size.width - cell * n) / 2f
-                val originY = (size.height - cell * n) / 2f
-                for (y in 0 until n) {
-                    for (x in 0 until n) {
-                        if (matrix.get(x, y)) {
-                            drawRect(
-                                color = Color.Black,
-                                topLeft = Offset(originX + x * cell, originY + y * cell),
-                                size = Size(cell + 0.5f, cell + 0.5f),
-                            )
-                        }
-                    }
+                withTransform({
+                    translate((size.width - cell * n) / 2f, (size.height - cell * n) / 2f)
+                    scale(cell, cell, pivot = Offset.Zero)
+                }) {
+                    drawPath(path, color = Color.Black)
                 }
             }
         }
