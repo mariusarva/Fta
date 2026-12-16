@@ -27,6 +27,8 @@ import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.ui.components.DemandSceneBackdrop
 import io.github.mangi.eta.ui.components.EtaTopLayerHost
 import io.github.mangi.eta.ui.components.EtaTopLayerState
+import io.github.mangi.eta.ui.components.TopLayerHost
+import io.github.mangi.eta.ui.components.TopLayerState
 import io.github.mangi.eta.ui.components.captureGlassBackdrop
 import io.github.mangi.eta.ui.components.rememberGlassBackdrop
 import io.github.mangi.eta.ui.components.coui.CouiBackdropContent
@@ -182,11 +184,13 @@ fun AgentAppTheme(
         val blurSupported = isRuntimeShaderSupported()
         val couiMaterialSupported = blurSupported && !systemOverlay && LocalView.current.isHardwareAccelerated
 
+        val browserTopLayer = remember { TopLayerState() }
         MiuixTheme(colors = themedMiuixColors) {
             CompositionLocalProvider(
                 LocalContentColor provides themedMiuixColors.onBackground,
                 LocalAppearanceSettings provides appearance,
                 LocalUiStyle provides effectiveStyle,
+                LocalTopLayer provides browserTopLayer,
             ) {
                 // COUI 主题无条件提供：会话分类、GitHub 账号两个页面只写了 COUI 版式，
                 // 在 MIUIX 样式下如果没有 COUITheme，COUITheme.colorScheme 会回落到
@@ -228,6 +232,7 @@ fun AgentAppTheme(
                                         // MiuixPopupHost 完成。没有宿主时 show=true 也不会有任何画面，
                                         // 表现为「点了没反应」（数据备份的保留份数/格式/历史就是这样）。
                                         MiuixPopupHost()
+                                        TopLayerHost(state = browserTopLayer)
                                     }
                                 }
                             }
@@ -290,11 +295,18 @@ fun AgentAppTheme(
                                         state = topLayer,
                                         onActiveOverlayChanged = { hasActiveTopLayerOverlay = it },
                                     )
+                                    TopLayerHost(
+                                        state = browserTopLayer,
+                                        onActiveOverlayChanged = { hasActiveTopLayerOverlay = it },
+                                    )
                                 }
                             }
                         }
                     } else {
-                        scopedContent()
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            scopedContent()
+                            TopLayerHost(state = browserTopLayer)
+                        }
                     }
                 }
             }

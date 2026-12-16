@@ -94,9 +94,9 @@ internal fun SpeechRecognitionScreen(onBack: () -> Unit, onOpenOss: () -> Unit) 
                         CouiDropdownPreference(
                             title = stringResource(R.string.speech_service_and_model),
                             items = asrLabels,
-                            selectedIndex = settings.asr.ordinal,
+                            selectedIndex = asrOptions.indexOf(settings.asr).coerceAtLeast(0),
                             onSelectedIndexChange = { index ->
-                                AsrProvider.entries.getOrNull(index)?.let { store.edit(settings.copy(asr = it)) }
+                                asrOptions.getOrNull(index)?.let { store.edit(settings.copy(asr = it)) }
                             },
                         )
                     }
@@ -170,10 +170,10 @@ internal fun SpeechRecognitionScreen(onBack: () -> Unit, onOpenOss: () -> Unit) 
                                 GlassDropdownPreference(
                                     title = stringResource(R.string.speech_service_and_model),
                                     items = asrLabels,
-                                    selectedIndex = settings.asr.ordinal,
+                                    selectedIndex = asrOptions.indexOf(settings.asr).coerceAtLeast(0),
                                     backdrop = currentGlassOverlayBackdrop(),
                                     onSelectedIndexChange = { index ->
-                                        AsrProvider.entries.getOrNull(index)?.let { store.edit(settings.copy(asr = it)) }
+                                        asrOptions.getOrNull(index)?.let { store.edit(settings.copy(asr = it)) }
                                     },
                                 )
                             }
