@@ -1252,7 +1252,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             if (scheduled != null) return executionTaskSummary(scheduled.taskName)
         }
         if (request.operation != AgentRuntimeWire.OP_CHAT) return ""
-        return executionTaskSummary(request.prompt)
+        return executionModelLabel(request.config.modelDisplayName, request.config.model)
     }
 
     @SuppressLint("WakelockTimeout")

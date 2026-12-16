@@ -15,6 +15,7 @@ internal object OpenAiRequestMessages {
         }
         // system 合并前保留原始边界，不能把跨消息的工具结果误配为完整批次。
         ChatToolCallHistory.repairCompleteBatches(copied)
+        normalizeToolCallArguments(copied)
         return JSONArray().also { messages ->
             if (system.isNotBlank()) {
                 messages.put(JSONObject().put("role", "system").put("content", system))
@@ -53,6 +54,20 @@ internal object OpenAiRequestMessages {
                     ?.let(::add)
             }
         }.joinToString("\n\n")
+
+    /** 空/缺失的 tool_calls.arguments 统一补成 "{}"，否则 OpenAI 兼容端直接 400。 */
+    private fun normalizeToolCallArguments(messages: JSONArray) {
+        for (index in 0 until messages.length()) {
+            val message = messages.optJSONObject(index) ?: continue
+            if (message.optString("role") != "assistant") continue
+            val calls = message.optJSONArray("tool_calls") ?: continue
+            for (callIndex in 0 until calls.length()) {
+                val call = calls.optJSONObject(callIndex) ?: continue
+                val function = call.optJSONObject("function") ?: continue
+                if (function.optString("arguments").isBlank()) function.put("arguments", "{}")
+            }
+        }
+    }
 
     private val SYSTEM_ROLES = setOf("system")
     private val RESPONSES_INSTRUCTION_ROLES = setOf("system", "developer")

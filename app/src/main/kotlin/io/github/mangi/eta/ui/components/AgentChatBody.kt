@@ -1000,7 +1000,7 @@ internal fun AgentConversationMessages(
         messageCount = visibleMessages.size,
         hasEarlier = hasEarlierMessages,
         loadState = historyLoadState,
-        enabled = !isStreaming && editTargetMessageId == null,
+        enabled = editTargetMessageId == null,
         canReleasePages = !isTailRendering && !isBottomSettling,
         keepBottomAnchored = keepBottomAnchored,
         onBottomAnchorChanged = onBottomAnchorChanged,
@@ -1167,7 +1167,7 @@ internal fun AgentConversationMessages(
                     item(key = ChatHistoryBoundaryKey) {
                         AgentHistoryLoadStatus(
                             state = historyLoadState,
-                            enabled = !isStreaming && editTargetMessageId == null,
+                            enabled = editTargetMessageId == null,
                             onRetry = historyPaging.retry,
                         )
                     }

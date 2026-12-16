@@ -112,13 +112,9 @@ internal object VertexContentHistory {
         messages: JSONArray,
         toolResultImages: Map<String, List<AgentModelClient.ModelImage>> = emptyMap(),
     ): JSONArray {
-        val start = (0 until messages.length()).firstOrNull {
-            messages.optJSONObject(it)?.let(GeminiEphemeralState::isRunStart) == true
-        } ?: (messages.length() - 1 downTo 0).firstOrNull {
-            messages.optJSONObject(it)?.let { message ->
-                message.optString("role") == "user" && !message.optBoolean("_eta_observation")
-            } == true
-        } ?: messages.length()
+        val start = GeminiHistoryBoundary.findRunStart(messages) { assistant ->
+            GeminiEphemeralState.vertexParts(assistant) != null
+        }
 
         val result = JSONArray()
         val history = mutableListOf<String>()
