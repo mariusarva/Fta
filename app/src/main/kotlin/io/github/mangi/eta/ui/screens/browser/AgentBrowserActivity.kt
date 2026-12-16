@@ -31,11 +31,6 @@ class AgentBrowserActivity : ComponentActivity() {
         val session = BrowserSessionRegistry.get(sessionKey)
         lifecycleScope.launch {
             val initialAppearance = AppearanceSettingsRepository.settings()
-            if (!initialUrl.isNullOrBlank()) {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    runCatching { session.navigateFromUser(applicationContext, initialUrl) }
-                }
-            }
             setContent {
                 val appearance by AppearanceSettingsRepository.settingsFlow().collectAsState(initialAppearance)
                 AgentAppTheme(
@@ -57,6 +52,12 @@ class AgentBrowserActivity : ComponentActivity() {
                         session = session,
                         onBack = ::finish,
                     )
+                }
+            }
+            // 初始地址导航会等待页面加载完成，放到独立协程里，避免 setContent 前卡住整页白屏/黑屏。
+            if (!initialUrl.isNullOrBlank()) {
+                lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { session.navigateFromUser(applicationContext, initialUrl) }
                 }
             }
         }
