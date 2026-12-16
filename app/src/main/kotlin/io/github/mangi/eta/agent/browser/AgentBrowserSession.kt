@@ -1210,6 +1210,9 @@ internal class AgentBrowserSession(
                 )
             )
         }
+        // 重挂回前台容器后强制一次布局与重绘，避免离屏期间加载的页面挂上来仍是一片空白
+        view.requestLayout()
+        view.invalidate()
     }
 
     private fun layoutOffscreenOnMain(view: WebView) {

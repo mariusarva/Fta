@@ -3,6 +3,7 @@ package io.github.mangi.eta.ui.screens.browser
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -206,24 +207,27 @@ internal fun AgentBrowserScreen(
                 onClose = { index -> launchBrowserAction { session.closeTabFromUser(index) } },
                 onNew = { launchBrowserAction { session.newTabFromUser() } },
             )
+            // WebView 始终挂载（不再随主页切换卸载/重挂），否则首次导航落在离屏 WebView 上，
+            // 挂回容器后画面不刷新，表现为「必须手动刷新一次才显示」。
             val showHomepage = snapshot.url.isBlank() && snapshot.displayUrl.isBlank() && !snapshot.isLoading
-            if (showHomepage) {
-                BrowserHomepage(
-                    shortcuts = shortcuts,
-                    onOpen = { shortcut ->
-                        focusManager.clearFocus()
-                        keyboard?.hide()
-                        launchBrowserAction { session.navigateFromUser(context.applicationContext, shortcut.url) }
-                    },
-                    onAdd = { showAddShortcut = true },
-                    onDelete = { shortcut ->
-                        shortcuts = shortcuts.filterNot { it.id == shortcut.id }
-                        BrowserShortcutStore.save(context, shortcuts)
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            } else {
-                BrowserWebViewHost(session = session, modifier = Modifier.weight(1f))
+            Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                BrowserWebViewHost(session = session, modifier = Modifier.fillMaxSize())
+                if (showHomepage) {
+                    BrowserHomepage(
+                        shortcuts = shortcuts,
+                        onOpen = { shortcut ->
+                            focusManager.clearFocus()
+                            keyboard?.hide()
+                            launchBrowserAction { session.navigateFromUser(context.applicationContext, shortcut.url) }
+                        },
+                        onAdd = { showAddShortcut = true },
+                        onDelete = { shortcut ->
+                            shortcuts = shortcuts.filterNot { it.id == shortcut.id }
+                            BrowserShortcutStore.save(context, shortcuts)
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
     }

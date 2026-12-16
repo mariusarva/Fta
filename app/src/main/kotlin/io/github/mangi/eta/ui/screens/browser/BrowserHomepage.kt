@@ -60,7 +60,7 @@ internal fun BrowserHomepage(
 ) {
     var pendingDelete by remember { mutableStateOf<BrowserShortcut?>(null) }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
         if (shortcuts.isEmpty()) {
             Text(
                 text = "还没有快捷方式，点下面的 + 添加",
