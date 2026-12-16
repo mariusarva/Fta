@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browser_clear_shared_data">清除全部浏览器数据</string>
+    <string name="browser_clear_shared_data_message">所有页面将被关闭，Cookie、缓存和网站数据（含登录状态）都会被清除。</string>
+    <string name="browser_user_action_failed">浏览器操作未能完成，请重试。</string>
+    <string name="browser_stage_running">Eta 正在浏览</string>
+    <string name="browser_stage_user_controlling">你正在控制</string>
+    <string name="browser_stage_takeover">接管</string>
+    <string name="browser_stage_resume_ai">交还给 Eta</string>
+    <string name="browser_stage_expand">展开浏览器预览</string>
+    <string name="browser_stage_collapse">收起浏览器预览</string>
+    <string name="browser_stage_fullscreen">打开完整浏览器</string>
+    <string name="browser_stage_dismiss">隐藏浏览器预览</string>
+    <string name="browser_stage_desktop_mode">电脑版</string>
+    <string name="browser_stage_mobile_mode">手机版</string>
+    <string name="browser_stage_dialog_confirm">确认</string>
+    <string name="browser_stage_dialog_cancel">取消</string>
+    <string name="browser_stage_dialog_title">网页对话框</string>
+    <string name="browser_stage_receipt_strip">最近浏览器操作</string>
+    <string name="browser_stage_sensitive_hidden">敏感输入已隐藏</string>
+    <string name="browser_stage_companion_title">浏览器工作区</string>
+</resources>
