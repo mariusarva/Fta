@@ -1898,4 +1898,5 @@
   <string name="token_usage_today_budget_title">Today\'s Token Usage &amp; Budget</string>
   <string name="token_usage_today_only_text">Used today: %1$s tok (No daily limit)</string>
   <string name="token_usage_top_conversations">Top Conversations</string>
+  <string name="project_delete_failed">Could not delete project</string>
 </resources>

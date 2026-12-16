@@ -152,6 +152,7 @@ private object SettingsIconColors {
     val Green = StatusSuccess
     val Orange = Color(0xFFFA7B17)
     val Yellow = StatusWarning
+    val Purple = Color(0xFF9C27B0)
 }
 
 @Composable

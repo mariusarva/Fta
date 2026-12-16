@@ -226,7 +226,7 @@ internal object TokenUsageRepository {
                 is AgentMessageUi -> {
                     if (message.isStreaming) return@mapNotNull null
                     usage = message.usage
-                    timestampMs = if (message.createdAt > 0L) message.createdAt else fallbackTimestampMs
+                    timestampMs = if (message.createdAtMillis > 0L) message.createdAtMillis else fallbackTimestampMs
                 }
                 is SystemNoticeMessageUi -> {
                     if (message.running) return@mapNotNull null

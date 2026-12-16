@@ -41,6 +41,13 @@ internal data class TerminalExecutionContext(
     val effectiveLinuxCwd: String
         get() = projectLinuxCwd?.takeIf { it.isNotBlank() } ?: linuxWorkspacePath
 
+    /** Android Shell 的默认工作区：Root 身份与 Linux /workspace 共用同一物理目录。 */
+    fun androidWorkspaceFor(identity: String): String =
+        if (identity == "root") linuxHostWorkspacePath else userWorkspacePath
+
+    fun androidCwdFor(identity: String): String =
+        projectAndroidCwd?.takeIf { it.isNotBlank() } ?: androidWorkspaceFor(identity)
+
     val effectiveAndroidCwd: String
         get() = projectAndroidCwd?.takeIf { it.isNotBlank() } ?: androidWorkspacePath
 

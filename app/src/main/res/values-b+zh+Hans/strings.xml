@@ -2162,4 +2162,5 @@
   <string name="token_usage_today_budget_title">今日消耗与日预算</string>
   <string name="token_usage_today_only_text">今日累计：%1$s tok（未设日预算上限）</string>
   <string name="token_usage_top_conversations">高消耗会话排行</string>
+  <string name="project_delete_failed">删除项目失败</string>
 </resources>

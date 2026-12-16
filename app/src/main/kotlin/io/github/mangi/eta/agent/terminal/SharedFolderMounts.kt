@@ -101,6 +101,24 @@ internal object SharedFolderMounts {
     }
 
     /** 从源目录 basename 推导默认挂载名；非 ASCII 字符剔除后为空时退化为 share。 */
+    /** 各 Linux rootfs 目录：其内容在环境内本就完整可见，不能再作为共享源挂回自身。 */
+    fun environmentForbiddenRoots(context: android.content.Context): List<String> =
+        io.github.mangi.eta.agent.terminal.LinuxDistribution.entries.flatMap { distribution ->
+            io.github.mangi.eta.agent.terminal.LinuxExecutionBackend.entries.map { backend ->
+                io.github.mangi.eta.agent.terminal.LinuxEnvironmentPaths
+                    .rootfsDir(context, distribution, backend).absolutePath
+            }
+        }
+
+    /** 在已有挂载名之后追加序号，得到不冲突的默认名称。 */
+    fun uniqueName(sourcePath: String, existing: List<SharedFolderMount>): String {
+        val base = defaultName(sourcePath)
+        if (existing.none { it.name == base }) return base
+        return (2..MAX_MOUNTS + 1).asSequence()
+            .map { index -> "${base.take(44)}-$index" }
+            .first { candidate -> existing.none { it.name == candidate } }
+    }
+
     fun defaultName(sourcePath: String): String {
         val base = sourcePath.trimEnd('/').substringAfterLast('/').trim()
         val candidate = base.filter { char ->
