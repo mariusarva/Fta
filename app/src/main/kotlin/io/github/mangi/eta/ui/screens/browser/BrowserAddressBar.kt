@@ -185,6 +185,11 @@ internal fun BrowserAddressBar(
                     onClick = onOpenExternal,
                 ),
                 DropdownItem(
+                    text = "搜索引擎",
+                    enabled = !actionPending,
+                    onClick = onOpenSearchEngineSettings,
+                ),
+                DropdownItem(
                     text = stringResource(R.string.browser_close_page),
                     enabled = snapshot.available && !actionPending,
                     onClick = onClosePage,
@@ -193,11 +198,6 @@ internal fun BrowserAddressBar(
                     text = stringResource(R.string.browser_clear_shared_data),
                     enabled = !actionPending,
                     onClick = onClearData,
-                ),
-                DropdownItem(
-                    text = "搜索引擎",
-                    enabled = !actionPending,
-                    onClick = onOpenSearchEngineSettings,
                 ),
             ),
         )
