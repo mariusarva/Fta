@@ -4,6 +4,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.app.Activity
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
@@ -681,14 +683,22 @@ private fun openInAppBrowser(context: Context, url: String) {
         Toast.makeText(context, "管理中心地址为空（先启动网关）", Toast.LENGTH_SHORT).show()
         return
     }
+    val appContext = context.applicationContext
     runCatching {
-        context.startActivity(
-            AgentBrowserActivity.createLoginIntent(
-                context,
-                BrowserSessionRegistry.MANUAL_SESSION_KEY,
-                url,
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        val session = BrowserSessionRegistry.get(BrowserSessionRegistry.MANUAL_SESSION_KEY)
+        Thread {
+            runCatching { session.navigateFromUser(appContext, url) }
+            Handler(Looper.getMainLooper()).post {
+                runCatching {
+                    context.startActivity(
+                        AgentBrowserActivity.createIntent(context, BrowserSessionRegistry.MANUAL_SESSION_KEY)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }.onFailure {
+                    Toast.makeText(context, "打不开：${it.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }.start()
     }.onFailure {
         Toast.makeText(context, "打不开：${it.message}", Toast.LENGTH_SHORT).show()
     }

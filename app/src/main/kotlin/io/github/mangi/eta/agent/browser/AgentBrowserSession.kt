@@ -492,9 +492,7 @@ internal class AgentBrowserSession(
         initialize(hostContext)
         val wasAlreadyControlling = userControlActive
         userControlActive = true
-        // 首次挂载时若正在执行用户自己发起的导航（如打开管理中心的 initialUrl），保留它；
-        // 仅打断 agent 发起的动作，避免刚启动的页面被强制取消成空白。
-        if (!wasAlreadyControlling) interruptCurrentAction(force = false)
+        if (!wasAlreadyControlling) interruptCurrentAction(force = true)
         runOnMain {
             liveSurfaceHost.detachOnMain(webView)
             attachedContainer?.takeIf { it !== container }?.removeAllViews()
