@@ -277,3 +277,13 @@ internal fun BrowserCompanionPane(
         }
     }
 }
+
+@Composable
+internal fun resolveStageStatusLine(snapshot: BrowserSessionSnapshot): String = when {
+    snapshot.isUserControlling -> stringResource(R.string.browser_stage_user_controlling)
+    !snapshot.activeActionLabel.isNullOrBlank() -> snapshot.activeActionLabel
+    snapshot.isLoading -> stringResource(R.string.tool_browser_loading, snapshot.progress)
+    snapshot.isAgentActive -> stringResource(R.string.browser_stage_running)
+    snapshot.title.isNotBlank() -> snapshot.title
+    else -> snapshot.host.ifBlank { stringResource(R.string.tool_browser_use) }
+}

@@ -220,6 +220,7 @@ data class SpeechSettings(
         TtsProvider.MINIMAX -> copy(minimaxTts = minimaxTts.copy(voice = id))
         TtsProvider.MIMO -> copy(mimoTts = mimoTts.copy(voice = id))
         TtsProvider.DEEPSEEK -> copy(deepseekTts = deepseekTts.copy(voice = id))
+        TtsProvider.FISH -> copy(fishTts = fishTts.copy(voice = id))
         // 系统 TTS 的音色就是引擎声明的 Voice.name，可直接用角色卡的音色 id 覆盖。
         TtsProvider.SYSTEM -> copy(systemTts = systemTts.copy(voiceName = id))
         TtsProvider.NONE -> this

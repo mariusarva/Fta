@@ -118,8 +118,12 @@ internal fun validateSpeechSettings(
                 speechBaseUrl(settings.deepseekTts.baseUrl)
             }
             TtsProvider.FISH -> {
-                required(secrets.fishTts, "Fish Audio 播报 API Key")
-                required(settings.fishTts.voice, "音色")
+                if (secrets.fishTts.isBlank()) {
+                    throw SpeechFailure(SpeechErrorCode.CONFIGURATION, "Fish Audio 播报 API Key")
+                }
+                if (settings.fishTts.voice.isBlank()) {
+                    throw SpeechFailure(SpeechErrorCode.CONFIGURATION, "音色")
+                }
                 speechBaseUrl(settings.fishTts.baseUrl)
             }
         }
@@ -167,7 +171,9 @@ internal fun validateSpeechSettings(
             }
         }
         AsrProvider.FISH -> {
-            required(secrets.fishAsr, "Fish Audio 识别 API Key")
+            if (secrets.fishAsr.isBlank()) {
+                throw SpeechFailure(SpeechErrorCode.CONFIGURATION, "Fish Audio 识别 API Key")
+            }
             speechBaseUrl(settings.fishAsr.baseUrl)
         }
     }

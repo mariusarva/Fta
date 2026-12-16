@@ -102,7 +102,6 @@ internal fun FishAsrConnectionSection(store: SpeechSettingsStore) {
                         }
                     },
                 )
-                Divider()
             }
             AppearanceUiStyle.MIUIX -> {
                 GlassDropdownPreference(
