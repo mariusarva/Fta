@@ -245,6 +245,7 @@ internal class AgentBrowserSession(
         appContext = context.applicationContext
         val url = currentUrl.trim()
         if (url.isNotBlank()) {
+            saveDesktopFor(hostOf(url), enabled)
             return navigateFromUser(context.applicationContext, url, desktopMode = enabled)
         }
         return try {
@@ -490,6 +491,11 @@ internal class AgentBrowserSession(
             val requestedDesktop = args.optBoolean("desktop_mode", false)
             callOnMain {
                 applyDesktopModeOnMain(view, requestedDesktop)
+            }
+        }
+        if (!args.has("desktop_mode") && !args.has("ua")) {
+            savedDesktopFor(hostOf(rawUrl))?.let { saved ->
+                callOnMain { applyDesktopModeOnMain(view, saved) }
             }
         }
         val epoch = activeOperationEpoch
@@ -1477,6 +1483,20 @@ internal class AgentBrowserSession(
     }
 
     /** navigate 的 `ua` 参数：default（WebView 默认）/ desktop / iphone / android。 */
+    private fun siteDesktopPrefs() =
+        appContext?.getSharedPreferences("eta_browser_site_desktop", Context.MODE_PRIVATE)
+
+    private fun savedDesktopFor(host: String): Boolean? {
+        if (host.isBlank()) return null
+        val prefs = siteDesktopPrefs() ?: return null
+        return if (prefs.contains(host)) prefs.getBoolean(host, false) else null
+    }
+
+    private fun saveDesktopFor(host: String, enabled: Boolean) {
+        if (host.isBlank()) return
+        siteDesktopPrefs()?.edit()?.putBoolean(host, enabled)?.apply()
+    }
+
     private fun applyUserAgentProfileOnMain(view: WebView, profile: String) {
         val baseUa = defaultUserAgent ?: view.settings.userAgentString.also { defaultUserAgent = it }
         val ua: String
@@ -1592,6 +1612,7 @@ internal class AgentBrowserSession(
             currentProgress = 100
             publishSnapshotOnMain()
             currentLoadWaiter?.complete(LoadOutcome(true, "OK", ""))
+            appContext?.let { BrowserHistoryStore.record(it, currentUrl, currentTitle) }
         }
 
         override fun onPageCommitVisible(view: WebView, url: String?) {

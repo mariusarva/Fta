@@ -32,6 +32,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.browser.AgentBrowserSession
+import io.github.mangi.eta.agent.browser.BrowserHistoryEntry
+import io.github.mangi.eta.agent.browser.BrowserHistoryStore
 import io.github.mangi.eta.agent.browser.BrowserSessionRegistry
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
@@ -74,6 +76,8 @@ internal fun AgentBrowserScreen(
     var showSearchEngineDialog by remember { mutableStateOf(false) }
     var externalBrowsers by remember { mutableStateOf<List<ExternalBrowserEntry>>(emptyList()) }
     var showExternalChooser by remember { mutableStateOf(false) }
+    var showHistory by remember { mutableStateOf(false) }
+    var historyEntries by remember { mutableStateOf<List<BrowserHistoryEntry>>(emptyList()) }
 
     LaunchedEffect(context) {
         searchEngine = BrowserSearchEngineStore.load(context)
@@ -199,6 +203,10 @@ internal fun AgentBrowserScreen(
                 },
                 onClearData = { showClearDataDialog = true },
                 onOpenSearchEngineSettings = { showSearchEngineDialog = true },
+                onOpenHistory = {
+                    historyEntries = BrowserHistoryStore.load(context)
+                    showHistory = true
+                },
             )
             // 没有标签时也显示（只剩 + 号），否则空白首页根本找不到新建标签的入口
             BrowserTabStrip(
@@ -306,6 +314,24 @@ internal fun AgentBrowserScreen(
                 if (!launchExternalBrowser(context, entry, snapshot.url)) {
                     Toast.makeText(context, noExternalAppMessage, Toast.LENGTH_SHORT).show()
                 }
+            },
+        )
+    }
+
+
+    if (showHistory) {
+        BrowserHistoryDialog(
+            entries = historyEntries,
+            onDismiss = { showHistory = false },
+            onPick = { entry ->
+                showHistory = false
+                focusManager.clearFocus()
+                keyboard?.hide()
+                launchBrowserAction { session.navigateFromUser(context.applicationContext, entry.url) }
+            },
+            onClear = {
+                BrowserHistoryStore.clear(context)
+                historyEntries = emptyList()
             },
         )
     }

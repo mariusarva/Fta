@@ -87,6 +87,7 @@ internal fun BrowserAddressBar(
     onClosePage: () -> Unit,
     onClearData: () -> Unit,
     onOpenSearchEngineSettings: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
 ) {
     val colors = MiuixTheme.colorScheme
     val addressLabel = stringResource(R.string.browser_search_or_address)
@@ -188,6 +189,11 @@ internal fun BrowserAddressBar(
                     text = "搜索引擎",
                     enabled = !actionPending,
                     onClick = onOpenSearchEngineSettings,
+                ),
+                DropdownItem(
+                    text = "历史记录",
+                    enabled = true,
+                    onClick = onOpenHistory,
                 ),
                 DropdownItem(
                     text = stringResource(R.string.browser_close_page),
