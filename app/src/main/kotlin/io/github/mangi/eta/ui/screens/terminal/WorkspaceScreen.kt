@@ -88,6 +88,29 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 两处共用同一份状态逻辑，避免两套实现后续走偏。
  */
 
+
+/** 删除旧工作目录（递归）；返回 null 表示成功，否则返回失败原因。不跟随符号链接。 */
+private fun deleteOldDirectory(path: String): String? {
+    val dir = java.io.File(path)
+    if (!dir.exists()) return null
+    if (!dir.isDirectory) return "不是目录"
+    fun removeRecursively(target: java.io.File): String? {
+        val children = target.listFiles()
+        if (children != null) {
+            for (child in children) {
+                if (child.isDirectory) {
+                    if (java.nio.file.Files.isSymbolicLink(child.toPath())) { child.delete(); continue }
+                    removeRecursively(child)?.let { return it }
+                } else {
+                    if (!child.delete() && child.exists()) return "无法删除 ${child.name}"
+                }
+            }
+        }
+        return if (target.delete() || !target.exists()) null else "无法删除 ${target.name}"
+    }
+    return removeRecursively(dir)
+}
+
 /** 迁移结果里的字节数展示。 */
 private fun formatBytes(bytes: Long): String = when {
     bytes <= 0L -> "0 B"
@@ -122,15 +145,21 @@ internal fun WorkspacePanelContent(
     var message by remember { mutableStateOf<WorkspaceMessage?>(null) }
     // 选好新目录后先挂起，询问是否把旧内容迁过去；确认复制并校验通过才真正切换。
     var pendingRoot by remember { mutableStateOf<String?>(null) }
+    // 迁移成功后的旧目录路径：只有迁移成功才非空，页面据此显示「删除旧目录」选项。
+    var migratedOldRoot by remember { mutableStateOf<String?>(null) }
+    // 点「删除旧目录」后待确认的路径（弹确认框，不直接删）。
+    var deleteOldRoot by remember { mutableStateOf<String?>(null) }
     val applyRoot: (String, Boolean) -> Unit = { target, migrate ->
         scope.launch {
             busy = true
             try {
                 if (migrate) {
+                    val oldRoot = WorkspaceRoot.resolve(context).absolutePath
                     val result = io.github.mangi.eta.agent.terminal.WorkspaceMigrator.migrateAndApply(
                         context, java.io.File(target),
                     )
                     if (result.ok) {
+                        migratedOldRoot = oldRoot.takeIf { it != target }
                         message = WorkspaceMessage(
                             resources.getString(
                                 R.string.capability_workspace_root_migrate_done,
@@ -318,6 +347,91 @@ internal fun WorkspacePanelContent(
         }
     }
 
+    // 删除旧目录确认：只有「迁移并切换」成功后 migratedOldRoot 才会被赋值，这个弹窗也才可能出现。
+    deleteOldRoot?.let { oldDir ->
+        androidx.compose.ui.window.Dialog(onDismissRequest = { deleteOldRoot = null }) {
+            androidx.compose.foundation.layout.Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                    .background(MiuixTheme.colorScheme.surface)
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = resources.getString(R.string.capability_workspace_root_delete_old_confirm_title),
+                    style = MiuixTheme.textStyles.title4,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = resources.getString(
+                        R.string.capability_workspace_root_delete_old_confirm_message, oldDir,
+                    ),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(
+                        text = resources.getString(R.string.capability_workspace_root_cancel),
+                        onClick = { deleteOldRoot = null },
+                        minWidth = 0.dp,
+                        minHeight = 34.dp,
+                        insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.textButtonColors(),
+                    )
+                    TextButton(
+                        text = resources.getString(R.string.capability_workspace_root_delete_old_confirm_delete),
+                        onClick = {
+                            deleteOldRoot = null
+                            scope.launch {
+                                busy = true
+                                try {
+                                    val current = WorkspaceRoot.resolve(context).absolutePath
+                                    if (java.io.File(oldDir).absolutePath == current) {
+                                        message = WorkspaceMessage(
+                                            resources.getString(
+                                                R.string.capability_workspace_root_delete_old_failed,
+                                                "不能删除当前工作目录",
+                                            ),
+                                            isError = true,
+                                        )
+                                        return@launch
+                                    }
+                                    val removed = deleteOldDirectory(oldDir)
+                                    if (removed == null) {
+                                        migratedOldRoot = null
+                                        message = WorkspaceMessage(
+                                            resources.getString(
+                                                R.string.capability_workspace_root_delete_old_done, oldDir,
+                                            ),
+                                            isError = false,
+                                        )
+                                    } else {
+                                        message = WorkspaceMessage(
+                                            resources.getString(
+                                                R.string.capability_workspace_root_delete_old_failed, removed,
+                                            ),
+                                            isError = true,
+                                        )
+                                    }
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        },
+                        minWidth = 0.dp,
+                        minHeight = 34.dp,
+                        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                }
+            }
+        }
+    }
+
     val listContent: LazyListScope.() -> Unit = {
         // 折叠头：一行显示当前生效路径 + 展开/收起入口。
         // 展开前不渲染下面四块设置，把高度全让给文件列表。
@@ -469,6 +583,18 @@ internal fun WorkspacePanelContent(
                             )
                         }
                     }
+                    migratedOldRoot?.let { oldDir ->
+                        item {
+                            CouiPreference(
+                                title = resources.getString(R.string.capability_workspace_root_delete_old_title),
+                                summary = resources.getString(
+                                    R.string.capability_workspace_root_delete_old_summary, oldDir,
+                                ),
+                                enabled = !busy,
+                                onClick = { deleteOldRoot = oldDir },
+                            )
+                        }
+                    }
                 }
             } else {
                 Card(
@@ -555,6 +681,15 @@ internal fun WorkspacePanelContent(
                                 revision++
                                 workspaceRootVersion++
                             },
+                        )
+                    }
+                    migratedOldRoot?.let { oldDir ->
+                        ArrowPreference(
+                            title = resources.getString(R.string.capability_workspace_root_delete_old_title),
+                            summary = resources.getString(
+                                R.string.capability_workspace_root_delete_old_summary, oldDir,
+                            ),
+                            onClick = { deleteOldRoot = oldDir },
                         )
                     }
                 }

@@ -66,6 +66,13 @@
     <string name="capability_workspace_root_migrate_switch_only">仅切换</string>
     <string name="capability_workspace_root_migrate_done">已迁移 %1$d 个文件（%2$s），工作目录切换到 %3$s</string>
     <string name="capability_workspace_root_migrate_failed">迁移失败：%1$s（工作目录未切换）</string>
+    <string name="capability_workspace_root_delete_old_title">删除旧目录</string>
+    <string name="capability_workspace_root_delete_old_summary">旧工作目录：%1$s（内容已复制到新目录）</string>
+    <string name="capability_workspace_root_delete_old_confirm_title">删除旧目录</string>
+    <string name="capability_workspace_root_delete_old_confirm_message">已迁移到新目录，确定删除旧目录 %1$s 及其中的文件吗？此操作不可恢复。</string>
+    <string name="capability_workspace_root_delete_old_confirm_delete">删除</string>
+    <string name="capability_workspace_root_delete_old_done">旧目录已删除：%1$s</string>
+    <string name="capability_workspace_root_delete_old_failed">旧目录删除失败：%1$s</string>
     <string name="capability_workspace_import">导入文件</string>
     <string name="capability_workspace_public">公共目录访问</string>
     <string name="capability_workspace_public_summary">在系统设置中允许访问所有文件后，可使用共享存储中的目录</string>

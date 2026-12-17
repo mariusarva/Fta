@@ -66,6 +66,13 @@
     <string name="capability_workspace_root_migrate_switch_only">Switch only</string>
     <string name="capability_workspace_root_migrate_done">Migrated %1$d files (%2$s), workspace switched to %3$s</string>
     <string name="capability_workspace_root_migrate_failed">Migration failed: %1$s (workspace not switched)</string>
+    <string name="capability_workspace_root_delete_old_title">Delete old directory</string>
+    <string name="capability_workspace_root_delete_old_summary">Old workspace: %1$s (contents copied to the new location)</string>
+    <string name="capability_workspace_root_delete_old_confirm_title">Delete old directory</string>
+    <string name="capability_workspace_root_delete_old_confirm_message">Already migrated to the new directory. Delete old directory %1$s and its files? This cannot be undone.</string>
+    <string name="capability_workspace_root_delete_old_confirm_delete">Delete</string>
+    <string name="capability_workspace_root_delete_old_done">Old directory removed: %1$s</string>
+    <string name="capability_workspace_root_delete_old_failed">Failed to delete old directory: %1$s</string>
     <string name="capability_workspace_import">Import files</string>
     <string name="capability_workspace_public">Public directory access</string>
     <string name="capability_workspace_public_summary">Allow access to all files in system settings to use shared storage directories</string>
