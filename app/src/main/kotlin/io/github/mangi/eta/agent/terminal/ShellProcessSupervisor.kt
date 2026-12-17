@@ -291,11 +291,13 @@ internal class ShellProcessSupervisor(
         sharedMounts: List<SharedFolderMount> = emptyList(),
         termType: String = "dumb",
         interactivePty: Boolean = false,
+        workspacePath: String = TerminalRuntime.rootWorkspacePath,
     ): String {
         if (LinuxEnvironmentPaths.backendOf(rootfsPath) == LinuxExecutionBackend.PROOT) {
             return ProotCommandBuilder.payload(rootfsPath, command, sharedMounts, termType, interactivePty)
         }
         val rootfs = shellQuote(rootfsPath)
+        val ws = shellQuote(workspacePath)
         val mode = if (command == null) "session" else "command"
         val payload = shellQuote(command.orEmpty())
         // name 经 SharedFolderMounts 校验只含 [A-Za-z0-9._-]，可安全拼进双引号路径。
@@ -330,8 +332,8 @@ internal class ShellProcessSupervisor(
             fi
             [ -d /data/local/tmp ] || exit 125
             eta_mount_required /data/local/tmp "${'$'}eta_rootfs/data/local/tmp" bind
-            "${'$'}eta_busybox" mkdir -p /data/local/tmp/eta || exit 125
-            eta_mount_required /data/local/tmp/eta "${'$'}eta_rootfs/workspace" bind
+            "${'$'}eta_busybox" mkdir -p $ws || exit 125
+            eta_mount_required $ws "${'$'}eta_rootfs/workspace" bind
         """.trimIndent()
         val innerScriptTail = """
             if [ "${'$'}eta_mode" = command ]; then

@@ -97,13 +97,16 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 
 
-/** 兜底：当前工作目录已自定义，且默认工作区 /data/local/tmp/eta 还在 → 视为可删的旧目录。 */
+/** 兜底：当前工作目录已自定义，且默认工作区 /data/local/tmp/eta 还在且有内容 → 视为可删的旧目录。 */
 private fun detectLeftoverDefaultWorkspace(context: android.content.Context): String? {
     val current = io.github.mangi.eta.agent.terminal.WorkspaceRoot.custom(context)
     if (current.isBlank()) return null
     val defaultDir = java.io.File(io.github.mangi.eta.agent.terminal.TerminalRuntime.ROOT_WORKSPACE_PATH)
     if (!defaultDir.isDirectory) return null
     if (defaultDir.absolutePath == current) return null
+    // 空壳不算旧目录：终端 / 守护任务会按需重建空目录，删掉后不该反复弹出「删除旧目录」。
+    val children = defaultDir.list()
+    if (children == null || children.isEmpty()) return null
     return defaultDir.absolutePath
 }
 

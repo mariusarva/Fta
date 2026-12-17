@@ -22,7 +22,9 @@ internal object SharedFolderMounts {
     const val PREFS_KEY = "linux_shared_mounts"
     const val MAX_MOUNTS = 16
     const val LINUX_MOUNTS_ROOT = "/workspace/mounts"
-    const val ANDROID_MOUNTS_ROOT = "/data/local/tmp/eta/mounts"
+    /** Android 侧挂载点根：跟随当前工作目录，不再写死旧默认目录，避免删除旧目录后又被重建。 */
+    val ANDROID_MOUNTS_ROOT: String
+        get() = "${TerminalRuntime.rootWorkspacePath}/mounts"
 
     private val NAME_PATTERN = Regex("[A-Za-z0-9._-]{1,48}")
 

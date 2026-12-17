@@ -36,7 +36,10 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 自动检测更新的设置与调度。
  *
  * 复用项目里已有的 [AppUpdateChecker]（`data.update`，带 fork 序列比较与限流区分），
- * 这里只负责三件事：开关、24 小时节流、以及「已忽略的版本不再提示」。
+ * 这里只负责两件事：开关、以及「已忽略的版本不再提示」。
+ *
+ * 不再做时间节流：检查走 CNB Release 页面（匿名可读、不限流、不占 GitHub API 配额），
+ * 每次启动查一次没有代价。
  *
  * 注意：现有的 [AppUpdateChecker.fetchLatest] 返回的是 Release 页面地址，
  * 不是 APK 直链，所以这里不自己下载安装，只把用户带到下载页——
@@ -46,9 +49,7 @@ internal object AutoUpdatePrefs {
 
     private const val PREFS = "eta_auto_update"
     private const val KEY_ENABLED = "enabled"
-    private const val KEY_LAST_CHECK = "last_check_at"
     private const val KEY_IGNORED = "ignored_version"
-    private const val INTERVAL_MS = 12L * 60 * 60 * 1000
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -59,19 +60,8 @@ internal object AutoUpdatePrefs {
         prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
     }
 
-    /** 关掉开关时同时清掉节流时间，下次打开会立刻检查一次。 */
-    fun resetThrottle(context: Context) {
-        prefs(context).edit().remove(KEY_LAST_CHECK).apply()
-    }
-
-    fun shouldCheck(context: Context): Boolean {
-        if (!isEnabled(context)) return false
-        return System.currentTimeMillis() - prefs(context).getLong(KEY_LAST_CHECK, 0L) >= INTERVAL_MS
-    }
-
-    fun markChecked(context: Context) {
-        prefs(context).edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
-    }
+    /** 开关打开就查；CNB 通道没有次数限制，启动即检查。 */
+    fun shouldCheck(context: Context): Boolean = isEnabled(context)
 
     fun isIgnored(context: Context, version: String): Boolean =
         prefs(context).getString(KEY_IGNORED, null) == version
@@ -172,7 +162,7 @@ private fun formatBytes(bytes: Long): String = when {
 }
 
 /**
- * 启动后按需检查一次：开关打开、距上次 ≥12 小时、且该版本没被忽略才发请求。
+ * 启动后检查一次：开关打开、且该版本没被忽略才发请求（不限制频率）。
  * 网络失败静默——自动检查不该在启动时弹错误。
  */
 @Composable
@@ -181,7 +171,6 @@ internal fun rememberAutoUpdateRelease(): AppLatestRelease? {
     var release by remember { mutableStateOf<AppLatestRelease?>(null) }
     LaunchedEffect(Unit) {
         if (!AutoUpdatePrefs.shouldCheck(context)) return@LaunchedEffect
-        AutoUpdatePrefs.markChecked(context)
         val latest = withContext(Dispatchers.IO) {
             runCatching { AppUpdateChecker.fetchLatest() }.getOrNull()
         } ?: return@LaunchedEffect
@@ -208,7 +197,6 @@ internal fun rememberAutoUpdateEnabled(): Pair<Boolean, (Boolean) -> Unit> {
     }
     return enabled to { value: Boolean ->
         AutoUpdatePrefs.setEnabled(context, value)
-        if (!value) AutoUpdatePrefs.resetThrottle(context)
         enabled = value
     }
 }
