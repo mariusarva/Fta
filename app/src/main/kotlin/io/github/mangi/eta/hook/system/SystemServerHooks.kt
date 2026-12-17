@@ -1,0 +1,21 @@
+package io.github.mangi.eta.hook.system
+
+import io.github.mangi.eta.core.HookInstallation
+import io.github.mangi.eta.core.ModuleLogger
+
+import io.github.libxposed.api.XposedModule
+
+internal object SystemServerHooks {
+
+    fun install(
+        module: XposedModule,
+        logger: ModuleLogger,
+        classLoader: ClassLoader
+    ): HookInstallation = HookInstallation.combine(
+        group = "SystemServer",
+        installations = listOf(
+            AccessibilityProtectionHooks.install(module, logger, classLoader),
+            VirtualDisplaySystemHooks.install(module, logger, classLoader)
+        )
+    )
+}

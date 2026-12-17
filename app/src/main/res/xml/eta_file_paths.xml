@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <files-path
+        name="generated_images"
+        path="generated_images/" />
+    <cache-path
+        name="shared_images"
+        path="shared_images/" />
+    <!-- 崩溃诊断包落在 cacheDir/diagnostics/，分享时必须被 FileProvider 覆盖，
+         否则 createShareDiagnosticIntent 抛 IllegalArgumentException: Failed to find configured root。 -->
+    <cache-path
+        name="diagnostics"
+        path="diagnostics/" />
+    <!-- 助手产出常落在 files/ 下（如 terminal-user/workspace） -->
+    <files-path
+        name="app_files"
+        path="." />
+    <!-- root 终端工作区：/data/local/tmp/eta -->
+    <root-path
+        name="workspace_root"
+        path="/data/local/tmp/eta/" />
+    <!-- 共享存储：/sdcard/Download 下的 APK 等产出物要用 content:// 交给 MT / 安装器，
+         scoped storage 下直接给路径连 system_server 都读不到（FUSE SELinux 拒绝）。 -->
+    <external-path
+        name="sdcard"
+        path="." />
+</paths>
