@@ -337,7 +337,11 @@ internal fun WorkspacePanelContent(
                                 .padding(horizontal = 8.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            androidx.compose.material3.Checkbox(checked = checked, onCheckedChange = null)
+                            top.yukonga.miuix.kmp.basic.Checkbox(
+                                state = if (checked) androidx.compose.ui.state.ToggleableState.On
+                                else androidx.compose.ui.state.ToggleableState.Off,
+                                onClick = null,
+                            )
                             Text(
                                 text = path,
                                 style = MiuixTheme.textStyles.body2,
