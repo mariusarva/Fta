@@ -27,7 +27,6 @@ internal data class SettingsSearchEntry(
 internal sealed interface SettingsSearchRoute {
     data class Navigate(val route: AppRoute) : SettingsSearchRoute
     data object CheckForUpdate : SettingsSearchRoute
-    data object Feedback : SettingsSearchRoute
     data object StarOnGitHub : SettingsSearchRoute
 }
 
@@ -108,9 +107,6 @@ internal object SettingsSearchIndex {
         SettingsSearchEntry(R.string.ui_about_update_title, R.string.ui_about_bed172,
             SettingsSearchRoute.CheckForUpdate,
             listOf("update", "更新", "升级", "版本")),
-        SettingsSearchEntry(R.string.ui_about_feedback_title, R.string.ui_about_bed172,
-            SettingsSearchRoute.Feedback,
-            listOf("feedback", "反馈", "问题", "issue")),
         SettingsSearchEntry(R.string.ui_about_github_star_title, R.string.ui_about_bed172,
             SettingsSearchRoute.StarOnGitHub,
             listOf("star", "star", "github", "收藏")),

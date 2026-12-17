@@ -13,7 +13,9 @@ import android.os.Looper
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,7 +31,6 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Forum
-import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Code
@@ -279,6 +280,33 @@ private fun SettingsPageContent(
     var availableUpdate by remember { mutableStateOf<AppLatestRelease?>(null) }
     var retainedUpdate by remember { mutableStateOf<AppLatestRelease?>(null) }
     if (availableUpdate != null) retainedUpdate = availableUpdate
+    var updateDownloading by remember { mutableStateOf(false) }
+    var updateProgress by remember { mutableStateOf<io.github.mangi.eta.data.update.AppUpdateDownloader.Progress?>(null) }
+    var updateDownloadError by remember { mutableStateOf<String?>(null) }
+    val startUpdateDownload: (AppLatestRelease) -> Unit = { release ->
+        if (!updateDownloading) {
+            updateDownloading = true
+            updateDownloadError = null
+            updateProgress = io.github.mangi.eta.data.update.AppUpdateDownloader.Progress(0L, 0L, 0)
+            coroutineScope.launch {
+                try {
+                    val apk = withContext(Dispatchers.IO) {
+                        io.github.mangi.eta.data.update.AppUpdateDownloader.download(
+                            context.applicationContext, release.version,
+                        ) { p -> updateProgress = p }
+                    }
+                    updateDownloading = false
+                    updateProgress = null
+                    availableUpdate = null
+                    io.github.mangi.eta.data.update.AppUpdateDownloader.install(context, apk)
+                } catch (t: Throwable) {
+                    updateDownloading = false
+                    updateProgress = null
+                    updateDownloadError = t.message ?: "下载失败"
+                }
+            }
+        }
+    }
     val checkForUpdate: () -> Unit = {
         if (!checkingUpdate) {
             checkingUpdate = true
@@ -671,16 +699,37 @@ private fun SettingsPageContent(
                         message = activeUpdate?.let { update ->
                             stringResource(R.string.ui_update_available_message, update.version, appVersionName)
                         },
-                        confirmText = stringResource(R.string.ui_update_go_download),
-                        confirmEnabled = activeUpdate != null,
+                        confirmText = if (updateDownloading) "正在下载…" else stringResource(R.string.ui_update_go_download),
+                        confirmEnabled = activeUpdate != null && !updateDownloading,
                         onConfirm = {
                             val target = activeUpdate
-                            availableUpdate = null
-                            if (target != null) openUrl(target.url)
+                            if (target != null) startUpdateDownload(target)
                         },
-                        onDismissRequest = { availableUpdate = null },
+                        onDismissRequest = { if (!updateDownloading) availableUpdate = null },
                         onDismissFinished = { if (availableUpdate == null) retainedUpdate = null },
-                    )
+                    ) {
+                        val p = updateProgress
+                        if (p != null) {
+                            val fraction = if (p.total > 0) (p.downloaded.toFloat() / p.total.toFloat()).coerceIn(0f, 1f) else null
+                            androidx.compose.foundation.layout.Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = if (fraction == null) "正在下载… ${(p.downloaded / 1024 / 1024)} MB"
+                                    else "正在下载 ${(fraction * 100).toInt()}%（${(p.downloaded / 1024 / 1024)} / ${(p.total / 1024 / 1024)} MB）",
+                                    style = MiuixTheme.textStyles.footnote2,
+                                )
+                                top.yukonga.miuix.kmp.basic.LinearProgressIndicator(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    progress = fraction,
+                                )
+                            }
+                        }
+                        updateDownloadError?.let { message ->
+                            Text(text = "下载失败：$message", style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.error)
+                        }
+                    }
                 },
             ) {
                 // 设置页用的是 ColumnScope 版 CouiScaffoldPage（不支持 search 参数），
@@ -711,10 +760,8 @@ private fun SettingsPageContent(
                                             when (val target = entry.route) {
                                                 is SettingsSearchRoute.Navigate -> onNavigate(target.route)
                                                 SettingsSearchRoute.CheckForUpdate -> checkForUpdate()
-                                                SettingsSearchRoute.Feedback ->
-                                                    openUrl("https://github.com/mariusarva/Eta/issues")
                                                 SettingsSearchRoute.StarOnGitHub ->
-                                                    openUrl("https://github.com/mariusarva/Eta")
+                                                    openUrl("https://github.com/mariusarva/Fta")
                                             }
                                         },
                                     )
@@ -1181,22 +1228,10 @@ private fun SettingsPageContent(
                     }
                     item {
                         CouiPreference(
-                            title = stringResource(R.string.ui_about_feedback_title),
-                            icon = {
-                                CouiSettingsIcon(
-                                    Icons.Rounded.BugReport,
-                                    SettingsIconColors.Orange,
-                                )
-                            },
-                            onClick = { openUrl("https://github.com/mariusarva/Eta/issues") },
-                        )
-                    }
-                    item {
-                        CouiPreference(
                             title = stringResource(R.string.ui_about_github_star_title),
                             summary = stringResource(R.string.ui_about_github_star_hint),
                             icon = { CouiSettingsIcon(Icons.Rounded.Code, SettingsIconColors.Blue) },
-                            onClick = { openUrl("https://github.com/mariusarva/Eta") },
+                            onClick = { openUrl("https://github.com/mariusarva/Fta") },
                         )
                     }
                 }
@@ -1219,17 +1254,37 @@ private fun SettingsPageContent(
                         summary = activeUpdate?.let { update ->
                             stringResource(R.string.ui_update_available_message, update.version, appVersionName)
                         },
-                        onDismissRequest = { availableUpdate = null },
+                        onDismissRequest = { if (!updateDownloading) availableUpdate = null },
                         onDismissFinished = { if (availableUpdate == null) retainedUpdate = null },
                     ) {
+                        val p = updateProgress
+                        if (p != null) {
+                            val fraction = if (p.total > 0) (p.downloaded.toFloat() / p.total.toFloat()).coerceIn(0f, 1f) else null
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = if (fraction == null) "正在下载… ${(p.downloaded / 1024 / 1024)} MB"
+                                    else "正在下载 ${(fraction * 100).toInt()}%（${(p.downloaded / 1024 / 1024)} / ${(p.total / 1024 / 1024)} MB）",
+                                    style = MiuixTheme.textStyles.footnote2,
+                                )
+                                top.yukonga.miuix.kmp.basic.LinearProgressIndicator(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    progress = fraction,
+                                )
+                            }
+                        }
+                        updateDownloadError?.let { message ->
+                            Text(text = "下载失败：$message", style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.error)
+                        }
                         MiuixDialogActions(
-                            confirmText = stringResource(R.string.ui_update_go_download),
-                            confirmEnabled = activeUpdate != null,
-                            onCancel = { availableUpdate = null },
+                            confirmText = if (updateDownloading) "正在下载…" else stringResource(R.string.ui_update_go_download),
+                            confirmEnabled = activeUpdate != null && !updateDownloading,
+                            onCancel = { if (!updateDownloading) availableUpdate = null },
                             onConfirm = {
                                 val target = activeUpdate
-                                availableUpdate = null
-                                if (target != null) openUrl(target.url)
+                                if (target != null) startUpdateDownload(target)
                             },
                         )
                     }
@@ -1269,10 +1324,8 @@ private fun SettingsPageContent(
                                             when (val target = entry.route) {
                                                 is SettingsSearchRoute.Navigate -> onNavigate(target.route)
                                                 SettingsSearchRoute.CheckForUpdate -> checkForUpdate()
-                                                SettingsSearchRoute.Feedback ->
-                                                    openUrl("https://github.com/mariusarva/Eta/issues")
                                                 SettingsSearchRoute.StarOnGitHub ->
-                                                    openUrl("https://github.com/mariusarva/Eta")
+                                                    openUrl("https://github.com/mariusarva/Fta")
                                             }
                                         },
                                     )
@@ -1672,15 +1725,10 @@ private fun SettingsPageContent(
                                 onClick = checkForUpdate,
                             )
                             ArrowPreference(
-                                title = stringResource(R.string.ui_about_feedback_title),
-                                startAction = { SettingsIcon(Icons.Rounded.BugReport) },
-                                onClick = { openUrl("https://github.com/mariusarva/Eta/issues") },
-                            )
-                            ArrowPreference(
                                 title = stringResource(R.string.ui_about_github_star_title),
                                 summary = stringResource(R.string.ui_about_github_star_hint),
                                 startAction = { SettingsIcon(Icons.Rounded.Code) },
-                                onClick = { openUrl("https://github.com/mariusarva/Eta") },
+                                onClick = { openUrl("https://github.com/mariusarva/Fta") },
                             )
                             }
                     }

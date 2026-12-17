@@ -12,16 +12,23 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.BuildConfig
 import io.github.mangi.eta.data.update.AppLatestRelease
+import io.github.mangi.eta.data.update.AppUpdateDownloader
 import io.github.mangi.eta.data.update.AppUpdateChecker
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -74,13 +81,39 @@ internal object AutoUpdatePrefs {
     }
 }
 
-/** 有新版本时的提示：只提供「前往下载」与「不再提示此版本」。 */
+/** 有新版本时的提示：直接下载 APK（带进度），下完拉起系统安装器。 */
 @Composable
 internal fun AutoUpdateDialog(
     release: AppLatestRelease,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var progress by remember { mutableStateOf<AppUpdateDownloader.Progress?>(null) }
+    var downloading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val startDownload: () -> Unit = {
+        if (!downloading) {
+            error = null
+            downloading = true
+            progress = AppUpdateDownloader.Progress(0L, 0L, 0)
+            scope.launch {
+                try {
+                    val apk = AppUpdateDownloader.download(context.applicationContext, release.version) { p ->
+                        scope.launch { progress = p }
+                    }
+                    downloading = false
+                    progress = null
+                    AppUpdateDownloader.install(context, apk)
+                    onDismiss()
+                } catch (t: Throwable) {
+                    downloading = false
+                    progress = null
+                    error = t.message ?: "下载失败"
+                }
+            }
+        }
+    }
     EtaWindowDialog(show = true, title = "发现新版本 v${release.version}", onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
@@ -88,21 +121,39 @@ internal fun AutoUpdateDialog(
                 style = MiuixTheme.textStyles.footnote2,
             )
             Text(
-                text = "更新会在浏览器打开 Release 页，下载 APK 后手动安装。可在设置 → 关于 里关闭自动检测。",
+                text = "点「立即更新」直接下载安装包，进度走镜像加速通道，下完自动拉起系统安装器。",
                 style = MiuixTheme.textStyles.footnote1,
             )
+            val current = progress
+            if (current != null) {
+                val fraction = if (current.total > 0) {
+                    (current.downloaded.toFloat() / current.total.toFloat()).coerceIn(0f, 1f)
+                } else null
+                Text(
+                    text = if (fraction == null) "正在下载… ${formatBytes(current.downloaded)}"
+                        else "正在下载 ${(fraction * 100).toInt()}%（${formatBytes(current.downloaded)} / ${formatBytes(current.total)}）",
+                    style = MiuixTheme.textStyles.footnote2,
+                )
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().semantics {
+                        progressBarRangeInfo = fraction?.let { ProgressBarRangeInfo(it, 0f..1f) }
+                            ?: ProgressBarRangeInfo.Indeterminate
+                    },
+                    progress = fraction,
+                )
+            }
+            error?.let { message ->
+                Text(
+                    text = "下载失败：$message",
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.error,
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                FileCardPill("前往下载", selected = true) {
-                    runCatching {
-                        context.startActivity(
-                            android.content.Intent(
-                                android.content.Intent.ACTION_VIEW,
-                                android.net.Uri.parse(release.url),
-                            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                        )
-                    }
-                    onDismiss()
-                }
+                FileCardPill(
+                    if (downloading) "正在下载…" else if (error != null) "重试" else "立即更新",
+                    selected = true,
+                ) { startDownload() }
                 FileCardPill("不再提示此版本") {
                     AutoUpdatePrefs.ignore(context, release.version)
                     onDismiss()
@@ -111,6 +162,13 @@ internal fun AutoUpdateDialog(
             }
         }
     }
+}
+
+private fun formatBytes(bytes: Long): String = when {
+    bytes <= 0L -> "0 B"
+    bytes < 1024L -> "$bytes B"
+    bytes < 1024L * 1024L -> String.format(java.util.Locale.US, "%.1f KB", bytes / 1024.0)
+    else -> String.format(java.util.Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
 }
 
 /**
