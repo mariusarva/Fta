@@ -96,6 +96,17 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  */
 
 
+
+/** 兜底：当前工作目录已自定义，且默认工作区 /data/local/tmp/eta 还在 → 视为可删的旧目录。 */
+private fun detectLeftoverDefaultWorkspace(context: android.content.Context): String? {
+    val current = io.github.mangi.eta.agent.terminal.WorkspaceRoot.custom(context)
+    if (current.isBlank()) return null
+    val defaultDir = java.io.File(io.github.mangi.eta.agent.terminal.TerminalRuntime.ROOT_WORKSPACE_PATH)
+    if (!defaultDir.isDirectory) return null
+    if (defaultDir.absolutePath == current) return null
+    return defaultDir.absolutePath
+}
+
 /** 迁移结果里的字节数展示。 */
 private fun formatBytes(bytes: Long): String = when {
     bytes <= 0L -> "0 B"
@@ -130,12 +141,13 @@ internal fun WorkspacePanelContent(
     var message by remember { mutableStateOf<WorkspaceMessage?>(null) }
     // 选好新目录后先挂起，询问是否把旧内容迁过去；确认复制并校验通过才真正切换。
     var pendingRoot by remember { mutableStateOf<String?>(null) }
-    // 迁移成功后的旧目录路径：持久化在 agent prefs，重启/离开页面后仍能显示「删除旧目录」。
+    // 迁移成功后的旧目录路径：持久化在 agent prefs；没有记录时兜底检测「默认工作区还在、当前已换到别处」。
     var migratedOldRoot by remember {
         mutableStateOf(
             io.github.mangi.eta.config.Prefs.localAgentPreferences()
                 ?.getString(io.github.mangi.eta.config.Prefs.Keys.AGENT_WORKSPACE_OLD_ROOT, null)
-                ?.takeIf { it.isNotBlank() },
+                ?.takeIf { it.isNotBlank() }
+                ?: detectLeftoverDefaultWorkspace(context),
         )
     }
     // 点「删除旧目录」后待确认的路径（弹确认框，不直接删）。
