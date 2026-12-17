@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AccessibilityNew
@@ -283,12 +285,14 @@ private fun SettingsPageContent(
     var updateDownloading by remember { mutableStateOf(false) }
     var updateProgress by remember { mutableStateOf<io.github.mangi.eta.data.update.AppUpdateDownloader.Progress?>(null) }
     var updateDownloadError by remember { mutableStateOf<String?>(null) }
+    var updateDownloadJob by remember { mutableStateOf<Job?>(null) }
     val startUpdateDownload: (AppLatestRelease) -> Unit = { release ->
         if (!updateDownloading) {
             updateDownloading = true
             updateDownloadError = null
             updateProgress = io.github.mangi.eta.data.update.AppUpdateDownloader.Progress(0L, 0L, 0)
-            coroutineScope.launch {
+            updateDownloadJob?.cancel()
+            updateDownloadJob = coroutineScope.launch {
                 try {
                     val apk = withContext(Dispatchers.IO) {
                         io.github.mangi.eta.data.update.AppUpdateDownloader.download(
@@ -296,16 +300,30 @@ private fun SettingsPageContent(
                         ) { p -> updateProgress = p }
                     }
                     updateDownloading = false
+                    updateDownloadJob = null
                     updateProgress = null
                     availableUpdate = null
                     io.github.mangi.eta.data.update.AppUpdateDownloader.install(context, apk)
+                } catch (c: kotlinx.coroutines.CancellationException) {
+                    updateDownloading = false
+                    updateDownloadJob = null
+                    updateProgress = null
+                    // 取消下载不关弹窗，留在原地可重新点「下载」；断点文件保留供下次续传。
                 } catch (t: Throwable) {
                     updateDownloading = false
+                    updateDownloadJob = null
                     updateProgress = null
                     updateDownloadError = t.message ?: "下载失败"
                 }
             }
         }
+    }
+    val cancelUpdateDownload: () -> Unit = {
+        updateDownloadJob?.cancel()
+        updateDownloadJob = null
+        updateDownloading = false
+        updateProgress = null
+        updateDownloadError = null
     }
     val checkForUpdate: () -> Unit = {
         if (!checkingUpdate) {
@@ -693,43 +711,36 @@ private fun SettingsPageContent(
                 onBack = onBack,
                 overlay = {
                     val activeUpdate = availableUpdate ?: retainedUpdate
-                    CouiConfirmDialog(
-                        visible = availableUpdate != null,
+                    val p = updateProgress
+                    val fraction = p?.takeIf { it.total > 0 }
+                        ?.let { (it.downloaded.toFloat() / it.total.toFloat()).coerceIn(0f, 1f) }
+                    io.github.suqi8.coui.kmp.overlay.OverlayProgressDialog(
+                        show = availableUpdate != null,
+                        progress = fraction ?: 0f,
                         title = stringResource(R.string.ui_update_available_title),
-                        message = activeUpdate?.let { update ->
-                            stringResource(R.string.ui_update_available_message, update.version, appVersionName)
-                        },
-                        confirmText = if (updateDownloading) "正在下载…" else stringResource(R.string.ui_update_go_download),
-                        confirmEnabled = activeUpdate != null && !updateDownloading,
-                        onConfirm = {
-                            val target = activeUpdate
-                            if (target != null) startUpdateDownload(target)
-                        },
-                        onDismissRequest = { if (!updateDownloading) availableUpdate = null },
-                        onDismissFinished = { if (availableUpdate == null) retainedUpdate = null },
-                    ) {
-                        val p = updateProgress
-                        if (p != null) {
-                            val fraction = if (p.total > 0) (p.downloaded.toFloat() / p.total.toFloat()).coerceIn(0f, 1f) else null
-                            androidx.compose.foundation.layout.Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Text(
-                                    text = if (fraction == null) "正在下载… ${(p.downloaded / 1024 / 1024)} MB"
-                                    else "正在下载 ${(fraction * 100).toInt()}%（${(p.downloaded / 1024 / 1024)} / ${(p.total / 1024 / 1024)} MB）",
-                                    style = MiuixTheme.textStyles.footnote2,
-                                )
-                                top.yukonga.miuix.kmp.basic.LinearProgressIndicator(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    progress = fraction,
-                                )
+                        summary = activeUpdate?.let { update ->
+                            val versionLine = stringResource(
+                                R.string.ui_update_available_message, update.version, appVersionName,
+                            )
+                            val detail = when {
+                                updateDownloadError != null -> "下载失败：$updateDownloadError"
+                                fraction != null -> "正在下载 ${(fraction * 100).toInt()}%\n${(p!!.downloaded / 1048576)} / ${(p.total / 1048576)} MB"
+                                updateDownloading -> "正在下载…\n${(p?.downloaded ?: 0L) / 1048576} MB"
+                                else -> "点「立即更新」直接下载安装包，走镜像加速通道。"
                             }
-                        }
-                        updateDownloadError?.let { message ->
-                            Text(text = "下载失败：$message", style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.error)
-                        }
-                    }
+                            "$versionLine\n$detail"
+                        },
+                        cancelAction = io.github.suqi8.coui.kmp.layout.DialogButtonBarAction(
+                            text = if (updateDownloading) "取消下载" else "取消",
+                            onClick = {
+                                if (updateDownloading) cancelUpdateDownload() else availableUpdate = null
+                            },
+                        ),
+                        onDismissRequest = {
+                            if (updateDownloading) cancelUpdateDownload() else availableUpdate = null
+                        },
+                        onDismissFinished = { if (availableUpdate == null) retainedUpdate = null },
+                    )
                 },
             ) {
                 // 设置页用的是 ColumnScope 版 CouiScaffoldPage（不支持 search 参数），
@@ -1254,26 +1265,47 @@ private fun SettingsPageContent(
                         summary = activeUpdate?.let { update ->
                             stringResource(R.string.ui_update_available_message, update.version, appVersionName)
                         },
-                        onDismissRequest = { if (!updateDownloading) availableUpdate = null },
+                        onDismissRequest = {
+                            if (updateDownloading) {
+                                cancelUpdateDownload()
+                            } else {
+                                availableUpdate = null
+                            }
+                        },
                         onDismissFinished = { if (availableUpdate == null) retainedUpdate = null },
                     ) {
                         val p = updateProgress
                         if (p != null) {
                             val fraction = if (p.total > 0) (p.downloaded.toFloat() / p.total.toFloat()).coerceIn(0f, 1f) else null
                             Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 6.dp, bottom = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Text(
-                                    text = if (fraction == null) "正在下载… ${(p.downloaded / 1024 / 1024)} MB"
-                                    else "正在下载 ${(fraction * 100).toInt()}%（${(p.downloaded / 1024 / 1024)} / ${(p.total / 1024 / 1024)} MB）",
-                                    style = MiuixTheme.textStyles.footnote2,
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = if (fraction == null) "正在下载" else "正在下载 ${(fraction * 100).toInt()}%",
+                                        style = MiuixTheme.textStyles.footnote2,
+                                    )
+                                    Text(
+                                        text = if (fraction == null) "${(p.downloaded / 1048576)} MB"
+                                        else "${(p.downloaded / 1048576)} / ${(p.total / 1048576)} MB",
+                                        style = MiuixTheme.textStyles.footnote2,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                }
                                 top.yukonga.miuix.kmp.basic.LinearProgressIndicator(
                                     modifier = Modifier.fillMaxWidth(),
                                     progress = fraction,
                                 )
                             }
+                        } else if (!updateDownloading) {
+                            Spacer(Modifier.height(6.dp))
                         }
                         updateDownloadError?.let { message ->
                             Text(text = "下载失败：$message", style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.error)
@@ -1281,7 +1313,14 @@ private fun SettingsPageContent(
                         MiuixDialogActions(
                             confirmText = if (updateDownloading) "正在下载…" else stringResource(R.string.ui_update_go_download),
                             confirmEnabled = activeUpdate != null && !updateDownloading,
-                            onCancel = { if (!updateDownloading) availableUpdate = null },
+                            cancelText = if (updateDownloading) "取消下载" else "取消",
+                            onCancel = {
+                                if (updateDownloading) {
+                                    cancelUpdateDownload()
+                                } else {
+                                    availableUpdate = null
+                                }
+                            },
                             onConfirm = {
                                 val target = activeUpdate
                                 if (target != null) startUpdateDownload(target)
