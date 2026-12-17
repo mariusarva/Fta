@@ -126,6 +126,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
     var exitPolicy by remember { mutableStateOf(MagpieLifecycle.policy(context)) }
 
     // 三组折叠状态跨进程记忆：首次进页按 prefs 恢复，用户点过之后写回 prefs。
+    var installSeeded by remember { mutableStateOf(false) }
     var showInstall by remember { mutableStateOf(MAGPIE_GROUP_INSTALL !in magpieCollapsedGroups()) }
     var showAccess by remember { mutableStateOf(MAGPIE_GROUP_ACCESS !in magpieCollapsedGroups()) }
     var showKey by remember { mutableStateOf(false) }
