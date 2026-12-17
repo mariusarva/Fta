@@ -132,16 +132,22 @@ internal object WorkspaceMigrator {
         onProgress(Progress("copy", 0, 0L, 0, totalFiles))
 
         // 2) 复制：逐目录 mkdir -p、逐文件 cp（绕开 FUSE 不支持 tar 硬链接/符号链接的问题）
-        val marker = "$dst/.eta-migrate-done"
+        val marker = "$listDir/marker.txt"
         val failLog = "$listDir/fail.txt"
+        val doneLog = "$listDir/done.txt"
         val script = """
             set +e
+            : > $doneLog
             cd ${shq(src)} || exit 1
             while IFS= read -r d; do
               mkdir -p ${shq(dst)}/"${'$'}d" 2>/dev/null
             done < $dirsFile
             while IFS= read -r f; do
-              cp "${'$'}f" ${shq(dst)}/"${'$'}f" 2>>$failLog || echo "${'$'}f" >> $failLog
+              if cp "${'$'}f" ${shq(dst)}/"${'$'}f" 2>>$failLog; then
+                echo x >> $doneLog
+              else
+                echo "${'$'}f" >> $failLog
+              fi
             done < $filesFile
             if [ -s $failLog ]; then echo FAIL > ${shq(marker)}; else echo OK > ${shq(marker)}; fi
         """.trimIndent()
@@ -149,7 +155,7 @@ internal object WorkspaceMigrator {
         runRoot("cat > $scriptPath <<'ETAMIG'\n$script\nETAMIG\nrm -f ${shq(marker)}", 20_000)
         runRoot("setsid sh $scriptPath >/dev/null 2>&1 & echo STARTED", 20_000)
 
-        val progressCmd = "cd ${shq(dst)} && find . -type f ! -name '.eta-migrate-done' 2>/dev/null | wc -l"
+        val progressCmd = "wc -l < $doneLog 2>/dev/null || echo 0"
         val bytesCmd = "du -sk " + shq(dst) + " 2>/dev/null | awk '{print $1*1024}'"
         var copiedFiles = 0
         var copiedBytes = 0L
@@ -185,11 +191,12 @@ internal object WorkspaceMigrator {
             return Result(error = "COPY_FAILED:${failOut.trim().take(160)}")
         }
 
-        // 3) 校验：文件数必须与源一致
+        // 3) 校验：本次成功复制数必须与源清单一致
         onProgress(Progress("verify", copiedFiles, copiedBytes, 100, totalFiles))
         if (copiedFiles != totalFiles) {
             return Result(error = "COUNT_MISMATCH:$copiedFiles/$totalFiles")
         }
+        runRoot("rm -rf $listDir", 30_000)
         AndroidAgentLogger.info("workspace migrated via root: files=$copiedFiles bytes=$copiedBytes")
         return Result(movedFiles = copiedFiles, movedBytes = copiedBytes)
     }
