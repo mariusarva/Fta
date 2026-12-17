@@ -60,6 +60,12 @@
     <string name="capability_workspace_root_manual_invalid">Path is invalid or not readable: %1$s</string>
     <string name="capability_workspace_root_confirm">OK</string>
     <string name="capability_workspace_root_cancel">Cancel</string>
+    <string name="capability_workspace_root_migrate_title">Migrate old directory</string>
+    <string name="capability_workspace_root_migrate_message">Copy all files and folders from the current workspace (%1$s) to the new directory (%2$s)? The switch happens only after the copy is verified; on failure the old directory stays active.</string>
+    <string name="capability_workspace_root_migrate_confirm">Migrate and switch</string>
+    <string name="capability_workspace_root_migrate_switch_only">Switch only</string>
+    <string name="capability_workspace_root_migrate_done">Migrated %1$d files (%2$s), workspace switched to %3$s</string>
+    <string name="capability_workspace_root_migrate_failed">Migration failed: %1$s (workspace not switched)</string>
     <string name="capability_workspace_import">Import files</string>
     <string name="capability_workspace_public">Public directory access</string>
     <string name="capability_workspace_public_summary">Allow access to all files in system settings to use shared storage directories</string>

@@ -1,4 +1,8 @@
 package io.github.mangi.eta.ui.screens.terminal
+import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 
 import androidx.compose.foundation.layout.Row
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -83,6 +87,15 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  *
  * 两处共用同一份状态逻辑，避免两套实现后续走偏。
  */
+
+/** 迁移结果里的字节数展示。 */
+private fun formatBytes(bytes: Long): String = when {
+    bytes <= 0L -> "0 B"
+    bytes < 1024L -> "$bytes B"
+    bytes < 1024L * 1024L -> String.format(java.util.Locale.US, "%.1f KB", bytes / 1024.0)
+    else -> String.format(java.util.Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+}
+
 @Composable
 internal fun WorkspacePanelContent(
     modifier: Modifier = Modifier,
@@ -107,6 +120,59 @@ internal fun WorkspacePanelContent(
     var revision by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<WorkspaceMessage?>(null) }
+    // 选好新目录后先挂起，询问是否把旧内容迁过去；确认复制并校验通过才真正切换。
+    var pendingRoot by remember { mutableStateOf<String?>(null) }
+    val applyRoot: (String, Boolean) -> Unit = { target, migrate ->
+        scope.launch {
+            busy = true
+            try {
+                if (migrate) {
+                    val result = io.github.mangi.eta.agent.terminal.WorkspaceMigrator.migrateAndApply(
+                        context, java.io.File(target),
+                    )
+                    if (result.ok) {
+                        message = WorkspaceMessage(
+                            resources.getString(
+                                R.string.capability_workspace_root_migrate_done,
+                                result.movedFiles,
+                                formatBytes(result.movedBytes),
+                                target,
+                            ),
+                            isError = false,
+                        )
+                    } else {
+                        message = WorkspaceMessage(
+                            resources.getString(
+                                R.string.capability_workspace_root_migrate_failed,
+                                result.error ?: "unknown",
+                            ),
+                            isError = true,
+                        )
+                        return@launch
+                    }
+                } else {
+                    WorkspaceRoot.save(context, target)
+                    message = WorkspaceMessage(
+                        resources.getString(R.string.capability_workspace_root_applied, target),
+                        isError = false,
+                    )
+                }
+                customRoot = target
+                path = ""
+                revision++
+                workspaceRootVersion++
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (t: Throwable) {
+                message = WorkspaceMessage(
+                    resources.getString(R.string.capability_workspace_root_migrate_failed, t.message ?: "error"),
+                    isError = true,
+                )
+            } finally {
+                busy = false
+            }
+        }
+    }
     var publicAccess by remember { mutableStateOf(Environment.isExternalStorageManager()) }
     val accessLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         publicAccess = Environment.isExternalStorageManager()
@@ -118,15 +184,7 @@ internal fun WorkspacePanelContent(
             message = WorkspaceMessage(resources.getString(R.string.capability_workspace_root_unsupported), isError = true)
             return@rememberLauncherForActivityResult
         }
-        WorkspaceRoot.save(context, mapped)
-        customRoot = mapped
-        path = ""
-        revision++
-        workspaceRootVersion++
-        message = WorkspaceMessage(
-            resources.getString(R.string.capability_workspace_root_applied, mapped),
-            isError = false,
-        )
+        pendingRoot = mapped
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) scope.launch {
@@ -192,6 +250,71 @@ internal fun WorkspacePanelContent(
             )
         } catch (_: android.content.ActivityNotFoundException) {
             message = WorkspaceMessage(resources.getString(R.string.capability_workspace_failed), isError = true)
+        }
+    }
+
+    // 迁移确认：确认后才复制并校验，校验通过才切到新目录。
+    pendingRoot?.let { target ->
+        val currentPath = WorkspaceRoot.displayPath(context)
+        androidx.compose.ui.window.Dialog(onDismissRequest = { pendingRoot = null }) {
+            androidx.compose.foundation.layout.Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                    .background(MiuixTheme.colorScheme.surface)
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = resources.getString(R.string.capability_workspace_root_migrate_title),
+                    style = MiuixTheme.textStyles.title4,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = resources.getString(
+                        R.string.capability_workspace_root_migrate_message,
+                        currentPath,
+                        target,
+                    ),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(
+                        text = resources.getString(R.string.capability_workspace_root_cancel),
+                        onClick = { pendingRoot = null },
+                        minWidth = 0.dp,
+                        minHeight = 34.dp,
+                        insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.textButtonColors(),
+                    )
+                    TextButton(
+                        text = resources.getString(R.string.capability_workspace_root_migrate_switch_only),
+                        onClick = {
+                            pendingRoot = null
+                            applyRoot(target, false)
+                        },
+                        minWidth = 0.dp,
+                        minHeight = 34.dp,
+                        insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.textButtonColors(),
+                    )
+                    TextButton(
+                        text = resources.getString(R.string.capability_workspace_root_migrate_confirm),
+                        onClick = {
+                            pendingRoot = null
+                            applyRoot(target, true)
+                        },
+                        minWidth = 0.dp,
+                        minHeight = 34.dp,
+                        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                }
+            }
         }
     }
 
@@ -319,16 +442,8 @@ internal fun WorkspacePanelContent(
                                                 )
                                             } else {
                                                 val target = manualText.trim()
-                                                WorkspaceRoot.save(context, target)
-                                                customRoot = target
                                                 manualOpen = false
-                                                path = ""
-                                                revision++
-                                                workspaceRootVersion++
-                                                message = WorkspaceMessage(
-                                                    resources.getString(R.string.capability_workspace_root_applied, target),
-                                                    isError = false,
-                                                )
+                                                pendingRoot = target
                                             }
                                         },
                                         minWidth = 0.dp,
@@ -418,16 +533,8 @@ internal fun WorkspacePanelContent(
                                             )
                                         } else {
                                             val target = manualText.trim()
-                                            WorkspaceRoot.save(context, target)
-                                            customRoot = target
                                             manualOpen = false
-                                            path = ""
-                                            revision++
-                                            workspaceRootVersion++
-                                            message = WorkspaceMessage(
-                                                resources.getString(R.string.capability_workspace_root_applied, target),
-                                                isError = false,
-                                            )
+                                            pendingRoot = target
                                         }
                                     },
                                     minWidth = 0.dp,

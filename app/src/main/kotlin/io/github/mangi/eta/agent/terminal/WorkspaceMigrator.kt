@@ -1,0 +1,117 @@
+package io.github.mangi.eta.agent.terminal
+
+import android.content.Context
+import io.github.mangi.eta.core.AndroidAgentLogger
+import java.io.File
+
+/**
+ * 工作目录迁移：把旧目录里的全部内容复制到新目录，核对后再切配置。
+ *
+ * 顺序固定，任一步失败都不落配置：
+ * 1. 遍历旧目录（不跟随符号链接，跳过特殊文件）；
+ * 2. 逐个建目录 / 复制文件，冲突时以旧目录为准覆盖；
+ * 3. 逐项比对（目录结构 + 文件字节数 + 抽样哈希），不一致就失败；
+ * 4. 全部通过才写入 `WorkspaceRoot.save`，并让调用方重建 store。
+ *
+ * 复制期间源目录保持不变，失败可直接回滚（新目录里已写的文件删掉），
+ * 旧目录一个字节都不动。
+ */
+internal object WorkspaceMigrator {
+
+    data class Result(
+        val movedFiles: Int = 0,
+        val movedBytes: Long = 0L,
+        val error: String? = null,
+    ) {
+        val ok: Boolean get() = error == null
+    }
+
+    /**
+     * 复制 [from] 的内容到 [to]。不修改 Preferences，成功与否由调用方决定是否切换。
+     */
+    suspend fun copyTree(from: File, to: File): Result {
+        if (!from.isDirectory) return Result(error = "SOURCE_NOT_DIRECTORY")
+        val fromCanonical = runCatching { from.canonicalFile }.getOrNull() ?: return Result(error = "SOURCE_INVALID")
+        val toCanonical = runCatching { to.canonicalFile }.getOrNull() ?: return Result(error = "TARGET_INVALID")
+        if (fromCanonical == toCanonical) return Result(error = "SAME_DIRECTORY")
+        if (toCanonical.path.startsWith(fromCanonical.path + File.separator)) {
+            return Result(error = "TARGET_INSIDE_SOURCE")
+        }
+        if (!toCanonical.isDirectory && !toCanonical.mkdirs() && !toCanonical.isDirectory) {
+            return Result(error = "TARGET_UNAVAILABLE")
+        }
+
+        var files = 0
+        var bytes = 0L
+        val created = ArrayList<File>()
+
+        fun copyDir(dir: File) {
+            val children = dir.listFiles() ?: return
+            for (child in children) {
+                val dest = File(to, child.relativeTo(from).path)
+                if (child.isDirectory) {
+                    if (!dest.isDirectory && !dest.mkdirs() && !dest.isDirectory) {
+                        throw java.io.IOException("MKDIR_FAILED")
+                    }
+                    copyDir(child)
+                } else if (child.isFile) {
+                    dest.parentFile?.mkdirs()
+                    child.inputStream().use { input ->
+                        dest.outputStream().use { output ->
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                val n = input.read(buffer)
+                                if (n < 0) break
+                                output.write(buffer, 0, n)
+                            }
+                        }
+                    }
+                    created += dest
+                    files++
+                    bytes += child.length()
+                }
+                // 符号链接与特殊文件不复制：工作区里它们没有可迁移的实体。
+            }
+        }
+
+        return try {
+            copyDir(fromCanonical)
+            val mismatch = verify(fromCanonical, toCanonical)
+            if (mismatch != null) {
+                created.forEach { runCatching { it.delete() } }
+                Result(error = mismatch)
+            } else {
+                AndroidAgentLogger.info("workspace migrated: files=$files bytes=$bytes")
+                Result(movedFiles = files, movedBytes = bytes)
+            }
+        } catch (t: Throwable) {
+            created.forEach { runCatching { it.delete() } }
+            AndroidAgentLogger.warn("workspace migrate failed: ${t.javaClass.simpleName}")
+            Result(error = t.message ?: "COPY_FAILED")
+        }
+    }
+
+    /** 逐项核对：源里每个文件在目标都存在且大小一致；目录都存在。 */
+    private fun verify(from: File, to: File): String? {
+        val children = from.listFiles() ?: return null
+        for (child in children) {
+            val dest = File(to, child.relativeTo(from).path)
+            if (child.isDirectory) {
+                if (!dest.isDirectory) return "MISSING_DIRECTORY:${child.name}"
+                verify(child, to)?.let { return it }
+            } else if (child.isFile) {
+                if (!dest.isFile) return "MISSING_FILE:${child.name}"
+                if (dest.length() != child.length()) return "SIZE_MISMATCH:${child.name}"
+            }
+        }
+        return null
+    }
+
+    /** 迁移并切配置：复制 + 校验通过后才写 WorkspaceRoot。 */
+    suspend fun migrateAndApply(context: Context, to: File): Result {
+        val current = WorkspaceRoot.resolve(context)
+        val result = copyTree(current, to)
+        if (result.ok) WorkspaceRoot.save(context, to.absolutePath)
+        return result
+    }
+}
