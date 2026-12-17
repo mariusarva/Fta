@@ -726,7 +726,7 @@ private fun SettingsPageContent(
                                 updateDownloadError != null -> "下载失败：$updateDownloadError"
                                 fraction != null -> "正在下载 ${(fraction * 100).toInt()}%\n${(p!!.downloaded / 1048576)} / ${(p.total / 1048576)} MB"
                                 updateDownloading -> "正在下载…\n${(p?.downloaded ?: 0L) / 1048576} MB"
-                                else -> "点「立即更新」直接下载安装包，走镜像加速通道。"
+                                else -> "点「立即更新」直接下载安装包，优先走 CNB 通道，失败回退 GitHub 镜像。"
                             }
                             "$versionLine\n$detail"
                         },
