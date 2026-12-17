@@ -1,4 +1,9 @@
 package io.github.mangi.eta.ui.screens.terminal
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
@@ -67,6 +72,8 @@ import io.github.mangi.eta.ui.components.coui.CouiSectionTitle
 import io.github.mangi.eta.ui.components.coui.CouiSettingsIcon
 import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
@@ -149,16 +156,21 @@ internal fun WorkspacePanelContent(
     var migratedOldRoot by remember { mutableStateOf<String?>(null) }
     // 点「删除旧目录」后待确认的路径（弹确认框，不直接删）。
     var deleteOldRoot by remember { mutableStateOf<String?>(null) }
+    // 确认框里的可跳过目录候选 + 用户勾选（默认全选：跳过体积大且可重建的目录）。
+    var skipCandidates by remember { mutableStateOf<List<String>>(emptyList()) }
+    var skipSelected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // 待迁移目标（选完跳过目录后再真正开始迁移）。
+    var pendingSkipTarget by remember { mutableStateOf<String?>(null) }
     // 迁移进度：copy 阶段显示百分比与已复制文件数；null 表示没在迁移。
     var migrateProgress by remember { mutableStateOf<io.github.mangi.eta.agent.terminal.WorkspaceMigrator.Progress?>(null) }
-    val applyRoot: (String, Boolean) -> Unit = { target, migrate ->
+    val applyRoot: (String, Boolean, Set<String>) -> Unit = { target, migrate, skipPaths ->
         scope.launch {
             busy = true
             try {
                 if (migrate) {
                     val oldRoot = WorkspaceRoot.resolve(context).absolutePath
                     val result = io.github.mangi.eta.agent.terminal.WorkspaceMigrator.migrateAndApply(
-                        context, java.io.File(target),
+                        context, java.io.File(target), skipPaths,
                     ) { progress -> migrateProgress = progress }
                     if (result.ok) {
                         migratedOldRoot = oldRoot.takeIf { it != target }
@@ -285,6 +297,88 @@ internal fun WorkspacePanelContent(
         }
     }
 
+    // 跳过目录选择：迁移前问一句，默认勾选体积大且可重建的目录。
+    pendingSkipTarget?.let { target ->
+        androidx.compose.ui.window.Dialog(onDismissRequest = { pendingSkipTarget = null }) {
+            androidx.compose.foundation.layout.Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                    .background(MiuixTheme.colorScheme.surface)
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = resources.getString(R.string.capability_workspace_root_migrate_skip_title),
+                    style = MiuixTheme.textStyles.title4,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = resources.getString(R.string.capability_workspace_root_migrate_skip_summary),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 260.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    skipCandidates.forEach { path ->
+                        val checked = path in skipSelected
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                                .clickable {
+                                    skipSelected = if (checked) skipSelected - path else skipSelected + path
+                                }
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            androidx.compose.material3.Checkbox(checked = checked, onCheckedChange = null)
+                            Text(
+                                text = path,
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(start = 10.dp),
+                            )
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(
+                        text = resources.getString(R.string.capability_workspace_root_cancel),
+                        onClick = { pendingSkipTarget = null },
+                        minWidth = 0.dp,
+                        minHeight = 34.dp,
+                        insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.textButtonColors(),
+                    )
+                    TextButton(
+                        text = resources.getString(R.string.capability_workspace_root_migrate_confirm),
+                        onClick = {
+                            val targetPath = target
+                            val selected = skipSelected
+                            pendingSkipTarget = null
+                            applyRoot(targetPath, true, selected)
+                        },
+                        minWidth = 0.dp,
+                        minHeight = 34.dp,
+                        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                }
+            }
+        }
+    }
+
     // 迁移确认：确认后才复制并校验，校验通过才切到新目录。
     pendingRoot?.let { target ->
         val currentPath = WorkspaceRoot.displayPath(context)
@@ -327,7 +421,7 @@ internal fun WorkspacePanelContent(
                         text = resources.getString(R.string.capability_workspace_root_migrate_switch_only),
                         onClick = {
                             pendingRoot = null
-                            applyRoot(target, false)
+                            applyRoot(target, false, emptySet())
                         },
                         minWidth = 0.dp,
                         minHeight = 34.dp,
@@ -338,7 +432,21 @@ internal fun WorkspacePanelContent(
                         text = resources.getString(R.string.capability_workspace_root_migrate_confirm),
                         onClick = {
                             pendingRoot = null
-                            applyRoot(target, true)
+                            busy = true
+                            scope.launch {
+                                val candidates = withContext(Dispatchers.IO) {
+                                    io.github.mangi.eta.agent.terminal.WorkspaceMigrator
+                                        .suggestSkipPaths(WorkspaceRoot.resolve(context))
+                                }
+                                busy = false
+                                skipCandidates = candidates
+                                skipSelected = candidates.toSet()
+                                if (candidates.isEmpty()) {
+                                    applyRoot(target, true, emptySet())
+                                } else {
+                                    pendingSkipTarget = target
+                                }
+                            }
                         },
                         minWidth = 0.dp,
                         minHeight = 34.dp,
@@ -362,13 +470,20 @@ internal fun WorkspacePanelContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = if (progress.phase == "verify") "正在校验复制结果…" else "正在迁移…",
+                    text = when (progress.phase) {
+                        "scan" -> "正在扫描旧目录…"
+                        "verify" -> "正在校验复制结果…"
+                        else -> "正在迁移…"
+                    },
                     style = MiuixTheme.textStyles.title4,
                     color = MiuixTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = if (progress.phase == "verify") "已复制 ${progress.copiedFiles} 个文件，正在逐项比对"
-                    else "${progress.percent}% · ${progress.copiedFiles} 个文件 · ${formatBytes(progress.copiedBytes)}",
+                    text = when (progress.phase) {
+                        "scan" -> "已发现 ${progress.scannedFiles} 个文件"
+                        "verify" -> "已复制 ${progress.copiedFiles} 个文件，正在逐项比对"
+                        else -> "${progress.percent}% · ${progress.copiedFiles} 个文件 · ${formatBytes(progress.copiedBytes)}"
+                    },
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
