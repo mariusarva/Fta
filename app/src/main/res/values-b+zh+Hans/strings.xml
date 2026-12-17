@@ -2163,4 +2163,12 @@
   <string name="token_usage_today_only_text">今日累计：%1$s tok（未设日预算上限）</string>
   <string name="token_usage_top_conversations">高消耗会话排行</string>
   <string name="project_delete_failed">删除项目失败</string>
+  <string name="project_section_title">项目</string>
+  <string name="project_new_chat_desc">在「%1$s」中新建对话</string>
+  <string name="project_empty_chats">暂无对话，点右侧 + 开始</string>
+  <string name="project_show_more">展开其余 %1$d 条</string>
+  <string name="project_show_less">收起</string>
+  <string name="project_move_action">移动到项目</string>
+  <string name="project_remove_action">移出项目</string>
+  <string name="project_delete">删除项目</string>
 </resources>

@@ -138,6 +138,8 @@ internal class AgentLocalTools(
         io.github.mangi.eta.agent.media.ModelImageBudget.DEFAULT
     },
     browserSession: AgentBrowserSession? = null,
+    /** 项目上下文叠加后的执行上下文；为 null 时按当前 Linux 设置现场构造。 */
+    terminalExecutionContextOverride: TerminalExecutionContext? = null,
 ) : AgentModelClient.ToolExecutor, AutoCloseable {
 
     private val closed = AtomicBoolean(false)
@@ -159,13 +161,8 @@ internal class AgentLocalTools(
         localNetworkAccess = { LocalNetworkPermission.accessState(context).name.lowercase(Locale.ROOT) },
         runtimeConfig = { runBlocking { WebToolsSettingsRepository.resolveRuntimeConfig(context) } },
     )
-    val terminalExecutionContext = LinuxEnvironmentSettingsRepository.current(context).terminalEnvironment.let { environment ->
-        TerminalExecutionContext(
-            linuxEnvironment = environment,
-            linuxRootfsPath = LinuxEnvironmentPaths.rootfsDir(context, checkNotNull(environment.linuxDistribution)).absolutePath,
-            sharedMounts = SharedFolderMounts.current(),
-        )
-    }
+    val terminalExecutionContext: TerminalExecutionContext = terminalExecutionContextOverride
+        ?: TerminalExecutionContext.capture(context)
     private val terminalController = RootShellTerminalController(
         logger = logger,
         rootAvailable = rootAvailable,

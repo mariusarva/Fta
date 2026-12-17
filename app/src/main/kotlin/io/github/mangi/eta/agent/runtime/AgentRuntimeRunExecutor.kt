@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.runtime
 
+import io.github.mangi.eta.agent.terminal.TerminalExecutionContext
+import io.github.mangi.eta.agent.project.ProjectRunContext
 import android.content.Context
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.accessibility.AgentAccessibilityKeeper
@@ -137,6 +139,11 @@ internal class AgentRuntimeRunExecutor(
             val roleplayContext = conversationId?.let { id ->
                 runBlocking { RoleplayRunContext.resolve(appContext, id, contextWindow, memoryEnabled) }
             }
+            val baseTerminalContext = TerminalExecutionContext.capture(appContext)
+            val projectContext = conversationId?.let { id ->
+                runBlocking { runCatching { ProjectRunContext.resolve(appContext, id, baseTerminalContext) }.getOrNull() }
+            }
+            val effectiveTerminalContext = projectContext?.applyTo(baseTerminalContext) ?: baseTerminalContext
             if (request.operation == AgentRuntimeWire.OP_REWRITE_REPLY) {
                 require(roleplayContext != null) {
                     AppStrings.get(R.string.runtime_err_rewrite_roleplay_only, "只有角色会话可以改写角色回复")
@@ -274,6 +281,7 @@ internal class AgentRuntimeRunExecutor(
                 runAvailableSkillIds = skillContext.installedSkills.mapTo(mutableSetOf()) { it.id },
                 pendingSkillConflict = pendingSkillConflict,
                 virtualDisplayEnabled = { currentPermissions().virtualDisplay },
+                terminalExecutionContextOverride = effectiveTerminalContext,
             )
             val routingExecutor = RoutingToolExecutor(
                 local = executor,
@@ -319,7 +327,7 @@ internal class AgentRuntimeRunExecutor(
                 skillContext = skillContext,
                 memoryContext = memoryContext,
                 mcpTools = mcpTools,
-                executionContext = executor.terminalExecutionContext,
+                executionContext = effectiveTerminalContext,
                 onProgress = { progressEvent ->
                     acceptEvent(
                         session,
@@ -476,6 +484,7 @@ internal class AgentRuntimeRunExecutor(
                 prompt = request.prompt,
                 assistantScreenContext = request.assistantScreenContext,
                 extraSystemContext = listOfNotNull(
+                    projectContext?.buildSystemGuidance()?.takeIf { it.isNotBlank() },
                     scheduledRunContext?.buildSystemGuidance()?.takeIf { it.isNotBlank() },
                     runModeHint.takeIf { it.isNotBlank() },
                     workflowContext.takeIf { it.isNotBlank() },
@@ -489,7 +498,7 @@ internal class AgentRuntimeRunExecutor(
                 skillContext = skillContext,
                 memoryContext = memoryContext,
                 additionalTools = runTools,
-                executionContext = executor.terminalExecutionContext,
+                executionContext = effectiveTerminalContext,
             ) { event ->
                 timing.accept(event)
                 acceptEvent(

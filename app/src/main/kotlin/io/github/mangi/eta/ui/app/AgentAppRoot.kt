@@ -118,6 +118,10 @@ import io.github.mangi.eta.ui.screens.characters.CharacterEditorScreen
 import io.github.mangi.eta.ui.screens.characters.CharacterLibraryScreen
 import io.github.mangi.eta.ui.screens.characters.CharacterMemoryScreen
 import io.github.mangi.eta.ui.screens.characters.CharacterPersonaScreen
+import io.github.mangi.eta.ui.screens.projects.MoveToProjectSheet
+import io.github.mangi.eta.ui.screens.projects.ProjectEditorSheet
+import io.github.mangi.eta.data.model.Project
+import io.github.mangi.eta.ui.model.ProjectSummaryUi
 import io.github.mangi.eta.ui.screens.enhance.SystemEnhanceScreen
 import io.github.mangi.eta.ui.screens.github.GitHubAccountScreen
 import io.github.mangi.eta.ui.screens.home.AgentHomeScreen
@@ -259,6 +263,9 @@ fun AgentAppRoot(
 
     var conversationPaneOpen by rememberSaveable { mutableStateOf(false) }
     var conversationRenameTarget by remember { mutableStateOf<ConversationSummaryUi?>(null) }
+    var projectEditorVisible by remember { mutableStateOf(false) }
+    var projectEditorTarget by remember { mutableStateOf<Project?>(null) }
+    var moveToProjectTarget by remember { mutableStateOf<ConversationSummaryUi?>(null) }
     var conversationDeleteTarget by remember { mutableStateOf<ConversationSummaryUi?>(null) }
     // 「用角色新建对话」：侧栏顶栏按钮触发，这里拉一次角色列表再弹选择框。
     var showNewChatChoice by remember { mutableStateOf(false) }
@@ -495,6 +502,20 @@ fun AgentAppRoot(
                 agentState.moveConversationsToCategory(ids, categoryId)
             },
             onNewConversationInCategory = { categoryId -> agentState.createConversationInCategory(categoryId) },
+            onCreateProject = {
+                projectEditorTarget = null
+                projectEditorVisible = true
+            },
+            onProjectNewConversation = { projectId -> agentState.createConversation(projectId) },
+            onProjectEdit = { projectId ->
+                projectEditorTarget = agentState.projects.firstOrNull { it.id == projectId }
+                projectEditorVisible = projectEditorTarget != null
+            },
+            onProjectDelete = { projectId -> agentState.deleteProject(projectId) },
+            onConversationMoveToProject = { conversation -> moveToProjectTarget = conversation },
+            onConversationRemoveFromProject = { conversation ->
+                agentState.moveConversationsToProject(listOf(conversation.id), null)
+            },
             onOpenCategories = { pushRoute(AppRoute.ConversationCategories) },
             onOpenSettingsRoute = { route -> pushRoute(route) },
             onOpenMemory = { pushRoute(AppRoute.Memory) },
@@ -1513,6 +1534,56 @@ fun AgentAppRoot(
                     },
                 )
             }
+
+            ProjectEditorSheet(
+                show = projectEditorVisible,
+                editingProject = projectEditorTarget,
+                onDismiss = { projectEditorVisible = false },
+                onSave = { draft ->
+                    val editing = projectEditorTarget
+                    if (editing == null) {
+                        agentState.createProject(
+                            name = draft.name,
+                            workingDirKind = draft.workingDirKind,
+                            workingDirPath = draft.workingDirPath,
+                            createDirIfMissing = draft.createDirIfMissing,
+                            openAfterCreate = false,
+                        )
+                    } else {
+                        agentState.updateProject(
+                            project = editing.copy(
+                                name = draft.name.trim(),
+                                workingDirKind = draft.workingDirKind,
+                                workingDirPath = draft.workingDirPath,
+                            ),
+                            createDirIfMissing = draft.createDirIfMissing,
+                        )
+                    }
+                    projectEditorVisible = false
+                },
+            )
+
+            val moveTarget = moveToProjectTarget
+            val projectSummaries = agentState.conversationPaneState.projects
+            MoveToProjectSheet(
+                show = moveTarget != null,
+                projects = projectSummaries,
+                currentProjectId = moveTarget?.projectId,
+                canRemoveFromProject = moveTarget?.projectId != null,
+                onDismiss = { moveToProjectTarget = null },
+                onSelectProject = { projectId ->
+                    moveTarget?.let { agentState.moveConversationsToProject(listOf(it.id), projectId) }
+                    moveToProjectTarget = null
+                },
+                onRemoveFromProject = {
+                    moveTarget?.let { agentState.moveConversationsToProject(listOf(it.id), null) }
+                    moveToProjectTarget = null
+                },
+                onCreateProjectAndMove = {
+                    projectEditorTarget = null
+                    projectEditorVisible = true
+                },
+            )
 
             var retainedDeleteMessage by remember { mutableStateOf<MessageMutationTarget?>(null) }
             messageDeleteTarget?.let { retainedDeleteMessage = it }

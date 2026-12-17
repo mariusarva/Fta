@@ -134,6 +134,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import io.github.mangi.eta.ui.model.ConversationCategoryUi
+import io.github.mangi.eta.ui.model.ProjectSummaryUi
 import io.github.mangi.eta.ui.components.SettingsTextField
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import io.github.mangi.eta.ui.components.MiuixDialogActions
@@ -203,6 +204,12 @@ internal fun ConversationPanePanel(
     onDeleteConversations: (List<String>) -> Unit = {},
     onMoveConversationsToCategory: (List<String>, String?) -> Unit = { _, _ -> },
     onNewConversationInCategory: (String?) -> Unit = {},
+    onCreateProject: () -> Unit = {},
+    onProjectNewConversation: (String) -> Unit = {},
+    onProjectEdit: (String) -> Unit = {},
+    onProjectDelete: (String) -> Unit = {},
+    onConversationMoveToProject: (ConversationSummaryUi) -> Unit = {},
+    onConversationRemoveFromProject: (ConversationSummaryUi) -> Unit = {},
     onOpenMemory: () -> Unit = {},
     onOpenMcpServers: () -> Unit = {},
     onOpenCategories: () -> Unit = {},
@@ -260,11 +267,19 @@ internal fun ConversationPanePanel(
     var renameCategoryText by remember { mutableStateOf("") }
     // 分类里没有会话就不在侧栏占位（用户口径）；空分类请到「分类」页管理。
     val groups = remember(state.conversations, state.categories) {
-        state.conversations.groupForDrawer(
-            categories = state.categories,
-            includeEmptyCategories = false,
-        )
+        // 归属项目的会话只在「项目」分组里出现，不再进时间/分类分组。
+        state.conversations
+            .filter { it.projectId == null }
+            .groupForDrawer(
+                categories = state.categories,
+                includeEmptyCategories = false,
+            )
     }
+    val projectConversations = remember(state.conversations) {
+        state.conversations.filter { it.projectId != null }.groupBy { it.projectId!! }
+    }
+    val expandedProjectIds = remember { mutableStateMapOf<String, Boolean>() }
+    var projectsSectionExpanded by remember { mutableStateOf(true) }
     val containerColor = conversationPaneContainerColor()
     val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     val couiBackdrop = if (isCoui && isRevealed) rememberCouiPageBackdrop(containerColor) else null
@@ -342,7 +357,85 @@ internal fun ConversationPanePanel(
                                 }
                             }
 
-                            if (groups.isEmpty()) {
+                            if (!isSearching) {
+                                item(key = "pane_projects_header") {
+                                    PaneProjectsHeaderRow(
+                                        expanded = projectsSectionExpanded,
+                                        onToggleExpand = { projectsSectionExpanded = !projectsSectionExpanded },
+                                        onCreateProject = onCreateProject,
+                                    )
+                                }
+                                if (projectsSectionExpanded) {
+                                    if (state.projects.isEmpty()) {
+                                        item(key = "pane_projects_empty") {
+                                            PaneProjectsEmptyRow(onClick = onCreateProject)
+                                        }
+                                    } else {
+                                        state.projects.forEach { project ->
+                                            val projectChats = projectConversations[project.id].orEmpty()
+                                            val projectExpanded = expandedProjectIds[project.id] ?: (project.id == state.activeProjectId)
+                                            item(key = "project-row-" + project.id) {
+                                                PaneProjectRow(
+                                                    project = project,
+                                                    expanded = projectExpanded,
+                                                    active = project.id == state.activeProjectId,
+                                                    onToggleExpand = { expandedProjectIds[project.id] = !projectExpanded },
+                                                    onNewConversation = {
+                                                        expandedProjectIds[project.id] = true
+                                                        onProjectNewConversation(project.id)
+                                                    },
+                                                    onEdit = { onProjectEdit(project.id) },
+                                                    onDelete = { onProjectDelete(project.id) },
+                                                )
+                                            }
+                                            if (projectExpanded) {
+                                                if (projectChats.isEmpty()) {
+                                                    item(key = "project-empty-" + project.id) {
+                                                        PaneProjectEmptyChatsRow(
+                                                            onClick = {
+                                                                expandedProjectIds[project.id] = true
+                                                                onProjectNewConversation(project.id)
+                                                            },
+                                                        )
+                                                    }
+                                                }
+                                                projectChats.forEach { conversation ->
+                                                    item(key = "proj-chat-" + conversation.id) {
+                                                        ConversationHistoryRow(
+                                                            conversation = conversation,
+                                                            selected = if (selecting) {
+                                                                selectedConversationIds[conversation.id] == true
+                                                            } else {
+                                                                conversation.id == state.selectedConversationId
+                                                            },
+                                                            miuixBackdrop = miuixBackdrop,
+                                                            onClick = {
+                                                                if (selecting) {
+                                                                    if (selectedConversationIds[conversation.id] == true) {
+                                                                        selectedConversationIds.remove(conversation.id)
+                                                                    } else {
+                                                                        selectedConversationIds[conversation.id] = true
+                                                                    }
+                                                                } else {
+                                                                    onConversationSelected(conversation.id)
+                                                                }
+                                                            },
+                                                            onTogglePin = { onConversationTogglePin(conversation) },
+                                                            onRename = { onConversationRename(conversation) },
+                                                            onExport = { onConversationExport(conversation) },
+                                                            onDelete = { onConversationDelete(conversation) },
+                                                            onMoveToCategory = { moveConversationTarget = conversation },
+                                                            onRemoveFromProject = { onConversationRemoveFromProject(conversation) },
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (groups.isEmpty() && state.projects.isEmpty()) {
                                 item(key = "pane_empty_conversations") {
                                     EmptyConversations(isSearching = isSearching)
                                 }
@@ -367,6 +460,7 @@ internal fun ConversationPanePanel(
                                         onConversationExport = onConversationExport,
                                         onConversationDelete = onConversationDelete,
                                         onMoveRequested = { moveConversationTarget = it },
+                                        onConversationMoveToProject = onConversationMoveToProject,
                                     )
                                 }
                             }
@@ -1424,6 +1518,8 @@ private fun ConversationHistoryRow(
     onExport: () -> Unit,
     onDelete: () -> Unit,
     onMoveToCategory: () -> Unit = {},
+    onMoveToProject: (() -> Unit)? = null,
+    onRemoveFromProject: (() -> Unit)? = null,
 ) {
     var showActionMenu by remember { mutableStateOf(false) }
     var rowBounds by remember { mutableStateOf(Rect.Zero) }
@@ -1689,20 +1785,30 @@ private fun ConversationHistoryRow(
         when (LocalUiStyle.current) {
             AppearanceUiStyle.COUI -> {
                 val destructiveColor = CouiTheme.colorScheme.error
-                val menuItems = remember(pinText, renameText, exportText, deleteText, destructiveColor) {
-                    listOf(
-                        CouiMenuItem(value = 0, text = pinText, icon = Icons.Outlined.PushPin),
-                        CouiMenuItem(value = 1, text = renameText, icon = Icons.Outlined.Edit),
-                        CouiMenuItem(value = 2, text = "移到分类", icon = Icons.Outlined.Folder),
-                        CouiMenuItem(value = 4, text = exportText, icon = Icons.Outlined.Download),
-                        CouiMenuItem(
-                            value = 3,
-                            text = deleteText,
-                            icon = Icons.Outlined.Delete,
-                            iconTint = destructiveColor,
-                            dividerBefore = true,
-                        ),
-                    )
+                val moveProjectText = "移到项目"
+                val removeProjectText = "从项目移除"
+                val menuItems = remember(pinText, renameText, exportText, deleteText, destructiveColor, onMoveToProject, onRemoveFromProject) {
+                    buildList {
+                        add(CouiMenuItem(value = 0, text = pinText, icon = Icons.Outlined.PushPin))
+                        add(CouiMenuItem(value = 1, text = renameText, icon = Icons.Outlined.Edit))
+                        add(CouiMenuItem(value = 2, text = "移到分类", icon = Icons.Outlined.Folder))
+                        if (onMoveToProject != null) {
+                            add(CouiMenuItem(value = 5, text = moveProjectText, icon = Icons.Outlined.Folder))
+                        }
+                        if (onRemoveFromProject != null) {
+                            add(CouiMenuItem(value = 6, text = removeProjectText, icon = Icons.Outlined.Folder))
+                        }
+                        add(CouiMenuItem(value = 4, text = exportText, icon = Icons.Outlined.Download))
+                        add(
+                            CouiMenuItem(
+                                value = 3,
+                                text = deleteText,
+                                icon = Icons.Outlined.Delete,
+                                iconTint = destructiveColor,
+                                dividerBefore = true,
+                            )
+                        )
+                    }
                 }
                 CouiMenu(
                     expanded = showActionMenu,
@@ -1714,6 +1820,8 @@ private fun ConversationHistoryRow(
                             0 -> onTogglePin()
                             1 -> onRename()
                             2 -> onMoveToCategory()
+                            5 -> onMoveToProject?.invoke()
+                            6 -> onRemoveFromProject?.invoke()
                             4 -> onExport()
                             3 -> onDelete()
                         }
@@ -1754,6 +1862,26 @@ private fun ConversationHistoryRow(
                                 onMoveToCategory()
                             },
                         )
+                        if (onMoveToProject != null) {
+                            GlassPopupItem(
+                                text = "移到项目",
+                                icon = rememberSymbolVector(MiuixIcons.Symbol.Import),
+                                onClick = {
+                                    showActionMenu = false
+                                    onMoveToProject()
+                                },
+                            )
+                        }
+                        if (onRemoveFromProject != null) {
+                            GlassPopupItem(
+                                text = "从项目移除",
+                                icon = rememberSymbolVector(MiuixIcons.Symbol.Import),
+                                onClick = {
+                                    showActionMenu = false
+                                    onRemoveFromProject()
+                                },
+                            )
+                        }
                         GlassPopupItem(
                             text = exportText,
                             icon = rememberSymbolVector(MiuixIcons.Symbol.Download),
@@ -1998,6 +2126,7 @@ private fun LazyListScope.appendConversationRows(
     onConversationExport: (ConversationSummaryUi) -> Unit,
     onConversationDelete: (ConversationSummaryUi) -> Unit,
     onMoveRequested: (ConversationSummaryUi) -> Unit,
+    onConversationMoveToProject: (ConversationSummaryUi) -> Unit = {},
 ) {
     appendGroupRows(
         group = group,
@@ -2018,6 +2147,7 @@ private fun LazyListScope.appendConversationRows(
         onConversationExport = onConversationExport,
         onConversationDelete = onConversationDelete,
         onMoveRequested = onMoveRequested,
+        onConversationMoveToProject = onConversationMoveToProject,
     )
 }
 
@@ -2038,6 +2168,7 @@ private fun LazyListScope.appendGroupRows(
     onConversationExport: (ConversationSummaryUi) -> Unit,
     onConversationDelete: (ConversationSummaryUi) -> Unit,
     onMoveRequested: (ConversationSummaryUi) -> Unit,
+    onConversationMoveToProject: (ConversationSummaryUi) -> Unit = {},
     isFirstSection: Boolean = false,
     hasWorkbenchAbove: Boolean = false,
 ) {
@@ -2091,6 +2222,7 @@ private fun LazyListScope.appendGroupRows(
             onExport = { onConversationExport(conversation) },
             onDelete = { onConversationDelete(conversation) },
             onMoveToCategory = { onMoveRequested(conversation) },
+            onMoveToProject = { onConversationMoveToProject(conversation) },
         )
     }
 
@@ -2112,6 +2244,7 @@ private fun LazyListScope.appendGroupRows(
             onConversationExport = onConversationExport,
             onConversationDelete = onConversationDelete,
             onMoveRequested = onMoveRequested,
+            onConversationMoveToProject = onConversationMoveToProject,
         )
     }
 }
@@ -2208,5 +2341,228 @@ private fun ConsolePagerStep(text: String, enabled: Boolean, onClick: () -> Unit
             .clip(RoundedCornerShape(8.dp))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
+    )
+}
+
+/** 侧栏「项目」分组标题行：折叠 + 计数 + 新建项目。 */
+@Composable
+private fun PaneProjectsHeaderRow(
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
+    onCreateProject: () -> Unit,
+) {
+    val titleColor = MiuixTheme.colorScheme.onBackgroundVariant
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = ConversationPanelMetrics.PaneHorizontalPadding + ConversationPanelMetrics.RowHorizontalPadding,
+                end = ConversationPanelMetrics.PaneHorizontalPadding + ConversationPanelMetrics.RowHorizontalPadding,
+                top = ConversationPanelMetrics.SectionTopPadding,
+                bottom = ConversationPanelMetrics.SectionBottomPadding,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .clickable(role = Role.Button, onClick = onToggleExpand),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = if (expanded) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowRight,
+                contentDescription = if (expanded) "收起" else "展开",
+                modifier = Modifier.size(14.dp),
+                tint = titleColor,
+            )
+            Text(
+                text = stringResource(R.string.project_section_title),
+                style = MiuixTheme.textStyles.body1.copy(fontSize = 15.sp),
+                color = titleColor,
+                modifier = Modifier.padding(start = 2.dp),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(role = Role.Button, onClick = onCreateProject),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = stringResource(R.string.project_create),
+                modifier = Modifier.size(18.dp),
+                tint = titleColor,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PaneProjectsEmptyRow(onClick: () -> Unit) {
+    val titleColor = MiuixTheme.colorScheme.onBackgroundVariant
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ConversationPanelMetrics.PaneHorizontalPadding)
+            .clip(RoundedCornerShape(ConversationPanelMetrics.GroupCardCornerRadius))
+            .background(conversationPaneCardColor())
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Add,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = titleColor,
+        )
+        Text(
+            text = stringResource(R.string.project_create),
+            style = MiuixTheme.textStyles.body2,
+            color = titleColor,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+    }
+}
+
+/** 单个项目行：展开箭头、名称、工作目录摘要；右侧 ＋ 与菜单（编辑/删除）。 */
+@Composable
+private fun PaneProjectRow(
+    project: ProjectSummaryUi,
+    expanded: Boolean,
+    active: Boolean,
+    onToggleExpand: () -> Unit,
+    onNewConversation: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val titleColor = MiuixTheme.colorScheme.onBackground
+    val subColor = MiuixTheme.colorScheme.onBackgroundVariant
+    var showMenu by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ConversationPanelMetrics.PaneHorizontalPadding)
+                .clip(RoundedCornerShape(ConversationPanelMetrics.GroupCardCornerRadius))
+                .background(conversationPaneCardColor())
+                .padding(start = 6.dp, end = 4.dp, top = 9.dp, bottom = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = if (expanded) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowRight,
+                contentDescription = if (expanded) "收起" else "展开",
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Button, onClick = onToggleExpand)
+                    .padding(4.dp),
+                tint = subColor,
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(role = Role.Button, onClick = onToggleExpand)
+                    .padding(start = 4.dp),
+            ) {
+                Text(
+                    text = project.name,
+                    style = MiuixTheme.textStyles.body1.copy(fontSize = 14.sp),
+                    color = if (active) MiuixTheme.colorScheme.primary else titleColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val meta = buildList {
+                    if (project.conversationCount > 0) add("${project.conversationCount} 个会话")
+                    project.workingDirLabel?.takeIf { it.isNotBlank() }?.let(::add)
+                }.joinToString(" · ")
+                if (meta.isNotBlank()) {
+                    Text(
+                        text = meta,
+                        style = MiuixTheme.textStyles.footnote1.copy(fontSize = 11.sp),
+                        color = subColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Button, onClick = onNewConversation),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = stringResource(R.string.project_new_chat_desc, project.name),
+                    modifier = Modifier.size(17.dp),
+                    tint = subColor,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Button, onClick = { showMenu = true }),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.MoreHoriz,
+                    contentDescription = stringResource(R.string.project_edit),
+                    modifier = Modifier.size(17.dp),
+                    tint = subColor,
+                )
+            }
+        }
+        if (showMenu) {
+            EtaTopLayer {
+                GlassPopup(
+                    show = showMenu,
+                    onDismissRequest = { showMenu = false },
+                    anchorBounds = Rect.Zero,
+                    backdrop = currentGlassOverlayBackdrop(),
+                ) {
+                    GlassPopupItem(
+                        text = stringResource(R.string.project_edit),
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Edit),
+                        onClick = {
+                            showMenu = false
+                            onEdit()
+                        },
+                    )
+                    GlassPopupItem(
+                        text = stringResource(R.string.project_delete),
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
+                        contentColor = MiuixTheme.colorScheme.error,
+                        onClick = {
+                            showMenu = false
+                            onDelete()
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PaneProjectEmptyChatsRow(onClick: () -> Unit) {
+    val subColor = MiuixTheme.colorScheme.onBackgroundVariant
+    Text(
+        text = stringResource(R.string.project_empty_chats),
+        style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp),
+        color = subColor,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = ConversationPanelMetrics.PaneHorizontalPadding + ConversationPanelMetrics.RowHorizontalPadding + 26.dp,
+                end = ConversationPanelMetrics.PaneHorizontalPadding + ConversationPanelMetrics.RowHorizontalPadding,
+            )
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 8.dp),
     )
 }

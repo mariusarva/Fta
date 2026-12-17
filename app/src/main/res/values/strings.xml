@@ -1899,4 +1899,12 @@
   <string name="token_usage_today_only_text">Used today: %1$s tok (No daily limit)</string>
   <string name="token_usage_top_conversations">Top Conversations</string>
   <string name="project_delete_failed">Could not delete project</string>
+  <string name="project_section_title">Projects</string>
+  <string name="project_new_chat_desc">New chat in %1$s</string>
+  <string name="project_empty_chats">No chats yet — tap + to start</string>
+  <string name="project_show_more">Show %1$d more</string>
+  <string name="project_show_less">Show less</string>
+  <string name="project_move_action">Move to project</string>
+  <string name="project_remove_action">Remove from project</string>
+  <string name="project_delete">Delete project</string>
 </resources>
