@@ -23,7 +23,7 @@ import org.json.JSONArray
  * 应用更新包的下载与安装入口。
  *
  * 流程：拉该版本 Release 的 apk 资产直链 -> 走镜像通道下载（带进度）-> 落盘到
- * filesDir/apk_updates/ -> 用 FileProvider 的 content:// 交给系统安装器。
+ * /storage/emulated/0/Download/ -> 用 FileProvider 的 content:// 交给系统安装器。
  * 全程不跳浏览器。
  */
 internal object AppUpdateDownloader {
@@ -173,8 +173,9 @@ internal object AppUpdateDownloader {
         context.startActivity(Intent.createChooser(intent, null))
     }
 
-    /** 更新下载的缓存目录。 */
-    fun cacheDir(context: Context): File = File(context.filesDir, "apk_updates").apply { mkdirs() }
+    /** 更新包的保存目录：公共 Download，便于用文件管理器找到并手动安装。 */
+    fun cacheDir(context: Context): File =
+        File("/storage/emulated/0/Download").apply { mkdirs() }
 
     private val UPDATE_REPO: String =
         if (BuildConfig.APPLICATION_ID == "io.github.spfn.eta") "mariusarva/Fta" else "mariusarva/Eta"
