@@ -43,7 +43,7 @@ internal object AppUpdateDownloader {
         var last: Throwable? = null
         for (candidate in MIRROR_PREFIXES.map { it + url } + url) {
             try {
-                val assets = JSONArray(fetchText(candidate)).optJSONArray("assets") ?: JSONArray()
+                val assets = org.json.JSONObject(fetchText(candidate)).optJSONArray("assets") ?: JSONArray()
                 for (i in 0 until assets.length()) {
                     val obj = assets.optJSONObject(i) ?: continue
                     val name = obj.optString("name")
