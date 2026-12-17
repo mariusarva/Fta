@@ -125,8 +125,14 @@ internal abstract class EtaDatabase : RoomDatabase() {
         private fun verifySchemaVersion() {
             runCatching {
                 val impl = Class.forName("${EtaDatabase::class.java.name}_Impl")
-                val version = impl.getDeclaredConstructor().newInstance()
-                    .let { instance -> impl.getMethod("getVersion").invoke(instance) as Int }
+                val instance = impl.getDeclaredConstructor().newInstance()
+                // Room 2.7+ 去掉 getVersion()，版本移进 createOpenDelegate() 返回的 RoomOpenDelegate。
+                val version = runCatching {
+                    val delegate = impl.getMethod("createOpenDelegate").invoke(instance)
+                    delegate.javaClass.getMethod("getVersion").invoke(delegate) as Int
+                }.getOrElse {
+                    impl.getMethod("getVersion").invoke(instance) as Int
+                }
                 if (version != DB_VERSION) {
                     io.github.mangi.eta.core.AndroidAgentLogger.error(
                         "Database version mismatch: const=" + DB_VERSION + " room=" + version
