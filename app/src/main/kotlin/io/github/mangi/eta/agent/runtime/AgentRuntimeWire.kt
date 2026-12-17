@@ -180,6 +180,7 @@ internal object AgentRuntimeWire {
     private const val KEY_CREATED_AT = "created_at"
     private const val KEY_RESULTS = "results"
     private const val KEY_STEER_TEXT = "steer_text"
+    private const val KEY_STEER_IMAGES = "steer_images"
     private const val KEY_SUPPLEMENT_INDEX = "supplement_index"
     private const val MAX_RESULT_CONTENT_CHARS = 64_000
     private const val MAX_RESULT_REASONING_CHARS = 32_000
@@ -704,13 +705,23 @@ internal object AgentRuntimeWire {
 
     fun attachRunSucceeded(bundle: Bundle): Boolean = bundle.getBoolean(KEY_OK)
 
-    fun steerBundle(runId: String, text: String, textCacheDir: File? = null): Bundle = Bundle().apply {
+    fun steerBundle(
+        runId: String,
+        text: String,
+        textCacheDir: File? = null,
+        images: List<String> = emptyList(),
+    ): Bundle = Bundle().apply {
         putString(KEY_RUN_ID, runId)
         AgentWireText.put(this, KEY_STEER_TEXT, text, textCacheDir)
+        if (images.isNotEmpty()) putStringArrayList(KEY_STEER_IMAGES, ArrayList(images))
     }
 
     fun steerTextFromBundle(bundle: Bundle): String =
         AgentWireText.read(bundle, KEY_STEER_TEXT).orEmpty()
+
+    /** 插话附带的图片（data URL 或 https 引用），按原顺序返回。 */
+    fun steerImagesFromBundle(bundle: Bundle): List<String> =
+        bundle.getStringArrayList(KEY_STEER_IMAGES).orEmpty().filter { it.isNotBlank() }
 
     fun steerResponseBundle(
         runId: String,

@@ -1838,7 +1838,8 @@ internal class AgentAppState(
             return
         }
         val prompt = homeState.input.trim()
-        if (prompt.isBlank()) return
+        val injectImages = homeState.pendingImages
+        if (prompt.isBlank() && injectImages.isEmpty()) return
         val fileReferences = homeState.pendingFileReferences.map { it.reference }
         if (
             !AgentFileReferencePolicy.canSend(
@@ -1857,7 +1858,7 @@ internal class AgentAppState(
         val item = QueuedMessageUi(
             id = "inject-${UUID.randomUUID()}",
             content = prompt,
-            pendingImages = emptyList(),
+            pendingImages = injectImages,
             pendingFileReferences = homeState.pendingFileReferences,
             immediateInterrupt = true,
         )
@@ -1885,18 +1886,6 @@ internal class AgentAppState(
         if (!homeState.isConversationLoaded) return
         val target = homeState.queuedMessages.firstOrNull { it.id == id } ?: return
         if (homeState.isStreaming && !homeState.isCompacting) {
-            if (target.pendingImages.isNotEmpty()) {
-                val headState = AgentMessageQueueReducer.promoteToQueueHead(homeState, id)
-                if (headState !== homeState) {
-                    updateCurrentConversation(headState, updateTimestamp = false)
-                }
-                Toast.makeText(
-                    appContext,
-                    appContext.getString(R.string.chat_queue_steer_images_deferred),
-                    Toast.LENGTH_SHORT,
-                ).show()
-                return
-            }
             val fileReferences = target.pendingFileReferences.map { it.reference }
             if (
                 !AgentFileReferencePolicy.canSend(
@@ -1985,25 +1974,14 @@ internal class AgentAppState(
         }
 
         if (homeState.isStreaming) {
+            // 带图片的插话同样走 steering：图片随补充消息插入下一轮，不再排到当前任务结束后。
             val queued = QueuedMessageUi(
                 id = "queue-${UUID.randomUUID()}",
                 content = prompt,
                 pendingImages = pendingImages,
                 pendingFileReferences = pendingFileReferences,
-                immediateInterrupt = immediateInterrupt && pendingImages.isEmpty(),
+                immediateInterrupt = immediateInterrupt,
             )
-            if (immediateInterrupt && pendingImages.isNotEmpty()) {
-                updateCurrentConversation(
-                    state = AgentMessageQueueReducer.enqueueAtHead(homeState, queued),
-                    updateTimestamp = false,
-                )
-                Toast.makeText(
-                    appContext,
-                    appContext.getString(R.string.chat_queue_steer_images_deferred),
-                    Toast.LENGTH_SHORT,
-                ).show()
-                return
-            }
             updateCurrentConversation(
                 state = AgentMessageQueueReducer.enqueue(homeState, queued),
                 updateTimestamp = false,
@@ -2067,12 +2045,13 @@ internal class AgentAppState(
             item.content,
             item.pendingFileReferences.map { it.reference },
         ).trim()
-        if (activeRunId == null || steerPrompt.isBlank()) {
+        val steerImages = item.pendingImages.map { it.dataUrl }
+        if (activeRunId == null || (steerPrompt.isBlank() && steerImages.isEmpty())) {
             demoteToQueueHead()
             return
         }
         scope.launch(Dispatchers.IO) {
-            val outcome = AgentRuntimeClient(appContext, AndroidAgentLogger).steerRun(activeRunId, steerPrompt)
+            val outcome = AgentRuntimeClient(appContext, AndroidAgentLogger).steerRun(activeRunId, steerPrompt, steerImages)
             withContext(Dispatchers.Main) {
                 val current = conversationsById[targetConversationId] ?: return@withContext
                 if (current.queuedMessages.none { it.id == item.id }) return@withContext
@@ -2087,6 +2066,7 @@ internal class AgentAppState(
                                 runId = activeRunId,
                                 index = outcome.supplementIndex,
                                 text = steerPrompt,
+                                images = steerImages,
                                 persist = true,
                             )
                         }
@@ -3647,14 +3627,23 @@ internal class AgentAppState(
         runId: String,
         index: Int,
         text: String,
+        images: List<String> = emptyList(),
         persist: Boolean = true,
     ) {
         updateMessages(runId) { messages ->
             val id = AgentPendingResultRecovery.supplementMessageId(runId, index)
-            if (messages.any { it.id == id }) {
-                messages
-            } else {
-                messages + UserMessageUi(id = id, content = text, createdAtMillis = System.currentTimeMillis())
+            val existing = messages.firstOrNull { it.id == id }
+            when {
+                existing == null -> messages + UserMessageUi(
+                    id = id,
+                    content = text,
+                    images = images,
+                    createdAtMillis = System.currentTimeMillis(),
+                )
+                // 事件先到时只带文字：等客户端拿到回执把图片补上，避免气泡缺图。
+                existing is UserMessageUi && images.isNotEmpty() && existing.images.isEmpty() ->
+                    messages.map { if (it.id == id) existing.copy(images = images) else it }
+                else -> messages
             }
         }
         refreshConversationSummaries()

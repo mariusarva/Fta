@@ -960,8 +960,10 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             return
         }
         var runId = ""
+        var images: List<String> = emptyList()
         val text = try {
             runId = AgentRuntimeWire.runIdFromBundle(data)
+            images = AgentRuntimeWire.steerImagesFromBundle(data)
             AgentRuntimeWire.steerTextFromBundle(data).trim()
         } catch (throwable: Throwable) {
             AndroidAgentLogger.warnThrottled("runtime_invalid_steer_request") {
@@ -972,13 +974,15 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             AgentWireText.close(data)
         }
         val run = runId.takeIf(String::isNotBlank)?.let(runs::get)
-        val event = if (run != null && text.isNotBlank()) run.supplement(text) else null
+        val event = if (run != null && (text.isNotBlank() || images.isNotEmpty())) {
+            run.supplement(text, images)
+        } else null
         if (run == null || event == null) {
             sendSteerResponse(runId, replyTo, accepted = false)
             return
         }
         AndroidAgentLogger.info(
-            "Agent runtime supplement received: index=${event.index}, chars=${event.text.length}"
+            "Agent runtime supplement received: index=${event.index}, chars=${event.text.length}, images=${images.size}"
         )
         run.overlayState = run.overlayState.applyEvent(event)
         if (displayedRun === run && guiControl.state.value.ownerRunId == run.runId && !guiControl.state.value.userPaused) {

@@ -525,13 +525,33 @@ internal class AgentLoop(
         }
     }
 
-    private fun steeringPrompt(supplement: String): String =
-        "用户补充指令：$supplement\n\n请基于当前任务上下文继续执行，不要从头重复已经完成或已经验证过的操作。"
+    private fun steeringPrompt(supplement: String): String {
+        val text = supplement.trim()
+        if (text.isNotEmpty()) {
+            return "用户补充指令：$text\n\n请基于当前任务上下文继续执行，不要从头重复已经完成或已经验证过的操作。"
+        }
+        return "用户补充了一张图片，请结合它继续当前任务；不要从头重复已经完成或已经验证过的操作。"
+    }
 
-    private fun steeringMessage(supplement: String): JSONObject =
-        AgentConversationCodec.userTextMessage(steeringPrompt(supplement))
+    private fun steeringMessage(supplement: AgentRunController.SteeringMessage): JSONObject {
+        val prompt = steeringPrompt(supplement.text)
+        val images = supplement.images.map { reference ->
+            AgentModelClient.ModelImage(
+                reference = reference,
+                mimeType = "image/jpeg",
+                bytes = reference.length,
+                source = "user_steer",
+            )
+        }
+        val message = if (images.isEmpty()) {
+            AgentConversationCodec.userTextMessage(prompt)
+        } else {
+            AgentConversationCodec.userMessage(prompt, images)
+        }
+        return message
             .put("_eta_message_id", "user-$operationId-supplement-${++supplementIndex}")
             .put("_eta_steering", true)
+    }
 
     private fun executeToolBatch(
         round: Int,

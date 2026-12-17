@@ -19,7 +19,13 @@ internal class AgentRunController {
 
     private val lock = ReentrantLock()
     private val pauseCondition = lock.newCondition()
-    private val steeringMessages = ArrayDeque<String>()
+    /** 运行中插话条目：文字 + 可选的已物化图片引用（与模型输入同一引用格式）。 */
+    data class SteeringMessage(
+        val text: String,
+        val images: List<String> = emptyList(),
+    )
+
+    private val steeringMessages = ArrayDeque<SteeringMessage>()
     private var acceptingSteering = true
     @Volatile
     private var paused = false
@@ -43,25 +49,26 @@ internal class AgentRunController {
     /**
      * 将补充指令排入下一个 turn。steering 不取消当前模型请求或工具批次。
      */
-    fun steer(text: String): Boolean {
+    fun steer(text: String, images: List<String> = emptyList()): Boolean {
         val prompt = text.trim()
-        if (prompt.isBlank()) return false
+        val refs = images.filter { it.isNotBlank() }
+        if (prompt.isBlank() && refs.isEmpty()) return false
         lock.withLock {
             if (cancelled || !acceptingSteering) return false
-            steeringMessages.addLast(prompt)
+            steeringMessages.addLast(SteeringMessage(prompt, refs))
         }
         return true
     }
 
     /** 默认逐条消费，避免后来的补充指令越过前一条的模型回合。 */
-    fun pollSteeringMessage(): String? =
+    fun pollSteeringMessage(): SteeringMessage? =
         lock.withLock { steeringMessages.pollFirst() }
 
     /**
      * 自然结束前原子地消费最后一条 steering；若队列为空则永久关闭本 run 的接收入口。
      * 这样 Service 不会在 loop 已返回后仍把补充指令误报为已接收。
      */
-    fun pollSteeringOrSeal(): String? =
+    fun pollSteeringOrSeal(): SteeringMessage? =
         lock.withLock {
             steeringMessages.pollFirst()?.let { return it }
             acceptingSteering = false
