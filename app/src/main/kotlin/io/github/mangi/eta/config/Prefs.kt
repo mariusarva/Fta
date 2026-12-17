@@ -84,6 +84,8 @@ internal object Prefs {
          * root 身份固定 /data/local/tmp/eta，不随此项变化。
          */
         const val AGENT_WORKSPACE_ROOT = "agent_workspace_root"
+        /** 迁移成功后待删除的旧工作目录路径（空 = 没有待删）。持久化，重启/离开页面后仍可删。 */
+        const val AGENT_WORKSPACE_OLD_ROOT = "agent_workspace_old_root"
         const val AGENT_RUNTIME_CONFIG_JSON = "agent_runtime_config_json"
         const val AGENT_DISABLED_TOOLS_JSON = "agent_disabled_tools_json"
 
