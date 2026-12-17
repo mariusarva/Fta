@@ -98,6 +98,15 @@ internal class ImageGenSettingsStore(
         }
     }
 
+    /** 开关即改即存：不再依赖页面底部的「保存配置」，关掉后立刻落盘。 */
+    fun setEnabled(enabled: Boolean) {
+        val next = settings.copy(enabled = enabled)
+        settings = next
+        statusMessage = null
+        errorMessage = null
+        save()
+    }
+
     fun edit(next: ImageGenSettings) {
         settings = next
         statusMessage = null

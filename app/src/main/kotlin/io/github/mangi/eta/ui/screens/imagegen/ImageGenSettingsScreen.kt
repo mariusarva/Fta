@@ -276,7 +276,7 @@ internal fun ImageGenSettingsScreen(
                             title = stringResource(R.string.imagegen_enable_title),
                             summary = stringResource(R.string.imagegen_enable_summary),
                             checked = settings.enabled,
-                            onCheckedChange = { store.edit(settings.copy(enabled = it)) },
+                            onCheckedChange = { store.setEnabled(it) },
                         )
                     }
                 }
@@ -675,7 +675,7 @@ internal fun ImageGenSettingsScreen(
                             title = stringResource(R.string.imagegen_enable_title),
                             summary = stringResource(R.string.imagegen_enable_summary),
                             checked = settings.enabled,
-                            onCheckedChange = { store.edit(settings.copy(enabled = it)) },
+                            onCheckedChange = { store.setEnabled(it) },
                         )
                     }
                 }

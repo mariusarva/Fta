@@ -1535,7 +1535,10 @@ internal class AgentAppState(
     }
 
     fun createConversation(projectId: String? = null) {
-        if (projectId != null) draftProjectId = projectId.takeIf { id -> projects.any { it.id == id } }
+        // 显式指定项目时落该项目的草稿归属；不指定时沿用「当前选中的项目」，
+        // 避免在项目里点新建对话却跑到「未分组」。
+        val requested = projectId ?: draftProjectId
+        draftProjectId = requested?.takeIf { id -> projects.any { it.id == id } }
         // 选定了角色就按角色开会话；这里必须跳过，否则 startCharacterConversation 内部
         // 再调 createConversation 会无限递归。
         val bound = characterForNewChat
@@ -1558,6 +1561,28 @@ internal class AgentAppState(
             editor.apply()
         }
         createPlainConversation()
+    }
+
+    /** 新建对话时选定了角色也要继承当前选中的项目，否则会话落到「未分组」。 */
+    fun newConversationWithCharacter(characterId: String, projectId: String? = null) {
+        val requested = projectId ?: draftProjectId
+        if (requested != null) draftProjectId = requested.takeIf { id -> projects.any { it.id == id } }
+        scope.launch {
+            val profile = runCatching { CharacterRepository.get(characterId) }.getOrNull()
+            if (profile == null) {
+                AndroidAgentLogger.warn("new chat character missing: id=$characterId")
+                createPlainConversation()
+                return@launch
+            }
+            val binding = runCatching { CharacterRepository.binding(characterId) }.getOrNull()
+            if (binding == null) {
+                AndroidAgentLogger.warn("new chat character binding missing: id=$characterId")
+                createPlainConversation()
+                return@launch
+            }
+            AndroidAgentLogger.info("new chat with character: id=$characterId name=${profile.card.name}")
+            startCharacterConversation(binding, profile.card.firstMessage)
+        }
     }
 
     /** 新建一个纯聊天会话：不向模型声明任何工具，只做文本对话。 */
@@ -1652,26 +1677,8 @@ internal class AgentAppState(
      *
      * 与角色详情页的「开始对话」等价，只是入口在侧栏，不需要先打开角色卡。
      */
-    fun newConversationWithCharacter(characterId: String) {
-        scope.launch {
-            val profile = runCatching { CharacterRepository.get(characterId) }.getOrNull()
-            if (profile == null) {
-                AndroidAgentLogger.warn("new chat character missing: id=$characterId")
-                createPlainConversation()
-                return@launch
-            }
-            val binding = runCatching { CharacterRepository.binding(characterId) }.getOrNull()
-            if (binding == null) {
-                AndroidAgentLogger.warn("new chat character binding missing: id=$characterId")
-                createPlainConversation()
-                return@launch
-            }
-            AndroidAgentLogger.info("new chat with character: id=$characterId name=${profile.card.name}")
-            startCharacterConversation(binding, profile.card.firstMessage)
-        }
-    }
-
-    fun startCharacterConversation(binding: RoleplayBinding, greeting: String) {
+    fun startCharacterConversation(binding: RoleplayBinding, greeting: String, projectId: String? = null) {
+        if (projectId != null) draftProjectId = projectId.takeIf { id -> projects.any { it.id == id } }
         createPlainConversation()
         val id = newConversationId()
         val greetingId = "greeting-$id"

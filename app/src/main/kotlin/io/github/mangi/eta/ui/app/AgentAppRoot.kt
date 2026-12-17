@@ -421,7 +421,10 @@ fun AgentAppRoot(
         showNewChatChoice = false
         val bound = agentState.characterForNewChat
         if (bound != null) {
-            agentState.newConversationWithCharacter(bound.first)
+            agentState.newConversationWithCharacter(
+                bound.first,
+                projectId = agentState.currentConversationProject?.id,
+            )
             navigator.popToHome()
             conversationPaneOpen = false
         } else {
@@ -828,7 +831,11 @@ fun AgentAppRoot(
                         }
                         CharacterDetailScreen(route.characterId, characterStore, { if (navigator.current() == route) pushRoute(it) }, ::popRoute) { binding, greeting ->
                             if (navigator.current() == route) {
-                                agentState.startCharacterConversation(binding, greeting)
+                                agentState.startCharacterConversation(
+                                    binding,
+                                    greeting,
+                                    projectId = agentState.currentConversationProject?.id,
+                                )
                                 conversationPaneOpen = false
                                 navigator.popToHome()
                                 // 开始新故事直接呈现首页；重置导航呈现态，避免多层退栈扫过角色列表。
