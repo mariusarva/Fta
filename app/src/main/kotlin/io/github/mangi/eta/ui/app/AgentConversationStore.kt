@@ -111,7 +111,9 @@ internal object AgentConversationStore {
                         for ((id, state) in current) {
                             if (!state.isConversationLoaded) {
                                 val row = stored[id] ?: continue
-                                val projectId = stored[id]?.projectId
+                                // 新快照里的归属（Content.projectId = snapshot.projectIds[id]）优先；
+                                // 只有它为 null 时才回退库里现值 —— 反了的话移进项目永远写不到库里。
+                                val projectId = state.projectId ?: stored[id]?.projectId
                                 if (row.title != state.title || row.updatedAt != state.updatedAt ||
                                     row.isPinned != state.isPinned || row.projectId != projectId
                                 ) {
@@ -136,7 +138,7 @@ internal object AgentConversationStore {
                                     // 整行 upsert 会把没带上的列写成默认值：不显式回填分类归属，
                                     // 任何一次保存（发消息、改标题、置顶）都会把会话踢出分类。
                                     categoryId = stored[id]?.categoryId,
-                                    projectId = stored[id]?.projectId,
+                                    projectId = state.projectId ?: stored[id]?.projectId,
                                 )
                                 phase = "write_metadata"
                                 dao.insertConversations(listOf(row))
@@ -208,8 +210,11 @@ internal object AgentConversationStore {
     private suspend fun loadSnapshot(context: Context): Snapshot {
         val database = EtaDatabase.get(context)
         val dao = database.conversationDao()
-        val projects = runCatching { database.projectDao().projects().map { it.toDomain() } }.getOrDefault(emptyList())
-        val validProjectIds = projects.mapTo(mutableSetOf()) { it.id }
+        val projectsLoaded = runCatching { database.projectDao().projects().map { it.toDomain() } }
+        val projects = projectsLoaded.getOrDefault(emptyList())
+        // 项目表查询异常时不清空会话归属；正常读到空表才允许过滤（已删项目的历史归属由 detach 负责清）。
+        val validProjectIds: MutableSet<String>? =
+            if (projectsLoaded.isSuccess) projects.mapTo(mutableSetOf()) { it.id } else null
         val conversations = dao.conversationIndex()
         if (conversations.isEmpty()) {
             return Snapshot(
@@ -245,7 +250,8 @@ internal object AgentConversationStore {
             titles[conversation.id] = conversation.title.takeUnless { it == LEGACY_UNNAMED_TITLE }.orEmpty()
             updatedAt[conversation.id] = conversation.updatedAt
             if (conversation.isPinned) pinnedIds += conversation.id
-            conversation.projectId?.takeIf { it in validProjectIds }?.let { projectIds[conversation.id] = it }
+            conversation.projectId?.takeIf { validProjectIds == null || it in validProjectIds }
+                ?.let { projectIds[conversation.id] = it }
         }
 
         // 启动行为由设置决定：
