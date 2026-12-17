@@ -387,6 +387,7 @@ internal fun ConversationPanePanel(
                                                     canMoveDown = projectIndex < state.projects.lastIndex,
                                                     onMoveUp = { onProjectMove(project.id, -1) },
                                                     onMoveDown = { onProjectMove(project.id, 1) },
+                                                    showActiveDot = !projectExpanded && projectChats.any { it.isActiveRun },
                                                 )
                                             }
                                             if (projectExpanded) {
@@ -1202,6 +1203,8 @@ private fun ConversationSectionHeader(
     nested: Boolean = false,
     /** 渲染在分组卡片内部：外层的水平留白与顶部间距由卡片统一负责。 */
     insideCard: Boolean = false,
+    /** 折叠时给一个运行提示点：该分组里有会话正在跑。 */
+    showActiveDot: Boolean = false,
 ) {
     val label = group.localizedLabel()
     // 卡片内渲染时上下留白必须相等，否则标题会贴在卡片上沿（截图里就是偏上）。
@@ -1273,6 +1276,15 @@ private fun ConversationSectionHeader(
                     .weight(1f)
                     .padding(start = if (collapsible) 2.dp else 0.dp)
                     .semantics { heading() },
+            )
+        }
+        if (showActiveDot) {
+            Box(
+                modifier = Modifier
+                    .padding(start = 6.dp)
+                    .size(ConversationPanelMetrics.ActiveDotSize)
+                    .clip(CircleShape)
+                    .background(MiuixTheme.colorScheme.primary),
             )
         }
         if (onNewConversationInSection != null) {
@@ -1769,6 +1781,10 @@ private data class ConversationDrawerGroup(
     /** 本级 + 所有子级的会话总数，用于标题右侧计数。 */
     val totalCount: Int
         get() = items.size + children.sumOf { it.totalCount }
+
+    /** 本级或子级里有会话正在跑：折叠时标题上要显示一个运行提示点。 */
+    val hasActiveRun: Boolean
+        get() = items.any { it.isActiveRun } || children.any { it.hasActiveRun }
 }
 
 private sealed interface ConversationDrawerSection {
@@ -2070,6 +2086,7 @@ private fun ConversationSectionCard(
             insideCard = true,
             onToggleCollapse = onToggleCollapse,
             onNewConversationInSection = onNewConversationInSection,
+            showActiveDot = collapsed && group.hasActiveRun,
         )
     }
 }
@@ -2217,6 +2234,8 @@ private fun PaneProjectRow(
     canMoveDown: Boolean = false,
     onMoveUp: () -> Unit = {},
     onMoveDown: () -> Unit = {},
+    /** 折叠时该显示运行提示点：项目里有会话在跑。 */
+    showActiveDot: Boolean = false,
 ) {
     val titleColor = MiuixTheme.colorScheme.onBackground
     val subColor = MiuixTheme.colorScheme.onBackgroundVariant
@@ -2268,6 +2287,15 @@ private fun PaneProjectRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
+            if (showActiveDot) {
+                Box(
+                    modifier = Modifier
+                        .padding(start = 4.dp)
+                        .size(ConversationPanelMetrics.ActiveDotSize)
+                        .clip(CircleShape)
+                        .background(MiuixTheme.colorScheme.primary),
+                )
             }
             Box(
                 modifier = Modifier

@@ -71,6 +71,8 @@ internal object Prefs {
         const val AGENT_CONSOLE_ORDER = "agent_console_order"
         /** Magpie 网关退出策略：none / kill / revive。 */
         const val AGENT_MAGPIE_EXIT_POLICY = "agent_magpie_exit_policy"
+        /** Magpie 网关页三组折叠状态（StringSet，元素为组 id：install / access / runtime）。 */
+        const val AGENT_MAGPIE_COLLAPSED_GROUPS = "agent_magpie_collapsed_groups"
         /** 侧栏会话分组被折叠的 section key 集合（StringSet）；默认展开。 */
         const val AGENT_SIDEBAR_COLLAPSED_SECTIONS = "agent_sidebar_collapsed_sections"
         /** 纯聊天模式：不向模型声明任何工具，只做文本对话。 */
@@ -298,6 +300,28 @@ internal object Prefs {
         "get_clipboard", "set_clipboard" -> "clipboard"
         "launch_app", "search_apps", "open_uri", "open_system_panel" -> "app"
         "present_to_user", "release_gui" -> "present"
+        "get_device_state", "get_display_state", "get_sound_state", "get_flashlight", "get_hotspot",
+        "get_setting", "inspect_app", "device_status", "network_info",
+        "top_memory_apps", "top_storage_apps" -> "device_info"
+        "set_brightness", "set_screen_timeout", "set_sound_mode", "set_do_not_disturb",
+        "set_volume", "media_control", "set_flashlight", "set_hotspot", "set_device_state",
+        "set_setting", "app_state_control" -> "device_control"
+        "list_calendars", "read_calendar_event", "create_calendar_event", "create_calendar_events",
+        "update_calendar_event", "delete_calendar_event", "search_calendar_events" -> "calendar"
+        "list_alarms", "list_active_timers", "set_alarm", "set_timer",
+        "update_alarm_time", "set_alarm_enabled", "delete_alarm" -> "alarm"
+        "search_notes", "read_note", "create_note", "delete_note" -> "note"
+        // 个人检索组合并入口
+        "search_bills", "search_todos", "search_calendar_todos", "search_memory_collections",
+        "search_daily_events", "search_flights", "search_hotels", "search_trains",
+        "search_system_memories", "search_media", "search_files",
+        "search_clipboard_history", "search_audio", "search_recordings", "search_contacts",
+        "search_call_history", "search_messages", "search_downloads",
+        "search_coloros_recordings", "search_recording_summaries", "search_saved_places",
+        "search_personal_orders", "search_qq_chat_images", "search_wechat_chat_images",
+        "search_notification_history", "recent_notifications" -> "personal_search"
+        "recent_app_activity", "app_usage_summary", "get_health_summary" -> "personal_activity"
+        "wifi_credentials", "read_sms_code", "get_logcat" -> "read_credentials"
         "browser_read", "browser_interact", "browser_screenshot" -> "browser_use"
         "search_coloros_notes" -> "search_notes"
         "search_coloros_memories" -> "search_system_memories"

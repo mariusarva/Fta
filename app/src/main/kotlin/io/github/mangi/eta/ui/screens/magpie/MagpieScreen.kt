@@ -78,6 +78,26 @@ private const val MODULE_RELEASES_URL = "https://github.com/mariusarva/magpie/re
  * - 三个分组固定叫：① 安装更新 / ② 接入参数 / ③ 运行维护
  */
 
+
+/** Magpie 页三组折叠状态的持久化（install / access / runtime），存在 agent prefs 里。 */
+private const val MAGPIE_GROUP_INSTALL = "install"
+private const val MAGPIE_GROUP_ACCESS = "access"
+private const val MAGPIE_GROUP_RUNTIME = "runtime"
+
+private fun magpieCollapsedGroups(): Set<String> =
+    io.github.mangi.eta.config.Prefs.localAgentPreferences()
+        ?.getStringSet(io.github.mangi.eta.config.Prefs.Keys.AGENT_MAGPIE_COLLAPSED_GROUPS, emptySet())
+        ?.toSet() ?: emptySet()
+
+private fun setMagpieGroupCollapsed(group: String, collapsed: Boolean) {
+    val prefs = io.github.mangi.eta.config.Prefs.localAgentPreferences() ?: return
+    val next = magpieCollapsedGroups().toMutableSet()
+    if (collapsed) next.add(group) else next.remove(group)
+    prefs.edit()
+        .putStringSet(io.github.mangi.eta.config.Prefs.Keys.AGENT_MAGPIE_COLLAPSED_GROUPS, next)
+        .apply()
+}
+
 @Composable
 private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
     val context = LocalContext.current.applicationContext
@@ -105,12 +125,11 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
     var round by remember { mutableStateOf(0) }
     var exitPolicy by remember { mutableStateOf(MagpieLifecycle.policy(context)) }
 
-    // 安装组：首次进页面按是否已装决定展开；之后尊重用户手动开关
-    var installSeeded by remember { mutableStateOf(false) }
-    var showInstall by remember { mutableStateOf(false) }
-    var showAccess by remember { mutableStateOf(false) }
+    // 三组折叠状态跨进程记忆：首次进页按 prefs 恢复，用户点过之后写回 prefs。
+    var showInstall by remember { mutableStateOf(MAGPIE_GROUP_INSTALL !in magpieCollapsedGroups()) }
+    var showAccess by remember { mutableStateOf(MAGPIE_GROUP_ACCESS !in magpieCollapsedGroups()) }
     var showKey by remember { mutableStateOf(false) }
-    var showRuntime by remember { mutableStateOf(false) }
+    var showRuntime by remember { mutableStateOf(MAGPIE_GROUP_RUNTIME !in magpieCollapsedGroups()) }
     var refreshing by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
@@ -127,7 +146,12 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 moduleZipBytes = MagpieInstaller.latestZipSize()
             }
             if (!installSeeded) {
-                showInstall = !current.installed
+                // 只在 prefs 里还没有记录时按是否已装给一次默认；之后以用户选择为准。
+                if (io.github.mangi.eta.config.Prefs.localAgentPreferences()
+                        ?.contains(io.github.mangi.eta.config.Prefs.Keys.AGENT_MAGPIE_COLLAPSED_GROUPS) != true
+                ) {
+                    showInstall = !current.installed
+                }
                 installSeeded = true
             }
             if (current.installed && updateInfo?.local != current.version) {
@@ -419,7 +443,10 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         else -> "已展开 · 点一下收起"
                     },
                     expanded = showInstall,
-                    onClick = { showInstall = !showInstall },
+                    onClick = {
+                        showInstall = !showInstall
+                        setMagpieGroupCollapsed(MAGPIE_GROUP_INSTALL, !showInstall)
+                    },
                 )
             }
         }
@@ -532,7 +559,10 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         title = "② 接入参数",
                         summary = if (showAccess) "已展开 · 点一下收起" else "已收起 · API 地址 / Key / 局域网",
                         expanded = showAccess,
-                        onClick = { showAccess = !showAccess },
+                        onClick = {
+                            showAccess = !showAccess
+                            setMagpieGroupCollapsed(MAGPIE_GROUP_ACCESS, !showAccess)
+                        },
                     )
                 }
             }
@@ -577,7 +607,10 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         title = "③ 运行维护",
                         summary = if (showRuntime) "已展开 · 点一下收起" else "已收起 · 退出 / 维护 / 数据",
                         expanded = showRuntime,
-                        onClick = { showRuntime = !showRuntime },
+                        onClick = {
+                            showRuntime = !showRuntime
+                            setMagpieGroupCollapsed(MAGPIE_GROUP_RUNTIME, !showRuntime)
+                        },
                     )
                 }
             }
@@ -850,10 +883,10 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
     var round by remember { mutableStateOf(0) }
     var exitPolicy by remember { mutableStateOf(MagpieLifecycle.policy(context)) }
     var installSeeded by remember { mutableStateOf(false) }
-    var showInstall by remember { mutableStateOf(false) }
-    var showAccess by remember { mutableStateOf(false) }
+    var showInstall by remember { mutableStateOf(MAGPIE_GROUP_INSTALL !in magpieCollapsedGroups()) }
+    var showAccess by remember { mutableStateOf(MAGPIE_GROUP_ACCESS !in magpieCollapsedGroups()) }
     var showKey by remember { mutableStateOf(false) }
-    var showRuntime by remember { mutableStateOf(false) }
+    var showRuntime by remember { mutableStateOf(MAGPIE_GROUP_RUNTIME !in magpieCollapsedGroups()) }
     var refreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -869,7 +902,12 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 moduleZipBytes = MagpieInstaller.latestZipSize()
             }
             if (!installSeeded) {
-                showInstall = !current.installed
+                // 只在 prefs 里还没有记录时按是否已装给一次默认；之后以用户选择为准。
+                if (io.github.mangi.eta.config.Prefs.localAgentPreferences()
+                        ?.contains(io.github.mangi.eta.config.Prefs.Keys.AGENT_MAGPIE_COLLAPSED_GROUPS) != true
+                ) {
+                    showInstall = !current.installed
+                }
                 installSeeded = true
             }
             if (current.installed && updateInfo?.local != current.version) {
@@ -1108,7 +1146,10 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             }
         }
         CouiPreferenceGroup(title = "① 安装更新", collapsible = true, collapsed = !showInstall,
-            onToggleCollapse = { showInstall = !showInstall }) {
+            onToggleCollapse = {
+                showInstall = !showInstall
+                setMagpieGroupCollapsed(MAGPIE_GROUP_INSTALL, !showInstall)
+            }) {
             if (current?.appMode == true) {
                 item {
                     CouiPreference(title = "已安装（App 模式）",
@@ -1193,7 +1234,10 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             item { CouiPreference(title = "模块下载页", summary = "手动下载 ZIP 给 KSU / Magisk 用", onClick = { openUrl(context, MODULE_RELEASES_URL) }) }
         }
         CouiPreferenceGroup(title = "② 接入参数", collapsible = true, collapsed = !showAccess,
-            onToggleCollapse = { showAccess = !showAccess }) {
+            onToggleCollapse = {
+                showAccess = !showAccess
+                setMagpieGroupCollapsed(MAGPIE_GROUP_ACCESS, !showAccess)
+            }) {
             item {
                 CouiPreference(title = "API 地址", summary = current?.apiUrl.orEmpty().ifBlank { "—" },
                     onClick = { copyText(context, "API 地址", current?.apiUrl.orEmpty()) })
@@ -1222,7 +1266,10 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             }
         }
         CouiPreferenceGroup(title = "③ 运行维护", collapsible = true, collapsed = !showRuntime,
-            onToggleCollapse = { showRuntime = !showRuntime }) {
+            onToggleCollapse = {
+                showRuntime = !showRuntime
+                setMagpieGroupCollapsed(MAGPIE_GROUP_RUNTIME, !showRuntime)
+            }) {
             item { CouiSectionTitle(text = "退出行为") }
             item {
                 CouiSwitchPreference(
