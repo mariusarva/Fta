@@ -3,6 +3,10 @@ package io.github.mangi.eta.agent.terminal
 import android.content.Context
 import io.github.mangi.eta.core.AndroidAgentLogger
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 /**
  * 工作目录迁移：把旧目录里的全部内容复制到新目录，核对后再切配置。
@@ -32,7 +36,10 @@ internal object WorkspaceMigrator {
     /**
      * 复制 [from] 的内容到 [to]。不修改 Preferences，成功与否由调用方决定是否切换。
      */
-    suspend fun copyTree(from: File, to: File, onProgress: (Progress) -> Unit = {}): Result {
+    suspend fun copyTree(from: File, to: File, onProgress: (Progress) -> Unit = {}): Result =
+        withContext(Dispatchers.IO) { copyTreeBlocking(from, to, onProgress) }
+
+    private suspend fun copyTreeBlocking(from: File, to: File, onProgress: (Progress) -> Unit): Result {
         if (!from.isDirectory) return Result(error = "SOURCE_NOT_DIRECTORY")
         val fromCanonical = runCatching { from.canonicalFile }.getOrNull() ?: return Result(error = "SOURCE_INVALID")
         val toCanonical = runCatching { to.canonicalFile }.getOrNull() ?: return Result(error = "TARGET_INVALID")
@@ -46,9 +53,10 @@ internal object WorkspaceMigrator {
 
         // 先统计总字节数，进度条才有分母；遍历同样跳过符号链接。
         var totalBytes = 0L
-        fun totalSize(dir: File) {
+        suspend fun totalSize(dir: File) {
             val children = dir.listFiles() ?: return
             for (child in children) {
+                currentCoroutineContext().ensureActive()
                 if (child.isDirectory) {
                     if (!child.toPath().let { java.nio.file.Files.isSymbolicLink(it) }) totalSize(child)
                 } else if (child.isFile) {
@@ -63,9 +71,10 @@ internal object WorkspaceMigrator {
         var bytes = 0L
         val created = ArrayList<File>()
 
-        fun copyDir(dir: File) {
+        suspend fun copyDir(dir: File) {
             val children = dir.listFiles() ?: return
             for (child in children) {
+                currentCoroutineContext().ensureActive()
                 val dest = File(to, child.relativeTo(from).path)
                 if (child.isDirectory) {
                     if (!dest.isDirectory && !dest.mkdirs() && !dest.isDirectory) {
@@ -152,10 +161,10 @@ internal object WorkspaceMigrator {
         context: Context,
         to: File,
         onProgress: (Progress) -> Unit = {},
-    ): Result {
+    ): Result = withContext(Dispatchers.IO) {
         val current = WorkspaceRoot.resolve(context)
-        val result = copyTree(current, to, onProgress)
+        val result = copyTreeBlocking(current, to, onProgress)
         if (result.ok) WorkspaceRoot.save(context, to.absolutePath)
-        return result
+        result
     }
 }

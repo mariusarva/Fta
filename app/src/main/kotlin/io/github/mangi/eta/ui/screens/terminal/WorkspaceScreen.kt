@@ -433,7 +433,9 @@ internal fun WorkspacePanelContent(
                                         )
                                         return@launch
                                     }
-                                    val removed = deleteOldDirectory(oldDir)
+                                    val removed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                        deleteOldDirectory(oldDir)
+                                    }
                                     if (removed == null) {
                                         migratedOldRoot = null
                                         message = WorkspaceMessage(
