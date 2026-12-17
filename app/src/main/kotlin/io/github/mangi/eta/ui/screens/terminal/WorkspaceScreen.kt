@@ -96,28 +96,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  */
 
 
-/** 删除旧工作目录（递归）；返回 null 表示成功，否则返回失败原因。不跟随符号链接。 */
-private fun deleteOldDirectory(path: String): String? {
-    val dir = java.io.File(path)
-    if (!dir.exists()) return null
-    if (!dir.isDirectory) return "不是目录"
-    fun removeRecursively(target: java.io.File): String? {
-        val children = target.listFiles()
-        if (children != null) {
-            for (child in children) {
-                if (child.isDirectory) {
-                    if (java.nio.file.Files.isSymbolicLink(child.toPath())) { child.delete(); continue }
-                    removeRecursively(child)?.let { return it }
-                } else {
-                    if (!child.delete() && child.exists()) return "无法删除 ${child.name}"
-                }
-            }
-        }
-        return if (target.delete() || !target.exists()) null else "无法删除 ${target.name}"
-    }
-    return removeRecursively(dir)
-}
-
 /** 迁移结果里的字节数展示。 */
 private fun formatBytes(bytes: Long): String = when {
     bytes <= 0L -> "0 B"
@@ -174,6 +152,8 @@ internal fun WorkspacePanelContent(
                     ) { progress -> migrateProgress = progress }
                     if (result.ok) {
                         migratedOldRoot = oldRoot.takeIf { it != target }
+                        // 迁移成功后直接弹「删除旧目录」确认框，不用再进设置里找入口。
+                        deleteOldRoot = migratedOldRoot
                         message = WorkspaceMessage(
                             resources.getString(
                                 R.string.capability_workspace_root_migrate_done,
@@ -552,9 +532,8 @@ internal fun WorkspacePanelContent(
                                         )
                                         return@launch
                                     }
-                                    val removed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                        deleteOldDirectory(oldDir)
-                                    }
+                                    val removed = io.github.mangi.eta.agent.terminal.WorkspaceMigrator
+                                        .deleteTree(context, oldDir)
                                     if (removed == null) {
                                         migratedOldRoot = null
                                         message = WorkspaceMessage(
