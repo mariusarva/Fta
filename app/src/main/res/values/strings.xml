@@ -1910,4 +1910,15 @@
   <string name="tool_image_search">Image Search</string>
   <string name="project_move_up">Move up</string>
   <string name="project_move_down">Move down</string>
+  <string name="crash_action_ask_eta">Ask Eta AI to Analyze Crash</string>
+  <string name="crash_log_path_label">Local log path (tap to copy):</string>
+  <string name="crash_notification_body">%1$s\nLog saved to: %2$s</string>
+  <string name="crash_notification_channel_desc">Show local log path and diagnostic actions after an unexpected crash</string>
+  <string name="crash_notification_channel_name">Crash Diagnostics</string>
+  <string name="crash_notification_title">Fta stopped unexpectedly</string>
+  <string name="crash_overlay_close">Close</string>
+  <string name="crash_overlay_copy_log">Copy Log</string>
+  <string name="crash_overlay_open_detail">Details / Share</string>
+  <string name="crash_overlay_title">Fta Crashed</string>
+  <string name="crash_path_copied_toast">Log path copied to clipboard</string>
 </resources>

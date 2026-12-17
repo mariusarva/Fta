@@ -2174,4 +2174,15 @@
   <string name="tool_image_search">搜索图片</string>
   <string name="project_move_up">上移</string>
   <string name="project_move_down">下移</string>
+  <string name="crash_action_ask_eta">让 Eta 帮我分析崩溃</string>
+  <string name="crash_log_path_label">本地日志路径（点击复制）：</string>
+  <string name="crash_notification_body">%1$s\n日志已保存至：%2$s</string>
+  <string name="crash_notification_channel_desc">应用意外退出时显示本地日志路径并可一键打开诊断页</string>
+  <string name="crash_notification_channel_name">崩溃诊断提醒</string>
+  <string name="crash_notification_title">Fta 刚才意外退出了</string>
+  <string name="crash_overlay_close">关闭</string>
+  <string name="crash_overlay_copy_log">复制完整日志</string>
+  <string name="crash_overlay_open_detail">详情 / 分享</string>
+  <string name="crash_overlay_title">Fta 发生闪退</string>
+  <string name="crash_path_copied_toast">日志路径已复制到剪贴板</string>
 </resources>

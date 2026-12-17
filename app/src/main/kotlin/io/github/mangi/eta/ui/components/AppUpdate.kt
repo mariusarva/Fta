@@ -41,7 +41,7 @@ internal object AutoUpdatePrefs {
     private const val KEY_ENABLED = "enabled"
     private const val KEY_LAST_CHECK = "last_check_at"
     private const val KEY_IGNORED = "ignored_version"
-    private const val INTERVAL_MS = 24L * 60 * 60 * 1000
+    private const val INTERVAL_MS = 12L * 60 * 60 * 1000
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -114,7 +114,7 @@ internal fun AutoUpdateDialog(
 }
 
 /**
- * 启动后按需检查一次：开关打开、距上次 ≥24 小时、且该版本没被忽略才发请求。
+ * 启动后按需检查一次：开关打开、距上次 ≥12 小时、且该版本没被忽略才发请求。
  * 网络失败静默——自动检查不该在启动时弹错误。
  */
 @Composable

@@ -19,6 +19,16 @@
       "hasReferences": false,
       "hasAssets": false,
       "hasEvals": false
+    },
+    {
+      "id": "fta-doctor",
+      "name": "fta-doctor",
+      "description": "Fta 自助诊断与疑难杂症排障专家。当用户询问 Fta 闪退、权限失效、无障碍被杀、悬浮窗遮挡、模型报错或传入 $fta-doctor 诊断请求时使用。",
+      "assetPath": "builtin_skills/fta-doctor",
+      "hasScripts": false,
+      "hasReferences": true,
+      "hasAssets": false,
+      "hasEvals": false
     }
   ]
 }

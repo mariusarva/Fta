@@ -215,6 +215,12 @@
             android:process=":crash"
             android:theme="@style/Theme.Fta" />
 
+        <!-- 崩溃浮窗：同 :crash 进程；有悬浮窗权限时优先弹浮窗，冷启动被拦也能提示。 -->
+        <service
+            android:name=".ui.screens.crash.CrashOverlayService"
+            android:exported="false"
+            android:process=":crash" />
+
         <activity
             android:name=".agent.voice.EtaVoiceAssistActivity"
             android:excludeFromRecents="true"

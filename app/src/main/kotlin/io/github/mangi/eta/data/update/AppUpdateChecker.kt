@@ -63,8 +63,28 @@ internal object AppUpdateChecker {
         )
     }
 
-    /** 读取 GitHub API 的原始 JSON 文本（列表或对象都按文本返回，由调用方解析）。 */
+    /**
+     * 读取 GitHub API 的原始 JSON 文本（列表或对象都按文本返回，由调用方解析）。
+     *
+     * 多路镜像回退：直连 GitHub API 在国内常被 403/429 限流或超时，
+     * 先走镜像前缀（gh-proxy → ghfast → ghproxy），全部失败再直连兜底。
+     */
     private fun requestJson(url: String): String {
+        val candidates = UPDATE_MIRROR_PREFIXES.map { prefix -> prefix + url } + url
+        var lastError: Throwable? = null
+        for (candidate in candidates) {
+            try {
+                return requestJsonOnce(candidate)
+            } catch (error: UpdateCheckRateLimitedException) {
+                lastError = error
+            } catch (error: IOException) {
+                lastError = error
+            }
+        }
+        throw lastError ?: IOException("update check failed")
+    }
+
+    private fun requestJsonOnce(url: String): String {
         val request = Request.Builder()
             .url(url)
             .header("Accept", "application/vnd.github+json")
@@ -161,5 +181,12 @@ internal object AppUpdateChecker {
     private val LATEST_RELEASES_URL: String
         get() = "https://api.github.com/repos/$UPDATE_REPO/releases?per_page=30"
     private val APP_VERSION_TAG = Regex("^v?\\d+(\\.\\d+){1,3}(-fork\\.\\d+)?$")
+
+    /** 更新拉取的镜像前缀：国内直连 GitHub API 常被限流，依次回退。 */
+    private val UPDATE_MIRROR_PREFIXES = listOf(
+        "https://gh-proxy.com/",
+        "https://ghfast.top/",
+        "https://ghproxy.net/",
+    )
     private const val USER_AGENT = "Fta-Update-Checker"
 }
