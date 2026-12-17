@@ -1543,7 +1543,8 @@ internal class AgentAppState(
         // 再调 createConversation 会无限递归。
         val bound = characterForNewChat
         if (bound != null) {
-            newConversationWithCharacter(bound.first)
+            // 角色分支也必须带上刚定的项目归属，否则会掉回「未分组」。
+            newConversationWithCharacter(bound.first, projectId = draftProjectId)
             return
         }
         createPlainConversation()
@@ -1678,7 +1679,8 @@ internal class AgentAppState(
      * 与角色详情页的「开始对话」等价，只是入口在侧栏，不需要先打开角色卡。
      */
     fun startCharacterConversation(binding: RoleplayBinding, greeting: String, projectId: String? = null) {
-        if (projectId != null) draftProjectId = projectId.takeIf { id -> projects.any { it.id == id } }
+        val requested = projectId ?: draftProjectId
+        draftProjectId = requested?.takeIf { id -> projects.any { it.id == id } }
         createPlainConversation()
         val id = newConversationId()
         val greetingId = "greeting-$id"
@@ -1701,6 +1703,9 @@ internal class AgentAppState(
             )),
         )
         conversationTitles = conversationTitles + (id to binding.characterName)
+        draftProjectId?.takeIf { pid -> projects.any { it.id == pid } }?.let { pid ->
+            conversationProjectIds = conversationProjectIds + (id to pid)
+        }
         updateConversation(id, homeState)
         conversationPaneState = conversationPaneState.copy(selectedConversationId = id, searchQuery = "")
         refreshConversationSummaries()
