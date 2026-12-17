@@ -583,7 +583,7 @@ internal class AgentAppState(
             conversationUpdatedAt = snapshot.updatedAt
             conversationPinnedIds = snapshot.pinnedIds
             conversationProjectIds = snapshot.projectIds
-            projects = snapshot.projects
+            projects = sortedProjects(snapshot.projects)
             draftProjectId = null
             conversationPersistence = AgentConversationPersistence(snapshot)
             fileAttachmentOwnerVersion += 1
@@ -2493,7 +2493,7 @@ internal class AgentAppState(
                     createDirIfMissing = createDirIfMissing,
                 )
                 withContext(Dispatchers.Main.immediate) {
-                    projects = listOf(created) + projects.filterNot { it.id == created.id }
+                    projects = sortedProjects(projects.filterNot { it.id == created.id } + created)
                     if (moveConversationIds.isNotEmpty()) {
                         moveConversationsToProject(moveConversationIds, created.id)
                     } else {
@@ -2521,8 +2521,8 @@ internal class AgentAppState(
                     createDirIfMissing = createDirIfMissing,
                 )
                 withContext(Dispatchers.Main.immediate) {
-                    projects = (listOf(updated) + projects.filterNot { it.id == updated.id })
-                        .sortedByDescending { it.updatedAt }
+                    projects = sortedProjects(projects.map { if (it.id == updated.id) updated else it }
+                        .let { if (it.any { p -> p.id == updated.id }) it else it + updated })
                     refreshConversationSummaries()
                 }
             } catch (cancelled: CancellationException) {
@@ -2574,7 +2574,6 @@ internal class AgentAppState(
         if (validTarget != null) {
             val now = System.currentTimeMillis()
             projects = projects.map { if (it.id == validTarget) it.copy(updatedAt = now) else it }
-                .sortedByDescending { it.updatedAt }
             scope.launch(Dispatchers.IO) {
                 try {
                     ProjectRepository.touch(appContext, validTarget, now)
@@ -2588,6 +2587,33 @@ internal class AgentAppState(
         refreshConversationSummaries()
         persistConversations()
     }
+
+    /** 侧栏项目排序：上移 / 下移一位，并持久化新的 sort_order。 */
+    fun moveProject(projectId: String, delta: Int) {
+        val ordered = sortedProjects(projects).toMutableList()
+        val index = ordered.indexOfFirst { it.id == projectId }
+        if (index < 0) return
+        val target = index + delta
+        if (target !in ordered.indices) return
+        val current = ordered[index]
+        ordered[index] = ordered[target]
+        ordered[target] = current
+        projects = ordered.mapIndexed { order, project -> project.copy(sortOrder = order) }
+        refreshConversationSummaries()
+        val ids = projects.map { it.id }
+        scope.launch(Dispatchers.IO) {
+            try {
+                ProjectRepository.reorder(appContext, ids)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Throwable) {
+                AndroidAgentLogger.warn("Reorder project failed: type=${failure.safeLogType()}")
+            }
+        }
+    }
+
+    private fun sortedProjects(list: List<Project>): List<Project> =
+        list.sortedWith(compareBy({ it.sortOrder }, { -it.updatedAt }, { it.id }))
 
     fun deleteMessageTurn(messageId: String) {
         if (homeState.isStreaming || homeState.messageEdit != null || isBranchingCurrentConversation) return

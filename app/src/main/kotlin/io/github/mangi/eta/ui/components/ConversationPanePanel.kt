@@ -208,6 +208,7 @@ internal fun ConversationPanePanel(
     onProjectNewConversation: (String) -> Unit = {},
     onProjectEdit: (String) -> Unit = {},
     onProjectDelete: (String) -> Unit = {},
+    onProjectMove: (String, Int) -> Unit = { _, _ -> },
     onConversationMoveToProject: (ConversationSummaryUi) -> Unit = {},
     onConversationRemoveFromProject: (ConversationSummaryUi) -> Unit = {},
     onOpenMemory: () -> Unit = {},
@@ -367,7 +368,7 @@ internal fun ConversationPanePanel(
                                             PaneProjectsEmptyRow(onClick = onCreateProject)
                                         }
                                     } else {
-                                        state.projects.forEach { project ->
+                                        state.projects.forEachIndexed { projectIndex, project ->
                                             val projectChats = projectConversations[project.id].orEmpty()
                                             val projectExpanded = expandedProjectIds[project.id] ?: (project.id == state.activeProjectId)
                                             item(key = "project-row-" + project.id) {
@@ -382,6 +383,10 @@ internal fun ConversationPanePanel(
                                                     },
                                                     onEdit = { onProjectEdit(project.id) },
                                                     onDelete = { onProjectDelete(project.id) },
+                                                    canMoveUp = projectIndex > 0,
+                                                    canMoveDown = projectIndex < state.projects.lastIndex,
+                                                    onMoveUp = { onProjectMove(project.id, -1) },
+                                                    onMoveDown = { onProjectMove(project.id, 1) },
                                                 )
                                             }
                                             if (projectExpanded) {
@@ -2208,6 +2213,10 @@ private fun PaneProjectRow(
     onNewConversation: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    canMoveUp: Boolean = false,
+    canMoveDown: Boolean = false,
+    onMoveUp: () -> Unit = {},
+    onMoveDown: () -> Unit = {},
 ) {
     val titleColor = MiuixTheme.colorScheme.onBackground
     val subColor = MiuixTheme.colorScheme.onBackgroundVariant
@@ -2299,6 +2308,26 @@ private fun PaneProjectRow(
                     anchorBounds = moreButtonBounds,
                     backdrop = currentGlassOverlayBackdrop(),
                 ) {
+                    if (canMoveUp) {
+                        GlassPopupItem(
+                            text = stringResource(R.string.project_move_up),
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Edit),
+                            onClick = {
+                                showMenu = false
+                                onMoveUp()
+                            },
+                        )
+                    }
+                    if (canMoveDown) {
+                        GlassPopupItem(
+                            text = stringResource(R.string.project_move_down),
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Edit),
+                            onClick = {
+                                showMenu = false
+                                onMoveDown()
+                            },
+                        )
+                    }
                     GlassPopupItem(
                         text = stringResource(R.string.project_edit),
                         icon = rememberSymbolVector(MiuixIcons.Symbol.Edit),

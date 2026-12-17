@@ -34,6 +34,8 @@ internal data class Project(
     val workingDirPath: String? = null,
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
+    /** 侧栏项目排序，越小越靠前。 */
+    val sortOrder: Int = 0,
 ) {
     val hasWorkingDirectory: Boolean
         get() = workingDirKind != ProjectWorkingDirKind.NONE && !workingDirPath.isNullOrBlank()
@@ -66,6 +68,7 @@ internal data class Project(
         workingDirPath = workingDirPath?.takeIf { workingDirKind != ProjectWorkingDirKind.NONE && it.isNotBlank() },
         createdAt = createdAt,
         updatedAt = updatedAt,
+        sortOrder = sortOrder,
     )
 }
 
@@ -80,5 +83,6 @@ internal fun ProjectEntity.toDomain(): Project {
         workingDirPath = path,
         createdAt = createdAt,
         updatedAt = updatedAt,
+        sortOrder = sortOrder,
     )
 }

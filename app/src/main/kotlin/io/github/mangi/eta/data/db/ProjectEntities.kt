@@ -18,4 +18,5 @@ internal data class ProjectEntity(
     val workingDirPath: String? = null,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "sort_order") val sortOrder: Int = 0,
 )

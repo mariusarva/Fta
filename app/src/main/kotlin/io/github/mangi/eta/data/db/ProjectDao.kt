@@ -9,8 +9,14 @@ import androidx.room.Upsert
 
 @Dao
 internal interface ProjectDao {
-    @Query("SELECT * FROM projects ORDER BY updated_at DESC, id ASC")
+    @Query("SELECT * FROM projects ORDER BY sort_order ASC, updated_at DESC, id ASC")
     suspend fun projects(): List<ProjectEntity>
+
+    @Query("SELECT COALESCE(MAX(sort_order), -1) FROM projects")
+    suspend fun maxSortOrder(): Int
+
+    @Query("UPDATE projects SET sort_order = :sortOrder WHERE id = :projectId")
+    suspend fun updateSortOrder(projectId: String, sortOrder: Int)
 
     @Query("SELECT * FROM projects WHERE id = :projectId")
     suspend fun projectById(projectId: String): ProjectEntity?

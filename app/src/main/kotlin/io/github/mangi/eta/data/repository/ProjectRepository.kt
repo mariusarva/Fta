@@ -45,6 +45,7 @@ internal object ProjectRepository {
         require(cleanName.isNotEmpty()) { "project_name_empty" }
         val (resolvedKind, resolvedPath) = normalizeWorkingDir(workingDirKind, workingDirPath)
         if (createDirIfMissing) ensureLinuxDirectory(context.applicationContext, resolvedKind, resolvedPath)
+        val dao = EtaDatabase.get(context.applicationContext).projectDao()
         val project = Project(
             id = "proj-" + UUID.randomUUID().toString(),
             name = cleanName,
@@ -53,8 +54,10 @@ internal object ProjectRepository {
             workingDirPath = resolvedPath,
             createdAt = now,
             updatedAt = now,
+            // 新项目排在末尾，不抢用户手动排好的顺序。
+            sortOrder = dao.maxSortOrder() + 1,
         )
-        EtaDatabase.get(context.applicationContext).projectDao().upsert(project.toEntity())
+        dao.upsert(project.toEntity())
         project
     }
 
@@ -87,6 +90,12 @@ internal object ProjectRepository {
         withContext(Dispatchers.IO) {
             EtaDatabase.get(context.applicationContext).projectDao().touch(projectId, now)
         }
+
+    /** 持久化项目排序：按给定顺序重写 sort_order（0..n-1）。 */
+    suspend fun reorder(context: Context, orderedProjectIds: List<String>) = withContext(Dispatchers.IO) {
+        val dao = EtaDatabase.get(context.applicationContext).projectDao()
+        orderedProjectIds.forEachIndexed { index, id -> dao.updateSortOrder(id, index) }
+    }
 
     /** 规范化工作区相对路径；拒绝绝对路径、空字符与父目录穿越。 */
     fun normalizeWorkspaceRelativePath(raw: String): String? {

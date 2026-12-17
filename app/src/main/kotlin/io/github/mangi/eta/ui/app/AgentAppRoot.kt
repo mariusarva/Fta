@@ -511,6 +511,7 @@ fun AgentAppRoot(
                 projectEditorVisible = projectEditorTarget != null
             },
             onProjectDelete = { projectId -> agentState.deleteProject(projectId) },
+            onProjectMove = { projectId, delta -> agentState.moveProject(projectId, delta) },
             onConversationMoveToProject = { conversation -> moveToProjectTarget = conversation },
             onConversationRemoveFromProject = { conversation ->
                 agentState.moveConversationsToProject(listOf(conversation.id), null)

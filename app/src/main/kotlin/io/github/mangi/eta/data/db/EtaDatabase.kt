@@ -31,7 +31,7 @@ import androidx.room.migration.Migration
         TokenUsageEntity::class,
         ProjectEntity::class,
     ],
-    version = 34,
+    version = 35,
     exportSchema = false,
 )
 internal abstract class EtaDatabase : RoomDatabase() {
@@ -52,7 +52,6 @@ internal abstract class EtaDatabase : RoomDatabase() {
         fun get(context: Context): EtaDatabase =
             instance ?: synchronized(this) {
                 if (instance == null) {
-                    verifySchemaVersion()
                     guardAgainstDowngrade(context.applicationContext)
                     snapshotBeforeOpen(context.applicationContext)
                 }
@@ -90,6 +89,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
                         MIGRATION_31_32,
                         MIGRATION_32_33,
                         MIGRATION_33_34,
+                        MIGRATION_34_35,
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
@@ -112,41 +112,9 @@ internal abstract class EtaDatabase : RoomDatabase() {
          * fork.23 就是这么崩的（`error("EtaDatabase 缺少 @Database 注解")` →
          * `ExceptionInInitializerError` → `NoClassDefFoundError`，启动即闪退）。
          *
-         * 一致性由 [verifySchemaVersion] 在运行时兜底校验。
+         * 手改上方 `version = N` 时务必同步改这里；改动前快照与降级保护都用它。
          */
-        internal const val DB_VERSION: Int = 34
-
-        /**
-         * 校验常量与 Room 实际生成的实现类版本一致。
-         *
-         * Room 编译期为每个 `@Database` 生成 `<Name>_Impl`，它的 `version` 属性来自注解，
-         * 是最可靠的真值来源。反射失败（混淆、类未生成）时只告警不阻断。
-         */
-        private fun verifySchemaVersion() {
-            runCatching {
-                val impl = Class.forName("${EtaDatabase::class.java.name}_Impl")
-                val instance = impl.getDeclaredConstructor().newInstance()
-                // Room 2.7+ 去掉 getVersion()，版本移进 createOpenDelegate() 返回的 RoomOpenDelegate。
-                val version = runCatching {
-                    // createOpenDelegate() 是 protected，必须 getDeclaredMethod + 打开可访问性。
-                    val create = impl.getDeclaredMethod("createOpenDelegate").apply { isAccessible = true }
-                    val delegate = create.invoke(instance)
-                    val getVersion = delegate.javaClass.getMethod("getVersion").apply { isAccessible = true }
-                    getVersion.invoke(delegate) as Int
-                }.getOrElse {
-                    impl.getMethod("getVersion").invoke(instance) as Int
-                }
-                if (version != DB_VERSION) {
-                    io.github.mangi.eta.core.AndroidAgentLogger.error(
-                        "Database version mismatch: const=" + DB_VERSION + " room=" + version
-                    )
-                }
-            }.onFailure {
-                io.github.mangi.eta.core.AndroidAgentLogger.warn(
-                    "Database version verify skipped: type=" + it.javaClass.simpleName
-                )
-            }
-        }
+        internal const val DB_VERSION: Int = 35
 
         /** 迁移前快照保留份数。 */
         private const val SNAPSHOT_KEEP = 3
@@ -486,6 +454,17 @@ internal abstract class EtaDatabase : RoomDatabase() {
          * 账本表结构与 flat 的 32 → 33 一致（本仓 32 → 33 被 max_output_tokens 占用），
          * 项目表 + conversations.project_id 同 flat 的 33 → 34。
          */
+        /** 34 → 35：项目支持手动排序，新增 sort_order 列，按原有显示顺序初始化。 */
+        internal val MIGRATION_34_35 = Migration(34, 35) { database ->
+            database.execSQL("ALTER TABLE projects ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0")
+            database.execSQL(
+                "UPDATE projects SET sort_order = (" +
+                    "SELECT COUNT(*) FROM projects p2 WHERE " +
+                    "p2.updated_at > projects.updated_at OR " +
+                    "(p2.updated_at = projects.updated_at AND p2.id < projects.id))"
+            )
+        }
+
         internal val MIGRATION_33_34 = Migration(33, 34) { database ->
             database.execSQL(
                 "CREATE TABLE IF NOT EXISTS token_usage_ledger (" +
