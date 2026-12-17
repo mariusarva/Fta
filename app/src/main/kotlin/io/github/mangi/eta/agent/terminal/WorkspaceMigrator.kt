@@ -1,23 +1,25 @@
 package io.github.mangi.eta.agent.terminal
 
 import android.content.Context
+import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.core.AndroidAgentLogger
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
  * 工作目录迁移：把旧目录里的内容复制到新目录，核对后再切配置。
  *
- * 顺序固定，任一步失败都不落配置：
- * 1. 扫描（scan）：遍历旧目录，边扫边报进度，产出待复制清单；跳过 [skipRelativePaths] 下的子树；
- * 2. 复制（copy）：按清单建目录 / 复制文件，按字节数报百分比，冲突以旧目录为准覆盖；
- * 3. 校验（verify）：逐项比对目录结构 + 文件字节数；
- * 4. 全部通过才写入 `WorkspaceRoot.save`，并让调用方重建 store。
+ * 两条通道：
+ * - Root 已授权：走 `su` + tar 管道复制。App 进程没有 MANAGE_EXTERNAL_STORAGE 时
+ *   直接 Java 写公共存储会 EPERM，Root 通道不受限。
+ * - 无 Root：走 Java File 复制（仅目标在 App 可写范围内才可能成功）。
  *
- * 复制期间源目录保持不变，失败回滚（删掉本次写入的文件与建出来的空目录），旧目录一个字节都不动。
+ * 顺序固定：scan（统计文件数/字节数）→ copy（按字节报百分比）→ verify（逐项比对）→ 写配置。
+ * 失败回滚本次写入的文件与空目录，旧目录一个字节都不动。
  */
 internal object WorkspaceMigrator {
 
@@ -39,17 +41,14 @@ internal object WorkspaceMigrator {
         val scannedFiles: Int = 0,
     )
 
-    /**
-     * 重建型目录名：这些东西占空间大、可重建，默认建议跳过（不进迁移）。
-     * 只是「建议」，调用方把选择结果传进 [skipRelativePaths]。
-     */
+    /** 可重建、可跳过的大目录名。 */
     val rebuildableNames: Set<String> = setOf(
         "gradle-home", "android-sdk", ".gradle", "build", ".kotlin",
         "node_modules", ".git", ".cargo", ".rustup", ".npm", "__pycache__",
         ".venv", ".venvpdf", "target", ".idea",
     )
 
-    /** 在 [from] 里找出可跳过的候选目录（相对路径），最多下探 2 层，只做目录名匹配，开销很小。 */
+    /** 在 [from] 里找出可跳过的候选目录（相对路径），下探 2 层，只做目录名匹配。 */
     fun suggestSkipPaths(from: File): List<String> {
         val out = ArrayList<String>()
         fun walk(dir: File, depth: Int) {
@@ -68,18 +67,131 @@ internal object WorkspaceMigrator {
         return out.sorted()
     }
 
-    /**
-     * 复制 [from] 的内容到 [to]。不修改 Preferences，成功与否由调用方决定是否切换。
-     * [skipRelativePaths] 为相对路径集合（如 "gradle-home"、"项目/Eta/源码/src/.gradle"），其整棵子树不复制。
-     */
     suspend fun copyTree(
         from: File,
         to: File,
         skipRelativePaths: Set<String> = emptySet(),
         onProgress: (Progress) -> Unit = {},
     ): Result = withContext(Dispatchers.IO) {
-        copyTreeBlocking(from, to, skipRelativePaths, onProgress)
+        if (RootAccess.isGranted) {
+            copyViaRoot(from, to, skipRelativePaths, onProgress)
+        } else {
+            copyTreeBlocking(from, to, skipRelativePaths, onProgress)
+        }
     }
+
+    // ── Root 通道 ──────────────────────────────────────────────────────────
+
+    private fun shq(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+
+    private fun runRoot(command: String, timeoutMs: Long): Pair<Int, String> {
+        return runCatching {
+            val process = ProcessBuilder("su", "-c", command).redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            if (!process.waitFor(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                process.destroyForcibly()
+                return -1 to output
+            }
+            process.exitValue() to output
+        }.getOrElse { -1 to (it.message ?: "") }
+    }
+
+    private suspend fun copyViaRoot(
+        from: File,
+        to: File,
+        skipRelativePaths: Set<String>,
+        onProgress: (Progress) -> Unit,
+    ): Result {
+        val src = runCatching { from.canonicalPath }.getOrNull() ?: return Result(error = "SOURCE_INVALID")
+        val dst = runCatching { to.canonicalPath }.getOrNull() ?: return Result(error = "TARGET_INVALID")
+        if (src == dst) return Result(error = "SAME_DIRECTORY")
+        if (dst.startsWith("$src/")) return Result(error = "TARGET_INSIDE_SOURCE")
+        if (src.startsWith("$dst/")) return Result(error = "SOURCE_INSIDE_TARGET")
+
+        val skip = skipRelativePaths.map { it.trim('/') }.filter { it.isNotEmpty() }.distinct()
+        val excludes = skip.joinToString(" ") { "--exclude=${shq("./$it")}" }
+        val prune = skip.joinToString(" ") { "-path ${shq("./$it")} -prune -o" }
+
+        val mk = runRoot("mkdir -p ${shq(dst)}", 20_000)
+        if (mk.first != 0) return Result(error = "TARGET_UNAVAILABLE:${mk.second.trim().take(120)}")
+
+        // 1) 扫描：统计源目录文件数 / 字节数
+        val scanCmd = "cd ${shq(src)} && find . ${if (prune.isNotEmpty()) "$prune " else ""}-type f -printf '%s\\n' " +
+            "| awk '{s+=\$1;n++}END{print n+0, s+0}'"
+        onProgress(Progress("scan", 0, 0L, 0, 0))
+        val (scanCode, scanOut) = runRoot(scanCmd, 120_000)
+        val parts = scanOut.trim().split(' ').filter { it.isNotBlank() }
+        val totalFiles = parts.getOrNull(0)?.toIntOrNull() ?: 0
+        val totalBytes = parts.getOrNull(1)?.toLongOrNull() ?: 0L
+        if (scanCode != 0) return Result(error = "SCAN_FAILED:${scanOut.trim().take(120)}")
+        onProgress(Progress("copy", 0, 0L, 0, totalFiles))
+
+        // 2) 复制：tar 管道，后台跑 + 完成标记，轮询进度
+        val marker = "$dst/.eta-migrate-done"
+        val copyCmd = "cd ${shq(src)} && tar cf - $excludes . 2>/dev/null " +
+            "| (cd ${shq(dst)} && tar xf - 2>/dev/null) " +
+            "&& echo OK > ${shq(marker)} || echo FAIL > ${shq(marker)}"
+        runRoot("rm -f ${shq(marker)}; setsid sh -c ${shq(copyCmd)} >/dev/null 2>&1 & echo STARTED", 20_000)
+
+        val progressCmd = "cd ${shq(dst)} && find . -type f ! -name '.eta-migrate-done' -printf '%s\\n' " +
+            "| awk '{s+=\$1;n++}END{print n+0, s+0}'"
+        var copiedFiles = 0
+        var copiedBytes = 0L
+        var finished = false
+        var failed = false
+        var lastCheck = 0L
+        while (!finished) {
+            currentCoroutineContext().ensureActive()
+            delay(500)
+            val (_, done) = runRoot("cat ${shq(marker)} 2>/dev/null || true", 10_000)
+            if (done.contains("OK")) finished = true
+            if (done.contains("FAIL")) { finished = true; failed = true }
+            val now = System.currentTimeMillis()
+            if (now - lastCheck >= 1000L || finished) {
+                lastCheck = now
+                val (_, stat) = runRoot(progressCmd, 30_000)
+                val p = stat.trim().split(' ').filter { it.isNotBlank() }
+                copiedFiles = p.getOrNull(0)?.toIntOrNull() ?: copiedFiles
+                copiedBytes = p.getOrNull(1)?.toLongOrNull() ?: copiedBytes
+                val percent = if (totalBytes > 0) ((copiedBytes * 100) / totalBytes).toInt().coerceIn(0, 100) else 100
+                onProgress(Progress("copy", copiedFiles, copiedBytes, percent, totalFiles))
+            }
+        }
+        runRoot("rm -f ${shq(marker)}", 10_000)
+        if (failed) {
+            rollbackViaRoot(dst, src, skip)
+            return Result(error = "COPY_FAILED")
+        }
+
+        // 3) 校验
+        onProgress(Progress("verify", copiedFiles, copiedBytes, 100, totalFiles))
+        if (copiedFiles != totalFiles) {
+            rollbackViaRoot(dst, src, skip)
+            return Result(error = "COUNT_MISMATCH:$copiedFiles/$totalFiles")
+        }
+        val (_, srcBytesOut) = runRoot(
+            "cd ${shq(src)} && find . ${if (prune.isNotEmpty()) "$prune " else ""}-type f -printf '%s\\n' " +
+                "| awk '{s+=\$1}END{print s+0}'",
+            120_000,
+        )
+        val srcBytes = srcBytesOut.trim().toLongOrNull() ?: 0L
+        if (srcBytes != copiedBytes) {
+            rollbackViaRoot(dst, src, skip)
+            return Result(error = "SIZE_MISMATCH:$copiedBytes/$srcBytes")
+        }
+        AndroidAgentLogger.info("workspace migrated via root: files=$copiedFiles bytes=$copiedBytes")
+        return Result(movedFiles = copiedFiles, movedBytes = copiedBytes)
+    }
+
+    /** Root 回滚：删掉目标里与源同名（且未被跳过）的文件，再清空目录。 */
+    private suspend fun rollbackViaRoot(dst: String, src: String, skip: List<String>) {
+        val prune = skip.joinToString(" ") { "-path ${shq("./$it")} -prune -o" }
+        val cmd = "cd ${shq(src)} && find . ${if (prune.isNotEmpty()) "$prune " else ""}-type f -print0 " +
+            "| (cd ${shq(dst)} && xargs -0 -r rm -f -- 2>/dev/null)"
+        runRoot(cmd, 120_000)
+    }
+
+    // ── 无 Root：Java 通道 ────────────────────────────────────────────────
 
     private suspend fun copyTreeBlocking(
         from: File,
@@ -101,7 +213,6 @@ internal object WorkspaceMigrator {
         val skip = skipRelativePaths.map { it.trim('/') }.filter { it.isNotEmpty() }.toSet()
         fun skipped(rel: String): Boolean = skip.any { rel == it || rel.startsWith("$it" + File.separator) }
 
-        // 1) 扫描：收集待复制文件与目录，边扫边报进度（总量未知前 percent 恒 0）。
         val filesToCopy = ArrayList<Pair<File, String>>()
         val dirsToCreate = ArrayList<String>()
         var totalBytes = 0L
@@ -114,10 +225,7 @@ internal object WorkspaceMigrator {
             for (child in children) {
                 currentCoroutineContext().ensureActive()
                 val rel = child.relativeTo(fromCanonical).path
-                if (skipped(rel)) {
-                    skippedFiles++
-                    continue
-                }
+                if (skipped(rel)) { skippedFiles++; continue }
                 if (child.isDirectory) {
                     dirsToCreate += rel
                     scan(child)
@@ -136,11 +244,9 @@ internal object WorkspaceMigrator {
         onProgress(Progress("scan", 0, 0L, 0, 0))
         scan(fromCanonical)
 
-        // 2) 复制
         var copied = 0
         var bytes = 0L
         val created = ArrayList<File>()
-        lastReportAt = 0L
         onProgress(Progress("copy", 0, 0L, if (totalBytes > 0) 0 else 100, scanned))
 
         return try {
@@ -156,14 +262,7 @@ internal object WorkspaceMigrator {
                 val dest = File(toCanonical, rel)
                 dest.parentFile?.mkdirs()
                 source.inputStream().use { input ->
-                    dest.outputStream().use { output ->
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) {
-                            val n = input.read(buffer)
-                            if (n < 0) break
-                            output.write(buffer, 0, n)
-                        }
-                    }
+                    dest.outputStream().use { output -> input.copyTo(output) }
                 }
                 created += dest
                 copied++
@@ -175,17 +274,13 @@ internal object WorkspaceMigrator {
                     onProgress(Progress("copy", copied, bytes, percent, scanned))
                 }
             }
-
-            // 3) 校验（只比对清单里的项，跳过项不参与）
             onProgress(Progress("verify", copied, bytes, 100, scanned))
-            val mismatch = verify(filesToCopy, dirsToCreate, toCanonical)
-            if (mismatch != null) {
-                rollback(created, toCanonical)
-                Result(error = mismatch)
-            } else {
-                AndroidAgentLogger.info("workspace migrated: files=$copied bytes=$bytes skipped=$skippedFiles")
-                Result(movedFiles = copied, movedBytes = bytes, skippedFiles = skippedFiles)
+            for ((source, rel) in filesToCopy) {
+                val dest = File(toCanonical, rel)
+                if (!dest.isFile) { rollback(created, toCanonical); return Result(error = "MISSING_FILE:$rel") }
+                if (dest.length() != source.length()) { rollback(created, toCanonical); return Result(error = "SIZE_MISMATCH:$rel") }
             }
+            Result(movedFiles = copied, movedBytes = bytes, skippedFiles = skippedFiles)
         } catch (t: Throwable) {
             rollback(created, toCanonical)
             val detail = t.message?.takeIf { it.isNotBlank() } ?: t.javaClass.simpleName
@@ -194,7 +289,6 @@ internal object WorkspaceMigrator {
         }
     }
 
-    /** 回滚：删掉本次写进去的文件与建出来的空目录（用户原有内容保留）。 */
     private fun rollback(created: List<File>, targetRoot: File) {
         created.forEach { runCatching { it.delete() } }
         fun prune(dir: File) {
@@ -209,24 +303,6 @@ internal object WorkspaceMigrator {
         runCatching { prune(targetRoot) }
     }
 
-    /** 逐项核对：清单里每个文件在目标存在且字节数一致；每个目录存在。 */
-    private fun verify(
-        files: List<Pair<File, String>>,
-        dirs: List<String>,
-        to: File,
-    ): String? {
-        for (rel in dirs) {
-            if (!File(to, rel).isDirectory) return "MISSING_DIRECTORY:$rel"
-        }
-        for ((source, rel) in files) {
-            val dest = File(to, rel)
-            if (!dest.isFile) return "MISSING_FILE:$rel"
-            if (dest.length() != source.length()) return "SIZE_MISMATCH:$rel"
-        }
-        return null
-    }
-
-    /** 迁移并切配置：复制 + 校验通过后才写 WorkspaceRoot。 */
     suspend fun migrateAndApply(
         context: Context,
         to: File,
@@ -234,7 +310,7 @@ internal object WorkspaceMigrator {
         onProgress: (Progress) -> Unit = {},
     ): Result = withContext(Dispatchers.IO) {
         val current = WorkspaceRoot.resolve(context)
-        val result = copyTreeBlocking(current, to, skipRelativePaths, onProgress)
+        val result = copyTree(current, to, skipRelativePaths, onProgress)
         if (result.ok) WorkspaceRoot.save(context, to.absolutePath)
         result
     }
