@@ -132,7 +132,7 @@ class SharedFolderMountsTest {
         assertTrue(payload.contains("\$eta_rootfs/workspace/mounts/dl\" bind"))
         assertTrue(payload.contains("\$eta_rootfs/workspace/mounts/app\" bind"))
         // 共享挂载必须在 workspace bind 之后执行，目标路径才落在已挂载的 workspace 上。
-        val workspaceBind = payload.indexOf("eta_mount_required /data/local/tmp/eta")
+        val workspaceBind = payload.indexOf("eta_mount_required '/data/local/tmp/eta'")
         val sharedMount = payload.indexOf("workspace/mounts/dl")
         assertTrue(workspaceBind >= 0 && sharedMount > workspaceBind)
     }

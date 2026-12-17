@@ -75,7 +75,7 @@ internal class DetachedTaskSupervisor(
         val token = UUID.randomUUID().toString().replace("-", "")
         if (commandTask) return startCommand(id, command, cwd, identity, environment, description, timeoutMs)
         if (identity == "user") return startUserDaemon(id, token, command, cwd, environment)
-        val wireDir = wireDaemonDir(environment)
+        val wireDir = wireDaemonDir(environment, identity)
         val wirePidFile = "$wireDir/$id.pid"
         val wireLogFile = "$wireDir/$id.log"
         // 内层 sh 先落 pidfile 再 exec 目标命令，PID 在 exec 前后不变。
@@ -214,7 +214,7 @@ internal class DetachedTaskSupervisor(
         val workspace = if (identity == "user") TerminalRuntime.userWorkspacePath else TerminalRuntime.rootWorkspacePath
         val wireDir = when {
             environment.isLinux -> LINUX_DAEMON_DIR
-            identity == "user" && daemonDir == DEFAULT_DAEMON_DIR -> "$workspace/daemon"
+            daemonDir == DEFAULT_DAEMON_DIR -> "$workspace/daemon"
             else -> daemonDir
         }
         val logPath = "$wireDir/$id.log"
@@ -508,8 +508,15 @@ internal class DetachedTaskSupervisor(
         return OneShotShellResult(process.exitValue(), output.bytes(), ByteArray(0))
     }
 
-    private fun wireDaemonDir(environment: TerminalEnvironment): String =
-        if (environment.isLinux) LINUX_DAEMON_DIR else daemonDir
+    private fun wireDaemonDir(environment: TerminalEnvironment, identity: String): String =
+        if (environment.isLinux) {
+            LINUX_DAEMON_DIR
+        } else if (daemonDir == DEFAULT_DAEMON_DIR) {
+            // 跟随当前工作区，避免在已删除的旧工作目录下 mkdir 重建
+            "${if (identity == "root") TerminalRuntime.rootWorkspacePath else TerminalRuntime.userWorkspacePath}/daemon"
+        } else {
+            daemonDir
+        }
 
     /**
      * Linux 任务的 /workspace 是宿主工作目录的 bind 视图，日志与 pid 文件的物理位置仍在宿主。

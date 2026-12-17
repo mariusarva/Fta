@@ -28,8 +28,11 @@ internal object TerminalRuntime {
      * 必须固定：它由 `ShellProcessSupervisor` 在 shell 启动脚本里以编译期常量拼进
      * `busybox --install -s`，一旦跟随用户自定义目录变化，终端 console 会因为
      * 找不到 applet 而无法启动。用户改工作目录时不动这里。
+     *
+     * 放在 `/data/local/tmp/eta-busybox` 而不是 `$ROOT_WORKSPACE_PATH/.busybox`：
+     * 后者会在交互式 console 启动时 `mkdir -p` 重建已删除的旧工作目录。
      */
-    const val BUSYBOX_APPLET_DIR_FALLBACK = "$ROOT_WORKSPACE_PATH/.busybox"
+    const val BUSYBOX_APPLET_DIR_FALLBACK = "/data/local/tmp/eta-busybox"
     const val LINUX_WORKSPACE_PATH = "/workspace"
 
     @Volatile private var appContext: Context? = null

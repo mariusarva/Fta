@@ -1212,7 +1212,7 @@ private fun SettingsPageContent(
                     item {
                         CouiSwitchPreference(
                             title = "自动检测更新",
-                            summary = "启动时检查新版本，每天最多一次",
+                            summary = "启动时检查新版本（CNB 通道，不限次数）",
                             checked = autoUpdateEnabled,
                             onCheckedChange = onAutoUpdateToggle,
                             icon = { CouiSettingsIcon(Icons.Rounded.SystemUpdate, SettingsIconColors.Blue) },
@@ -1742,7 +1742,7 @@ private fun SettingsPageContent(
                             )
                             SwitchPreference(
                                 title = "自动检测更新",
-                                summary = "启动时检查新版本，每天最多一次",
+                                summary = "启动时检查新版本（CNB 通道，不限次数）",
                                 checked = autoUpdateEnabled,
                                 onCheckedChange = onAutoUpdateToggle,
                                 startAction = { SettingsIcon(Icons.Rounded.SystemUpdate) },

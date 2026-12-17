@@ -9,6 +9,8 @@ import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
+import org.json.JSONObject
+import org.jsoup.Jsoup
 
 /** GitHub 最新 Release 信息，[version] 已去掉 tag 的 v 前缀。 */
 internal data class AppLatestRelease(
@@ -36,6 +38,54 @@ internal object AppUpdateChecker {
      * `local-models-v1` 当成新版推给用户。这里扫列表、只保留符合版本号格式的 tag。
      */
     fun fetchLatest(): AppLatestRelease {
+        // Fta 分支先查 CNB：页面内嵌的 release 列表，匿名可读、不限流、不依赖 GitHub API 配额
+        if (BuildConfig.APPLICATION_ID == "io.github.spfn.eta") {
+            runCatching { fetchLatestFromCnb() }.getOrNull()?.let { return it }
+        }
+        return fetchLatestFromGithub()
+    }
+
+    /** 从 CNB 仓库的 release 页面（__NEXT_DATA__ 内嵌 JSON）读最新版本。 */
+    private fun fetchLatestFromCnb(): AppLatestRelease? {
+        val html = requestText(CNB_RELEASES_URL)
+        val script = Jsoup.parse(html).selectFirst("script#__NEXT_DATA__")?.data() ?: return null
+        val list = JSONObject(script)
+            .optJSONObject("props")?.optJSONObject("pageProps")
+            ?.optJSONObject("initialState")?.optJSONObject("slug")
+            ?.optJSONObject("repo")?.optJSONObject("releases")
+            ?.optJSONObject("list")?.optJSONObject("data")
+            ?.optJSONArray("releases") ?: return null
+        var best: AppLatestRelease? = null
+        for (index in 0 until list.length()) {
+            val obj = list.optJSONObject(index) ?: continue
+            if (obj.optBoolean("is_draft") || obj.optBoolean("is_prerelease")) continue
+            val tag = obj.optString("tag_ref").trim().removePrefix("refs/tags/")
+            if (!isAppReleaseTag(tag)) continue
+            val candidate = AppLatestRelease(
+                version = tag.removePrefix("v"),
+                url = "$CNB_REPO_URL/-/releases/tag/$tag",
+            )
+            val current = best
+            if (current == null || isNewer(candidate.version, current.version)) best = candidate
+        }
+        return best
+    }
+
+    private fun requestText(url: String): String {
+        val request = Request.Builder()
+            .url(url)
+            .header("Accept", "text/html")
+            .header("User-Agent", USER_AGENT)
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("HTTP ${'$'}{response.code}")
+            val body = response.body.string()
+            if (body.isBlank()) throw IOException("CNB Release 响应为空")
+            return body
+        }
+    }
+
+    private fun fetchLatestFromGithub(): AppLatestRelease {
         val releases = requestJson(LATEST_RELEASES_URL)
         val candidates = runCatching { JSONArray(releases) }.getOrNull()
             ?: throw IOException(
@@ -180,6 +230,9 @@ internal object AppUpdateChecker {
 
     private val LATEST_RELEASES_URL: String
         get() = "https://api.github.com/repos/$UPDATE_REPO/releases?per_page=30"
+
+    private const val CNB_REPO_URL = "https://cnb.cool/fta-fork/Fta"
+    private const val CNB_RELEASES_URL = "$CNB_REPO_URL/-/releases"
     private val APP_VERSION_TAG = Regex("^v?\\d+(\\.\\d+){1,3}(-fork\\.\\d+)?$")
 
     /** 更新拉取的镜像前缀：国内直连 GitHub API 常被限流，依次回退。 */
