@@ -96,26 +96,15 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  */
 
 
-/** 删除旧工作目录（递归）；返回 null 表示成功，否则返回失败原因。不跟随符号链接。 */
-private fun deleteOldDirectory(path: String): String? {
-    val dir = java.io.File(path)
-    if (!dir.exists()) return null
-    if (!dir.isDirectory) return "不是目录"
-    fun removeRecursively(target: java.io.File): String? {
-        val children = target.listFiles()
-        if (children != null) {
-            for (child in children) {
-                if (child.isDirectory) {
-                    if (java.nio.file.Files.isSymbolicLink(child.toPath())) { child.delete(); continue }
-                    removeRecursively(child)?.let { return it }
-                } else {
-                    if (!child.delete() && child.exists()) return "无法删除 ${child.name}"
-                }
-            }
-        }
-        return if (target.delete() || !target.exists()) null else "无法删除 ${target.name}"
-    }
-    return removeRecursively(dir)
+
+/** 兜底：当前工作目录已自定义，且默认工作区 /data/local/tmp/eta 还在 → 视为可删的旧目录。 */
+private fun detectLeftoverDefaultWorkspace(context: android.content.Context): String? {
+    val current = io.github.mangi.eta.agent.terminal.WorkspaceRoot.custom(context)
+    if (current.isBlank()) return null
+    val defaultDir = java.io.File(io.github.mangi.eta.agent.terminal.TerminalRuntime.ROOT_WORKSPACE_PATH)
+    if (!defaultDir.isDirectory) return null
+    if (defaultDir.absolutePath == current) return null
+    return defaultDir.absolutePath
 }
 
 /** 迁移结果里的字节数展示。 */
@@ -152,8 +141,15 @@ internal fun WorkspacePanelContent(
     var message by remember { mutableStateOf<WorkspaceMessage?>(null) }
     // 选好新目录后先挂起，询问是否把旧内容迁过去；确认复制并校验通过才真正切换。
     var pendingRoot by remember { mutableStateOf<String?>(null) }
-    // 迁移成功后的旧目录路径：只有迁移成功才非空，页面据此显示「删除旧目录」选项。
-    var migratedOldRoot by remember { mutableStateOf<String?>(null) }
+    // 迁移成功后的旧目录路径：持久化在 agent prefs；没有记录时兜底检测「默认工作区还在、当前已换到别处」。
+    var migratedOldRoot by remember {
+        mutableStateOf(
+            io.github.mangi.eta.config.Prefs.localAgentPreferences()
+                ?.getString(io.github.mangi.eta.config.Prefs.Keys.AGENT_WORKSPACE_OLD_ROOT, null)
+                ?.takeIf { it.isNotBlank() }
+                ?: detectLeftoverDefaultWorkspace(context),
+        )
+    }
     // 点「删除旧目录」后待确认的路径（弹确认框，不直接删）。
     var deleteOldRoot by remember { mutableStateOf<String?>(null) }
     // 确认框里的可跳过目录候选 + 用户勾选（默认全选：跳过体积大且可重建的目录）。
@@ -173,7 +169,13 @@ internal fun WorkspacePanelContent(
                         context, java.io.File(target), skipPaths,
                     ) { progress -> migrateProgress = progress }
                     if (result.ok) {
-                        migratedOldRoot = oldRoot.takeIf { it != target }
+                        val oldPath = oldRoot.takeIf { it != target }
+                        migratedOldRoot = oldPath
+                        io.github.mangi.eta.config.Prefs.localAgentPreferences()?.edit()
+                            ?.putString(io.github.mangi.eta.config.Prefs.Keys.AGENT_WORKSPACE_OLD_ROOT, oldPath.orEmpty())
+                            ?.apply()
+                        // 迁移成功后直接弹「删除旧目录」确认框，不用再进设置里找入口。
+                        deleteOldRoot = oldPath
                         message = WorkspaceMessage(
                             resources.getString(
                                 R.string.capability_workspace_root_migrate_done,
@@ -552,11 +554,13 @@ internal fun WorkspacePanelContent(
                                         )
                                         return@launch
                                     }
-                                    val removed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                        deleteOldDirectory(oldDir)
-                                    }
+                                    val removed = io.github.mangi.eta.agent.terminal.WorkspaceMigrator
+                                        .deleteTree(context, oldDir)
                                     if (removed == null) {
                                         migratedOldRoot = null
+                                        io.github.mangi.eta.config.Prefs.localAgentPreferences()?.edit()
+                                            ?.remove(io.github.mangi.eta.config.Prefs.Keys.AGENT_WORKSPACE_OLD_ROOT)
+                                            ?.apply()
                                         message = WorkspaceMessage(
                                             resources.getString(
                                                 R.string.capability_workspace_root_delete_old_done, oldDir,
@@ -635,6 +639,35 @@ internal fun WorkspacePanelContent(
                         summary = "点这里挑一个新位置，或展开设置手动输入路径",
                         onClick = { rootPicker.launch(null) },
                     )
+                }
+            }
+        }
+        // 待删旧目录：迁移成功后提到折叠区外，一眼能看到；重启/离开页面后仍在。
+        migratedOldRoot?.let { oldDir ->
+            item(key = "workspace-delete-old-top") {
+                val title = resources.getString(R.string.capability_workspace_root_delete_old_title)
+                val summary = resources.getString(
+                    R.string.capability_workspace_root_delete_old_summary, oldDir,
+                )
+                if (uiStyle == AppearanceUiStyle.COUI) {
+                    CouiPreferenceGroup {
+                        item {
+                            CouiPreference(
+                                title = title,
+                                summary = summary,
+                                enabled = !busy,
+                                onClick = { deleteOldRoot = oldDir },
+                            )
+                        }
+                    }
+                } else {
+                    Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+                        ArrowPreference(
+                            title = title,
+                            summary = summary,
+                            onClick = { deleteOldRoot = oldDir },
+                        )
+                    }
                 }
             }
         }

@@ -201,6 +201,19 @@ internal object WorkspaceMigrator {
         return Result(movedFiles = copiedFiles, movedBytes = copiedBytes)
     }
 
+    /** 删除旧目录：Root 已授权时走 `su -c rm -rf`（旧目录是 root 属主，App 删不掉）。返回 null 成功。 */
+    suspend fun deleteTree(context: Context, path: String): String? = withContext(Dispatchers.IO) {
+        val target = runCatching { File(path).canonicalPath }.getOrNull() ?: return@withContext "INVALID_PATH"
+        val current = runCatching { WorkspaceRoot.resolve(context).canonicalPath }.getOrNull()
+        if (current != null && target == current) return@withContext "不能删除当前工作目录"
+        if (target == "/" || target == "/data" || target == "/data/local" || target == "/data/local/tmp") {
+            return@withContext "拒绝删除系统目录"
+        }
+        if (!RootAccess.isGranted) return@withContext "需要 Root 授权才能删除旧目录"
+        val (code, out) = runRoot("rm -rf ${shq(target)} 2>&1; test -e ${shq(target)} && echo STILL || echo GONE", 120_000)
+        if (code == 0 && out.contains("GONE")) null else (out.trim().take(160).ifBlank { "DELETE_FAILED" })
+    }
+
     // ── 无 Root：Java 通道 ────────────────────────────────────────────────
 
     private suspend fun copyTreeBlocking(
