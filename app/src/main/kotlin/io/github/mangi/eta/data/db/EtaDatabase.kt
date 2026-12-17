@@ -128,8 +128,11 @@ internal abstract class EtaDatabase : RoomDatabase() {
                 val instance = impl.getDeclaredConstructor().newInstance()
                 // Room 2.7+ 去掉 getVersion()，版本移进 createOpenDelegate() 返回的 RoomOpenDelegate。
                 val version = runCatching {
-                    val delegate = impl.getMethod("createOpenDelegate").invoke(instance)
-                    delegate.javaClass.getMethod("getVersion").invoke(delegate) as Int
+                    // createOpenDelegate() 是 protected，必须 getDeclaredMethod + 打开可访问性。
+                    val create = impl.getDeclaredMethod("createOpenDelegate").apply { isAccessible = true }
+                    val delegate = create.invoke(instance)
+                    val getVersion = delegate.javaClass.getMethod("getVersion").apply { isAccessible = true }
+                    getVersion.invoke(delegate) as Int
                 }.getOrElse {
                     impl.getMethod("getVersion").invoke(instance) as Int
                 }
