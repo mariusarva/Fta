@@ -52,6 +52,7 @@ rebase:
             FORK_VERSION="${FORK_VERSION:-0}"
             echo "forkVersion=$FORK_VERSION sha=${CNB_COMMIT_SHORT}"
             ./gradlew --no-daemon --no-configuration-cache \
+              --init-script scripts/cnb-mirrors.init.gradle \
               "-Peta.buildMetadata=${CNB_COMMIT_SHORT}" \
               "-Peta.forkVersion=${FORK_VERSION}" \
               :app:assembleRelease
