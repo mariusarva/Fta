@@ -26,10 +26,13 @@ internal object WorkspaceMigrator {
         val ok: Boolean get() = error == null
     }
 
+    /** 迁移进度：[phase] 为 copy 或 verify，[percent] 0..100。 */
+    data class Progress(val phase: String, val copiedFiles: Int, val copiedBytes: Long, val percent: Int)
+
     /**
      * 复制 [from] 的内容到 [to]。不修改 Preferences，成功与否由调用方决定是否切换。
      */
-    suspend fun copyTree(from: File, to: File): Result {
+    suspend fun copyTree(from: File, to: File, onProgress: (Progress) -> Unit = {}): Result {
         if (!from.isDirectory) return Result(error = "SOURCE_NOT_DIRECTORY")
         val fromCanonical = runCatching { from.canonicalFile }.getOrNull() ?: return Result(error = "SOURCE_INVALID")
         val toCanonical = runCatching { to.canonicalFile }.getOrNull() ?: return Result(error = "TARGET_INVALID")
@@ -38,8 +41,23 @@ internal object WorkspaceMigrator {
             return Result(error = "TARGET_INSIDE_SOURCE")
         }
         if (!toCanonical.isDirectory && !toCanonical.mkdirs() && !toCanonical.isDirectory) {
-            return Result(error = "TARGET_UNAVAILABLE")
+            return Result(error = "TARGET_UNAVAILABLE:${toCanonical.path}")
         }
+
+        // 先统计总字节数，进度条才有分母；遍历同样跳过符号链接。
+        var totalBytes = 0L
+        fun totalSize(dir: File) {
+            val children = dir.listFiles() ?: return
+            for (child in children) {
+                if (child.isDirectory) {
+                    if (!child.toPath().let { java.nio.file.Files.isSymbolicLink(it) }) totalSize(child)
+                } else if (child.isFile) {
+                    totalBytes += child.length()
+                }
+            }
+        }
+        totalSize(fromCanonical)
+        onProgress(Progress("copy", 0, 0L, if (totalBytes > 0) 0 else 100))
 
         var files = 0
         var bytes = 0L
@@ -51,10 +69,11 @@ internal object WorkspaceMigrator {
                 val dest = File(to, child.relativeTo(from).path)
                 if (child.isDirectory) {
                     if (!dest.isDirectory && !dest.mkdirs() && !dest.isDirectory) {
-                        throw java.io.IOException("MKDIR_FAILED")
+                        throw java.io.IOException("MKDIR_FAILED:${child.relativeTo(from).path}")
                     }
                     copyDir(child)
                 } else if (child.isFile) {
+                    // 源文件读不了、或目标写不进去：中止整个迁移并回滚，不留半份副本。
                     dest.parentFile?.mkdirs()
                     child.inputStream().use { input ->
                         dest.outputStream().use { output ->
@@ -69,6 +88,8 @@ internal object WorkspaceMigrator {
                     created += dest
                     files++
                     bytes += child.length()
+                    val percent = if (totalBytes > 0) ((bytes * 100) / totalBytes).toInt().coerceIn(0, 100) else 100
+                    onProgress(Progress("copy", files, bytes, percent))
                 }
                 // 符号链接与特殊文件不复制：工作区里它们没有可迁移的实体。
             }
@@ -76,41 +97,64 @@ internal object WorkspaceMigrator {
 
         return try {
             copyDir(fromCanonical)
+            onProgress(Progress("verify", files, bytes, 100))
             val mismatch = verify(fromCanonical, toCanonical)
             if (mismatch != null) {
-                created.forEach { runCatching { it.delete() } }
+                rollback(created, toCanonical)
                 Result(error = mismatch)
             } else {
                 AndroidAgentLogger.info("workspace migrated: files=$files bytes=$bytes")
                 Result(movedFiles = files, movedBytes = bytes)
             }
         } catch (t: Throwable) {
-            created.forEach { runCatching { it.delete() } }
-            AndroidAgentLogger.warn("workspace migrate failed: ${t.javaClass.simpleName}")
-            Result(error = t.message ?: "COPY_FAILED")
+            rollback(created, toCanonical)
+            val detail = t.message?.takeIf { it.isNotBlank() } ?: t.javaClass.simpleName
+            AndroidAgentLogger.warn("workspace migrate failed: $detail")
+            Result(error = "COPY_FAILED:$detail")
         }
+    }
+
+    /** 回滚：删掉本次写进去的文件与建出来的空目录（新建的目录不算，保留用户原有内容）。 */
+    private fun rollback(created: List<File>, targetRoot: File) {
+        created.forEach { runCatching { it.delete() } }
+        // 自底向上删空目录，但绝不删除目标根自身。
+        fun prune(dir: File) {
+            val children = dir.listFiles() ?: return
+            for (child in children) {
+                if (child.isDirectory && !child.toPath().let { java.nio.file.Files.isSymbolicLink(it) }) {
+                    prune(child)
+                    runCatching { if (child.listFiles()?.isEmpty() == true) child.delete() }
+                }
+            }
+        }
+        runCatching { prune(targetRoot) }
     }
 
     /** 逐项核对：源里每个文件在目标都存在且大小一致；目录都存在。 */
     private fun verify(from: File, to: File): String? {
         val children = from.listFiles() ?: return null
         for (child in children) {
-            val dest = File(to, child.relativeTo(from).path)
+            val rel = child.relativeTo(from).path
+            val dest = File(to, rel)
             if (child.isDirectory) {
-                if (!dest.isDirectory) return "MISSING_DIRECTORY:${child.name}"
+                if (!dest.isDirectory) return "MISSING_DIRECTORY:$rel"
                 verify(child, to)?.let { return it }
             } else if (child.isFile) {
-                if (!dest.isFile) return "MISSING_FILE:${child.name}"
-                if (dest.length() != child.length()) return "SIZE_MISMATCH:${child.name}"
+                if (!dest.isFile) return "MISSING_FILE:$rel"
+                if (dest.length() != child.length()) return "SIZE_MISMATCH:$rel"
             }
         }
         return null
     }
 
     /** 迁移并切配置：复制 + 校验通过后才写 WorkspaceRoot。 */
-    suspend fun migrateAndApply(context: Context, to: File): Result {
+    suspend fun migrateAndApply(
+        context: Context,
+        to: File,
+        onProgress: (Progress) -> Unit = {},
+    ): Result {
         val current = WorkspaceRoot.resolve(context)
-        val result = copyTree(current, to)
+        val result = copyTree(current, to, onProgress)
         if (result.ok) WorkspaceRoot.save(context, to.absolutePath)
         return result
     }

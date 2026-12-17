@@ -149,6 +149,8 @@ internal fun WorkspacePanelContent(
     var migratedOldRoot by remember { mutableStateOf<String?>(null) }
     // 点「删除旧目录」后待确认的路径（弹确认框，不直接删）。
     var deleteOldRoot by remember { mutableStateOf<String?>(null) }
+    // 迁移进度：copy 阶段显示百分比与已复制文件数；null 表示没在迁移。
+    var migrateProgress by remember { mutableStateOf<io.github.mangi.eta.agent.terminal.WorkspaceMigrator.Progress?>(null) }
     val applyRoot: (String, Boolean) -> Unit = { target, migrate ->
         scope.launch {
             busy = true
@@ -157,7 +159,7 @@ internal fun WorkspacePanelContent(
                     val oldRoot = WorkspaceRoot.resolve(context).absolutePath
                     val result = io.github.mangi.eta.agent.terminal.WorkspaceMigrator.migrateAndApply(
                         context, java.io.File(target),
-                    )
+                    ) { progress -> migrateProgress = progress }
                     if (result.ok) {
                         migratedOldRoot = oldRoot.takeIf { it != target }
                         message = WorkspaceMessage(
@@ -198,6 +200,7 @@ internal fun WorkspacePanelContent(
                     isError = true,
                 )
             } finally {
+                migrateProgress = null
                 busy = false
             }
         }
@@ -343,6 +346,36 @@ internal fun WorkspacePanelContent(
                         colors = ButtonDefaults.textButtonColorsPrimary(),
                     )
                 }
+            }
+        }
+    }
+
+    // 迁移进度：复制期间显示百分比与文件数，结束后自动消失。
+    migrateProgress?.let { progress ->
+        androidx.compose.ui.window.Dialog(onDismissRequest = {}) {
+            androidx.compose.foundation.layout.Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                    .background(MiuixTheme.colorScheme.surface)
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = if (progress.phase == "verify") "正在校验复制结果…" else "正在迁移…",
+                    style = MiuixTheme.textStyles.title4,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = if (progress.phase == "verify") "已复制 ${progress.copiedFiles} 个文件，正在逐项比对"
+                    else "${progress.percent}% · ${progress.copiedFiles} 个文件 · ${formatBytes(progress.copiedBytes)}",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                top.yukonga.miuix.kmp.basic.LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth(),
+                    progress = progress.percent / 100f,
+                )
             }
         }
     }
