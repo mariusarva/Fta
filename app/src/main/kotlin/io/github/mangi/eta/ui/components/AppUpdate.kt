@@ -121,7 +121,7 @@ internal fun AutoUpdateDialog(
                 style = MiuixTheme.textStyles.footnote2,
             )
             Text(
-                text = "点「立即更新」直接下载安装包，进度走镜像加速通道，下完自动拉起系统安装器。",
+                text = "点「立即更新」直接下载安装包，优先走 CNB 通道，失败自动回退 GitHub 镜像，下完自动拉起系统安装器。",
                 style = MiuixTheme.textStyles.footnote1,
             )
             val current = progress

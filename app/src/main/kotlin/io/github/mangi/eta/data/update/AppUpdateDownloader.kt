@@ -79,7 +79,6 @@ internal object AppUpdateDownloader {
         version: String,
         onProgress: (Progress) -> Unit,
     ): File = withContext(Dispatchers.IO) {
-        val url = resolveApkUrl(version)
         val dir = cacheDir(context)
         val target = File(dir, "Fta-v$version.apk")
         val part = File(dir, "Fta-v$version.apk.part")
@@ -88,6 +87,26 @@ internal object AppUpdateDownloader {
             return@withContext target
         }
         var lastError: Throwable? = null
+        // 1) CNB 优先：直链可按版本号拼出，不必先问 GitHub API
+        for (candidate in cnbCandidates(version)) {
+            try {
+                downloadOnce(candidate, part, onProgress)
+                if (target.exists()) target.delete()
+                if (!part.renameTo(target)) {
+                    part.copyTo(target, overwrite = true)
+                    part.delete()
+                }
+                return@withContext target
+            } catch (e: IOException) {
+                lastError = e
+            }
+        }
+        // 2) 回退 GitHub：先解析 apk 资产直链，再走镜像前缀 + 直连
+        val url = try {
+            resolveApkUrl(version)
+        } catch (e: IOException) {
+            throw lastError ?: e
+        }
         for (candidate in MIRROR_PREFIXES.map { it + url } + url) {
             try {
                 downloadOnce(candidate, part, onProgress)
@@ -182,6 +201,20 @@ internal object AppUpdateDownloader {
 
     private const val API = "https://api.github.com"
     private const val USER_AGENT = "Fta-Update-Checker"
+
+    /**
+     * CNB Release 直链候选（优先通道）。
+     *
+     * 该地址不需要鉴权、支持 Range 续传、按版本号即可拼出，省掉一次 GitHub API 往返；
+     * 只有 Fta 分支（io.github.spfn.eta）走 CNB，主线仍走 GitHub。
+     */
+    private fun cnbCandidates(version: String): List<String> {
+        if (BuildConfig.APPLICATION_ID != "io.github.spfn.eta") return emptyList()
+        val tag = if (version.startsWith("v")) version else "v$version"
+        return listOf("$CNB_REPO_URL/-/releases/download/$tag/Fta-$tag.apk")
+    }
+
+    private const val CNB_REPO_URL = "https://cnb.cool/fta-fork/Fta"
 
     /** 与检查更新共用同一组镜像前缀。 */
     private val MIRROR_PREFIXES = listOf(
