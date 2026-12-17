@@ -1907,4 +1907,5 @@
   <string name="project_move_action">Move to project</string>
   <string name="project_remove_action">Remove from project</string>
   <string name="project_delete">Delete project</string>
+  <string name="tool_image_search">Image Search</string>
 </resources>

@@ -38,13 +38,17 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import io.github.mangi.eta.ui.markdown.MarkdownStyle
+import top.yukonga.miuix.kmp.basic.Icon
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.Text
@@ -130,8 +134,13 @@ internal fun EtaInteractiveUiCard(
         }
     }
 
+    val hasSubmittableControls = remember(spec.controls) {
+        spec.controls.any { it.kind != UiControlKind.Link }
+    }
     val missingRequired = spec.controls.any { control ->
-        control.required && answers[control.id].orEmpty().none { it.isNotBlank() }
+        control.kind != UiControlKind.Link &&
+            control.required &&
+            answers[control.id].orEmpty().none { it.isNotBlank() }
     }
 
     val ink = rememberFormInk(style)
@@ -194,7 +203,7 @@ internal fun EtaInteractiveUiCard(
         val submitLabel = spec.submitLabel?.takeIf { it.isNotBlank() }
             ?: stringResource(R.string.rich_ui_submit_send)
 
-        Row(
+        if (hasSubmittableControls) Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -446,7 +455,60 @@ private fun ControlSection(
                 style = style,
                 onValueChange = { text -> onValueChange(listOf(text)) },
             )
+            UiControlKind.Link -> LinkActionRow(
+                control = control,
+                style = style,
+            )
         }
+    }
+}
+
+/** eta-ui 的 Link 控件：整行可点，直接打开解析时已做过安全校验的 URL。 */
+@Composable
+private fun LinkActionRow(
+    control: UiControlSpec,
+    style: MarkdownStyle,
+) {
+    val uriHandler = LocalUriHandler.current
+    val targetUrl = control.url ?: return
+    val actionLabel = control.buttonText ?: stringResource(R.string.link_confirm_open_app)
+    val accent = MiuixTheme.colorScheme.primary
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(accent.copy(alpha = 0.12f))
+            .border(0.5.dp, accent.copy(alpha = 0.30f), RoundedCornerShape(12.dp))
+            .clickable { uriHandler.openUri(targetUrl) }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = actionLabel,
+            style = MiuixTheme.textStyles.footnote1.copy(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            color = accent,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = targetUrl,
+            style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
+            color = style.secondaryColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1.4f),
+        )
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+            contentDescription = null,
+            tint = accent,
+            modifier = Modifier.size(16.dp),
+        )
     }
 }
 
@@ -755,6 +817,7 @@ private fun seedAnswers(spec: InteractiveUiSpec, into: MutableMap<String, List<S
             UiControlKind.TextInput -> {
                 control.defaultValue?.takeIf { it.isNotBlank() }?.let { listOf(it) }.orEmpty()
             }
+            UiControlKind.Link -> emptyList()
         }
         if (seeded.isNotEmpty()) into[control.id] = seeded
     }

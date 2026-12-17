@@ -2171,4 +2171,5 @@
   <string name="project_move_action">移动到项目</string>
   <string name="project_remove_action">移出项目</string>
   <string name="project_delete">删除项目</string>
+  <string name="tool_image_search">搜索图片</string>
 </resources>
