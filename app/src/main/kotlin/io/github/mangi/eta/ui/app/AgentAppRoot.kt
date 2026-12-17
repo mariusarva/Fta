@@ -112,7 +112,6 @@ import io.github.mangi.eta.ui.pages.providers.ModelProviderDetailScreen
 import io.github.mangi.eta.ui.pages.providers.ModelProviderListScreen
 import io.github.mangi.eta.ui.screens.backup.DataBackupScreen
 import io.github.mangi.eta.ui.screens.browser.AgentBrowserActivity
-import io.github.mangi.eta.ui.screens.categories.ConversationCategoriesScreen
 import io.github.mangi.eta.ui.screens.characters.CharacterDetailScreen
 import io.github.mangi.eta.ui.screens.characters.CharacterEditorScreen
 import io.github.mangi.eta.ui.screens.characters.CharacterLibraryScreen
@@ -516,7 +515,6 @@ fun AgentAppRoot(
             onConversationRemoveFromProject = { conversation ->
                 agentState.moveConversationsToProject(listOf(conversation.id), null)
             },
-            onOpenCategories = { pushRoute(AppRoute.ConversationCategories) },
             onOpenSettingsRoute = { route -> pushRoute(route) },
             onOpenMemory = { pushRoute(AppRoute.Memory) },
             onOpenMcpServers = { pushRoute(AppRoute.McpServers) },
@@ -700,21 +698,6 @@ fun AgentAppRoot(
                     }
                     entry<AppRoute.Subagents>(swipeDismiss = activeSwipeDismiss) {
                         SubagentSettingsScreen(onBack = ::popRoute)
-                    }
-                    entry<AppRoute.ConversationCategories>(swipeDismiss = activeSwipeDismiss) {
-                        ConversationCategoriesScreen(
-                            categories = agentState.conversationPaneState.categories,
-                            conversations = agentState.conversationPaneState.conversations,
-                            onOpenConversation = { id ->
-                                selectConversation(id)
-                                popRoute()
-                            },
-                            onBack = ::popRoute,
-                            onCreate = { agentState.createConversationCategory(it) },
-                            onRename = { id, name -> agentState.renameConversationCategory(id, name) },
-                            onDelete = { agentState.deleteConversationCategory(it) },
-                            onMove = { id, delta -> agentState.moveConversationCategory(id, delta) },
-                        )
                     }
                     entry<AppRoute.GitHubAccount>(swipeDismiss = activeSwipeDismiss) {
                         GitHubAccountScreen(onBack = ::popRoute)

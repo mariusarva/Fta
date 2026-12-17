@@ -787,7 +787,9 @@ internal fun SpeechAutoReadAloud(messages: List<AgentChatMessageUi>, isStreaming
     val characterVoice = LocalRoleplayChat.current?.voiceId
     val characterProvider = LocalRoleplayChat.current?.voiceProvider
     val settings by remember { SpeechSettingsRepository.settingsFlow() }.collectAsState(initial = null)
-    val enabled = settings?.let { it.chatAutoSpeak && it.tts != TtsProvider.NONE } == true
+    // 「语音」页的自动播报回答（autoSpeak）同样驱动聊天页自动朗读：
+    // 两个开关任一打开都朗读，避免开了自动播报回答后聊天回答不再走语音播报。
+    val enabled = settings?.let { (it.chatAutoSpeak || it.autoSpeak) && it.tts != TtsProvider.NONE } == true
     var watchedId by remember { mutableStateOf<String?>(null) }
     val currentMessages by rememberUpdatedState(messages)
     LaunchedEffect(messages) {

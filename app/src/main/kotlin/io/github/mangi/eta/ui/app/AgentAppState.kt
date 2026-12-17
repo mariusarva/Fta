@@ -3817,14 +3817,7 @@ internal class AgentAppState(
                     conversationCount = conversationCounts[project.id] ?: 0,
                 )
             },
-            categories = conversationCategoryList.map { category ->
-                io.github.mangi.eta.ui.model.ConversationCategoryUi(
-                    id = category.id,
-                    name = category.name,
-                    sortOrder = category.sortOrder,
-                    conversationCount = summaries.count { it.categoryId == category.id },
-                )
-            },
+            categories = emptyList(),
             conversations = if (query.isBlank()) {
                 summariesInFilter
             } else {

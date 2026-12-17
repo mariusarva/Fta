@@ -224,8 +224,6 @@ internal fun ConversationPanePanel(
     // state.conversations 已由 AgentAppState 按标题、预览与消息内容过滤。
     val query = state.searchQuery.trim()
     val isSearching = query.isNotBlank()
-    var showCreateCategory by remember { mutableStateOf(false) }
-    var newCategoryName by remember { mutableStateOf("") }
     // 分组折叠状态：默认展开，用户折叠/展开后写本地偏好，下次进侧栏保持上次样子。
     val sectionPrefs = remember { Prefs.localAgentPreferences() }
     var collapsedSections by remember(sectionPrefs) {
@@ -260,23 +258,21 @@ internal fun ConversationPanePanel(
     }
     var selecting by remember { mutableStateOf(false) }
     val selectedConversationIds = remember { mutableStateMapOf<String, Boolean>() }
-    var showMoveDialog by remember { mutableStateOf(false) }
-    var moveConversationTarget by remember { mutableStateOf<ConversationSummaryUi?>(null) }
-    var showManageCategory by remember { mutableStateOf(false) }
-    var renamingCategoryId by remember { mutableStateOf<String?>(null) }
-    var renameCategoryText by remember { mutableStateOf("") }
     // 分类里没有会话就不在侧栏占位（用户口径）；空分类请到「分类」页管理。
     val groups = remember(state.conversations, state.categories) {
-        // 归属项目的会话只在「项目」分组里出现，不再进时间/分类分组。
+        // 会话分类已移除：只按「置顶 / 按时间」分组。
+        // 置顶优先级最高：无论是否属于项目，置顶会话只出现在「置顶」分组；
+        // 其余项目会话走项目分组，非项目会话走时间分组。
         state.conversations
-            .filter { it.projectId == null }
+            .filter { it.projectId == null || it.isPinned }
             .groupForDrawer(
-                categories = state.categories,
+                categories = emptyList(),
                 includeEmptyCategories = false,
             )
     }
     val projectConversations = remember(state.conversations) {
-        state.conversations.filter { it.projectId != null }.groupBy { it.projectId!! }
+        // 已置顶的会话统一显示在「置顶」分组，不在项目内重复出现。
+        state.conversations.filter { it.projectId != null && !it.isPinned }.groupBy { it.projectId!! }
     }
     val expandedProjectIds = remember { mutableStateMapOf<String, Boolean>() }
     var projectsSectionExpanded by remember { mutableStateOf(true) }
@@ -424,7 +420,6 @@ internal fun ConversationPanePanel(
                                                             onRename = { onConversationRename(conversation) },
                                                             onExport = { onConversationExport(conversation) },
                                                             onDelete = { onConversationDelete(conversation) },
-                                                            onMoveToCategory = { moveConversationTarget = conversation },
                                                             onRemoveFromProject = { onConversationRemoveFromProject(conversation) },
                                                         )
                                                     }
@@ -459,7 +454,6 @@ internal fun ConversationPanePanel(
                                         onConversationRename = onConversationRename,
                                         onConversationExport = onConversationExport,
                                         onConversationDelete = onConversationDelete,
-                                        onMoveRequested = { moveConversationTarget = it },
                                         onConversationMoveToProject = onConversationMoveToProject,
                                     )
                                 }
@@ -476,14 +470,12 @@ internal fun ConversationPanePanel(
                             selecting = !selecting
                             if (!selecting) selectedConversationIds.clear()
                         },
-                        onManageCategories = { showManageCategory = true },
                         onPickCharacterForNewConversation = onPickCharacterForNewConversation,
                         selectedCharacter = selectedCharacter,
                     )
                     if (selecting) {
                         ConversationBulkBar(
                             selectedCount = selectedConversationIds.size,
-                            onMove = { if (selectedConversationIds.isNotEmpty()) showMoveDialog = true },
                             onDelete = {
                                 val ids = selectedConversationIds.keys.toList()
                                 if (ids.isNotEmpty()) {
@@ -525,201 +517,6 @@ internal fun ConversationPanePanel(
                 }
             }
 
-            PaneDialog(
-                show = showCreateCategory,
-                title = "新建分类",
-                summary = "分类只影响侧栏分组，不改变会话内容。",
-                onDismissRequest = { showCreateCategory = false },
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    SettingsTextField(
-                        label = "分类名称",
-                        value = newCategoryName,
-                        onChange = { newCategoryName = it },
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    MiuixDialogActions(
-                        confirmText = "创建",
-                        confirmEnabled = newCategoryName.isNotBlank(),
-                        onCancel = { showCreateCategory = false },
-                        onConfirm = {
-                            onCreateCategory(newCategoryName)
-                            showCreateCategory = false
-                        },
-                    )
-                }
-            }
-
-
-            PaneDialog(
-                show = showManageCategory,
-                title = "管理分类",
-                summary = "改名、上下移或删除；删除分类不会删除会话。",
-                onDismissRequest = { showManageCategory = false; renamingCategoryId = null },
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                showManageCategory = false
-                                newCategoryName = ""
-                                showCreateCategory = true
-                            }
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "＋ 新建分类",
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.primary,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    val current = state.categories
-                    if (current.isEmpty()) {
-                        Text(
-                            text = "还没有分类。",
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
-                    current.forEachIndexed { index, category ->
-                        if (renamingCategoryId == category.id) {
-                            SettingsTextField(
-                                label = "分类名称",
-                                value = renameCategoryText,
-                                onChange = { renameCategoryText = it },
-                            )
-                            MiuixDialogActions(
-                                confirmText = "保存",
-                                confirmEnabled = renameCategoryText.isNotBlank(),
-                                onCancel = { renamingCategoryId = null },
-                                onConfirm = {
-                                    onRenameCategory(category.id, renameCategoryText)
-                                    renamingCategoryId = null
-                                },
-                            )
-                        } else {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(
-                                    text = category.name,
-                                    style = MiuixTheme.textStyles.body2,
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Text(
-                                    text = "↑",
-                                    style = MiuixTheme.textStyles.body2,
-                                    color = MiuixTheme.colorScheme.primary,
-                                    modifier = Modifier.clickable(enabled = index > 0, role = Role.Button) {
-                                        onMoveCategory(category.id, -1)
-                                    },
-                                )
-                                Text(
-                                    text = "↓",
-                                    style = MiuixTheme.textStyles.body2,
-                                    color = MiuixTheme.colorScheme.primary,
-                                    modifier = Modifier.clickable(
-                                        enabled = index < current.lastIndex,
-                                        role = Role.Button,
-                                    ) { onMoveCategory(category.id, 1) },
-                                )
-                                Text(
-                                    text = "改名",
-                                    style = MiuixTheme.textStyles.footnote1,
-                                    color = MiuixTheme.colorScheme.primary,
-                                    modifier = Modifier.clickable(role = Role.Button) {
-                                        renamingCategoryId = category.id
-                                        renameCategoryText = category.name
-                                    },
-                                )
-                                Text(
-                                    text = "删除",
-                                    style = MiuixTheme.textStyles.footnote1,
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                    modifier = Modifier.clickable(role = Role.Button) {
-                                        onDeleteCategory(category.id)
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            PaneDialog(
-                show = showMoveDialog,
-                title = "移到分类",
-                summary = "已选 ${selectedConversationIds.size} 项",
-                onDismissRequest = { showMoveDialog = false },
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    val ids = selectedConversationIds.keys.toList()
-                    val targets = listOf<Pair<String?, String>>(null to "未分类") +
-                        state.categories.map { it.id to it.name }
-                    targets.forEach { (id, name) ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    showMoveDialog = false
-                                    onMoveConversationsToCategory(ids, id)
-                                    selectedConversationIds.clear()
-                                    selecting = false
-                                }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = name,
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 单条会话「移到分类」：与批量条走同一条链路。
-            moveConversationTarget?.let { target ->
-                PaneDialog(
-                    show = true,
-                    title = "移到分类",
-                    summary = target.title,
-                    onDismissRequest = { moveConversationTarget = null },
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        val targets = listOf<Pair<String?, String>>(null to "未分类") +
-                            state.categories.map { it.id to it.name }
-                        targets.forEach { (id, name) ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        moveConversationTarget = null
-                                        onMoveConversationsToCategory(listOf(target.id), id)
-                                    }
-                                    .padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = name,
-                                    style = MiuixTheme.textStyles.body2,
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
             // 侧栏物理右侧细微收边，保证浅/深/纯黑模式下与右侧聊天舞台始终保持利落边界。
             Box(
                 modifier = Modifier
@@ -736,7 +533,6 @@ internal fun ConversationPanePanel(
 @Composable
 private fun ConversationBulkBar(
     selectedCount: Int,
-    onMove: () -> Unit,
     onDelete: () -> Unit,
     onClear: () -> Unit,
 ) {
@@ -763,8 +559,6 @@ private fun ConversationBulkBar(
             softWrap = false,
         )
         Spacer(Modifier.weight(1f))
-        BulkActionChip(text = "移到分类", enabled = selectedCount > 0, onClick = onMove)
-        Spacer(Modifier.width(6.dp))
         BulkActionChip(text = "删除", enabled = selectedCount > 0, onClick = onDelete)
         Spacer(Modifier.width(6.dp))
         BulkActionChip(text = "取消", onClick = onClear)
@@ -996,14 +790,6 @@ private fun PaneWorkbenchSection(
                 icon = ConversationPaneIcons.Schedule,
                 title = stringResource(R.string.route_scheduled_tasks),
                 onClick = onOpenScheduledTasks,
-            ),
-        )
-        add(
-            WorkbenchEntry(
-                id = "categories",
-                icon = Icons.Outlined.Folder,
-                title = "会话分类",
-                onClick = onOpenCategories,
             ),
         )
 
@@ -1791,7 +1577,6 @@ private fun ConversationHistoryRow(
                     buildList {
                         add(CouiMenuItem(value = 0, text = pinText, icon = Icons.Outlined.PushPin))
                         add(CouiMenuItem(value = 1, text = renameText, icon = Icons.Outlined.Edit))
-                        add(CouiMenuItem(value = 2, text = "移到分类", icon = Icons.Outlined.Folder))
                         if (onMoveToProject != null) {
                             add(CouiMenuItem(value = 5, text = moveProjectText, icon = Icons.Outlined.Folder))
                         }
@@ -1819,7 +1604,6 @@ private fun ConversationHistoryRow(
                         when (item.value) {
                             0 -> onTogglePin()
                             1 -> onRename()
-                            2 -> onMoveToCategory()
                             5 -> onMoveToProject?.invoke()
                             6 -> onRemoveFromProject?.invoke()
                             4 -> onExport()
@@ -1852,14 +1636,6 @@ private fun ConversationHistoryRow(
                             onClick = {
                                 showActionMenu = false
                                 onRename()
-                            },
-                        )
-                        GlassPopupItem(
-                            text = "移到分类",
-                            icon = rememberSymbolVector(MiuixIcons.Symbol.Import),
-                            onClick = {
-                                showActionMenu = false
-                                onMoveToCategory()
                             },
                         )
                         if (onMoveToProject != null) {
@@ -2125,7 +1901,6 @@ private fun LazyListScope.appendConversationRows(
     onConversationRename: (ConversationSummaryUi) -> Unit,
     onConversationExport: (ConversationSummaryUi) -> Unit,
     onConversationDelete: (ConversationSummaryUi) -> Unit,
-    onMoveRequested: (ConversationSummaryUi) -> Unit,
     onConversationMoveToProject: (ConversationSummaryUi) -> Unit = {},
 ) {
     appendGroupRows(
@@ -2146,7 +1921,6 @@ private fun LazyListScope.appendConversationRows(
         onConversationRename = onConversationRename,
         onConversationExport = onConversationExport,
         onConversationDelete = onConversationDelete,
-        onMoveRequested = onMoveRequested,
         onConversationMoveToProject = onConversationMoveToProject,
     )
 }
@@ -2167,7 +1941,6 @@ private fun LazyListScope.appendGroupRows(
     onConversationRename: (ConversationSummaryUi) -> Unit,
     onConversationExport: (ConversationSummaryUi) -> Unit,
     onConversationDelete: (ConversationSummaryUi) -> Unit,
-    onMoveRequested: (ConversationSummaryUi) -> Unit,
     onConversationMoveToProject: (ConversationSummaryUi) -> Unit = {},
     isFirstSection: Boolean = false,
     hasWorkbenchAbove: Boolean = false,
@@ -2221,7 +1994,6 @@ private fun LazyListScope.appendGroupRows(
             onRename = { onConversationRename(conversation) },
             onExport = { onConversationExport(conversation) },
             onDelete = { onConversationDelete(conversation) },
-            onMoveToCategory = { onMoveRequested(conversation) },
             onMoveToProject = { onConversationMoveToProject(conversation) },
         )
     }
@@ -2243,7 +2015,6 @@ private fun LazyListScope.appendGroupRows(
             onConversationRename = onConversationRename,
             onConversationExport = onConversationExport,
             onConversationDelete = onConversationDelete,
-            onMoveRequested = onMoveRequested,
             onConversationMoveToProject = onConversationMoveToProject,
         )
     }
@@ -2441,6 +2212,7 @@ private fun PaneProjectRow(
     val titleColor = MiuixTheme.colorScheme.onBackground
     val subColor = MiuixTheme.colorScheme.onBackgroundVariant
     var showMenu by remember { mutableStateOf(false) }
+    var moreButtonBounds by remember { mutableStateOf(Rect.Zero) }
     Box {
         Row(
             modifier = Modifier
@@ -2505,6 +2277,7 @@ private fun PaneProjectRow(
             Box(
                 modifier = Modifier
                     .size(28.dp)
+                    .onGloballyPositioned { moreButtonBounds = it.boundsInWindow() }
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(role = Role.Button, onClick = { showMenu = true }),
                 contentAlignment = Alignment.Center,
@@ -2522,7 +2295,8 @@ private fun PaneProjectRow(
                 GlassPopup(
                     show = showMenu,
                     onDismissRequest = { showMenu = false },
-                    anchorBounds = Rect.Zero,
+                    // 锚定到「…」按钮本身；Rect.Zero 会让弹窗贴在屏幕左上角。
+                    anchorBounds = moreButtonBounds,
                     backdrop = currentGlassOverlayBackdrop(),
                 ) {
                     GlassPopupItem(
