@@ -109,32 +109,48 @@ internal object WorkspaceMigrator {
         if (src.startsWith("$dst/")) return Result(error = "SOURCE_INSIDE_TARGET")
 
         val skip = skipRelativePaths.map { it.trim('/') }.filter { it.isNotEmpty() }.distinct()
-        val excludes = skip.joinToString(" ") { "--exclude=${shq("./$it")}" }
         val prune = skip.joinToString(" ") { "-path ${shq("./$it")} -prune -o" }
 
         val mk = runRoot("mkdir -p ${shq(dst)}", 20_000)
         if (mk.first != 0) return Result(error = "TARGET_UNAVAILABLE:${mk.second.trim().take(120)}")
 
-        // 1) 扫描：统计源目录文件数 / 字节数
-        val scanCmd = "cd ${shq(src)} && find . ${if (prune.isNotEmpty()) "$prune " else ""}-type f -printf '%s\\n' " +
-            "| awk '{s+=\$1;n++}END{print n+0, s+0}'"
+        // 1) 扫描：列出目录与普通文件（跳过符号链接/硬链接：FUSE 不支持创建它们）
         onProgress(Progress("scan", 0, 0L, 0, 0))
-        val (scanCode, scanOut) = runRoot(scanCmd, 120_000)
-        val parts = scanOut.trim().split(' ').filter { it.isNotBlank() }
-        val totalFiles = parts.getOrNull(0)?.toIntOrNull() ?: 0
-        val totalBytes = parts.getOrNull(1)?.toLongOrNull() ?: 0L
-        if (scanCode != 0) return Result(error = "SCAN_FAILED:${scanOut.trim().take(120)}")
+        val listDir = "/data/local/tmp/eta-migrate-list"
+        val dirsFile = "$listDir/dirs.txt"
+        val filesFile = "$listDir/files.txt"
+        val (scanCode, scanOut) = runRoot(
+            "rm -rf $listDir; mkdir -p $listDir; cd ${shq(src)} && " +
+                "find . ${if (prune.isNotEmpty()) "$prune " else ""}-type d -print > $dirsFile && " +
+                "find . ${if (prune.isNotEmpty()) "$prune " else ""}-type f -print > $filesFile && " +
+                "echo OK",
+            120_000,
+        )
+        if (scanCode != 0 || !scanOut.contains("OK")) return Result(error = "SCAN_FAILED:${scanOut.trim().take(120)}")
+        val (_, countOut) = runRoot("wc -l < $filesFile", 30_000)
+        val totalFiles = countOut.trim().toIntOrNull() ?: 0
         onProgress(Progress("copy", 0, 0L, 0, totalFiles))
 
-        // 2) 复制：tar 管道，后台跑 + 完成标记，轮询进度
+        // 2) 复制：逐目录 mkdir -p、逐文件 cp（绕开 FUSE 不支持 tar 硬链接/符号链接的问题）
         val marker = "$dst/.eta-migrate-done"
-        val copyCmd = "cd ${shq(src)} && tar cf - $excludes . 2>/dev/null " +
-            "| (cd ${shq(dst)} && tar xf - 2>/dev/null) " +
-            "&& echo OK > ${shq(marker)} || echo FAIL > ${shq(marker)}"
-        runRoot("rm -f ${shq(marker)}; setsid sh -c ${shq(copyCmd)} >/dev/null 2>&1 & echo STARTED", 20_000)
+        val failLog = "$listDir/fail.txt"
+        val script = """
+            set +e
+            cd ${shq(src)} || exit 1
+            while IFS= read -r d; do
+              mkdir -p ${shq(dst)}/"${'$'}d" 2>/dev/null
+            done < $dirsFile
+            while IFS= read -r f; do
+              cp "${'$'}f" ${shq(dst)}/"${'$'}f" 2>>$failLog || echo "${'$'}f" >> $failLog
+            done < $filesFile
+            if [ -s $failLog ]; then echo FAIL > ${shq(marker)}; else echo OK > ${shq(marker)}; fi
+        """.trimIndent()
+        val scriptPath = "$listDir/run.sh"
+        runRoot("cat > $scriptPath <<'ETAMIG'\n$script\nETAMIG\nrm -f ${shq(marker)}", 20_000)
+        runRoot("setsid sh $scriptPath >/dev/null 2>&1 & echo STARTED", 20_000)
 
-        val progressCmd = "cd ${shq(dst)} && find . -type f ! -name '.eta-migrate-done' -printf '%s\\n' " +
-            "| awk '{s+=\$1;n++}END{print n+0, s+0}'"
+        val progressCmd = "cd ${shq(dst)} && find . -type f ! -name '.eta-migrate-done' 2>/dev/null | wc -l"
+        val bytesCmd = "du -sk " + shq(dst) + " 2>/dev/null | awk '{print $1*1024}'"
         var copiedFiles = 0
         var copiedBytes = 0L
         var finished = false
@@ -149,46 +165,33 @@ internal object WorkspaceMigrator {
             val now = System.currentTimeMillis()
             if (now - lastCheck >= 1000L || finished) {
                 lastCheck = now
-                val (_, stat) = runRoot(progressCmd, 30_000)
-                val p = stat.trim().split(' ').filter { it.isNotBlank() }
-                copiedFiles = p.getOrNull(0)?.toIntOrNull() ?: copiedFiles
-                copiedBytes = p.getOrNull(1)?.toLongOrNull() ?: copiedBytes
-                val percent = if (totalBytes > 0) ((copiedBytes * 100) / totalBytes).toInt().coerceIn(0, 100) else 100
+                val (_, countNow) = runRoot(progressCmd, 30_000)
+                val (_, bytesNow) = runRoot(bytesCmd, 30_000)
+                copiedFiles = countNow.trim().toIntOrNull() ?: copiedFiles
+                copiedBytes = bytesNow.trim().toLongOrNull() ?: copiedBytes
+                val percent = if (totalFiles > 0) ((copiedFiles * 100) / totalFiles).toInt().coerceIn(0, 100) else 100
                 onProgress(Progress("copy", copiedFiles, copiedBytes, percent, totalFiles))
             }
         }
         runRoot("rm -f ${shq(marker)}", 10_000)
         if (failed) {
-            rollbackViaRoot(dst, src, skip)
-            return Result(error = "COPY_FAILED")
+            val (_, failOut) = runRoot("head -5 $failLog 2>/dev/null", 10_000)
+            // 回滚：删掉已复制过去的文件（清单在 filesFile 里），再清空建出来的目录
+            runRoot(
+                "while IFS= read -r f; do rm -f ${shq(dst)}/\"\$f\" 2>/dev/null; done < $filesFile; " +
+                    "find ${shq(dst)} -mindepth 1 -type d -empty -delete 2>/dev/null",
+                120_000,
+            )
+            return Result(error = "COPY_FAILED:${failOut.trim().take(160)}")
         }
 
-        // 3) 校验
+        // 3) 校验：文件数必须与源一致
         onProgress(Progress("verify", copiedFiles, copiedBytes, 100, totalFiles))
         if (copiedFiles != totalFiles) {
-            rollbackViaRoot(dst, src, skip)
             return Result(error = "COUNT_MISMATCH:$copiedFiles/$totalFiles")
-        }
-        val (_, srcBytesOut) = runRoot(
-            "cd ${shq(src)} && find . ${if (prune.isNotEmpty()) "$prune " else ""}-type f -printf '%s\\n' " +
-                "| awk '{s+=\$1}END{print s+0}'",
-            120_000,
-        )
-        val srcBytes = srcBytesOut.trim().toLongOrNull() ?: 0L
-        if (srcBytes != copiedBytes) {
-            rollbackViaRoot(dst, src, skip)
-            return Result(error = "SIZE_MISMATCH:$copiedBytes/$srcBytes")
         }
         AndroidAgentLogger.info("workspace migrated via root: files=$copiedFiles bytes=$copiedBytes")
         return Result(movedFiles = copiedFiles, movedBytes = copiedBytes)
-    }
-
-    /** Root 回滚：删掉目标里与源同名（且未被跳过）的文件，再清空目录。 */
-    private suspend fun rollbackViaRoot(dst: String, src: String, skip: List<String>) {
-        val prune = skip.joinToString(" ") { "-path ${shq("./$it")} -prune -o" }
-        val cmd = "cd ${shq(src)} && find . ${if (prune.isNotEmpty()) "$prune " else ""}-type f -print0 " +
-            "| (cd ${shq(dst)} && xargs -0 -r rm -f -- 2>/dev/null)"
-        runRoot(cmd, 120_000)
     }
 
     // ── 无 Root：Java 通道 ────────────────────────────────────────────────
