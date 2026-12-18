@@ -47,7 +47,16 @@ internal object MagpieInstaller {
         return fetchText(url)
     }
 
-    private fun mirrorUrls(url: String): List<String> = MIRRORS.map { it + url } + url
+    /**
+     * 镜像前缀只对 GitHub 域名有意义：gh-proxy 之类的加速站不代理 cnb.cool，
+     * 把 CNB 直链套上去只会拿到 404/403，白等几轮超时。CNB 直链直接走。
+     */
+    private fun mirrorUrls(url: String): List<String> {
+        if (!url.contains("github", ignoreCase = true) && !url.contains("githubusercontent", ignoreCase = true)) {
+            return listOf(url)
+        }
+        return MIRRORS.map { it + url } + url
+    }
     private const val UPDATE_JSON = "https://raw.githubusercontent.com/mariusarva/magpie/main/update.json"
     /** CNB Release 页（匿名可读）内嵌 JSON，release 里带 update.json 与模块 ZIP。 */
     private const val CNB_RELEASES_URL = "https://cnb.cool/fta-fork/magpie/-/releases"
@@ -99,13 +108,16 @@ internal object MagpieInstaller {
         return null
     }
 
-    /** 依次读 CNB release 的 update.json、GitHub raw（含镜像）。 */
-    private suspend fun fetchUpdateJsonAny(): String? {
+    /** 依次读 CNB release 的 update.json、GitHub raw（含镜像）；返回文本与来源。 */
+    private suspend fun fetchUpdateJsonWithSource(): Pair<String, String>? {
         cnbRelease()?.let { release ->
-            fetchText(release.updateJsonUrl)?.let { return it }
+            fetchText(release.updateJsonUrl)?.let { return it to "cnb:${release.tag}" }
         }
-        return fetchTextAny(UPDATE_JSON)
+        fetchTextAny(UPDATE_JSON)?.let { return it to "github" }
+        return null
     }
+
+    private suspend fun fetchUpdateJsonAny(): String? = fetchUpdateJsonWithSource()?.first
 
     private const val MODULE_DIR = "/data/adb/modules/magpie"
 
@@ -233,9 +245,11 @@ internal object MagpieInstaller {
 
     private suspend fun latestZipUrl(): String? = withContext(Dispatchers.IO) {
         val fallback = cnbRelease()?.zipUrl ?: FALLBACK_ZIP
-        val text = fetchUpdateJsonAny() ?: return@withContext fallback
-        runCatching { JSONObject(text).optString("zipUrl", "") }.getOrNull()?.ifBlank { fallback }
+        val (text, source) = fetchUpdateJsonWithSource() ?: return@withContext fallback
+        val url = runCatching { JSONObject(text).optString("zipUrl", "") }.getOrNull()?.ifBlank { fallback }
             ?: fallback
+        AndroidAgentLogger.info("magpie module update source=$source zipHost=${url.substringAfter("://").substringBefore("/").take(40)}")
+        url
     }
 
     /**
@@ -268,7 +282,11 @@ internal object MagpieInstaller {
         var downloaded = DownloadOutcome(false, "")
         for (candidate in candidates) {
             downloaded = download(candidate, zipFile, onProgress)
-            if (downloaded.ok) break
+            if (downloaded.ok) {
+                AndroidAgentLogger.info("magpie install download ok via ${candidate.take(80)}")
+                break
+            }
+            AndroidAgentLogger.info("magpie install download failed via ${candidate.take(80)}: ${downloaded.message.take(80)}")
             zipFile.delete()
         }
         if (!downloaded.ok) {

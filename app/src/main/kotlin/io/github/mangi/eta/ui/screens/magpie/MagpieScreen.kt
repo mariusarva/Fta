@@ -549,7 +549,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 EtaArrowPreference(
                     title = "模块下载页",
                     summary = "手动下载模块 ZIP 给 KSU / Magisk 用",
-                ) { showModuleDownloadChannel(context) }
+                ) { showModuleDownloadChannel(uiContext) }
             }
         }
 
@@ -1250,7 +1250,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             if (updateLog.isNotBlank()) {
                 item { CouiPreference(title = "更新日志", summary = updateLog, showChevron = false) }
             }
-            item { CouiPreference(title = "模块下载页", summary = "手动下载 ZIP 给 KSU / Magisk 用", onClick = { showModuleDownloadChannel(context) }) }
+            item { CouiPreference(title = "模块下载页", summary = "手动下载 ZIP 给 KSU / Magisk 用", onClick = { showModuleDownloadChannel(uiContext) }) }
         }
         CouiPreferenceGroup(title = "② 接入参数", collapsible = true, collapsed = !showAccess,
             onToggleCollapse = {
