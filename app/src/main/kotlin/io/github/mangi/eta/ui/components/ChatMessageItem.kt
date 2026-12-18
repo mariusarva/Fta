@@ -156,6 +156,8 @@ import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.app.ConversationTimeLabels
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardBorder
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardSurface
 import androidx.compose.ui.semantics.Role
 
 private val chatImageBitmapCache = object : LruCache<String, ImageBitmap>(48 * 1024 * 1024) {
@@ -523,6 +525,7 @@ private fun UserMessageBubble(
     val showTimestamp = LocalAppearanceSettings.current.showMessageTimestamp
     val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
     val uiStyle = LocalUiStyle.current
+    val chatBg = LocalAppearanceSettings.current.chatBackground
     val overlayBubbleColor = when {
         uiStyle == AppearanceUiStyle.COUI && isDark -> Color(0xFF21293A)
         uiStyle == AppearanceUiStyle.COUI -> Color(0xFFEAF0FC)
@@ -808,7 +811,10 @@ private fun UserMessageBubble(
                                     color = if (assistantOverlay) {
                                         overlayBubbleColor
                                     } else {
-                                        miuixUserBubbleColor(isDark)
+                                        resolveChatMessageCardSurface(chatBg, isDark)?.let { card ->
+                                            if (isDark) Color(0xFF282B33).copy(alpha = card.alpha)
+                                            else Color(0xFFF0F2F6).copy(alpha = card.alpha)
+                                        } ?: miuixUserBubbleColor(isDark)
                                     },
                                     shape = bubbleShape,
                                 )
@@ -1202,8 +1208,21 @@ private fun AgentMessageBlock(
         }
     }
 
-    Column(
-        modifier = modifier
+    val blockChatBg = LocalAppearanceSettings.current.chatBackground
+    val blockIsDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val blockCardSurface = if (assistantOverlay) null else resolveChatMessageCardSurface(blockChatBg, blockIsDark)
+    val blockCardBorder = if (assistantOverlay) Color.Transparent else resolveChatMessageCardBorder(blockChatBg, blockIsDark)
+    val blockModifier = if (blockCardSurface != null) {
+        val cardShape = RoundedCornerShape(18.dp)
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 4.dp)
+            .clip(cardShape)
+            .background(blockCardSurface, cardShape)
+            .border(0.5.dp, blockCardBorder, cardShape)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    } else {
+        modifier
             .fillMaxWidth()
             .padding(
                 start = if (assistantOverlay) 16.dp else 20.dp,
@@ -1211,6 +1230,9 @@ private fun AgentMessageBlock(
                 top = 4.dp,
                 bottom = 6.dp,
             )
+    }
+    Column(
+        modifier = blockModifier
             // 长按弹出会话快捷菜单；选择模式下让位给拖选。
             .then(
                 if (!selectionMode && onLongClick != null) {
