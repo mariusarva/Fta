@@ -78,7 +78,7 @@ internal object AppUpdateChecker {
             .header("User-Agent", USER_AGENT)
             .build()
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("HTTP ${'$'}{response.code}")
+            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
             val body = response.body.string()
             if (body.isBlank()) throw IOException("CNB Release 响应为空")
             return body
@@ -144,7 +144,7 @@ internal object AppUpdateChecker {
             if (!response.isSuccessful) {
                 // 403（未认证共享 IP 限流）/ 429（限流）/ 5xx：都属于「暂时查不了」，单独抛类型
                 if (response.code == 403 || response.code == 429 || response.code >= 500) {
-                    throw UpdateCheckRateLimitedException("HTTP ${'$'}{response.code}")
+                    throw UpdateCheckRateLimitedException("HTTP ${response.code}")
                 }
                 throw IOException(
                     AppStrings.get(

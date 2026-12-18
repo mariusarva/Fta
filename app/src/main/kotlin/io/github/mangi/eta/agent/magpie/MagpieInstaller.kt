@@ -108,16 +108,20 @@ internal object MagpieInstaller {
         return null
     }
 
-    /** 依次读 CNB release 的 update.json、GitHub raw（含镜像）；返回文本与来源。 */
-    private suspend fun fetchUpdateJsonWithSource(): Pair<String, String>? {
-        cnbRelease()?.let { release ->
-            fetchText(release.updateJsonUrl)?.let { return it to "cnb:${release.tag}" }
+    /**
+     * 依次读 CNB release 的 update.json、GitHub raw（含镜像）；返回文本与来源。
+     *
+     * [release] 由调用方传进来：CNB Release 页的 HTML 解析很贵，同一次调用里只解析一次。
+     */
+    private suspend fun fetchUpdateJsonWithSource(release: CnbRelease?): Pair<String, String>? {
+        release?.let { found ->
+            fetchText(found.updateJsonUrl)?.let { return it to "cnb:${found.tag}" }
         }
         fetchTextAny(UPDATE_JSON)?.let { return it to "github" }
         return null
     }
 
-    private suspend fun fetchUpdateJsonAny(): String? = fetchUpdateJsonWithSource()?.first
+    private suspend fun fetchUpdateJsonAny(): String? = fetchUpdateJsonWithSource(cnbRelease())?.first
 
     private const val MODULE_DIR = "/data/adb/modules/magpie"
 
@@ -244,8 +248,10 @@ internal object MagpieInstaller {
     }.getOrDefault(0L)
 
     private suspend fun latestZipUrl(): String? = withContext(Dispatchers.IO) {
-        val fallback = cnbRelease()?.zipUrl ?: FALLBACK_ZIP
-        val (text, source) = fetchUpdateJsonWithSource() ?: return@withContext fallback
+        // release 只解析一次：之前 fallback 和 update.json 各拉一遍 CNB Release 页
+        val release = cnbRelease()
+        val fallback = release?.zipUrl ?: FALLBACK_ZIP
+        val (text, source) = fetchUpdateJsonWithSource(release) ?: return@withContext fallback
         val url = runCatching { JSONObject(text).optString("zipUrl", "") }.getOrNull()?.ifBlank { fallback }
             ?: fallback
         AndroidAgentLogger.info("magpie module update source=$source zipHost=${url.substringAfter("://").substringBefore("/").take(40)}")

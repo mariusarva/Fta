@@ -3,6 +3,9 @@
 
 Maven Central 在 CNB 出口 IP 上会 429 限流，插件 classpath 解析直接挂掉；
 init-script 的 beforeSettings 没能抢到 pluginManagement 顺序，所以这里直接改文件（幂等）。
+
+幂等按 anchor 各自判断（不再整文件搜域名，避免文件里别处出现同一域名就整段跳过）；
+任意一步失败都把已写文件回滚成原内容，不留半注入的脏工作区。
 """
 import pathlib
 import sys
@@ -23,30 +26,52 @@ PLUGIN_ANCHOR = "pluginManagement {\n    repositories {\n"
 DEPS_ANCHOR = "dependencyResolutionManagement {\n    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)\n    repositories {\n"
 BUILDSCRIPT_ANCHOR = "buildscript {\n    repositories {\n"
 
+# (文件, anchor 名, anchor 文本, 注入内容)
+INJECTIONS = [
+    (SETTINGS, "pluginManagement", PLUGIN_ANCHOR, PLUGIN_MIRRORS),
+    (SETTINGS, "dependencyResolutionManagement", DEPS_ANCHOR, DEPS_MIRRORS),
+    (ROOT_BUILD, "buildscript", BUILDSCRIPT_ANCHOR, DEPS_MIRRORS),
+]
+
+originals = {}
+texts = {}
 changed = False
 
-text = SETTINGS.read_text(encoding="utf-8")
-if "mirrors.cloud.tencent.com" in text:
-    print("settings.gradle.kts 已注入镜像，跳过")
-else:
-    if PLUGIN_ANCHOR not in text or DEPS_ANCHOR not in text:
-        sys.exit("settings.gradle.kts 结构与预期不符，未注入镜像")
-    text = text.replace(PLUGIN_ANCHOR, PLUGIN_ANCHOR + PLUGIN_MIRRORS, 1)
-    text = text.replace(DEPS_ANCHOR, DEPS_ANCHOR + DEPS_MIRRORS, 1)
-    SETTINGS.write_text(text, encoding="utf-8")
-    print("已注入 settings.gradle.kts 镜像仓库")
-    changed = True
 
-# buildscript{} 里的 classpath 解析不走 settings 的 pluginManagement，单独补一遍
-build = ROOT_BUILD.read_text(encoding="utf-8")
-if "mirrors.cloud.tencent.com" in build:
-    print("build.gradle.kts 已注入镜像，跳过")
-else:
-    if BUILDSCRIPT_ANCHOR not in build:
-        sys.exit("build.gradle.kts 结构与预期不符，未注入 buildscript 镜像")
-    build = build.replace(BUILDSCRIPT_ANCHOR, BUILDSCRIPT_ANCHOR + DEPS_MIRRORS, 1)
-    ROOT_BUILD.write_text(build, encoding="utf-8")
-    print("已注入 build.gradle.kts buildscript 镜像仓库")
-    changed = True
+def load(path):
+    if path not in texts:
+        originals[path] = path.read_text(encoding="utf-8")
+        texts[path] = originals[path]
+    return texts[path]
+
+
+def rollback():
+    for path, original in originals.items():
+        try:
+            if path.read_text(encoding="utf-8") != original:
+                path.write_text(original, encoding="utf-8")
+                print("回滚:", path)
+        except OSError as exc:
+            print("回滚失败:", path, exc, file=sys.stderr)
+
+
+try:
+    for path, name, anchor, mirrors in INJECTIONS:
+        text = load(path)
+        if anchor + mirrors in text:
+            print("%s: %s 镜像已注入，跳过" % (path, name))
+            continue
+        if anchor not in text:
+            raise RuntimeError("%s 里找不到 %s anchor，结构已变，未注入镜像" % (path, name))
+        texts[path] = text.replace(anchor, anchor + mirrors, 1)
+        print("已注入 %s: %s 镜像" % (path, name))
+        changed = True
+
+    for path, text in texts.items():
+        if text != originals[path]:
+            path.write_text(text, encoding="utf-8")
+except Exception as exc:  # 任何一步失败都回滚，避免留下脏的受版本控制文件
+    rollback()
+    sys.exit(str(exc))
 
 print("完成" if changed else "全部已注入")
