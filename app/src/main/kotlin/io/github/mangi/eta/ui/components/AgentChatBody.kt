@@ -1574,18 +1574,27 @@ private fun AgentChatBottomBar(
             .imePadding(),
     ) {
         // 底部以连续垂直渐隐承接悬浮输入胶囊，避免一整块不透明实心矩形把消息流生硬截断。
-        // 自定义背景时减淡渐隐，避免把壁纸底部整片盖住。
+        // 自定义聊天背景时渐隐减淡，避免输入框周围出现一整片雾化遮罩。
+        val hasChatBackground = LocalAppearanceSettings.current.chatBackground.type != ChatBackgroundType.NONE
+        val bottomScrimBrush = if (hasChatBackground) {
+            Brush.verticalGradient(
+                0.0f to Color.Transparent,
+                0.35f to surface.copy(alpha = 0.10f),
+                0.70f to surface.copy(alpha = 0.34f),
+                1.0f to surface.copy(alpha = 0.58f),
+            )
+        } else {
+            Brush.verticalGradient(
+                0.0f to Color.Transparent,
+                0.26f to surface.copy(alpha = 0.86f),
+                0.55f to surface.copy(alpha = 0.98f),
+                1.0f to surface,
+            )
+        }
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to Color.Transparent,
-                        0.26f to surface.copy(alpha = 0.86f),
-                        0.55f to surface.copy(alpha = 0.98f),
-                        1.0f to surface,
-                    ),
-                ),
+                .background(bottomScrimBrush),
         )
         Column(
             modifier = Modifier
