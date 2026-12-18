@@ -867,6 +867,7 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.Terminal -> stringResource(R.string.route_terminal)
     is AppRoute.Tools -> stringResource(R.string.route_tools)
     is AppRoute.WebToolsSettings -> stringResource(R.string.web_tools_settings_title)
+    is AppRoute.ConnectorCenter -> stringResource(R.string.connector_center_title)
     is AppRoute.ImageGenSettings -> stringResource(R.string.image_gen_settings_title)
     is AppRoute.ImageGenGallery -> stringResource(R.string.image_gen_gallery_title)
     is AppRoute.SelfCheck -> "功能自检"
