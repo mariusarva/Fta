@@ -671,9 +671,9 @@ private fun ToolCommandBlock(
                 color = MiuixTheme.colorScheme.onSurface,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
                     .blockHorizontalPageSwipe(LocalHorizontalScrollLock.current)
-                    .horizontalScroll(toolCommandScrollState)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .horizontalScroll(toolCommandScrollState),
             )
         }
     }

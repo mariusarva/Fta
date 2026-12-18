@@ -123,6 +123,7 @@ import io.github.mangi.eta.data.model.Project
 import io.github.mangi.eta.ui.model.ProjectSummaryUi
 import io.github.mangi.eta.ui.screens.enhance.SystemEnhanceScreen
 import io.github.mangi.eta.ui.screens.github.GitHubAccountScreen
+import io.github.mangi.eta.ui.screens.connectors.ConnectorCenterScreen
 import io.github.mangi.eta.ui.screens.home.AgentHomeScreen
 import io.github.mangi.eta.ui.screens.imagegen.ImageGenGalleryScreen
 import io.github.mangi.eta.ui.screens.imagegen.ImageGenSettingsScreen
@@ -690,6 +691,9 @@ fun AgentAppRoot(
                     }
                     entry<AppRoute.WebToolsSettings>(swipeDismiss = activeSwipeDismiss) {
                         WebToolsSettingsScreen(onBack = ::popRoute)
+                    }
+                    entry<AppRoute.ConnectorCenter>(swipeDismiss = activeSwipeDismiss) {
+                        ConnectorCenterScreen(onBack = ::popRoute)
                     }
                     entry<AppRoute.ImageGenSettings>(swipeDismiss = activeSwipeDismiss) {
                         ImageGenSettingsScreen(
