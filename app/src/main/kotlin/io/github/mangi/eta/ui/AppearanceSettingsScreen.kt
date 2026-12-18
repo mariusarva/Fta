@@ -1,14 +1,5 @@
 package io.github.mangi.eta.ui
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.platform.LocalContext
-import io.github.mangi.eta.data.model.ChatBackgroundSettings
-import io.github.mangi.eta.data.model.ChatBackgroundType
-import io.github.mangi.eta.ui.components.chat.shell.ChatBackgroundStorage
-import io.github.mangi.eta.ui.screens.settings.ChatBackgroundSettingsSection
-
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -96,27 +87,6 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
     fun update(transform: (AppearanceSettings) -> AppearanceSettings) {
         coroutineScope.launch {
             AppearanceSettingsRepository.update(transform)
-        }
-    }
-
-    val context = LocalContext.current
-    val wallpaperPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia(),
-    ) { uri ->
-        if (uri != null) {
-            coroutineScope.launch {
-                val importedPath = ChatBackgroundStorage.importWallpaper(context, uri)
-                if (!importedPath.isNullOrBlank()) {
-                    AppearanceSettingsRepository.update { current ->
-                        current.copy(
-                            chatBackground = current.chatBackground.copy(
-                                type = ChatBackgroundType.CUSTOM_IMAGE,
-                                customImagePath = importedPath,
-                            ),
-                        )
-                    }
-                }
-            }
         }
     }
 
@@ -419,31 +389,6 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                             )
                         }
                     }
-                }
-
-                item(key = "appearance_chat_background") {
-                    ChatBackgroundSettingsSection(
-                        settings = appearance.chatBackground,
-                        hasCustomWallpaper = !appearance.chatBackground.customImagePath.isNullOrBlank(),
-                        onUpdate = { transformBg ->
-                            update { current ->
-                                current.copy(chatBackground = transformBg(current.chatBackground))
-                            }
-                        },
-                        onPickCustomWallpaper = {
-                            wallpaperPicker.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                            )
-                        },
-                        onResetDefault = {
-                            coroutineScope.launch {
-                                ChatBackgroundStorage.clearCustomWallpaper(context)
-                                AppearanceSettingsRepository.update { current ->
-                                    current.copy(chatBackground = ChatBackgroundSettings())
-                                }
-                            }
-                        },
-                    )
                 }
 
                 item(key = "appearance_interface") {

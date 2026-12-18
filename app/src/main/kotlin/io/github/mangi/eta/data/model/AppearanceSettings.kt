@@ -15,42 +15,6 @@ fun normalizeInterfaceScale(value: Float): Float =
         DEFAULT_INTERFACE_SCALE
     }
 
-
-@Serializable
-enum class ChatBackgroundType(val persistedValue: String) {
-    NONE("none"),
-    PRESET_GRADIENT("preset_gradient"),
-    CUSTOM_IMAGE("custom_image");
-
-    companion object {
-        fun fromPersistedValue(value: String?): ChatBackgroundType =
-            entries.firstOrNull { it.persistedValue == value } ?: NONE
-    }
-}
-
-@Serializable
-enum class ChatMessageSurfaceStyle(val persistedValue: String) {
-    TRANSPARENT("transparent"),
-    SOLID_CARD("solid_card"),
-    TRANSLUCENT_CARD("translucent_card");
-
-    companion object {
-        fun fromPersistedValue(value: String?): ChatMessageSurfaceStyle =
-            entries.firstOrNull { it.persistedValue == value } ?: SOLID_CARD
-    }
-}
-
-@Serializable
-data class ChatBackgroundSettings(
-    val type: ChatBackgroundType = ChatBackgroundType.NONE,
-    val presetId: String = "mist_blue",
-    val customImagePath: String? = null,
-    val blurDp: Float = 0f,
-    val dimAlpha: Float = 0.16f,
-    val surfaceStyle: ChatMessageSurfaceStyle = ChatMessageSurfaceStyle.SOLID_CARD,
-    val cardAlpha: Float = 0.92f,
-)
-
 @Serializable
 data class AppearanceSettings(
     val uiStyle: AppearanceUiStyle = AppearanceUiStyle.Default,
@@ -80,8 +44,6 @@ data class AppearanceSettings(
     val hideEmptyStateGreeting: Boolean = false,
     /** 每日 Token 预算（0 表示不限额），供 Token 用量页设置。 */
     val dailyTokenBudget: Long = 0L,
-    /** 聊天自定义背景与消息材质（移植 eta-flat）。 */
-    val chatBackground: ChatBackgroundSettings = ChatBackgroundSettings(),
 ) {
     fun normalized(): AppearanceSettings = copy(
         interfaceScale = normalizeInterfaceScale(interfaceScale),
