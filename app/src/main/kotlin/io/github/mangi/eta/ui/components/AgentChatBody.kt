@@ -150,6 +150,14 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.RectangleShape
+import top.yukonga.miuix.kmp.blur.BlendColorEntry
+import top.yukonga.miuix.kmp.blur.BlurDefaults
+import top.yukonga.miuix.kmp.blur.ProgressiveBlur
+import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.glassPress
 import top.yukonga.miuix.kmp.squircle.squircleBorder
@@ -1573,15 +1581,22 @@ private fun AgentChatBottomBar(
             .fillMaxWidth()
             .imePadding(),
     ) {
-        // 底部以连续垂直渐隐承接悬浮输入胶囊，避免一整块不透明实心矩形把消息流生硬截断。
-        // 自定义聊天背景时渐隐减淡，避免输入框周围出现一整片雾化遮罩。
+        // 底部与顶栏同一套渐进纹理模糊：自定义聊天背景时从页面 backdrop 采样并向下渐强，
+        // 没有背景或运行时着色器不可用时回退为渐隐遮罩。
         val hasChatBackground = LocalAppearanceSettings.current.chatBackground.type != ChatBackgroundType.NONE
+        val progressiveBackdrop = glassBackdrop.takeIf {
+            hasChatBackground &&
+                LocalAppearanceSettings.current.progressiveBlurEnabled &&
+                isRuntimeShaderSupported()
+        }
         val bottomScrimBrush = if (hasChatBackground) {
             Brush.verticalGradient(
                 0.0f to Color.Transparent,
-                0.35f to surface.copy(alpha = 0.10f),
-                0.70f to surface.copy(alpha = 0.34f),
-                1.0f to surface.copy(alpha = 0.58f),
+                0.10f to surface.copy(alpha = 0.05f),
+                0.25f to surface.copy(alpha = 0.16f),
+                0.50f to surface.copy(alpha = 0.32f),
+                0.75f to surface.copy(alpha = 0.44f),
+                1.0f to surface.copy(alpha = 0.50f),
             )
         } else {
             Brush.verticalGradient(
@@ -1591,10 +1606,27 @@ private fun AgentChatBottomBar(
                 1.0f to surface,
             )
         }
+        val bottomBackdropModifier = if (progressiveBackdrop != null) {
+            val tint = remember(surface) { listOf(BlendColorEntry(surface.copy(alpha = 0.2f))) }
+            Modifier
+                .progressiveTextureBlur(
+                    backdrop = progressiveBackdrop,
+                    shape = RectangleShape,
+                    gradient = ProgressiveBlur.Bottom.copy(curve = 0.25f),
+                    blurRadius = GlassTopAppBarDefaults.ProgressiveBlurRadius.value,
+                    colors = BlurDefaults.blurColors(blendColors = tint),
+                )
+                .drawWithContent {
+                    drawContent()
+                    drawRect(brush = bottomScrimBrush)
+                }
+        } else {
+            Modifier.background(bottomScrimBrush)
+        }
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .background(bottomScrimBrush),
+                .then(bottomBackdropModifier),
         )
         Column(
             modifier = Modifier
