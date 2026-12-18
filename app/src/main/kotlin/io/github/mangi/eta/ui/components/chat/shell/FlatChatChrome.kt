@@ -24,6 +24,33 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.mangi.eta.data.model.ChatBackgroundSettings
+import io.github.mangi.eta.data.model.ChatBackgroundType
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
+
+
+internal fun resolveFlatChromeFillAlpha(
+    chatBg: ChatBackgroundSettings,
+    isDark: Boolean,
+): Float {
+    if (chatBg.type == ChatBackgroundType.NONE) return 1f
+    val factor = if (isDark) 0.72f else 0.78f
+    return (chatBg.cardAlpha * factor).coerceIn(0.46f, 0.76f)
+}
+
+internal fun resolveFlatChromeBorderBrush(
+    palette: FlatChatPalette,
+    hasCustomBg: Boolean,
+): Brush {
+    if (!hasCustomBg) {
+        return Brush.verticalGradient(listOf(palette.borderSubtle, palette.borderSubtle))
+    }
+    return Brush.verticalGradient(
+        0f to Color.White.copy(alpha = if (palette.isDark) 0.24f else 0.78f),
+        0.5f to Color.White.copy(alpha = if (palette.isDark) 0.08f else 0.24f),
+        1f to if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color.Black.copy(alpha = 0.07f),
+    )
+}
 
 /**
  * 极简扁平圆形操作钮：纯色底 + 轻柔弥散阴影 + 0.5dp 淡描边，
@@ -79,10 +106,25 @@ internal fun FlatTopBarContainer(
     palette: FlatChatPalette = rememberFlatChatPalette(),
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val bgType = LocalAppearanceSettings.current.chatBackground.type
+    val bgModifier = when (bgType) {
+        ChatBackgroundType.NONE -> Modifier.background(palette.pageBackground)
+        ChatBackgroundType.PRESET_GRADIENT -> Modifier
+        ChatBackgroundType.CUSTOM_IMAGE -> {
+            val topTint = if (palette.isDark) Color.Black else Color(0xFFF8F9FC)
+            Modifier.background(
+                Brush.verticalGradient(
+                    0f to topTint.copy(alpha = if (palette.isDark) 0.48f else 0.42f),
+                    0.55f to topTint.copy(alpha = if (palette.isDark) 0.20f else 0.16f),
+                    1f to Color.Transparent,
+                ),
+            )
+        }
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(palette.pageBackground),
+            .then(bgModifier),
         content = content,
     )
 }

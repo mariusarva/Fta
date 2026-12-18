@@ -83,6 +83,9 @@ import io.github.mangi.eta.ui.components.coui.rememberCouiPageBackdrop
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.components.miuixProgressiveTopBarBackdrop
 import io.github.mangi.eta.ui.components.rememberGlassBackdrop
+import io.github.mangi.eta.data.model.ChatBackgroundType
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
+import io.github.mangi.eta.ui.components.chat.shell.ChatBackgroundLayer
 import io.github.mangi.eta.ui.components.chat.shell.ChatShellMode
 import io.github.mangi.eta.ui.components.chat.shell.FlatCircleIconButton
 import io.github.mangi.eta.ui.components.chat.shell.FlatTopBarContainer
@@ -292,8 +295,15 @@ internal fun AgentAppShell(
                 // 首页顶栏高度固定，不参与折叠；未绑定顶栏的滚动行为会吞掉聊天列表的单向滑动。
                 val scrollBehavior = if (currentRoute is AppRoute.Home) null else MiuixScrollBehavior()
                 val pageBackdrop = rememberGlassBackdrop()
+                val chatBg = LocalAppearanceSettings.current.chatBackground
+                val hasCustomHomeBg = currentRoute is AppRoute.Home && chatBg.type != ChatBackgroundType.NONE
+                Box(modifier = Modifier.fillMaxSize()) {
+                    if (hasCustomHomeBg) {
+                        ChatBackgroundLayer(settings = chatBg, modifier = Modifier.fillMaxSize())
+                    }
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
+                    containerColor = if (hasCustomHomeBg) Color.Transparent else MiuixTheme.colorScheme.background,
                     contentWindowInsets = WindowInsets.safeDrawing.only(
                         WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
                     ),
@@ -333,6 +343,7 @@ internal fun AgentAppShell(
                             content(padding)
                         }
                     }
+                }
                 }
             }
         }
