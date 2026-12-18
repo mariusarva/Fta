@@ -320,6 +320,10 @@ internal fun AgentChatBody(
         }
     }
 
+    val compactionHistoryIndex = remember(appState?.homeState?.history) {
+        extractCompactionHistoryIndex(appState?.homeState?.history.orEmpty())
+    }
+    CompositionLocalProvider(LocalCompactionHistorySummaries provides compactionHistoryIndex) {
     SpeechPlaybackHost {
         SpeechAutoReadAloud(messages = messages, isStreaming = isStreaming)
         AgentChatScaffold(
@@ -407,6 +411,7 @@ internal fun AgentChatBody(
             topInset = topInset,
             modifier = modifier,
         )
+    }
     }
 }
 
