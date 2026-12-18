@@ -298,9 +298,6 @@ internal fun AgentAppShell(
                 val chatBg = LocalAppearanceSettings.current.chatBackground
                 val hasCustomHomeBg = currentRoute is AppRoute.Home && chatBg.type != ChatBackgroundType.NONE
                 Box(modifier = Modifier.fillMaxSize()) {
-                    if (hasCustomHomeBg) {
-                        ChatBackgroundLayer(settings = chatBg, modifier = Modifier.fillMaxSize())
-                    }
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     containerColor = if (hasCustomHomeBg) Color.Transparent else MiuixTheme.colorScheme.background,
@@ -340,6 +337,9 @@ internal fun AgentAppShell(
                                     else Modifier,
                                 ),
                         ) {
+                            if (hasCustomHomeBg) {
+                                ChatBackgroundLayer(settings = chatBg, modifier = Modifier.fillMaxSize())
+                            }
                             content(padding)
                         }
                     }
@@ -521,28 +521,6 @@ private fun AgentTopBar(
 ) {
     val isHome = route is AppRoute.Home
     if (isHome && homeModelPickerState != null) {
-        // 自定义聊天背景时用扁平透明顶栏，避免 Miuix 玻璃顶栏的渐进模糊把壁纸糊成一条白带。
-        val hasCustomBg = LocalAppearanceSettings.current.chatBackground.type != ChatBackgroundType.NONE
-        if (hasCustomBg) {
-            FlatHomeTopBar(
-                isCurrentRoute = isCurrentRoute,
-                onOpenConversationPane = onOpenConversationPane,
-                onNewConversation = onNewConversation,
-                onNewChatOnlyConversation = onNewChatOnlyConversation,
-                onOpenTerminal = onOpenTerminal,
-                onOpenBrowser = onOpenBrowser,
-            ) {
-                AgentTopBarChatHeader(
-                    conversationTitle = homeTitle,
-                    character = homeCharacter,
-                    state = homeModelPickerState,
-                    isStreaming = isHomeStreaming,
-                    onModelSelected = onHomeModelSelected,
-                    onOpenCharacter = onOpenCharacter,
-                )
-            }
-            return
-        }
         HomeMiuixTopBar(
             backdrop = backdrop,
             isCurrentRoute = isCurrentRoute,
