@@ -2,6 +2,8 @@
 
 **简体中文** | [English](README_EN.md)
 
+> **Fta fork 说明**：本仓库是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的修改版，自 2026-12 起由 `mariusarva` 维护并修改源码；修改记录见 [docs/CHANGELOG-FORK.md](docs/CHANGELOG-FORK.md)，并入来源与第三方致谢见 [CREDITS.md](CREDITS.md)。本项目仍按 GPL-3.0 发布。
+
 [![GitHub Stars](https://img.shields.io/github/stars/Mangi-11/Eta?logo=github&label=Stars&color=1677FF)](https://github.com/Mangi-11/Eta/stargazers)
 [![GitHub Releases 累计下载量](https://img.shields.io/github/downloads/Mangi-11/Eta/total?logo=github&label=Downloads&color=1677FF)](https://github.com/Mangi-11/Eta/releases)
 ![minSdk 34](https://img.shields.io/badge/minSdk-34-3DDC84?logo=android&logoColor=white)
@@ -133,6 +135,7 @@ AI 时代下，处理外部 PR 变得比以往更加困难：大量由 AI 生成
 
 ## 参考与致谢
 
+- [CREDITS.md](CREDITS.md)：Fta fork 的修改声明、合并来源、上游提交与第三方致谢。
 - [Pi Coding Agent](https://github.com/earendil-works/pi)：Eta Agent Runtime 的核心参考，包括 Agent Loop、Tool Calling、steering 与 transcript 状态管理。
 - [OmniBot](https://github.com/omnimind-ai/OmniBot)：Android AI Agent 方向的参考项目。
 - [libxposed API](https://github.com/libxposed/api)：现代 Xposed API。

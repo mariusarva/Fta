@@ -8,6 +8,12 @@
 
 ---
 
+## 2026-12-18 合规与来源致谢（CREDITS）
+
+- 新增 `CREDITS.md`：记录本 fork 相对 `Mangi-11/Eta` 的修改声明、上游版权（GPL-3.0, Copyright © 2026 蛮吉 / Mangi-11）、并入功能来源 `ZhengNan-dev/eta-flat`（v4.5.0 @ `6c572bd8df7e`, GPL-3.0）与第三方致谢；说明 APK 版本号 `+<commit>` 与 tag / 源码提交的对应关系。
+- `README.md` / `README_EN.md` 顶部加入 fork 修改声明，并在「参考与致谢」加入 `CREDITS.md` 入口；保留 `LICENSE` 全文与上游版权声明不变。
+---
+
 ## fork.26（2026-12-01）跟进上游两项：角色会话自动标题 + Miuix 0.9.5-rc01
 
 ### 来源
