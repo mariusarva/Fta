@@ -105,6 +105,7 @@ import io.github.mangi.eta.agent.imagegen.ImageGenToolCatalog
 import io.github.mangi.eta.data.model.EmptyStateSuggestionMode
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.ChatBackgroundType
+import io.github.mangi.eta.ui.components.chat.shell.ChatBackgroundLayer
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.repository.ConversationBranchBoundary
 import io.github.mangi.eta.ui.app.AgentConversationRevisionReducer
@@ -741,6 +742,10 @@ private fun AgentChatScaffold(
                             .captureGlassBackdrop(chatBackdrop)
                             .then(couiCapture)
                     ) {
+                        val chatBg = LocalAppearanceSettings.current.chatBackground
+                        if (chatBg.type != ChatBackgroundType.NONE) {
+                            ChatBackgroundLayer(settings = chatBg, modifier = Modifier.fillMaxSize())
+                        }
                         if (!hasMessages) {
                             EmptyChatState(
                                 showSuggestions = showEmptySuggestions,
@@ -1559,7 +1564,6 @@ private fun AgentChatBottomBar(
     latestUsage: TokenUsageUi? = null,
 ) {
     val surface = MiuixTheme.colorScheme.surface
-    val hasCustomBg = LocalAppearanceSettings.current.chatBackground.type != ChatBackgroundType.NONE
     val bottomBarInsets = rememberFloatingBottomBarInsets(
         baseInsets = WindowInsets.navigationBars,
         fixedBottomPadding = 10.dp,
@@ -1575,20 +1579,12 @@ private fun AgentChatBottomBar(
             modifier = Modifier
                 .matchParentSize()
                 .background(
-                    if (hasCustomBg) {
-                        Brush.verticalGradient(
-                            0.0f to Color.Transparent,
-                            0.45f to surface.copy(alpha = 0.28f),
-                            1.0f to surface.copy(alpha = 0.55f),
-                        )
-                    } else {
-                        Brush.verticalGradient(
-                            0.0f to Color.Transparent,
-                            0.26f to surface.copy(alpha = 0.86f),
-                            0.55f to surface.copy(alpha = 0.98f),
-                            1.0f to surface,
-                        )
-                    },
+                    Brush.verticalGradient(
+                        0.0f to Color.Transparent,
+                        0.26f to surface.copy(alpha = 0.86f),
+                        0.55f to surface.copy(alpha = 0.98f),
+                        1.0f to surface,
+                    ),
                 ),
         )
         Column(

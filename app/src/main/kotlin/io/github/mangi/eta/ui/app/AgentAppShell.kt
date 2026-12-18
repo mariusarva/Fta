@@ -337,9 +337,6 @@ internal fun AgentAppShell(
                                     else Modifier,
                                 ),
                         ) {
-                            if (hasCustomHomeBg) {
-                                ChatBackgroundLayer(settings = chatBg, modifier = Modifier.fillMaxSize())
-                            }
                             content(padding)
                         }
                     }
