@@ -521,6 +521,28 @@ private fun AgentTopBar(
 ) {
     val isHome = route is AppRoute.Home
     if (isHome && homeModelPickerState != null) {
+        // 自定义聊天背景时用扁平透明顶栏，避免 Miuix 玻璃顶栏的渐进模糊把壁纸糊成一条白带。
+        val hasCustomBg = LocalAppearanceSettings.current.chatBackground.type != ChatBackgroundType.NONE
+        if (hasCustomBg) {
+            FlatHomeTopBar(
+                isCurrentRoute = isCurrentRoute,
+                onOpenConversationPane = onOpenConversationPane,
+                onNewConversation = onNewConversation,
+                onNewChatOnlyConversation = onNewChatOnlyConversation,
+                onOpenTerminal = onOpenTerminal,
+                onOpenBrowser = onOpenBrowser,
+            ) {
+                AgentTopBarChatHeader(
+                    conversationTitle = homeTitle,
+                    character = homeCharacter,
+                    state = homeModelPickerState,
+                    isStreaming = isHomeStreaming,
+                    onModelSelected = onHomeModelSelected,
+                    onOpenCharacter = onOpenCharacter,
+                )
+            }
+            return
+        }
         HomeMiuixTopBar(
             backdrop = backdrop,
             isCurrentRoute = isCurrentRoute,

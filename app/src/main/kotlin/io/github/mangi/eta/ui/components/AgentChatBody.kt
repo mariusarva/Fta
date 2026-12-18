@@ -104,6 +104,7 @@ import io.github.mangi.eta.agent.browser.BrowserSessionSnapshot
 import io.github.mangi.eta.agent.imagegen.ImageGenToolCatalog
 import io.github.mangi.eta.data.model.EmptyStateSuggestionMode
 import io.github.mangi.eta.data.model.AppearanceUiStyle
+import io.github.mangi.eta.data.model.ChatBackgroundType
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.repository.ConversationBranchBoundary
 import io.github.mangi.eta.ui.app.AgentConversationRevisionReducer
@@ -1558,6 +1559,7 @@ private fun AgentChatBottomBar(
     latestUsage: TokenUsageUi? = null,
 ) {
     val surface = MiuixTheme.colorScheme.surface
+    val hasCustomBg = LocalAppearanceSettings.current.chatBackground.type != ChatBackgroundType.NONE
     val bottomBarInsets = rememberFloatingBottomBarInsets(
         baseInsets = WindowInsets.navigationBars,
         fixedBottomPadding = 10.dp,
@@ -1568,16 +1570,25 @@ private fun AgentChatBottomBar(
             .imePadding(),
     ) {
         // 底部以连续垂直渐隐承接悬浮输入胶囊，避免一整块不透明实心矩形把消息流生硬截断。
+        // 自定义背景时减淡渐隐，避免把壁纸底部整片盖住。
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .background(
-                    Brush.verticalGradient(
-                        0.0f to Color.Transparent,
-                        0.26f to surface.copy(alpha = 0.86f),
-                        0.55f to surface.copy(alpha = 0.98f),
-                        1.0f to surface,
-                    ),
+                    if (hasCustomBg) {
+                        Brush.verticalGradient(
+                            0.0f to Color.Transparent,
+                            0.45f to surface.copy(alpha = 0.28f),
+                            1.0f to surface.copy(alpha = 0.55f),
+                        )
+                    } else {
+                        Brush.verticalGradient(
+                            0.0f to Color.Transparent,
+                            0.26f to surface.copy(alpha = 0.86f),
+                            0.55f to surface.copy(alpha = 0.98f),
+                            1.0f to surface,
+                        )
+                    },
                 ),
         )
         Column(
