@@ -2,6 +2,8 @@
 
 [简体中文](README.md) | **English**
 
+> **Fta fork notice**: This repository is a modified version of [Mangi-11/Eta](https://github.com/Mangi-11/Eta), maintained and modified by `mariusarva` since December 2026. See [docs/CHANGELOG-FORK.md](docs/CHANGELOG-FORK.md) for fork changes and [CREDITS.md](CREDITS.md) for merged sources and acknowledgements. It remains licensed under GPL-3.0.
+
 [![GitHub Stars](https://img.shields.io/github/stars/Mangi-11/Eta?logo=github&label=Stars&color=1677FF)](https://github.com/Mangi-11/Eta/stargazers)
 [![Total GitHub Releases downloads](https://img.shields.io/github/downloads/Mangi-11/Eta/total?logo=github&label=Downloads&color=1677FF)](https://github.com/Mangi-11/Eta/releases)
 ![minSdk 34](https://img.shields.io/badge/minSdk-34-3DDC84?logo=android&logoColor=white)
@@ -135,6 +137,7 @@ For feature requests, bug reports, or contributions, feel free to share your ide
 
 ## References and Acknowledgements
 
+- [CREDITS.md](CREDITS.md): fork modification notice, merged sources, upstream commits and third-party credits.
 - [Pi Coding Agent](https://github.com/earendil-works/pi): the main reference for Eta's agent runtime, including the agent loop, tool calling, steering, and transcript state management.
 - [OmniBot](https://github.com/omnimind-ai/OmniBot): a reference project for AI agents on Android.
 - [libxposed API](https://github.com/libxposed/api): the modern Xposed API.
