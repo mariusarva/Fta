@@ -2,10 +2,12 @@ package io.github.mangi.eta.agent.connector
 
 import android.content.Context
 import android.net.Uri
+import android.webkit.CookieManager
 import io.github.mangi.eta.agent.model.AgentToolSchema
 import java.util.concurrent.TimeUnit
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -124,6 +126,9 @@ internal object ConnectorTools {
             ?: return JSONObject().put("ok", false)
                 .put("error", "操作不存在：$opId")
                 .put("available", JSONArray(connector.operations.map { it.id }))
+        if (op.id == ConnectorRegistry.WEB_FETCH_OPERATION) {
+            return fetchWeb(context, connector, args)
+        }
 
         val params = args.optJSONObject("arguments") ?: JSONObject()
         var path = op.path
@@ -148,16 +153,61 @@ internal object ConnectorTools {
                 builder.addQueryParameter(key, remaining.opt(key)?.toString().orEmpty())
             }
         }
-        val request = Request.Builder().url(builder.build())
-        if (connector.authHeader.isNotBlank()) {
-            request.header(connector.authHeader, connector.authValue)
-        }
+        val requestUrl = builder.build().toString()
+        val request = Request.Builder().url(requestUrl)
+        attachAuth(context, connector, request, requestUrl)
         when (op.method) {
             "GET" -> request.get()
             "DELETE" -> request.delete()
             else -> request.method(op.method, remaining.toString().toRequestBody(jsonMedia))
         }
-        return client.newCall(request.build()).execute().use { response ->
+        return executeRequest(request.build())
+    }
+
+    private fun fetchWeb(context: Context, connector: ConnectorRegistry.Connector, args: JSONObject): JSONObject {
+        val raw = args.optString("url").trim().ifBlank { connector.baseUrl.trimEnd('/') + "/" }
+        val target = if (raw.startsWith("http://") || raw.startsWith("https://")) {
+            raw
+        } else {
+            connector.baseUrl.trimEnd('/') + "/" + raw.trimStart('/')
+        }
+        val url = target.toHttpUrlOrNull()
+            ?: return JSONObject().put("ok", false).put("error", "URL 无效：$target")
+        val host = url.host.lowercase()
+        val baseHost = runCatching { connector.baseUrl.toHttpUrl().host.lowercase() }.getOrNull()
+        val allowed = host == baseHost || connector.cookieDomains.any { domain ->
+            val d = domain.lowercase().trimStart('.')
+            host == d || host.endsWith(".$d")
+        }
+        if (!allowed) {
+            return JSONObject().put("ok", false)
+                .put("error", "只允许访问该连接器的站点域名：${connector.cookieDomains.joinToString()}")
+        }
+        val request = Request.Builder().url(url)
+        attachAuth(context, connector, request, url.toString())
+        request.header("Accept", "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8")
+        return executeRequest(request.get().build())
+    }
+
+    private fun attachAuth(
+        context: Context,
+        connector: ConnectorRegistry.Connector,
+        request: Request.Builder,
+        url: String,
+    ) {
+        when (ConnectorRegistry.authModeOf(connector)) {
+            ConnectorRegistry.AUTH_COOKIE -> {
+                val cookie = runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull().orEmpty()
+                if (cookie.isNotBlank()) request.header("Cookie", cookie)
+            }
+            ConnectorRegistry.AUTH_HEADER -> {
+                if (connector.authHeader.isNotBlank()) request.header(connector.authHeader, connector.authValue)
+            }
+        }
+    }
+
+    private fun executeRequest(request: Request): JSONObject =
+        client.newCall(request).execute().use { response ->
             val text = response.body.string().orEmpty()
             JSONObject()
                 .put("ok", response.isSuccessful)
@@ -168,7 +218,6 @@ internal object ConnectorTools {
                     else text.take(MAX_RESPONSE_CHARS) + "\n…（已截断，共 ${text.length} 字符）",
                 )
         }
-    }
 
     private fun fetchText(url: String): String {
         require(url.startsWith("http://") || url.startsWith("https://")) { "URL 必须是 http(s)" }

@@ -966,6 +966,18 @@ private fun SettingsPageContent(
                         )
                     }
                     item {
+                        CouiPreference(
+                            title = stringResource(R.string.connector_center_title),
+                            icon = {
+                                CouiSettingsIcon(
+                                    Icons.Rounded.Language,
+                                    SettingsIconColors.Blue,
+                                )
+                            },
+                            onClick = { onNavigate(AppRoute.ConnectorCenter) },
+                        )
+                    }
+                    item {
                         val imageGenSettings by remember { ImageGenSettingsRepository.settingsFlow() }
                             .collectAsState(initial = ImageGenSettings())
                         CouiPreference(
@@ -1510,6 +1522,11 @@ private fun SettingsPageContent(
                                 title = stringResource(R.string.web_tools_settings_title),
                                 startAction = { SettingsIcon(Icons.Rounded.TravelExplore) },
                                 onClick = { onNavigate(AppRoute.WebToolsSettings) },
+                            )
+                            ArrowPreference(
+                                title = stringResource(R.string.connector_center_title),
+                                startAction = { SettingsIcon(Icons.Rounded.Language) },
+                                onClick = { onNavigate(AppRoute.ConnectorCenter) },
                             )
                             val imageGenSettings by remember { ImageGenSettingsRepository.settingsFlow() }
                                 .collectAsState(initial = ImageGenSettings())

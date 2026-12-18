@@ -21,6 +21,10 @@ internal object ConnectorRegistry {
     private const val KEY = "connectors_json"
     const val MAX_CONNECTORS = 12
     const val MAX_OPERATIONS = 40
+    const val AUTH_NONE = "none"
+    const val AUTH_HEADER = "header"
+    const val AUTH_COOKIE = "cookie"
+    const val WEB_FETCH_OPERATION = "web_fetch_page"
 
     data class Operation(
         val id: String,
@@ -36,7 +40,15 @@ internal object ConnectorRegistry {
         val authHeader: String,
         val authValue: String,
         val operations: List<Operation>,
+        val description: String = "",
+        val authMode: String = "",
+        val loginUrl: String = "",
+        val cookieDomains: List<String> = emptyList(),
     )
+
+    fun authModeOf(connector: Connector): String = connector.authMode.ifBlank {
+        if (connector.authHeader.isNotBlank() || connector.authValue.isNotBlank()) AUTH_HEADER else AUTH_NONE
+    }
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -84,6 +96,11 @@ internal object ConnectorRegistry {
         val next = list(context).filterNot { it.id == id } + connector
         save(context, next.takeLast(MAX_CONNECTORS))
         return connector
+    }
+
+    fun upsert(context: Context, connector: Connector) {
+        val next = list(context).filterNot { it.id == connector.id } + connector
+        save(context, next.takeLast(MAX_CONNECTORS))
     }
 
     fun remove(context: Context, id: String): Boolean {
@@ -139,6 +156,10 @@ internal object ConnectorRegistry {
                     .put("baseUrl", connector.baseUrl)
                     .put("authHeader", connector.authHeader)
                     .put("authValue", connector.authValue)
+                    .put("description", connector.description)
+                    .put("authMode", authModeOf(connector))
+                    .put("loginUrl", connector.loginUrl)
+                    .put("cookieDomains", JSONArray(connector.cookieDomains))
                     .put(
                         "operations",
                         JSONArray().apply {
@@ -173,6 +194,9 @@ internal object ConnectorRegistry {
                     }
                 }
             }.orEmpty()
+            val domains = obj.optJSONArray("cookieDomains")?.let { arr ->
+                (0 until arr.length()).mapNotNull { i -> arr.optString(i).takeIf { it.isNotBlank() } }
+            }.orEmpty()
             Connector(
                 id = obj.optString("id"),
                 name = obj.optString("name"),
@@ -180,6 +204,10 @@ internal object ConnectorRegistry {
                 authHeader = obj.optString("authHeader"),
                 authValue = obj.optString("authValue"),
                 operations = ops,
+                description = obj.optString("description"),
+                authMode = obj.optString("authMode"),
+                loginUrl = obj.optString("loginUrl"),
+                cookieDomains = domains,
             )
         }
     }
