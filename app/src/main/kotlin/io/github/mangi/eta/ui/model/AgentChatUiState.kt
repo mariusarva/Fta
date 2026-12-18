@@ -136,6 +136,10 @@ data class SystemNoticeMessageUi(
     val usage: TokenUsageUi? = null,
     val archiveId: String = "",
     val tokensBefore: Int? = null,
+    /** 压缩摘要正文（来自历史 contextSummary 消息，按 archiveId 关联）。 */
+    val summaryText: String? = null,
+    /** 被该次压缩覆盖的用户轮数。 */
+    val coveredUserTurns: Int? = null,
 ) : AgentChatMessageUi
 
 @Immutable

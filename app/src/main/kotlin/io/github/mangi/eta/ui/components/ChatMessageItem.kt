@@ -156,6 +156,8 @@ import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.app.ConversationTimeLabels
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardBorder
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardSurface
 import androidx.compose.ui.semantics.Role
 
 private val chatImageBitmapCache = object : LruCache<String, ImageBitmap>(48 * 1024 * 1024) {
@@ -523,6 +525,7 @@ private fun UserMessageBubble(
     val showTimestamp = LocalAppearanceSettings.current.showMessageTimestamp
     val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
     val uiStyle = LocalUiStyle.current
+    val chatBg = LocalAppearanceSettings.current.chatBackground
     val overlayBubbleColor = when {
         uiStyle == AppearanceUiStyle.COUI && isDark -> Color(0xFF21293A)
         uiStyle == AppearanceUiStyle.COUI -> Color(0xFFEAF0FC)
@@ -808,7 +811,10 @@ private fun UserMessageBubble(
                                     color = if (assistantOverlay) {
                                         overlayBubbleColor
                                     } else {
-                                        miuixUserBubbleColor(isDark)
+                                        resolveChatMessageCardSurface(chatBg, isDark)?.let { card ->
+                                            if (isDark) Color(0xFF282B33).copy(alpha = card.alpha)
+                                            else Color(0xFFF0F2F6).copy(alpha = card.alpha)
+                                        } ?: miuixUserBubbleColor(isDark)
                                     },
                                     shape = bubbleShape,
                                 )
@@ -1141,61 +1147,6 @@ private fun MessageTooltipAction(
     }
 }
 
-// ── 上下文压缩：时间线中的轻量胶囊标记 ─────────────────────────────────
-
-/**
- * 压缩不是一轮对话结果，而是上下文维护事件；用居中胶囊标记与助手正文区分，
- * 进行中通过图标脉冲反馈，结束后保留压缩前后的 token 信息。
- */
-@Composable
-private fun ContextCompactionMarker(
-    message: SystemNoticeMessageUi,
-    modifier: Modifier = Modifier,
-) {
-    val pulseAlpha = rememberActivePulse(active = message.running, label = "compaction_pulse")
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(percent = 50))
-                .background(MiuixTheme.colorScheme.surface)
-                .border(
-                    0.5.dp,
-                    MiuixTheme.colorScheme.outline.copy(alpha = 0.5f),
-                    RoundedCornerShape(percent = 50),
-                )
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Compress,
-                contentDescription = null,
-                modifier = Modifier
-                    .size(12.dp)
-                    .graphicsLayer(alpha = if (message.running) pulseAlpha else 1f),
-                tint = if (message.running) {
-                    MiuixTheme.colorScheme.primary
-                } else {
-                    MiuixTheme.colorScheme.onSurfaceVariantSummary
-                },
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = message.detail?.takeIf(String::isNotBlank)
-                    ?: stringResource(R.string.context_compaction),
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
 // ── Agent 结果 ───────────────────────────────────────────────────────
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1257,8 +1208,21 @@ private fun AgentMessageBlock(
         }
     }
 
-    Column(
-        modifier = modifier
+    val blockChatBg = LocalAppearanceSettings.current.chatBackground
+    val blockIsDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val blockCardSurface = if (assistantOverlay) null else resolveChatMessageCardSurface(blockChatBg, blockIsDark)
+    val blockCardBorder = if (assistantOverlay) Color.Transparent else resolveChatMessageCardBorder(blockChatBg, blockIsDark)
+    val blockModifier = if (blockCardSurface != null) {
+        val cardShape = RoundedCornerShape(18.dp)
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 4.dp)
+            .clip(cardShape)
+            .background(blockCardSurface, cardShape)
+            .border(0.5.dp, blockCardBorder, cardShape)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    } else {
+        modifier
             .fillMaxWidth()
             .padding(
                 start = if (assistantOverlay) 16.dp else 20.dp,
@@ -1266,6 +1230,9 @@ private fun AgentMessageBlock(
                 top = 4.dp,
                 bottom = 6.dp,
             )
+    }
+    Column(
+        modifier = blockModifier
             // 长按弹出会话快捷菜单；选择模式下让位给拖选。
             .then(
                 if (!selectionMode && onLongClick != null) {

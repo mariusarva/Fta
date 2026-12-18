@@ -17,6 +17,7 @@ import io.github.mangi.eta.data.model.AppearanceAccentColor
 import io.github.mangi.eta.data.model.AutoBackupSettings
 import io.github.mangi.eta.data.model.AppearancePaletteStyle
 import io.github.mangi.eta.data.model.AppearanceSettings
+import io.github.mangi.eta.data.model.ChatBackgroundSettings
 import io.github.mangi.eta.data.model.DEFAULT_INTERFACE_SCALE
 import io.github.mangi.eta.data.model.AppearanceThemeMode
 import io.github.mangi.eta.data.model.AppearanceTopBarBlurStyle
@@ -273,6 +274,8 @@ internal object SettingsDataStore {
         booleanPreferencesKey("appearance_hide_empty_greeting")
     private val APPEARANCE_DAILY_TOKEN_BUDGET =
         longPreferencesKey("appearance_daily_token_budget")
+    private val APPEARANCE_CHAT_BACKGROUND_JSON =
+        stringPreferencesKey("appearance_chat_background_json")
     private const val SELECTED_MODEL_BY_PROVIDER_PREFIX = "selected_model_id_by_provider."
 
     internal object DefaultUiStyleMigration : DataMigration<Preferences> {
@@ -516,6 +519,9 @@ internal object SettingsDataStore {
             interfaceScale = this[APPEARANCE_INTERFACE_SCALE] ?: DEFAULT_INTERFACE_SCALE,
             hideEmptyStateGreeting = this[APPEARANCE_HIDE_EMPTY_GREETING] ?: false,
             dailyTokenBudget = (this[APPEARANCE_DAILY_TOKEN_BUDGET] ?: 0L).coerceAtLeast(0L),
+            chatBackground = this[APPEARANCE_CHAT_BACKGROUND_JSON]?.let { raw ->
+                runCatching { speechJson.decodeFromString<ChatBackgroundSettings>(raw) }.getOrNull()
+            } ?: ChatBackgroundSettings(),
         ),
     )
 
@@ -543,5 +549,6 @@ internal object SettingsDataStore {
         this[APPEARANCE_INTERFACE_SCALE] = settings.interfaceScale
         this[APPEARANCE_HIDE_EMPTY_GREETING] = settings.hideEmptyStateGreeting
         this[APPEARANCE_DAILY_TOKEN_BUDGET] = settings.dailyTokenBudget.coerceAtLeast(0L)
+        this[APPEARANCE_CHAT_BACKGROUND_JSON] = speechJson.encodeToString(settings.chatBackground)
     }
 }

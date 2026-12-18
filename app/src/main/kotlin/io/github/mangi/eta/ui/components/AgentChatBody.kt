@@ -104,6 +104,8 @@ import io.github.mangi.eta.agent.browser.BrowserSessionSnapshot
 import io.github.mangi.eta.agent.imagegen.ImageGenToolCatalog
 import io.github.mangi.eta.data.model.EmptyStateSuggestionMode
 import io.github.mangi.eta.data.model.AppearanceUiStyle
+import io.github.mangi.eta.data.model.ChatBackgroundType
+import io.github.mangi.eta.ui.components.chat.shell.ChatBackgroundLayer
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.repository.ConversationBranchBoundary
 import io.github.mangi.eta.ui.app.AgentConversationRevisionReducer
@@ -320,6 +322,10 @@ internal fun AgentChatBody(
         }
     }
 
+    val compactionHistoryIndex = remember(appState?.homeState?.history) {
+        extractCompactionHistoryIndex(appState?.homeState?.history.orEmpty())
+    }
+    CompositionLocalProvider(LocalCompactionHistorySummaries provides compactionHistoryIndex) {
     SpeechPlaybackHost {
         SpeechAutoReadAloud(messages = messages, isStreaming = isStreaming)
         AgentChatScaffold(
@@ -407,6 +413,7 @@ internal fun AgentChatBody(
             topInset = topInset,
             modifier = modifier,
         )
+    }
     }
 }
 
@@ -735,6 +742,10 @@ private fun AgentChatScaffold(
                             .captureGlassBackdrop(chatBackdrop)
                             .then(couiCapture)
                     ) {
+                        val chatBg = LocalAppearanceSettings.current.chatBackground
+                        if (chatBg.type != ChatBackgroundType.NONE) {
+                            ChatBackgroundLayer(settings = chatBg, modifier = Modifier.fillMaxSize())
+                        }
                         if (!hasMessages) {
                             EmptyChatState(
                                 showSuggestions = showEmptySuggestions,
@@ -1563,6 +1574,7 @@ private fun AgentChatBottomBar(
             .imePadding(),
     ) {
         // 底部以连续垂直渐隐承接悬浮输入胶囊，避免一整块不透明实心矩形把消息流生硬截断。
+        // 自定义背景时减淡渐隐，避免把壁纸底部整片盖住。
         Box(
             modifier = Modifier
                 .matchParentSize()
