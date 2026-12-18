@@ -58,8 +58,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/** 模块下载页：不用 App 模式在线装时的手动路径。 */
+/** 模块下载页：不用 App 模式在线装时的手动路径；CNB 优先，GitHub 兜底。 */
 private const val MODULE_RELEASES_URL = "https://github.com/mariusarva/magpie/releases"
+private const val MODULE_RELEASES_CNB_URL = "https://cnb.cool/fta-fork/magpie/-/releases"
 
 /**
  * Magpie 网关控制面。
@@ -548,7 +549,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 EtaArrowPreference(
                     title = "模块下载页",
                     summary = "手动下载模块 ZIP 给 KSU / Magisk 用",
-                ) { openUrl(context, MODULE_RELEASES_URL) }
+                ) { showModuleDownloadChannel(context) }
             }
         }
 
@@ -734,6 +735,23 @@ private fun openInAppBrowser(context: Context, url: String) {
         }.start()
     }.onFailure {
         Toast.makeText(context, "打不开：${it.message}", Toast.LENGTH_SHORT).show()
+    }
+}
+
+/** 模块下载页：弹渠道选择，CNB 排第一（推荐），GitHub 原通道排第二。 */
+private fun showModuleDownloadChannel(context: Context) {
+    val host = context.findActivity() ?: context
+    val labels = arrayOf("CNB（推荐，国内直连）", "GitHub（原渠道）")
+    try {
+        android.app.AlertDialog.Builder(host)
+            .setTitle("模块下载渠道")
+            .setItems(labels) { _, which ->
+                openUrl(context, if (which == 0) MODULE_RELEASES_CNB_URL else MODULE_RELEASES_URL)
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    } catch (failure: RuntimeException) {
+        Toast.makeText(context, "界面已离开，稍后再试", Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -1232,7 +1250,7 @@ private fun MagpieScreenCoui(onBack: () -> Unit, onOpenLog: () -> Unit) {
             if (updateLog.isNotBlank()) {
                 item { CouiPreference(title = "更新日志", summary = updateLog, showChevron = false) }
             }
-            item { CouiPreference(title = "模块下载页", summary = "手动下载 ZIP 给 KSU / Magisk 用", onClick = { openUrl(context, MODULE_RELEASES_URL) }) }
+            item { CouiPreference(title = "模块下载页", summary = "手动下载 ZIP 给 KSU / Magisk 用", onClick = { showModuleDownloadChannel(context) }) }
         }
         CouiPreferenceGroup(title = "② 接入参数", collapsible = true, collapsed = !showAccess,
             onToggleCollapse = {
