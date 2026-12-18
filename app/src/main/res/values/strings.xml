@@ -1937,4 +1937,8 @@
   <string name="compaction_sheet_summary_tokens">Summary %1$s tok</string>
   <string name="compaction_sheet_empty_legacy">Summary text was not stored for this older compaction record.</string>
   <string name="compaction_sheet_footer_note">This summary replaces earlier turns sent to the model. Full history remains stored locally and searchable on demand.</string>
+  <!-- Photo Picker 降级 -->
+  <string name="photo_picker_fallback_title">System photo picker unavailable</string>
+  <string name="photo_picker_fallback_summary">The selected image could not be read from the system Photo Picker. Switch to the file picker instead?</string>
+  <string name="photo_picker_fallback_action">Use file picker</string>
 </resources>

@@ -2199,4 +2199,8 @@
   <string name="compaction_sheet_summary_tokens">摘要 %1$s tok</string>
   <string name="compaction_sheet_empty_legacy">该条历史压缩记录未保存摘要正文。</string>
   <string name="compaction_sheet_footer_note">此摘要已替代较早对话继续发送给模型；原始历史仍保存在本机，可按需检索。</string>
+  <!-- Photo Picker 降级 -->
+  <string name="photo_picker_fallback_title">系统相册选图不可用</string>
+  <string name="photo_picker_fallback_summary">读取系统相册选区里的图片失败，改用文件选择器选图？</string>
+  <string name="photo_picker_fallback_action">改用文件选择</string>
 </resources>

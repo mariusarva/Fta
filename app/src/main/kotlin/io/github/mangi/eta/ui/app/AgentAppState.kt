@@ -2970,6 +2970,11 @@ internal class AgentAppState(
                         return@launch
                     }
                     AgentImageCodec.StageResult.InvalidImage -> {
+                        if (io.github.mangi.eta.ui.components.PhotoPickerFallback.isSystemPhotoPickerUri(uri) &&
+                            io.github.mangi.eta.ui.components.PhotoPickerFallback.notify()
+                        ) {
+                            return@launch
+                        }
                         withContext(Dispatchers.Main) {
                             Toast.makeText(
                                 appContext,
@@ -2983,6 +2988,11 @@ internal class AgentAppState(
                 val preview = AgentImageCodec.previewFromReference(appContext, image)
                 if (preview == null) {
                     deleteStagedAttachmentIfLocal(image.reference)
+                    if (io.github.mangi.eta.ui.components.PhotoPickerFallback.isSystemPhotoPickerUri(uri) &&
+                        io.github.mangi.eta.ui.components.PhotoPickerFallback.notify()
+                    ) {
+                        return@launch
+                    }
                     withContext(Dispatchers.Main) {
                         Toast.makeText(
                             appContext,
