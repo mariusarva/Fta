@@ -244,8 +244,15 @@ internal object ProactiveAssistant {
         val peakHour = byHour.indices.maxByOrNull { byHour[it] } ?: 0
         val quietRun = longestQuietHours(byHour)
         val out = mutableListOf<String>()
-        out += "通知高峰时段约 ${"%02d:00".format(peakHour)}-${"%02d:00".format((peakHour + 1) % 24)}（该小时均值 ${"%.1f".format(byHour[peakHour] / 7.0)} 条）"
-        if (quietRun != null) out += "通知最少时段约 ${"%02d:00".format(quietRun.first)}-${"%02d:00".format(quietRun.second)}，适合作为免打扰候选"
+        val peakStart = "%02d:00".format(peakHour)
+        val peakEnd = "%02d:00".format((peakHour + 1) % 24)
+        val avgPerDay = "%.1f".format(byHour[peakHour] / 7.0)
+        out += "通知高峰时段约 $peakStart-$peakEnd（该小时均值 $avgPerDay 条）"
+        if (quietRun != null) {
+            val qStart = "%02d:00".format(quietRun.first)
+            val qEnd = "%02d:00".format(quietRun.second)
+            out += "通知最少时段约 $qStart-$qEnd，适合作为免打扰候选"
+        }
         byPackage.entries.sortedByDescending { it.value }.take(3).forEach { (pkg, count) ->
             out += "常用来源：${appLabel(pkg)}（近 7 天 $count 条）"
         }
