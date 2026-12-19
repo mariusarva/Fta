@@ -88,6 +88,8 @@ import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.repository.ModelRepository
 import io.github.mangi.eta.data.repository.RemoteModelFetcher
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
+import io.github.mangi.eta.ui.model.formatModelUpstreamName
+import io.github.mangi.eta.ui.model.modelUpstreamKey
 import io.github.mangi.eta.ui.model.ModelPickerGroupPrefs
 import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.DecimalDigits
@@ -205,7 +207,13 @@ internal fun filterProviderModels(models: List<Model>, query: String): List<Mode
     val search = ModelSearchQuery(query)
     return models
         .sortedBy { it.sortOrder }
-        .filter { model -> search.matches(model.displayName, model.modelId) }
+        .filter { model ->
+            search.matches(
+                model.displayName,
+                model.modelId,
+                formatModelUpstreamName(model.modelId).orEmpty(),
+            )
+        }
 }
 
 /** 模型列表按 modelId 前缀（如 raccoon/xxx）自动归组；无前缀或 models/ 路径归入「其他」。 */
@@ -221,10 +229,7 @@ internal fun groupProviderModels(
     if (models.isEmpty()) return emptyList()
     val grouped = LinkedHashMap<String?, MutableList<Model>>()
     models.forEach { model ->
-        val rawId = model.modelId.trim()
-        val normalizedId = if (rawId.startsWith("models/")) rawId.removePrefix("models/") else rawId
-        val slash = normalizedId.indexOf('/')
-        val provider = if (slash > 0) normalizedId.substring(0, slash).trim().takeIf { it.isNotEmpty() } else null
+        val provider = modelUpstreamKey(model.modelId)
         grouped.getOrPut(provider) { mutableListOf() }.add(model)
     }
     val defaultOrder = grouped.entries.sortedWith(
@@ -566,6 +571,7 @@ internal fun ProviderModelsTab(
                             val groupTitle = stringResource(
                                 R.string.provider_model_group_count,
                                 pickerOperatorNames[group.provider ?: "__other__"]
+                                    ?: formatModelUpstreamName(group.provider)
                                     ?: group.provider
                                     ?: stringResource(R.string.provider_model_group_other),
                                 group.models.size,

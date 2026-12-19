@@ -171,7 +171,12 @@ internal fun AgentModelPickerUiState.filterGroups(query: String): List<AgentMode
     if (search.isEmpty) return providerGroups
     return providerGroups.mapNotNull { group ->
         val models = group.models.filter { model ->
-            search.matches(model.displayName, model.modelId, group.providerName)
+            search.matches(
+                model.displayName,
+                model.modelId,
+                group.providerName,
+                formatModelUpstreamName(model.modelId).orEmpty(),
+            )
         }
         models.takeIf(List<*>::isNotEmpty)?.let { group.copy(models = it) }
     }

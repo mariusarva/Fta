@@ -4,6 +4,8 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.ui.platform.LocalContext
+import io.github.mangi.eta.ui.model.formatModelUpstreamName
+import io.github.mangi.eta.ui.model.modelUpstreamKey
 import io.github.mangi.eta.ui.model.AgentModelProviderGroupUi
 import io.github.mangi.eta.ui.model.ModelPickerGroupPrefs
 import top.yukonga.miuix.kmp.glass.GlassDialog
@@ -643,10 +645,7 @@ private fun groupModelOptionsByOperator(models: List<AgentModelOptionUi>): List<
     if (models.isEmpty()) return emptyList()
     val grouped = LinkedHashMap<String?, MutableList<AgentModelOptionUi>>()
     models.forEach { model ->
-        val rawId = model.modelId.trim()
-        val normalizedId = if (rawId.startsWith("models/")) rawId.removePrefix("models/") else rawId
-        val slash = normalizedId.indexOf('/')
-        val operator = if (slash > 0) normalizedId.substring(0, slash).trim().takeIf { it.isNotEmpty() } else null
+        val operator = modelUpstreamKey(model.modelId)
         grouped.getOrPut(operator) { mutableListOf() }.add(model)
     }
     return grouped.entries
@@ -708,6 +707,7 @@ internal fun ModelPickerSheetContent(
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var providerFilter by remember { mutableStateOf<String?>(null) }
+    var operatorFilter by remember(providerFilter) { mutableStateOf<String?>(null) }
     var collapsedKeys by remember {
         mutableStateOf(ModelPickerGroupPrefs.collapsedKeys(context))
     }
@@ -738,14 +738,25 @@ internal fun ModelPickerSheetContent(
             ModelPickerGroupPrefs.saveOperatorOrder(context, mutable)
         }
     }
-    val entries = remember(pickerState.providerGroups, query, providerFilter, followOption, collapsedKeys, operatorOrder) {
+    val filteredProviderGroups = remember(pickerState.providerGroups, query, providerFilter) {
+        pickerState.filterGroups(query).filter { providerFilter == null || it.providerId == providerFilter }
+    }
+    val singleProviderOperators = remember(filteredProviderGroups, operatorOrder) {
+        filteredProviderGroups.singleOrNull()?.let { group ->
+            orderedOperatorGroups(groupModelOptionsByOperator(group.models), operatorOrder)
+        }.orEmpty()
+    }
+    val showOperatorFilter = singleProviderOperators.size >= 2
+    val activeOperatorFilter = operatorFilter?.takeIf { value ->
+        singleProviderOperators.any { (it.operator ?: "__other__") == value }
+    }
+    val entries = remember(pickerState.providerGroups, query, providerFilter, followOption, collapsedKeys, operatorOrder, activeOperatorFilter) {
         val followEntries = if (followOption != null && query.isBlank() && providerFilter == null) {
             listOf(ModelSheetEntry.Follow(followOption))
         } else {
             emptyList()
         }
-        val groupEntries = pickerState.filterGroups(query)
-            .filter { providerFilter == null || it.providerId == providerFilter }
+        val groupEntries = filteredProviderGroups
             .flatMap { group ->
                 // 只看一个服务商时，筛选标签已经说明了归属，服务商标题只会重复。
                 val providerKey = "header:${group.providerId}"
@@ -757,11 +768,16 @@ internal fun ModelPickerSheetContent(
                 if (providerKey in collapsedKeys) {
                     header
                 } else {
-                    val operatorGroups = orderedOperatorGroups(
+                    val allOperatorGroups = orderedOperatorGroups(
                         groupModelOptionsByOperator(group.models),
                         operatorOrder,
                     )
-                    val showOperatorHeaders = operatorGroups.size > 1 || operatorGroups.any { it.operator != null }
+                    val operatorGroups = if (activeOperatorFilter != null) {
+                        allOperatorGroups.filter { (it.operator ?: "__other__") == activeOperatorFilter }
+                    } else {
+                        allOperatorGroups
+                    }
+                    val showOperatorHeaders = allOperatorGroups.size > 1 || allOperatorGroups.any { it.operator != null }
                     val operatorEntries = operatorGroups.mapIndexed { opIndex, operatorGroup ->
                         opIndex to operatorGroup
                     }.flatMap { (opIndex, operatorGroup) ->
@@ -883,6 +899,35 @@ internal fun ModelPickerSheetContent(
                 }
             }
         }
+        if (showOperatorFilter) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(bottom = 8.dp),
+            ) {
+                item(key = "operator_all") {
+                    EtaChoiceChip(
+                        text = stringResource(R.string.model_picker_filter_all),
+                        selected = activeOperatorFilter == null,
+                        onClick = { operatorFilter = null },
+                    )
+                }
+                items(singleProviderOperators, key = { it.operator ?: "__other__" }) { group ->
+                    val key = group.operator ?: "__other__"
+                    val label = operatorNames[key]
+                        ?: formatModelUpstreamName(group.operator)
+                        ?: group.operator
+                        ?: stringResource(R.string.provider_model_group_other)
+                    EtaChoiceChip(
+                        text = label,
+                        selected = activeOperatorFilter == key,
+                        onClick = {
+                            operatorFilter = if (activeOperatorFilter == key) null else key
+                        },
+                    )
+                }
+            }
+        }
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(top = 2.dp, bottom = 16.dp),
@@ -919,7 +964,9 @@ internal fun ModelPickerSheetContent(
                         onToggle = { toggleGroup(entry.key) },
                     )
                     is ModelSheetEntry.OperatorHeader -> {
-                        val defaultName = entry.operator ?: stringResource(R.string.provider_model_group_other)
+                        val defaultName = formatModelUpstreamName(entry.operator)
+                            ?: entry.operator
+                            ?: stringResource(R.string.provider_model_group_other)
                         val displayName = operatorNames[entry.operator ?: "__other__"] ?: defaultName
                         ModelProviderLabel(
                             name = stringResource(
