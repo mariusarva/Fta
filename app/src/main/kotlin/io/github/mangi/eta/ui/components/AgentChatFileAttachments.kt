@@ -358,6 +358,7 @@ internal fun AgentAttachmentPickerButton(
                         onDismissRequest = { showPopup = false },
                         anchor = popupAnchor,
                         backdrop = overlayBackdrop,
+                        visuals = chatGlassPopupVisuals(),
                         gap = popupLayout.gap,
                         sizing = GlassPopupSizing(maxHeight = popupLayout.maxHeight),
                         onMeasured = { measuredPopupHeightPx = it.height },

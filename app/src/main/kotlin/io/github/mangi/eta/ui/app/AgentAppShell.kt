@@ -53,6 +53,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.mangi.eta.ui.components.chatGlassPopupVisuals
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.TtsProvider
@@ -801,6 +802,7 @@ private fun TopBarOverflowMenu(
                 onDismissRequest = { showMenu = false },
                 anchor = moreAnchor,
                 backdrop = overlayBackdrop,
+                visuals = chatGlassPopupVisuals(),
                 anchorContent = {
                     Icon(
                         imageVector = rememberSymbolVector(MiuixIcons.Symbol.More),

@@ -9,6 +9,8 @@ import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole
 import io.github.mangi.eta.ui.components.chat.shell.resolveChatSurfaceAlpha
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
+import top.yukonga.miuix.kmp.glass.GlassPopupVisuals
 
 /**
  * 弹窗/浮层的**不透明**表面色，且跟随当前主题（含 Monet 取色）。
@@ -63,6 +65,22 @@ internal fun opaquePageSurface(): Color {
     if (high.alpha >= 0.999f) return high
     val highest = colors.surfaceContainerHighest
     return (if (highest.alpha >= high.alpha) highest else high).compositeOver(base)
+}
+
+/** 聊天页弹层菜单的玻璃视觉参数：自定义背景 + 半透明卡片时按 NOTICE 角色调低容器不透明度。 */
+@Composable
+internal fun chatGlassPopupVisuals(): GlassPopupVisuals {
+    val alpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.NOTICE,
+    )
+    return if (alpha >= 0.999f) {
+        GlassPopupDefaults.visuals()
+    } else {
+        GlassPopupDefaults.visuals(
+            containerColor = MiuixTheme.colorScheme.surfaceContainerHigh.copy(alpha = alpha),
+        )
+    }
 }
 
 /** 当前是否深色主题；弹窗里做少量明暗微调时用，避免各页各写一套 luminance 判断。 */

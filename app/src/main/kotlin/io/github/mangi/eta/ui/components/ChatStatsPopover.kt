@@ -58,6 +58,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
+import io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatSurfaceAlpha
 import io.github.mangi.eta.R
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.data.model.AppearanceUiStyle
@@ -479,6 +482,15 @@ internal fun ChatStatsPopoverPopup(
     val scrollState = rememberScrollState()
     val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     val couiDark = CouiTheme.isDark
+    val popoverAlpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.NOTICE,
+    )
+    val popoverBg = if (popoverAlpha >= 0.999f) {
+        opaqueThemedSurface(MiuixTheme.colorScheme.surfaceContainer)
+    } else {
+        opaqueThemedSurface(MiuixTheme.colorScheme.surfaceContainer).copy(alpha = popoverAlpha)
+    }
 
     Popup(
         popupPositionProvider = positionProvider,
@@ -487,7 +499,9 @@ internal fun ChatStatsPopoverPopup(
     ) {
         val cardModifier = if (isCoui) {
             val shape = remember { CouiShape(18.dp, 2.2f) }
-            val bgColor = CouiTheme.colorScheme.surface
+            val bgColor = CouiTheme.colorScheme.surface.let {
+                if (popoverAlpha >= 0.999f) it else it.copy(alpha = popoverAlpha)
+            }
             val borderColor = CouiTheme.colorScheme.divider
             Modifier
                 .widthIn(min = 256.dp, max = 328.dp)
@@ -510,7 +524,7 @@ internal fun ChatStatsPopoverPopup(
                     shadow = Shadow(radius = 16.dp, color = Color.Black, alpha = 0.12f),
                 )
                 .squircleSurface(
-                    color = opaqueThemedSurface(MiuixTheme.colorScheme.surfaceContainer),
+                    color = popoverBg,
                     cornerRadius = 18.dp,
                 )
                 .squircleBorder(

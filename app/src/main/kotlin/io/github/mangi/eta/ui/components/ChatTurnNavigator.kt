@@ -51,6 +51,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
+import io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatSurfaceAlpha
 import io.github.mangi.eta.ui.app.ConversationTimeLabels
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
@@ -221,9 +224,16 @@ internal fun ChatTurnPanel(
         ) {
             val miuixDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
             val panelGlassShape = remember { GlassShape(20.dp) }
+            val panelAlpha = resolveChatSurfaceAlpha(
+                LocalAppearanceSettings.current.chatBackground,
+                ChatSurfaceRole.NOTICE,
+            )
+            val panelBg = opaqueThemedSurface().let {
+                if (panelAlpha >= 0.999f) it else it.copy(alpha = panelAlpha)
+            }
             val panelFallback = Modifier
                 .clip(RoundedCornerShape(20.dp))
-                .background(opaqueThemedSurface())
+                .background(panelBg)
             // 面板高度跟随屏幕：默认 55%，上滑可展开到 88%，下滑收起。
             val density = LocalDensity.current
             val screenHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
@@ -433,10 +443,19 @@ private fun TurnChip(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
+    val chipAlpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.CONTROL,
+    )
+    val chipBg = if (chipAlpha >= 0.999f) {
+        MiuixTheme.colorScheme.surfaceContainerHigh
+    } else {
+        MiuixTheme.colorScheme.surfaceContainerHigh.copy(alpha = chipAlpha)
+    }
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+            .background(chipBg)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 7.dp),
     ) {
