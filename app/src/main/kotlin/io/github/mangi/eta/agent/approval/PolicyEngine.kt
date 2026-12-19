@@ -130,6 +130,8 @@ internal object PolicyEngine {
                 .filter { it.isNotBlank() }.joinToString(" · ")
             "kb_ingest" -> obj.optString("title").trim()
             "kb_search" -> obj.optString("query").trim()
+            "kb_read_section", "kb_table_query", "kb_table_upsert" ->
+                listOf(obj.optString("id"), obj.optString("section"), obj.optString("table")).filter { it.isNotBlank() }.joinToString(" / ")
             else -> ""
         }
         if (primary.isNotBlank()) {

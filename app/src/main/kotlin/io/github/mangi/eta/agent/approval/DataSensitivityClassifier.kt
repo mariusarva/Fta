@@ -17,7 +17,7 @@ import org.json.JSONObject
  *
  * NORMAL explicitly includes files/code, terminal, `observe_screen`, `browser_use`, `mcp_*`, `memory_*`.
  */
-object DataSensitivityClassifier {
+internal object DataSensitivityClassifier {
 
     private val ALWAYS_PRIVATE_READ_ONLY_TOOLS = setOf(
         "wifi_credentials",

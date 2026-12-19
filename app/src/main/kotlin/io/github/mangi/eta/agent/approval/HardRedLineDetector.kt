@@ -6,7 +6,7 @@ import org.json.JSONObject
  * Option B scene-based detector for the 4 Hard Red Lines (pure Kotlin, zero Android imports).
  * Explicitly NEVER triggers RL1 on generic parameter substrings (`budget`/`price`/`amount`/`currency`/`credits`/`预算`/`费用`/`金额`).
  */
-object HardRedLineDetector {
+internal object HardRedLineDetector {
 
     private val PAYMENT_AND_BANK_PACKAGES = setOf(
         "com.eg.android.alipaygphone", "com.unionpay", "com.icbc", "com.chinamworld.main",

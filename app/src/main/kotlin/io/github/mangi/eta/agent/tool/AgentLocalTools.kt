@@ -305,7 +305,8 @@ internal class AgentLocalTools(
                 AgentTaskListTools.NAME -> textResult(AgentTaskListTools.execute(conversationId, args).toString())
                 WorkflowTools.GOAL -> textResult(WorkflowTools.executeGoal(context, conversationId, args).toString())
                 WorkflowTools.PLAN -> textResult(WorkflowTools.executePlan(context, conversationId, args).toString())
-                KnowledgeTools.INGEST, KnowledgeTools.SEARCH, KnowledgeTools.LIST ->
+                KnowledgeTools.INGEST, KnowledgeTools.SEARCH, KnowledgeTools.LIST,
+                KnowledgeTools.READ_SECTION, KnowledgeTools.TABLE_QUERY, KnowledgeTools.TABLE_UPSERT ->
                     textResult(KnowledgeTools.execute(context, toolCall.name, args).toString())
                 ConnectorTools.INSTALL, ConnectorTools.LIST, ConnectorTools.CALL ->
                     textResult(ConnectorTools.execute(context, toolCall.name, args).toString())

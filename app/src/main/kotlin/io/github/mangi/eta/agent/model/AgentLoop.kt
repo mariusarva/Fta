@@ -233,7 +233,7 @@ internal class AgentLoop(
                     },
                     onFallback = { attempt ->
                         io.github.mangi.eta.core.AndroidAgentLogger.info(
-                            "Ordered model fallback: round=${attempt.previousRound} attempt=${attempt.index}\/${attempt.count} kind=${attempt.failureKind}",
+                            "Ordered model fallback: round=${attempt.previousRound} attempt=${attempt.index}/${attempt.count} kind=${attempt.failureKind}",
                         )
                     },
                     constrainAlternate = { it },
