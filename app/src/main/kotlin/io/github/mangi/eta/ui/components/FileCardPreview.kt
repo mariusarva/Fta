@@ -339,11 +339,16 @@ internal fun FileCardPill(
 ) {
     val colors = MiuixTheme.colorScheme
     val shape = RoundedCornerShape(50)
+    val pillAlpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.CONTROL,
+    )
+    val pillSurface = if (pillAlpha >= 0.999f) colors.surface else colors.surface.copy(alpha = pillAlpha)
     val content = if (selected) colors.primary else colors.onSurface.copy(alpha = if (enabled) 0.82f else 0.34f)
     Row(
         modifier = Modifier
             .clip(shape)
-            .background(if (selected) colors.primary.copy(alpha = 0.12f) else colors.surface)
+            .background(if (selected) colors.primary.copy(alpha = 0.12f) else pillSurface)
             .border(0.5.dp, if (selected) colors.primary.copy(alpha = 0.30f) else colors.outline.copy(alpha = 0.32f), shape)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = if (iconOnly) 8.dp else 11.dp, vertical = 6.dp),

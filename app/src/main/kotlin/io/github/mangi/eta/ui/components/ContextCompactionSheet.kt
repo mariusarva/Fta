@@ -347,7 +347,7 @@ private fun ContextCompactionSheet(
                         Box(
                             modifier = Modifier
                                 .squircleSurface(
-                                    color = colors.surfaceContainer,
+                                    color = themedContentSurface(colors.surfaceContainer),
                                     cornerRadius = 6.dp,
                                 )
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
@@ -421,7 +421,7 @@ private fun ContextCompactionSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .squircleSurface(
-                            color = colors.surfaceContainer,
+                            color = themedContentSurface(colors.surfaceContainer),
                             cornerRadius = 14.dp,
                         )
                         .squircleBorder(

@@ -294,10 +294,11 @@ private fun MarkdownRichPlaceholderCard(
     block: MarkdownRichPlaceholder,
     style: MarkdownStyle,
 ) {
+    val placeholderBg = resolveChatContentColor(style.codeBackground)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .squircleSurface(color = style.codeBackground, cornerRadius = 14.dp)
+            .squircleSurface(color = placeholderBg, cornerRadius = 14.dp)
             .squircleBorder(width = 0.5.dp, color = style.subtleBorderColor, cornerRadius = 14.dp)
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {

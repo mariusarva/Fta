@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.data.model.ChatBackgroundSettings
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.data.model.ChatBackgroundType
 import io.github.mangi.eta.data.model.ChatMessageSurfaceStyle
 import java.io.File
@@ -131,6 +132,16 @@ internal fun resolveChatSurfaceAlpha(
         return 1f
     }
     return settings.cardAlpha.coerceIn(0.55f, 0.96f).coerceAtLeast(role.minAlpha)
+}
+
+/** 内容卡片底色：自定义背景 + 半透明卡片时按角色下限透出壁纸，否则原样返回。 */
+@Composable
+internal fun resolveChatContentColor(
+    base: Color,
+    role: ChatSurfaceRole = ChatSurfaceRole.CONTENT,
+): Color {
+    val alpha = resolveChatSurfaceAlpha(LocalAppearanceSettings.current.chatBackground, role)
+    return if (alpha >= 0.999f) base else base.copy(alpha = alpha)
 }
 
 /**

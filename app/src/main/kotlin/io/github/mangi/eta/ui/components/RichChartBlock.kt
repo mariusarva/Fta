@@ -85,6 +85,7 @@ private val ChartPalette = listOf(
 @Composable
 internal fun RichChartBlock(spec: ChartSpec, modifier: Modifier = Modifier) {
     val scheme = MiuixTheme.colorScheme
+    val cardBg = themedContentSurface(scheme.surfaceContainerHigh)
     val primarySeries = spec.series.first()
     var cursorFraction by remember(spec) { mutableStateOf<Float?>(null) }
     var canvasWidth by remember(spec) { mutableStateOf(1f) }
@@ -98,7 +99,7 @@ internal fun RichChartBlock(spec: ChartSpec, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .padding(vertical = 4.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(scheme.surfaceContainerHigh)
+            .background(cardBg)
             .padding(14.dp),
     ) {
         spec.title?.let {
@@ -159,7 +160,7 @@ internal fun RichChartBlock(spec: ChartSpec, modifier: Modifier = Modifier) {
                         startAngle += sweep
                     }
                     if (spec.type == "donut") {
-                        drawCircle(color = scheme.surfaceContainerHigh, radius = diameter * 0.30f, center = center)
+                        drawCircle(color = cardBg, radius = diameter * 0.30f, center = center)
                     }
                 }
                 else -> {

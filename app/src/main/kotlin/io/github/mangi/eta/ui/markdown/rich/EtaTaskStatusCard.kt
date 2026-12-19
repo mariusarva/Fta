@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatContentColor
 import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.components.StatusError
 import io.github.mangi.eta.ui.components.StatusSuccess
@@ -57,7 +58,7 @@ internal fun EtaTaskStatusCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(style.codeBackground, cardShape)
+            .background(resolveChatContentColor(style.codeBackground), cardShape)
             .border(0.5.dp, style.subtleBorderColor, cardShape)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),

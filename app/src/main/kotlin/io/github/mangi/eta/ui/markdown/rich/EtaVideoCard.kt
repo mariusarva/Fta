@@ -92,6 +92,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatContentColor
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.RootAccess
@@ -302,7 +303,7 @@ internal fun EtaVideoCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(style.codeBackground)
+            .background(resolveChatContentColor(style.codeBackground))
             .border(0.75.dp, borderColor, cardShape),
     ) {
         Box(

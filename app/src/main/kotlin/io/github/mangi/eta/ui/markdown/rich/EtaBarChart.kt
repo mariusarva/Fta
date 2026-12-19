@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatContentColor
 import io.github.mangi.eta.ui.markdown.MarkdownStyle
 import java.util.Locale
 import kotlin.math.abs
@@ -552,7 +553,7 @@ internal fun ChartCardShell(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(style.codeBackground)
+            .background(resolveChatContentColor(style.codeBackground))
             .border(0.5.dp, style.subtleBorderColor, RoundedCornerShape(14.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp),

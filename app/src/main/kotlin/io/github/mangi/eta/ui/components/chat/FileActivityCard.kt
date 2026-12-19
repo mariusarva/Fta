@@ -58,7 +58,10 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.terminal.files.DiffLine
 import io.github.mangi.eta.agent.terminal.files.DiffLineKind
 import io.github.mangi.eta.agent.terminal.files.FileActivityPayload
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.components.LocalHorizontalScrollLock
+import io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatSurfaceAlpha
 import io.github.mangi.eta.ui.components.blockHorizontalPageSwipe
 import io.github.mangi.eta.ui.components.EtaChoiceChip
 import io.github.mangi.eta.ui.components.EtaMonospace
@@ -228,8 +231,15 @@ internal fun FileActivityInlineCard(
     }
 
     val colors = MiuixTheme.colorScheme
-    // 本 fork 暂无自定义聊天背景（ChatBackgroundType），统一用容器表面色。
-    val inlineSurface = colors.surfaceContainer
+    val fileAlpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.TOOL_BLOCK,
+    )
+    val inlineSurface = if (fileAlpha >= 0.999f) {
+        colors.surfaceContainer
+    } else {
+        colors.surfaceContainer.copy(alpha = fileAlpha)
+    }
     val inlineBorder = colors.outline.copy(alpha = 0.45f)
     val headerLabel = remember(payload.path, payload.query) {
         when {
@@ -449,6 +459,10 @@ private fun FileActivitySheetContent(
 ) {
     val density = LocalDensity.current
     val maxSheetHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } * 0.78f
+    val sheetAlpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.CONTENT,
+    )
     val colors = MiuixTheme.colorScheme
     @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
@@ -580,7 +594,7 @@ private fun FileActivitySheetContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .squircleSurface(
-                        color = colors.surfaceContainer,
+                        color = if (sheetAlpha >= 0.999f) colors.surfaceContainer else colors.surfaceContainer.copy(alpha = sheetAlpha),
                         cornerRadius = 14.dp,
                     )
                     .squircleBorder(

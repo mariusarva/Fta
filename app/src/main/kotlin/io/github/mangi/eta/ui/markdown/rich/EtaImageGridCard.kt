@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatContentColor
 import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.components.ChatImagePreviewer
 import io.github.mangi.eta.ui.components.LocalChatImagePreviewer
@@ -580,7 +581,7 @@ private fun ImageTileFrame(
                 alpha = if (previewer?.isPresenting(groupKey, index) == true) 0f else 1f
             }
             .clip(shape)
-            .background(style.codeBackground, shape)
+            .background(resolveChatContentColor(style.codeBackground), shape)
             .border(0.5.dp, style.subtleBorderColor, shape)
             .clickable(enabled = canPreview || canRetry) {
                 when {

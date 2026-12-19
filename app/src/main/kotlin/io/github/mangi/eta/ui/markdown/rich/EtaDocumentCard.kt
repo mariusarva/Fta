@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatContentColor
 import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.markdown.MarkdownStyle
 import kotlinx.coroutines.delay
@@ -97,7 +98,7 @@ internal fun EtaDocumentCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(style.codeBackground, cardShape)
+            .background(resolveChatContentColor(style.codeBackground), cardShape)
             .border(0.5.dp, style.subtleBorderColor, cardShape)
             .clickable {
                 openInEditMode = false
