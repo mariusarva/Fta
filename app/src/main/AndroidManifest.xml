@@ -67,6 +67,14 @@
         android:localeConfig="@xml/locales_config"
         android:networkSecurityConfig="@xml/network_security_config"
         android:roundIcon="@mipmap/ic_launcher_round">
+        <uses-native-library android:name="libvndksupport.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+
+        <service android:name=".agent.model.GgufHostService" android:exported="false" android:process=":gguf" />
+        <service android:name=".agent.model.MnnHostService" android:exported="false" android:process=":mnn" />
+        <service android:name=".agent.model.LiteRtHostService" android:exported="false" android:process=":litert" />
+        <service android:name=".agent.model.EmbeddingHostService" android:exported="false" android:process=":embedding" />
+
 
         <activity
             android:name=".ui.MainActivity"

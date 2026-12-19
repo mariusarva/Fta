@@ -1295,8 +1295,8 @@
   <string name="speech_hold_recognizing_send">正在識別並傳送…</string>
   <string name="speech_read_aloud">朗讀回答</string>
   <string name="speech_read_stop">停止朗讀</string>
-  <string name="speech_disable_auto_read">關閉自動朗讀</string>
-  <string name="speech_enable_auto_read">開啟自動朗讀</string>
+  <string name="speech_disable_auto_read">自動朗讀</string>
+  <string name="speech_enable_auto_read">自動朗讀</string>
   <string name="read_aloud_channel">朗讀</string>
   <string name="read_aloud_notification_title">Fta 正在朗讀</string>
   <string name="speech_mic_permission">請允許 Fta 使用麥克風</string>
@@ -1604,4 +1604,7 @@
   <string name="photo_picker_fallback_title">系統相簿選圖不可用</string>
   <string name="photo_picker_fallback_summary">讀取系統相簿選區裡的圖片失敗，改用檔案選擇器選圖？</string>
   <string name="photo_picker_fallback_action">改用檔案選擇</string>
+  <string name="local_models_download_foreground">正在下載本地模型</string>
+  <string name="local_models_download_running">正在下載「%1$s」</string>
+  <string name="local_models_notification_channel">本地模型下載</string>
 </resources>

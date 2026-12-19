@@ -18,6 +18,24 @@ internal interface AgentProviderClient {
     ): ProviderResponse
 }
 
+internal interface SuspendingAgentProviderClient : AgentProviderClient {
+    suspend fun completeSuspend(
+        request: ProviderRequest,
+        runController: AgentRunController,
+        onEvent: (ProviderEvent) -> Unit = {},
+    ): ProviderResponse
+}
+
+internal suspend fun AgentProviderClient.completeSuspend(
+    request: ProviderRequest,
+    runController: AgentRunController,
+    onEvent: (ProviderEvent) -> Unit = {},
+): ProviderResponse = if (this is SuspendingAgentProviderClient) {
+    completeSuspend(request, runController, onEvent)
+} else {
+    complete(request, runController, onEvent)
+}
+
 internal data class ProviderCapabilities(
     val endpoint: EndpointKind,
     val streamingText: Boolean,
@@ -37,7 +55,7 @@ internal enum class EndpointKind {
 }
 
 internal enum class ProviderRequestPurpose {
-    CHAT, COMPACTION, REPLY_REWRITE, TRANSCRIPT_REFINE, TITLE_GENERATION;
+    CHAT, COMPACTION, REPLY_REWRITE, TRANSCRIPT_REFINE, TITLE_GENERATION, MEMORY_EXTRACTION;
 
     val allowsTools: Boolean get() = this == CHAT
 }
@@ -49,6 +67,9 @@ internal data class ProviderRequest(
     val sessionId: String = java.util.UUID.randomUUID().toString(),
     val purpose: ProviderRequestPurpose = ProviderRequestPurpose.CHAT,
     val toolResultImages: Map<String, List<AgentModelClient.ModelImage>> = emptyMap(),
+    val budgetOutputTokenCeiling: Int? = null,
+    val contextOutputTokenCeiling: Int? = null,
+    val requestId: String = java.util.UUID.randomUUID().toString(),
 ) {
     val effectiveConfig: AgentModelClient.ModelConfig get() {
         val connected = ProviderConnectionProfile.forAuthMode(config.authMode)?.let { profile ->

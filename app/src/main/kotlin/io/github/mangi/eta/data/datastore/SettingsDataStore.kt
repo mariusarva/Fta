@@ -303,9 +303,16 @@ internal object SettingsDataStore {
     private lateinit var dataStore: DataStore<Preferences>
 
     @Volatile
+    private var appContext: Context? = null
+
+    fun applicationContext(): Context =
+        requireNotNull(appContext) { "SettingsDataStore.init(context) 未调用" }
+
+    @Volatile
     private var cachedSettings: Settings? = null
 
     fun init(context: Context) {
+        appContext = context.applicationContext
         if (!::dataStore.isInitialized) {
             dataStore = context.applicationContext.dataStore
         }

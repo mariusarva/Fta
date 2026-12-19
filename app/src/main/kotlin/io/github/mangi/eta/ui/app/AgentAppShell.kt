@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.outlined.ShortText
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Forum
@@ -134,6 +135,7 @@ import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.NewMessage
 import top.yukonga.miuix.kmp.icon.symbol.Sidebar
 import top.yukonga.miuix.kmp.icon.symbol.Theme
+import top.yukonga.miuix.kmp.icon.symbol.Tune
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.symbol.VolumeOff
 import top.yukonga.miuix.kmp.icon.symbol.VolumeUp
@@ -435,15 +437,9 @@ private fun CouiTopBarOverflowMenu(
     val hasSpeechPlayback = speechSettings?.let { it.tts != TtsProvider.NONE } == true
     val autoReadEnabled = speechSettings?.chatAutoSpeak == true
     val anchor = rememberCouiMenuAnchor()
-    val appearance = LocalAppearanceSettings.current
-    val darkNow = when (appearance.themeMode) {
-        AppearanceThemeMode.SYSTEM -> isSystemInDarkTheme()
-        AppearanceThemeMode.LIGHT -> false
-        AppearanceThemeMode.DARK -> true
-    }
-    val currentModeText = stringResource(
-        if (darkNow) R.string.appearance_theme_dark else R.string.appearance_theme_light,
-    )
+    val dayModeText = stringResource(R.string.appearance_theme_light)
+    val nightModeText = stringResource(R.string.appearance_theme_dark)
+    val followSystemText = stringResource(R.string.appearance_theme_system)
 
     val newConversationText = stringResource(R.string.action_new_conversation)
     val chatOnlyText = stringResource(R.string.action_chat_only_conversation)
@@ -458,8 +454,9 @@ private fun CouiTopBarOverflowMenu(
         openTerminalText,
         openBrowserText,
         autoReadText,
-        currentModeText,
-        darkNow,
+        dayModeText,
+        nightModeText,
+        followSystemText,
         hasSpeechPlayback,
         autoReadEnabled,
     ) {
@@ -478,13 +475,9 @@ private fun CouiTopBarOverflowMenu(
                     ),
                 )
             }
-            add(
-                CouiMenuItem(
-                    value = 5,
-                    text = currentModeText,
-                    icon = if (darkNow) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
-                ),
-            )
+            add(CouiMenuItem(value = 5, text = dayModeText, icon = Icons.Rounded.LightMode))
+            add(CouiMenuItem(value = 6, text = nightModeText, icon = Icons.Rounded.DarkMode))
+            add(CouiMenuItem(value = 7, text = followSystemText, icon = Icons.Rounded.BrightnessHigh))
         }
     }
 
@@ -517,9 +510,17 @@ private fun CouiTopBarOverflowMenu(
                     }
                     5 -> scope.launch {
                         AppearanceSettingsRepository.update { current ->
-                            current.copy(
-                                themeMode = if (darkNow) AppearanceThemeMode.LIGHT else AppearanceThemeMode.DARK,
-                            )
+                            current.copy(themeMode = AppearanceThemeMode.LIGHT)
+                        }
+                    }
+                    6 -> scope.launch {
+                        AppearanceSettingsRepository.update { current ->
+                            current.copy(themeMode = AppearanceThemeMode.DARK)
+                        }
+                    }
+                    7 -> scope.launch {
+                        AppearanceSettingsRepository.update { current ->
+                            current.copy(themeMode = AppearanceThemeMode.SYSTEM)
                         }
                     }
                 }
@@ -773,15 +774,9 @@ private fun TopBarOverflowMenu(
     val speechSettings by remember { SpeechSettingsRepository.settingsFlow() }.collectAsState(initial = null)
     val hasSpeechPlayback = speechSettings?.let { it.tts != TtsProvider.NONE } == true
     val autoReadEnabled = speechSettings?.chatAutoSpeak == true
-    val appearance = LocalAppearanceSettings.current
-    val darkNow = when (appearance.themeMode) {
-        AppearanceThemeMode.SYSTEM -> isSystemInDarkTheme()
-        AppearanceThemeMode.LIGHT -> false
-        AppearanceThemeMode.DARK -> true
-    }
-    val currentModeText = stringResource(
-        if (darkNow) R.string.appearance_theme_dark else R.string.appearance_theme_light,
-    )
+    val dayModeText = stringResource(R.string.appearance_theme_light)
+    val nightModeText = stringResource(R.string.appearance_theme_dark)
+    val followSystemText = stringResource(R.string.appearance_theme_system)
     val chatOnlyText = stringResource(R.string.action_chat_only_conversation)
     val newConversationText = stringResource(R.string.action_new_conversation)
     val openTerminalText = stringResource(R.string.action_open_terminal)
@@ -900,17 +895,37 @@ private fun TopBarOverflowMenu(
                     )
                 }
                 GlassPopupItem(
-                    text = currentModeText,
-                    icon = rememberSymbolVector(
-                        if (darkNow) MiuixIcons.Symbol.Theme else MiuixIcons.Symbol.DisplayBrightness,
-                    ),
+                    text = dayModeText,
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.DisplayBrightness),
                     onClick = {
                         showMenu = false
                         scope.launch {
                             AppearanceSettingsRepository.update { current ->
-                                current.copy(
-                                    themeMode = if (darkNow) AppearanceThemeMode.LIGHT else AppearanceThemeMode.DARK,
-                                )
+                                current.copy(themeMode = AppearanceThemeMode.LIGHT)
+                            }
+                        }
+                    },
+                )
+                GlassPopupItem(
+                    text = nightModeText,
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.Theme),
+                    onClick = {
+                        showMenu = false
+                        scope.launch {
+                            AppearanceSettingsRepository.update { current ->
+                                current.copy(themeMode = AppearanceThemeMode.DARK)
+                            }
+                        }
+                    },
+                )
+                GlassPopupItem(
+                    text = followSystemText,
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.Tune),
+                    onClick = {
+                        showMenu = false
+                        scope.launch {
+                            AppearanceSettingsRepository.update { current ->
+                                current.copy(themeMode = AppearanceThemeMode.SYSTEM)
                             }
                         }
                     },

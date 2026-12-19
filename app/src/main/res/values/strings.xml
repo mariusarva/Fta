@@ -1334,8 +1334,8 @@
   <string name="speech_hold_recognizing_send">Transcribing and sending…</string>
   <string name="speech_read_aloud">Read aloud</string>
   <string name="speech_read_stop">Stop reading</string>
-  <string name="speech_disable_auto_read">Disable auto read-aloud</string>
-  <string name="speech_enable_auto_read">Enable auto read-aloud</string>
+  <string name="speech_disable_auto_read">Auto read-aloud</string>
+  <string name="speech_enable_auto_read">Auto read-aloud</string>
   <string name="read_aloud_channel">Read aloud</string>
   <string name="read_aloud_notification_title">Fta is reading aloud</string>
   <string name="speech_mic_permission">Allow Fta to use the microphone</string>
@@ -1975,4 +1975,7 @@
   <string name="photo_picker_fallback_title">System photo picker unavailable</string>
   <string name="photo_picker_fallback_summary">The selected image could not be read from the system Photo Picker. Switch to the file picker instead?</string>
   <string name="photo_picker_fallback_action">Use file picker</string>
+  <string name="local_models_download_foreground">Downloading local model</string>
+  <string name="local_models_download_running">Downloading “%1$s”</string>
+  <string name="local_models_notification_channel">Local model downloads</string>
 </resources>
