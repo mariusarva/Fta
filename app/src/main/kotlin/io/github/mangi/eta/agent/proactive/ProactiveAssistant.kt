@@ -10,6 +10,9 @@ import android.database.sqlite.SQLiteDatabase
 import android.os.Build
 import android.provider.CalendarContract
 import io.github.mangi.eta.agent.device.AgentNotificationHistoryService
+import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.data.repository.RuntimeConfigRepository
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -24,6 +27,7 @@ internal data class ProactiveSettings(
     val digestMinute: Int = 30,
     val dndStartMinutes: Int = 23 * 60,
     val dndEndMinutes: Int = 7 * 60,
+    val llmSummaryEnabled: Boolean = false,
     val lastDigestAt: Long = 0L,
     val lastDigestText: String = "",
 )
@@ -51,6 +55,7 @@ internal object ProactiveAssistant {
     private const val KEY_MINUTE = "digest_minute"
     private const val KEY_DND_START = "dnd_start"
     private const val KEY_DND_END = "dnd_end"
+    private const val KEY_LLM_SUMMARY = "llm_summary"
     private const val KEY_LAST_AT = "last_digest_at"
     private const val KEY_LAST_TEXT = "last_digest_text"
     private const val KEY_PROPOSALS = "proposals"
@@ -71,6 +76,7 @@ internal object ProactiveAssistant {
             digestMinute = p.getInt(KEY_MINUTE, 30).coerceIn(0, 59),
             dndStartMinutes = p.getInt(KEY_DND_START, 23 * 60).coerceIn(0, 1439),
             dndEndMinutes = p.getInt(KEY_DND_END, 7 * 60).coerceIn(0, 1439),
+            llmSummaryEnabled = p.getBoolean(KEY_LLM_SUMMARY, false),
             lastDigestAt = p.getLong(KEY_LAST_AT, 0L),
             lastDigestText = p.getString(KEY_LAST_TEXT, "").orEmpty(),
         )
@@ -83,6 +89,7 @@ internal object ProactiveAssistant {
             .putInt(KEY_MINUTE, settings.digestMinute)
             .putInt(KEY_DND_START, settings.dndStartMinutes)
             .putInt(KEY_DND_END, settings.dndEndMinutes)
+            .putBoolean(KEY_LLM_SUMMARY, settings.llmSummaryEnabled)
             .putLong(KEY_LAST_AT, settings.lastDigestAt)
             .putString(KEY_LAST_TEXT, settings.lastDigestText)
             .apply()
@@ -174,6 +181,120 @@ internal object ProactiveAssistant {
         return Category.OTHER
     }
 
+    private data class ExtractedInfo(val kind: String, val label: String, val value: String)
+
+    private val pickupCodeRegex = Regex(""(?:取件码|提货码|取货码)[^A-Za-z0-9]{0,6}([A-Za-z0-9-]{3,16})""", RegexOption.IGNORE_CASE)
+    private val amountRegex = Regex(""[¥￥]\\s*(\\d+(?:\\.\\d{1,2})?)|(\\d+(?:\\.\\d{1,2})?)\\s*元""")
+    private val flightRegex = Regex(""(?:航班号?)[^A-Z0-9]{0,4}([A-Z0-9]{2}\\d{3,4})""", RegexOption.IGNORE_CASE)
+    private val trainRegex = Regex(""(?:车次)[^A-Z0-9]{0,4}([GDCZTK]\\d{1,4})""", RegexOption.IGNORE_CASE)
+    private val timeRegex = Regex(""(?:今天|明天|后天)?\\s*(\\d{1,2}[:：]\\d{2})""")
+    private val travelContext = listOf("航班", "车次", "检票", "登机", "出发", "行程", "酒店", "预约")
+
+    /** 通知结构化提取：取件码/金额/航班车次/时间；验证码通知直接跳过，避免落摘要。 */
+    private fun extractInfo(packageName: String, title: String, text: String): List<ExtractedInfo> {
+        val body = "$title $text"
+        if (body.contains("验证码") || body.contains("校验码") || body.contains("动态码")) return emptyList()
+        val out = mutableListOf<ExtractedInfo>()
+        pickupCodeRegex.find(body)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }?.let {
+            out += ExtractedInfo("pickup", "取件码", it)
+        }
+        amountRegex.find(body)?.let { m ->
+            val amount = m.groupValues.getOrNull(1)?.takeIf { it.isNotBlank() }
+                ?: m.groupValues.getOrNull(2).orEmpty()
+            if (amount.isNotBlank()) out += ExtractedInfo("amount", "金额", "$amount 元")
+        }
+        flightRegex.find(body)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }?.let {
+            out += ExtractedInfo("travel", "航班", it)
+        }
+        trainRegex.find(body)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }?.let {
+            out += ExtractedInfo("travel", "车次", it)
+        }
+        if (travelContext.any { body.contains(it, ignoreCase = true) } || calendarWords.any { body.contains(it) }) {
+            timeRegex.find(body)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }?.let {
+                out += ExtractedInfo("time", "时间", it.replace('：', ':'))
+            }
+        }
+        return out
+    }
+
+    private fun appLabel(pkg: String): String = when (pkg) {
+        "com.tencent.mm" -> "微信"
+        "com.tencent.mobileqq" -> "QQ"
+        "com.android.mms", "com.google.android.apps.messaging" -> "短信"
+        "com.eg.android.alipaygphone" -> "支付宝"
+        "com.taobao.taobao" -> "淘宝"
+        "com.jingdong.app.mall" -> "京东"
+        "com.sina.weibo" -> "微博"
+        "com.ss.android.ugc.aweme" -> "抖音"
+        else -> pkg.substringAfterLast('.').ifBlank { pkg }
+    }
+
+    /** 例程推断：用近 7 天通知时间分布 + 常用应用，给出活跃时段/安静时段建议。 */
+    private fun inferRoutine(context: Context, now: Long): List<String> {
+        val week = readRecentNotifications(context, now - 7L * 24 * 60 * 60 * 1000, 2000)
+        if (week.size < 10) return listOf("近 7 天通知样本不足（${week.size} 条），继续积累后可给出例程建议")
+        val byHour = IntArray(24)
+        val byPackage = mutableMapOf<String, Int>()
+        val cal = Calendar.getInstance()
+        week.forEach { n ->
+            cal.timeInMillis = n.postedAt
+            byHour[cal.get(Calendar.HOUR_OF_DAY)]++
+            if (n.packageName.isNotBlank()) byPackage[n.packageName] = (byPackage[n.packageName] ?: 0) + 1
+        }
+        val peakHour = byHour.indices.maxByOrNull { byHour[it] } ?: 0
+        val quietRun = longestQuietHours(byHour)
+        val out = mutableListOf<String>()
+        out += "通知高峰时段约 ${"%02d:00".format(peakHour)}-${"%02d:00".format((peakHour + 1) % 24)}（该小时均值 ${"%.1f".format(byHour[peakHour] / 7.0)} 条）"
+        if (quietRun != null) out += "通知最少时段约 ${"%02d:00".format(quietRun.first)}-${"%02d:00".format(quietRun.second)}，适合作为免打扰候选"
+        byPackage.entries.sortedByDescending { it.value }.take(3).forEach { (pkg, count) ->
+            out += "常用来源：${appLabel(pkg)}（近 7 天 $count 条）"
+        }
+        return out
+    }
+
+    private fun longestQuietHours(byHour: IntArray): Pair<Int, Int>? {
+        var bestStart = -1
+        var bestLen = 0
+        // 从 22 点开始环形扫描 24 小时，优先识别夜间
+        var runStart = -1
+        var runLen = 0
+        for (offset in 0 until 24) {
+            val h = (22 + offset) % 24
+            if (byHour[h] <= 1) {
+                if (runLen == 0) runStart = h
+                runLen++
+                if (runLen > bestLen) {
+                    bestLen = runLen
+                    bestStart = runStart
+                }
+            } else {
+                runLen = 0
+            }
+        }
+        if (bestLen < 3 || bestStart < 0) return null
+        val end = (bestStart + bestLen) % 24
+        return bestStart to end
+    }
+
+    private fun llmEnhanceSummary(context: Context, localText: String): String? {
+        return runCatching {
+            val config = runBlocking { RuntimeConfigRepository.currentRuntimeConfig() } ?: return null
+            val prompt = "请把下面的主动助手本地摘要整理成简洁自然的中文要点，保留数字、时间、取件码、车次和金额，不要编造事实，不要调用工具，不要添加寒暄：\n\n$localText"
+            val response = AgentModelClient.complete(
+                config = config,
+                prompt = prompt,
+                toolExecutor = AgentModelClient.ToolExecutor {
+                    AgentModelClient.ToolResult(content = OTP_PLACEHOLDER_RESULT)
+                },
+                sessionChatOnly = true,
+                operationId = "proactive-digest-${System.currentTimeMillis()}",
+            )
+            response.content.trim().takeIf { it.isNotBlank() }
+        }.getOrNull()
+    }
+
+    private const val OTP_PLACEHOLDER_RESULT = "{\"ok\":false,\"error\":\"tools disabled\"}"
+
     private data class CalendarEvent(val title: String, val startMs: Long, val endMs: Long)
 
     private fun readTodayCalendarEvents(context: Context, now: Long): List<CalendarEvent> {
@@ -219,6 +340,8 @@ internal object ProactiveAssistant {
         val grouped = notifications.groupBy { classify(it.packageName, it.title, it.text) }
         val importantCats = listOf(Category.MESSAGE, Category.FINANCE, Category.TRAVEL, Category.CALENDAR, Category.IMPORTANT)
         val important = notifications.filter { classify(it.packageName, it.title, it.text) in importantCats }
+        val extracted = notifications.flatMap { n -> extractInfo(n.packageName, n.title, n.text) }.distinctBy { it.kind + it.value }
+        val routineLines = inferRoutine(context, now)
 
         val sb = StringBuilder()
         val hour = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.HOUR_OF_DAY)
@@ -251,6 +374,15 @@ internal object ProactiveAssistant {
             }
         }
 
+        if (extracted.isNotEmpty()) {
+            sb.appendLine()
+            sb.appendLine("【通知提取】")
+            extracted.take(8).forEach { sb.appendLine("- ${it.label}：${it.value}") }
+        }
+        sb.appendLine()
+        sb.appendLine("【例程观察】")
+        routineLines.forEach { sb.appendLine("- $it") }
+
         val proposals = mutableListOf<ProactiveProposal>()
         if (important.isNotEmpty()) {
             val detail = important.take(3).joinToString("\n") { n ->
@@ -262,10 +394,25 @@ internal object ProactiveAssistant {
             proposals += proposal("calendar", "即将开始的日程：${ev.title}", "开始时间 ${timeFmt.format(Date(ev.startMs))}", now)
         }
         notifications.groupBy { it.packageName }.filter { it.value.size >= 3 }.entries.firstOrNull()?.let { (pkg, items) ->
-            proposals += proposal("repeated", "$pkg 有 ${items.size} 条通知", items.take(3).joinToString("；") { it.title.ifBlank { it.text } }.take(120), now)
+            proposals += proposal("repeated", "${appLabel(pkg)} 有 ${items.size} 条通知", items.take(3).joinToString("；") { it.title.ifBlank { it.text } }.take(120), now)
+        }
+        extracted.filter { it.kind == "pickup" }.take(2).forEach { info ->
+            proposals += proposal("pickup", "待取快递：${info.value}", "从近期通知提取到取件码", now)
+        }
+        extracted.filter { it.kind == "travel" }.take(2).forEach { info ->
+            proposals += proposal("travel", "出行信息：${info.label} ${info.value}", "从近期通知提取到行程信息", now)
+        }
+        val routineQuiet = routineLines.firstOrNull { it.contains("免打扰") }
+        if (routineQuiet != null) {
+            proposals += proposal("routine", "例程建议", routineQuiet, now)
         }
 
-        val text = sb.toString().trim()
+        var text = sb.toString().trim()
+        if (settings.llmSummaryEnabled) {
+            llmEnhanceSummary(context, text)?.let { enhanced ->
+                text = enhanced + "\n\n（由当前模型润色）"
+            }
+        }
         if (save) {
             val existing = loadProposals(context).toMutableList()
             val existingIds = existing.map { it.id }.toMutableSet()

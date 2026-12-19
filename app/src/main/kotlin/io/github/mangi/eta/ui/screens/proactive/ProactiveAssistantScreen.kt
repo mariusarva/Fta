@@ -106,6 +106,13 @@ internal fun ProactiveAssistantScreen(onBack: () -> Unit) {
                 )
                 EtaPreferenceDivider(hasLeading = true)
                 EtaArrowPreference(
+                    title = "LLM 润色摘要（可选）",
+                    summary = if (settings.llmSummaryEnabled) "已开启：摘要与通知要点会发给当前模型润色，消耗 Token；失败回退本地规则" else "已关闭：仅使用本地规则生成摘要",
+                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.AutoAwesome, tint = if (settings.llmSummaryEnabled) EtaPreferenceColors.Green else EtaPreferenceColors.Orange) },
+                    onClick = { save(settings.copy(llmSummaryEnabled = !settings.llmSummaryEnabled)) },
+                )
+                EtaPreferenceDivider(hasLeading = true)
+                EtaArrowPreference(
                     title = if (busy) "正在生成摘要…" else "立即生成摘要",
                     summary = "读取近期通知与今日日程，生成摘要并写入提案收件箱",
                     startAction = { EtaPreferenceIcon(icon = Icons.Rounded.PlayArrow, tint = EtaPreferenceColors.Green) },
