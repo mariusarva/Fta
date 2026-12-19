@@ -74,12 +74,12 @@ internal fun iconForTool(toolId: String): ImageVector = when (toolId) {
     "goal_manage" -> Icons.Rounded.Checklist
     "plan_manage" -> Icons.Rounded.SwapVert
     "connector_install", "connector_list", "connector_call" -> Icons.Rounded.Language
-    "kb_ingest", "kb_search", "kb_list" -> Icons.AutoMirrored.Rounded.MenuBook
+    "kb_ingest", "kb_search", "kb_list", "kb_read_section", "kb_table_query", "kb_table_upsert" -> Icons.AutoMirrored.Rounded.MenuBook
     "type_text", "input_text", "input" -> Icons.Rounded.Keyboard
     "replace_text" -> Icons.Rounded.FindReplace
     "clear_text" -> Icons.AutoMirrored.Rounded.Backspace
     "wait", "wait_text", "wait_for_text", "wait_for_package" -> Icons.Rounded.Schedule
-    "search_apps" -> Icons.Rounded.Search
+    "search_apps", "personal_search" -> Icons.Rounded.Search
     "get_current_context" -> Icons.Rounded.Smartphone
     "open_app", "launch_app", "app" -> Icons.Rounded.Apps
     "open_uri" -> Icons.AutoMirrored.Rounded.OpenInNew
@@ -108,11 +108,11 @@ internal fun iconForTool(toolId: String): ImageVector = when (toolId) {
     "skills_list", "skills_read", "skills_read_resource",
     "skills_list_curated", "skills_inspect_github", "skills_install_from_github",
         -> Icons.Rounded.Extension
-    "set_alarm", "set_timer", "list_alarms", "list_active_timers" ->
+    "set_alarm", "set_timer", "list_alarms", "list_active_timers", "alarm" ->
         Icons.Rounded.Alarm
-    "device_status", "set_device_state", "get_device_environment" ->
+    "device_status", "set_device_state", "get_device_environment", "device_info", "device_control" ->
         Icons.Rounded.Smartphone
-    "network_info", "wifi_credentials" -> Icons.Rounded.Wifi
+    "network_info", "wifi_credentials", "read_credentials" -> Icons.Rounded.Wifi
     "media_control" -> Icons.Rounded.PlayArrow
     "set_volume" -> Icons.AutoMirrored.Rounded.VolumeUp
     "top_memory_apps", "top_storage_apps" -> Icons.Rounded.Layers
@@ -123,8 +123,8 @@ internal fun iconForTool(toolId: String): ImageVector = when (toolId) {
     "get_logcat" -> Icons.Rounded.Description
     "get_current_location", "search_saved_places" -> Icons.Rounded.LocationOn
     "get_health_summary" -> Icons.Rounded.MonitorHeart
-    "recent_app_activity", "app_usage_summary" -> Icons.Rounded.Insights
-    "search_calendar_events" -> Icons.Rounded.CalendarMonth
+    "recent_app_activity", "app_usage_summary", "personal_activity" -> Icons.Rounded.Insights
+    "search_calendar_events", "calendar" -> Icons.Rounded.CalendarMonth
     "search_contacts" -> Icons.Rounded.Contacts
     "search_call_history" -> Icons.Rounded.Phone
     "search_messages" -> Icons.Rounded.ChatBubble

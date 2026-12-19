@@ -397,6 +397,15 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/eta_file_paths" />
         </provider>
+            <receiver
+            android:name=".agent.proactive.ProactiveReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

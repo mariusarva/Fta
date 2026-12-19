@@ -9,6 +9,7 @@ import io.github.mangi.eta.data.db.ConversationMessageEntity
 import io.github.mangi.eta.data.db.ConversationStateEntity
 import io.github.mangi.eta.data.db.EtaDatabase
 import io.github.mangi.eta.data.db.McpServerEntity
+import io.github.mangi.eta.data.db.ProjectEntity
 import io.github.mangi.eta.data.db.ProviderEntity
 import io.github.mangi.eta.data.db.ProviderModelEntity
 import io.github.mangi.eta.data.db.ProviderWithModelsSeed
@@ -16,10 +17,14 @@ import io.github.mangi.eta.data.db.ScheduledTaskEntity
 import io.github.mangi.eta.data.db.ScheduledTaskRunEntity
 import io.github.mangi.eta.data.db.SkillRegistryEntity
 import io.github.mangi.eta.data.datastore.SettingsDataStore
+import io.github.mangi.eta.data.model.AppearanceSettings
 import io.github.mangi.eta.data.model.AssistantOverlaySettings
 import io.github.mangi.eta.data.model.ConversationTitleSettings
+import io.github.mangi.eta.data.model.ImageGenSettings
 import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.data.model.SpeechSettings
+import io.github.mangi.eta.data.model.SubagentSettings
+import io.github.mangi.eta.data.model.WebToolsSettings
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskAlarmScheduler
 import io.github.mangi.eta.R
 import io.github.mangi.eta.core.AndroidAgentLogger
@@ -52,6 +57,8 @@ internal data class EtaBackupDocument(
     val conversations: List<ConversationEntity> = emptyList(),
     /** 会话分类；旧版备份没有这个字段，恢复后分类列表为空，会话回落默认分类。 */
     val conversationCategories: List<ConversationCategoryEntity> = emptyList(),
+    /** 项目（含指令与工作目录）；旧版备份没有该字段，恢复后项目列表为空，会话回落时间分组。 */
+    val projects: List<ProjectEntity> = emptyList(),
     val messages: List<ConversationMessageEntity> = emptyList(),
     val contextCheckpoints: List<ConversationContextCheckpointEntity> = emptyList(),
     val conversationState: ConversationStateEntity? = null,
@@ -69,12 +76,23 @@ internal data class EtaBackupDocument(
     val assistantOverlaySettings: AssistantOverlaySettings? = null,
     /** 会话自动标题（含所用模型与推理强度）。 */
     val conversationTitleSettings: ConversationTitleSettings? = null,
+    /** 联网工具设置（不含凭据）。 */
+    val webToolsSettings: WebToolsSettings? = null,
+    /** 生图设置（不含加密凭据）。 */
+    val imageGenSettings: ImageGenSettings? = null,
+    /** Subagent 模型与推理强度。 */
+    val subagentSettings: SubagentSettings? = null,
+    /** 外观与交互设置（主题、界面风格、聊天背景等）。 */
+    val appearanceSettings: AppearanceSettings? = null,
 ) {
     companion object {
         const val FORMAT = "eta-backup"
         // 旧版会把未知原生 Provider 当作 OpenAI-compatible，必须通过备份版本阻止错误恢复。
         // v5：新增定时任务、技能、MCP、语音设置；旧版文件缺这些字段，按空处理即可。
-        const val SCHEMA_VERSION = 5
+        // v6：新增项目表；旧版文件缺 projects 字段，按空处理，会话的 projectId 回落未分组。
+        // v7：备份围绕「项目」重组——导出不再写已废弃的会话分类，恢复忽略旧分类字段；
+        //     新增联网工具/生图/Subagent/外观设置；会话恢复时清空 categoryId。
+        const val SCHEMA_VERSION = 7
     }
 }
 
@@ -91,6 +109,7 @@ internal data class EtaBackupSummary(
     val messageCount: Int,
     val memoryBytes: Int,
     val characterCount: Int = 0,
+    val projectCount: Int = 0,
     /** 全量包恢复后，私有文件已落暂存区，需要重启应用才生效。 */
     val pendingRestart: Boolean = false,
     /** 备份里存在、但当前版本不认识、恢复时被忽略的顶层字段。 */
@@ -167,14 +186,15 @@ internal object EtaBackupRepository {
                     writer.value("selectedModelId", String.serializer().nullable, settings.selectedModelId)
                     writer.value("conversationState", ConversationStateEntity.serializer().nullable, dao.state())
                     writer.value("memoryMd", String.serializer(), memory)
-                    // 分类必须排在会话前面：会话的 categoryId 依赖它，旧版没有该字段时为空列表。
-                    runCatching { dao.categories() }.getOrDefault(emptyList()).let { categories ->
-                        writer.value(
-                            "conversationCategories",
-                            ListSerializer(ConversationCategoryEntity.serializer()),
-                            categories,
-                        )
-                    }
+                    // 会话分类分组已改为项目：分类不再进导出，旧字段只在解码旧备份时保留。
+                    // 项目必须排在会话前面：会话的 projectId 依赖它，旧版没有该字段时为空列表。
+                    val exportedProjects = runCatching { database.projectDao().projects() }.getOrDefault(emptyList())
+                    val exportedProjectCount = exportedProjects.size
+                    writer.value(
+                        "projects",
+                        ListSerializer(ProjectEntity.serializer()),
+                        exportedProjects,
+                    )
                     val boundAvatars = linkedMapOf<String, String?>()
                     var conversationCount = 0
                     var messageCount = 0
@@ -184,7 +204,8 @@ internal object EtaBackupRepository {
                     phase = "export_conversations"
                     writer.beginArray(EtaBackupJsonStreams.CONVERSATIONS)
                     exportRows({ dao.conversationEntityRowsPage(EXPORT_PAGE_SIZE, it) }) { raw ->
-                        val row = dao.restoreConversation(raw)
+                        // 分类列已废弃，导出时清空，避免恢复端残留悬空分类归属。
+                        val row = dao.restoreConversation(raw).copy(categoryId = null)
                         writer.record(ConversationEntity.serializer(), row)
                         CharacterBackupTransfer.avatarReference(row)?.let { (id, avatar) ->
                             if (id !in boundAvatars) boundAvatars[id] = avatar
@@ -265,6 +286,15 @@ internal object EtaBackupRepository {
                         ConversationTitleSettings.serializer().nullable,
                         titleSettings,
                     )
+                    phase = "export_settings"
+                    val webToolsSettings = runCatching { SettingsDataStore.webToolsSettings() }.getOrNull()
+                    val imageGenSettings = runCatching { SettingsDataStore.imageGenSettings() }.getOrNull()
+                    val subagentSettings = runCatching { SettingsDataStore.subagentSettings() }.getOrNull()
+                    val appearanceSettings = runCatching { SettingsDataStore.settings().appearance }.getOrNull()
+                    writer.value("webToolsSettings", WebToolsSettings.serializer().nullable, webToolsSettings)
+                    writer.value("imageGenSettings", ImageGenSettings.serializer().nullable, imageGenSettings)
+                    writer.value("subagentSettings", SubagentSettings.serializer().nullable, subagentSettings)
+                    writer.value("appearanceSettings", AppearanceSettings.serializer().nullable, appearanceSettings)
                     EtaBackupSummary(
                         providers.size,
                         providers.sumOf { it.models.size },
@@ -272,6 +302,7 @@ internal object EtaBackupRepository {
                         messageCount,
                         memory.toByteArray(Charsets.UTF_8).size,
                         roleplay.characters.size,
+                        projectCount = exportedProjectCount,
                         skippedTextCount = skippedTextCount,
                         strippedImageCount = strippedImageCount,
                     )
@@ -331,17 +362,28 @@ internal object EtaBackupRepository {
                             dao.deleteConversations()
                             dao.deleteState()
                             phase = "restore_categories"
-                            // 分类是会话 categoryId 的宿主；旧备份没有该字段时这里清空后为空，
-                            // 会话会回落默认分类，和以前行为一致。
+                            // 会话分类分组已改为项目：旧分类表清空，旧备份里的 conversationCategories 忽略。
                             runCatching { dao.categories() }.getOrDefault(emptyList()).forEach { dao.deleteCategory(it.id) }
-                            document.conversationCategories.forEach { category ->
-                                if (category.id.isNotBlank()) dao.upsertCategory(category)
-                            }
+                            phase = "restore_projects"
+                            // 项目是会话 projectId 的宿主；旧备份没有 projects 字段时清空后为空，
+                            // 会话会回落时间分组，与以前行为一致。
+                            val projectDao = database.projectDao()
+                            projectDao.deleteAll()
+                            val restorableProjects = document.projects
+                                .filter { it.id.isNotBlank() }
+                                .associateBy { it.id }
+                                .values
+                                .toList()
+                            if (restorableProjects.isNotEmpty()) projectDao.insertAll(restorableProjects)
                             phase = "restore_conversations"
                             staged.conversations { row ->
                                 cancellation.ensureActive()
                                 val merged = plan.prunedRevisions[row.id]?.let { row.copy(revisionsJson = it) } ?: row
-                                dao.insertConversations(listOf(CharacterBackupTransfer.remapConversation(merged, avatarPaths)))
+                                val sanitized = merged.copy(
+                                    categoryId = null,
+                                    projectId = merged.projectId?.takeIf { it in plan.projectIds },
+                                )
+                                dao.insertConversations(listOf(CharacterBackupTransfer.remapConversation(sanitized, avatarPaths)))
                             }
                             // 恢复阶段按校验阶段的同一规则过滤：孤儿消息、重复 ID 直接跳过，
                             // 序号冲突的从该会话最大序号往后顺延，不再让整包失败。
@@ -557,6 +599,26 @@ internal object EtaBackupRepository {
         document.conversationTitleSettings?.let { settings ->
             runCatching { SettingsDataStore.setConversationTitleSettings(settings) }.onFailure {
                 AndroidAgentLogger.warn("Backup restore title settings skipped: type=${it.safeLogType()}")
+            }
+        }
+        document.webToolsSettings?.let { settings ->
+            runCatching { SettingsDataStore.setWebToolsSettings(settings) }.onFailure {
+                AndroidAgentLogger.warn("Backup restore web tools skipped: type=${it.safeLogType()}")
+            }
+        }
+        document.imageGenSettings?.let { settings ->
+            runCatching { SettingsDataStore.setImageGenSettings(settings) }.onFailure {
+                AndroidAgentLogger.warn("Backup restore image gen skipped: type=${it.safeLogType()}")
+            }
+        }
+        document.subagentSettings?.let { settings ->
+            runCatching { SettingsDataStore.setSubagentSettings(settings) }.onFailure {
+                AndroidAgentLogger.warn("Backup restore subagent settings skipped: type=${it.safeLogType()}")
+            }
+        }
+        document.appearanceSettings?.let { settings ->
+            runCatching { SettingsDataStore.setAppearanceSettings(settings) }.onFailure {
+                AndroidAgentLogger.warn("Backup restore appearance skipped: type=${it.safeLogType()}")
             }
         }
     }

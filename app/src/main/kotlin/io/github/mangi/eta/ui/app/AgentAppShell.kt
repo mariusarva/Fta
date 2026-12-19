@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.outlined.ShortText
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.MapsUgc
 import androidx.compose.material.icons.rounded.Terminal
@@ -55,8 +56,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.ui.components.chatGlassPopupVisuals
 import io.github.mangi.eta.R
+import io.github.mangi.eta.data.model.AppearanceThemeMode
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.TtsProvider
+import io.github.mangi.eta.data.repository.AppearanceSettingsRepository
 import io.github.mangi.eta.data.repository.SpeechSettingsRepository
 import io.github.mangi.eta.ui.components.AdaptiveTopAppBar
 import io.github.mangi.eta.ui.components.AgentTopBarChatHeader
@@ -127,6 +130,7 @@ import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
 import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.NewMessage
 import top.yukonga.miuix.kmp.icon.symbol.Sidebar
+import top.yukonga.miuix.kmp.icon.symbol.Tune
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.symbol.VolumeOff
 import top.yukonga.miuix.kmp.icon.symbol.VolumeUp
@@ -428,6 +432,15 @@ private fun CouiTopBarOverflowMenu(
     val hasSpeechPlayback = speechSettings?.let { it.tts != TtsProvider.NONE } == true
     val autoReadEnabled = speechSettings?.chatAutoSpeak == true
     val anchor = rememberCouiMenuAnchor()
+    val appearance = LocalAppearanceSettings.current
+    val themeModeLabel = stringResource(
+        when (appearance.themeMode) {
+            AppearanceThemeMode.SYSTEM -> R.string.appearance_theme_system
+            AppearanceThemeMode.LIGHT -> R.string.appearance_theme_light
+            AppearanceThemeMode.DARK -> R.string.appearance_theme_dark
+        },
+    )
+    val themeToggleText = stringResource(R.string.appearance_cycle_theme, themeModeLabel)
 
     val newConversationText = stringResource(R.string.action_new_conversation)
     val chatOnlyText = stringResource(R.string.action_chat_only_conversation)
@@ -442,6 +455,7 @@ private fun CouiTopBarOverflowMenu(
         openTerminalText,
         openBrowserText,
         autoReadText,
+        themeToggleText,
         hasSpeechPlayback,
         autoReadEnabled,
     ) {
@@ -460,6 +474,7 @@ private fun CouiTopBarOverflowMenu(
                     ),
                 )
             }
+            add(CouiMenuItem(value = 5, text = themeToggleText, icon = Icons.Rounded.BrightnessHigh))
         }
     }
 
@@ -488,6 +503,13 @@ private fun CouiTopBarOverflowMenu(
                     3 -> speechSettings?.let { current ->
                         scope.launch {
                             SpeechSettingsRepository.save(current.copy(chatAutoSpeak = !current.chatAutoSpeak))
+                        }
+                    }
+                    5 -> scope.launch {
+                        AppearanceSettingsRepository.update { current ->
+                            val modes = AppearanceThemeMode.entries
+                            val next = modes[(modes.indexOf(current.themeMode) + 1) % modes.size]
+                            current.copy(themeMode = next)
                         }
                     }
                 }
@@ -741,6 +763,15 @@ private fun TopBarOverflowMenu(
     val speechSettings by remember { SpeechSettingsRepository.settingsFlow() }.collectAsState(initial = null)
     val hasSpeechPlayback = speechSettings?.let { it.tts != TtsProvider.NONE } == true
     val autoReadEnabled = speechSettings?.chatAutoSpeak == true
+    val appearance = LocalAppearanceSettings.current
+    val themeModeLabel = stringResource(
+        when (appearance.themeMode) {
+            AppearanceThemeMode.SYSTEM -> R.string.appearance_theme_system
+            AppearanceThemeMode.LIGHT -> R.string.appearance_theme_light
+            AppearanceThemeMode.DARK -> R.string.appearance_theme_dark
+        },
+    )
+    val themeToggleText = stringResource(R.string.appearance_cycle_theme, themeModeLabel)
     val chatOnlyText = stringResource(R.string.action_chat_only_conversation)
     val newConversationText = stringResource(R.string.action_new_conversation)
     val openTerminalText = stringResource(R.string.action_open_terminal)
@@ -858,6 +889,20 @@ private fun TopBarOverflowMenu(
                         },
                     )
                 }
+                GlassPopupItem(
+                    text = themeToggleText,
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.Tune),
+                    onClick = {
+                        showMenu = false
+                        scope.launch {
+                            AppearanceSettingsRepository.update { current ->
+                                val modes = AppearanceThemeMode.entries
+                                val next = modes[(modes.indexOf(current.themeMode) + 1) % modes.size]
+                                current.copy(themeMode = next)
+                            }
+                        }
+                    },
+                )
             }
         }
     }
@@ -893,6 +938,9 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.PromptSnapshotDetail -> "快照详情"
     is AppRoute.PromptPresetEditor -> "编辑预设"
     is AppRoute.PromptIntegrity -> "提示词完整性"
+    is AppRoute.PromptInjection -> "提示词注入"
+    is AppRoute.Knowledge -> "知识库"
+    is AppRoute.ProactiveAssistant -> "主动助手"
     is AppRoute.PromptEffective -> "实际生效内容"
     is AppRoute.PromptEffectiveItem -> "分段详情"
     is AppRoute.PromptToolGroups -> "工具分组"

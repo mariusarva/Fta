@@ -153,7 +153,7 @@ internal fun ChatBackgroundSettingsSection(
                             ValueSlider(
                                 label = stringResource(R.string.chat_bg_card_alpha_label),
                                 value = settings.cardAlpha,
-                                valueRange = 0.55f..0.96f,
+                                valueRange = 0f..1f,
                                 display = formatPercent(settings.cardAlpha),
                                 isDark = isDark,
                                 onValueChange = { next ->
@@ -238,13 +238,29 @@ private fun BackgroundPreview(
                 .align(Alignment.TopEnd)
                 .padding(top = 34.dp, end = 12.dp),
         ) {
+            val previewUserTransparent =
+                settings.surfaceStyle == ChatMessageSurfaceStyle.TRANSPARENT
             Text(
                 text = stringResource(R.string.chat_bg_preview_user),
                 style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.5.sp, lineHeight = 16.sp),
-                color = if (isDark) Color(0xFF0D0D0D) else Color(0xFFFFFFFF),
+                color = if (previewUserTransparent) {
+                    palette.textPrimary
+                } else if (isDark) {
+                    Color(0xFF0D0D0D)
+                } else {
+                    Color(0xFFFFFFFF)
+                },
                 modifier = Modifier
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (isDark) Color(0xFFF2F2F2) else Color(0xFF2B2B31))
+                    .background(
+                        if (previewUserTransparent) {
+                            Color.Transparent
+                        } else if (isDark) {
+                            Color(0xFFF2F2F2)
+                        } else {
+                            Color(0xFF2B2B31)
+                        },
+                    )
                     .padding(horizontal = 9.dp, vertical = 5.dp),
             )
         }

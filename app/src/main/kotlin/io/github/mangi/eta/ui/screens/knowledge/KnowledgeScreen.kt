@@ -1,0 +1,311 @@
+package io.github.mangi.eta.ui.screens.knowledge
+
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import io.github.mangi.eta.agent.knowledge.KnowledgeBase
+import io.github.mangi.eta.agent.knowledge.KnowledgeImporter
+import io.github.mangi.eta.ui.components.DialogActions
+import io.github.mangi.eta.ui.components.EtaArrowPreference
+import io.github.mangi.eta.ui.components.EtaPreferenceColors
+import io.github.mangi.eta.ui.components.EtaPreferenceDivider
+import io.github.mangi.eta.ui.components.EtaPreferenceGroup
+import io.github.mangi.eta.ui.components.EtaPreferenceGroupTitle
+import io.github.mangi.eta.ui.components.EtaPreferenceIcon
+import io.github.mangi.eta.ui.components.MiuixScaffoldPage
+import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/** 知识库管理与阅读器（Nexo KB v2 精简版：文档列表、导入、章节/微表阅读）。 */
+@Composable
+internal fun KnowledgeScreen(
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var nonce by remember { mutableIntStateOf(0) }
+    val docs = remember(nonce) { KnowledgeBase.list(context) }
+    var selectedDocId by remember { mutableStateOf<String?>(null) }
+    var selectedDocTitle by remember { mutableStateOf("") }
+    var sections by remember { mutableStateOf<List<Triple<Int, String, Int>>>(emptyList()) }
+    var tables by remember { mutableStateOf<List<Triple<Int, String, Int>>>(emptyList()) }
+    var detailTitle by remember { mutableStateOf("") }
+    var detailText by remember { mutableStateOf("") }
+    var showTextDialog by remember { mutableStateOf(false) }
+    var showUrlDialog by remember { mutableStateOf(false) }
+    val titleState = remember(showTextDialog) { TextFieldState() }
+    val contentState = remember(showTextDialog) { TextFieldState() }
+    val urlState = remember(showUrlDialog) { TextFieldState() }
+
+    fun openDoc(id: String, title: String) {
+        selectedDocId = id
+        selectedDocTitle = title
+        detailTitle = ""
+        detailText = ""
+        val toc = KnowledgeBase.readSection(context, id, "")
+        val arr = toc.optJSONArray("sections") ?: org.json.JSONArray()
+        sections = (0 until arr.length()).mapNotNull { i ->
+            arr.optJSONObject(i)?.let { Triple(i, it.optString("heading"), it.optInt("chars")) }
+        }
+        val tableArr = KnowledgeBase.listTables(context, id)
+        tables = (0 until tableArr.length()).mapNotNull { i ->
+            tableArr.optJSONObject(i)?.let { Triple(i, it.optString("title").ifBlank { it.optString("id") }, it.optInt("rows")) }
+        }
+    }
+
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val result = withContext(Dispatchers.IO) { KnowledgeImporter.importUri(context, uri) }
+                Toast.makeText(context, if (result.ok) "已导入：${result.title}（${result.chars} 字）" else "导入失败：${result.error}", Toast.LENGTH_LONG).show()
+                if (result.ok) nonce++
+            }
+        }
+    }
+
+    MiuixScaffoldPage(title = "知识库", onBack = onBack) {
+        if (selectedDocId != null) {
+            item(key = "kb_reader_head") {
+                EtaPreferenceGroupTitle("阅读：$selectedDocTitle")
+            }
+            item(key = "kb_reader_nav") {
+                EtaPreferenceGroup(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    EtaArrowPreference(
+                        title = "返回文档列表",
+                        summary = "共 ${sections.size} 个章节 · ${tables.size} 张表",
+                        startAction = { EtaPreferenceIcon(icon = Icons.AutoMirrored.Rounded.MenuBook, tint = EtaPreferenceColors.Blue) },
+                        onClick = { selectedDocId = null },
+                    )
+                }
+            }
+            if (detailTitle.isNotBlank() || detailText.isNotBlank()) {
+                item(key = "kb_detail") {
+                    EtaPreferenceGroupTitle(detailTitle.ifBlank { "内容" })
+                }
+                item(key = "kb_detail_body") {
+                    Text(
+                        text = detailText,
+                        style = MiuixTheme.textStyles.body2,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .verticalScroll(rememberScrollState()),
+                    )
+                }
+            }
+            if (sections.isNotEmpty()) {
+                item(key = "kb_sections_title") { EtaPreferenceGroupTitle("章节目录") }
+                item(key = "kb_sections") {
+                    EtaPreferenceGroup(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        sections.forEachIndexed { idx, (index, heading, chars) ->
+                            if (idx > 0) EtaPreferenceDivider(hasLeading = true)
+                            EtaArrowPreference(
+                                title = heading.ifBlank { "章节 $index" },
+                                summary = "$chars 字",
+                                startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Description, tint = EtaPreferenceColors.Green) },
+                                onClick = {
+                                    val sec = KnowledgeBase.readSection(context, selectedDocId!!, index.toString())
+                                    detailTitle = sec.optString("heading").ifBlank { "章节 $index" }
+                                    detailText = sec.optString("content")
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+            if (tables.isNotEmpty()) {
+                item(key = "kb_tables_title") { EtaPreferenceGroupTitle("微表") }
+                item(key = "kb_tables") {
+                    EtaPreferenceGroup(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        tables.forEachIndexed { idx, (index, title, rows) ->
+                            if (idx > 0) EtaPreferenceDivider(hasLeading = true)
+                            EtaArrowPreference(
+                                title = title,
+                                summary = "$rows 行 · 点击查看",
+                                startAction = { EtaPreferenceIcon(icon = Icons.AutoMirrored.Rounded.MenuBook, tint = EtaPreferenceColors.Orange) },
+                                onClick = {
+                                    val res = KnowledgeBase.tableQuery(context, selectedDocId!!, index.toString(), "", 100)
+                                    val headers = res.optJSONArray("headers") ?: org.json.JSONArray()
+                                    val body = res.optJSONArray("rows") ?: org.json.JSONArray()
+                                    val sb = StringBuilder()
+                                    sb.append((0 until headers.length()).joinToString(" | ") { headers.optString(it) }).append("\n")
+                                    for (i in 0 until body.length()) {
+                                        val row = body.optJSONArray(i) ?: continue
+                                        sb.append((0 until row.length()).joinToString(" | ") { row.optString(it) }).append("\n")
+                                    }
+                                    detailTitle = title
+                                    detailText = sb.toString()
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+            return@MiuixScaffoldPage
+        }
+
+        item(key = "kb_action_title") { EtaPreferenceGroupTitle("导入资料") }
+        item(key = "kb_actions") {
+            EtaPreferenceGroup(modifier = Modifier.padding(horizontal = 16.dp)) {
+                EtaArrowPreference(
+                    title = "粘贴文本 / Markdown",
+                    summary = "把一段资料收进本地知识库，支持 # 标题与 Markdown 表格",
+                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Add, tint = EtaPreferenceColors.Blue) },
+                    onClick = { showTextDialog = true },
+                )
+                EtaPreferenceDivider(hasLeading = true)
+                EtaArrowPreference(
+                    title = "导入文件",
+                    summary = "支持 TXT / Markdown / HTML / DOCX；PDF 需文本提取运行时不支持",
+                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Description, tint = EtaPreferenceColors.Green) },
+                    onClick = { filePicker.launch(arrayOf("*/*")) },
+                )
+                EtaPreferenceDivider(hasLeading = true)
+                EtaArrowPreference(
+                    title = "导入网页",
+                    summary = "抓取 http(s) 页面并抽取标题/正文/表格",
+                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Language, tint = EtaPreferenceColors.Yellow) },
+                    onClick = { showUrlDialog = true },
+                )
+            }
+        }
+        item(key = "kb_docs_title") { EtaPreferenceGroupTitle("已有文档（${docs.size}）") }
+        if (docs.isEmpty()) {
+            item(key = "kb_empty") {
+                Text(
+                    text = "还没有文档，先导入一份资料。",
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+        } else {
+            item(key = "kb_docs") {
+                EtaPreferenceGroup(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    docs.forEachIndexed { idx, (id, title) ->
+                        if (idx > 0) EtaPreferenceDivider(hasLeading = true)
+                        EtaArrowPreference(
+                            title = title.ifBlank { id },
+                            summary = "点击阅读",
+                            startAction = { EtaPreferenceIcon(icon = Icons.AutoMirrored.Rounded.MenuBook, tint = EtaPreferenceColors.Blue) },
+                            onClick = { openDoc(id, title) },
+                        )
+                        EtaPreferenceDivider(hasLeading = true)
+                        EtaArrowPreference(
+                            title = "删除：${title.ifBlank { id }}",
+                            summary = "从知识库移除",
+                            startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Delete, tint = EtaPreferenceColors.Orange) },
+                            onClick = {
+                                if (KnowledgeBase.delete(context, id)) {
+                                    Toast.makeText(context, "已删除", Toast.LENGTH_SHORT).show()
+                                    nonce++
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    val backdrop = currentGlassOverlayBackdrop()
+    if (showTextDialog) {
+        GlassDialog(
+            show = true,
+            backdrop = backdrop,
+            title = "粘贴文本 / Markdown",
+            summary = "同名会覆盖；# 标题和 | 表格会解析成章节与微表",
+            onDismissRequest = { showTextDialog = false },
+        ) {
+            GlassTextField(state = titleState, lineLimits = TextFieldLineLimits.SingleLine, label = "标题", modifier = Modifier.fillMaxWidth())
+            GlassTextField(
+                state = contentState,
+                lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 8),
+                label = "正文（纯文本或 Markdown）",
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
+            DialogActions(
+                confirmText = "收录",
+                onCancel = { showTextDialog = false },
+                onConfirm = {
+                    val title = titleState.text.toString().trim()
+                    val content = contentState.text.toString().trim()
+                    if (title.isEmpty() || content.isEmpty()) {
+                        Toast.makeText(context, "标题和正文不能为空", Toast.LENGTH_SHORT).show()
+                        return@DialogActions
+                    }
+                    val result = KnowledgeImporter.importText(context, title, content)
+                    Toast.makeText(context, if (result.ok) "已收录 ${result.chars} 字" else result.error, Toast.LENGTH_SHORT).show()
+                    if (result.ok) { showTextDialog = false; nonce++ }
+                },
+                modifier = Modifier.padding(top = 16.dp),
+            )
+        }
+    }
+    if (showUrlDialog) {
+        GlassDialog(
+            show = true,
+            backdrop = backdrop,
+            title = "导入网页",
+            summary = "抓取页面正文与表格，保存为知识库文档",
+            onDismissRequest = { showUrlDialog = false },
+        ) {
+            GlassTextField(
+                state = urlState,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                label = "网页地址（https://…）",
+                keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            DialogActions(
+                confirmText = "导入",
+                onCancel = { showUrlDialog = false },
+                onConfirm = {
+                    val url = urlState.text.toString().trim()
+                    if (url.isEmpty()) {
+                        Toast.makeText(context, "请输入 URL", Toast.LENGTH_SHORT).show()
+                        return@DialogActions
+                    }
+                    showUrlDialog = false
+                    Toast.makeText(context, "正在导入网页…", Toast.LENGTH_SHORT).show()
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) { KnowledgeImporter.importUrl(context, url) }
+                        Toast.makeText(context, if (result.ok) "已导入：${result.title}（${result.chars} 字）" else "导入失败：${result.error}", Toast.LENGTH_LONG).show()
+                        if (result.ok) nonce++
+                    }
+                },
+                modifier = Modifier.padding(top = 16.dp),
+            )
+        }
+    }
+}

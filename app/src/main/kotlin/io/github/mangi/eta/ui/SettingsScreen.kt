@@ -48,6 +48,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Psychology
@@ -885,6 +886,30 @@ private fun SettingsPageContent(
                     }
                     item {
                         CouiPreference(
+                            title = "知识库",
+                            icon = {
+                                CouiSettingsIcon(
+                                    Icons.AutoMirrored.Rounded.MenuBook,
+                                    SettingsIconColors.Green,
+                                )
+                            },
+                            onClick = { onNavigate(AppRoute.Knowledge) },
+                        )
+                    }
+                    item {
+                        CouiPreference(
+                            title = "主动助手",
+                            icon = {
+                                CouiSettingsIcon(
+                                    Icons.Rounded.NotificationsActive,
+                                    SettingsIconColors.Blue,
+                                )
+                            },
+                            onClick = { onNavigate(AppRoute.ProactiveAssistant) },
+                        )
+                    }
+                    item {
+                        CouiPreference(
                             title = stringResource(R.string.route_mcp_servers),
                             icon = {
                                 CouiSettingsIcon(
@@ -1475,6 +1500,16 @@ private fun SettingsPageContent(
                                 onClick = { onNavigate(AppRoute.Skills) },
                             )
                             ArrowPreference(
+                                title = "知识库",
+                                startAction = { SettingsIcon(Icons.AutoMirrored.Rounded.MenuBook) },
+                                onClick = { onNavigate(AppRoute.Knowledge) },
+                            )
+                            ArrowPreference(
+                                title = "主动助手",
+                                startAction = { SettingsIcon(Icons.Rounded.NotificationsActive) },
+                                onClick = { onNavigate(AppRoute.ProactiveAssistant) },
+                            )
+                            ArrowPreference(
                                 title = stringResource(R.string.route_mcp_servers),
                                 startAction = { SettingsIcon(Icons.Rounded.AccountTree) },
                                 onClick = { onNavigate(AppRoute.McpServers) },
@@ -1658,6 +1693,11 @@ private fun SettingsPageContent(
                                 title = stringResource(R.string.appearance_title),
                                 startAction = { SettingsIcon(Icons.Rounded.Palette) },
                                 onClick = { onNavigate(AppRoute.AppearanceSettings) },
+                            )
+                            ArrowPreference(
+                                title = stringResource(R.string.token_usage_title),
+                                startAction = { SettingsIcon(Icons.Rounded.Dashboard) },
+                                onClick = { onNavigate(AppRoute.TokenUsage) },
                             )
                             ArrowPreference(
                                 title = stringResource(R.string.app_icon_settings_title),

@@ -85,9 +85,10 @@ internal object ApprovalRules {
                 ApprovalAssessment(ApprovalRisk.SAFE, "只读列出连接器")
             effective == "connector_install" ->
                 ApprovalAssessment(ApprovalRisk.SENSITIVE_WRITE, "安装外部 API 连接器")
-            effective == "kb_ingest" ->
+            effective == "kb_ingest" || effective == "kb_table_upsert" ->
                 ApprovalAssessment(ApprovalRisk.SAFE, "写入本地知识库")
-            effective == "kb_search" || effective == "kb_list" ->
+            effective == "kb_search" || effective == "kb_list" ||
+                effective == "kb_read_section" || effective == "kb_table_query" ->
                 ApprovalAssessment(ApprovalRisk.SAFE, "检索本地知识库")
             effective == "connector_call" ->
                 ApprovalAssessment(ApprovalRisk.CREDENTIAL, "调用外部 API（可能携带凭据）")

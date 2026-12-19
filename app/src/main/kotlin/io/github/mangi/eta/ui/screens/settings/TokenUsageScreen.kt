@@ -53,6 +53,8 @@ import io.github.mangi.eta.data.repository.DailyTokenUsagePoint
 import io.github.mangi.eta.data.repository.ModelTokenBreakdown
 import io.github.mangi.eta.data.repository.TokenUsageDashboardSnapshot
 import io.github.mangi.eta.data.repository.TokenUsageRepository
+import io.github.mangi.eta.data.repository.TokenPriceRule
+import io.github.mangi.eta.data.repository.TokenPricingStore
 import io.github.mangi.eta.data.repository.TokenUsageTimeRange
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.components.DialogActions
@@ -91,6 +93,7 @@ internal fun TokenUsageScreen(
     var selectedDayIndex by remember { mutableIntStateOf(-1) }
     var showBudgetDialog by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
+    var priceTargetModelId by remember { mutableStateOf<String?>(null) }
     var isBackfilling by remember { mutableStateOf(false) }
     var reloadNonce by remember { mutableIntStateOf(0) }
     var autoBackfilled by remember { mutableStateOf(false) }
@@ -177,6 +180,17 @@ internal fun TokenUsageScreen(
                     todayTokens = currentSnapshot.todayTotalTokens,
                     dailyBudget = appearance.dailyTokenBudget,
                     onEditBudget = { showBudgetDialog = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            item {
+                PricingCard(
+                    snapshot = currentSnapshot,
+                    onEditPrice = { modelId -> priceTargetModelId = modelId },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
@@ -395,6 +409,66 @@ internal fun TokenUsageScreen(
         }
     }
 
+    val priceModel = priceTargetModelId
+    val existingRule = remember(priceModel) {
+        priceModel?.let { TokenPricingStore.load(context)[it] }
+    }
+    val priceInputState = remember(priceModel, existingRule) {
+        TextFieldState(existingRule?.inputPerMillion?.takeIf { it > 0.0 }?.toString()?.removeSuffix(".0").orEmpty())
+    }
+    val priceOutputState = remember(priceModel, existingRule) {
+        TextFieldState(existingRule?.outputPerMillion?.takeIf { it > 0.0 }?.toString()?.removeSuffix(".0").orEmpty())
+    }
+    if (priceModel != null) {
+        GlassDialog(
+            show = true,
+            backdrop = backdrop,
+            title = "单价设置（每百万 Token）",
+            summary = "模型：$priceModel；留空按 0 计",
+            onDismissRequest = { priceTargetModelId = null },
+        ) {
+            Column {
+                GlassTextField(
+                    state = priceInputState,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    label = "输入单价（${existingRule?.currency ?: "CNY"} / 1M tokens）",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                GlassTextField(
+                    state = priceOutputState,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    label = "输出单价（${existingRule?.currency ?: "CNY"} / 1M tokens）",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                DialogActions(
+                    confirmText = stringResource(R.string.action_save),
+                    onCancel = { priceTargetModelId = null },
+                    onConfirm = {
+                        val input = priceInputState.text.toString().trim().toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+                        val output = priceOutputState.text.toString().trim().toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+                        TokenPricingStore.save(
+                            context,
+                            priceModel,
+                            TokenPriceRule(
+                                currency = existingRule?.currency ?: "CNY",
+                                inputPerMillion = input,
+                                outputPerMillion = output,
+                                cacheReadPerMillion = existingRule?.cacheReadPerMillion,
+                                cacheWritePerMillion = existingRule?.cacheWritePerMillion,
+                            ),
+                        )
+                        priceTargetModelId = null
+                        reloadNonce++
+                    },
+                    modifier = Modifier.padding(top = 16.dp),
+                )
+            }
+        }
+    }
+
     GlassDialog(
         show = showClearDialog,
         backdrop = backdrop,
@@ -459,6 +533,80 @@ private fun RangeSelectorRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PricingCard(
+    snapshot: TokenUsageDashboardSnapshot,
+    onEditPrice: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val totalCost = snapshot.totalCost
+    val currency = snapshot.costCurrency.ifBlank { "CNY" }
+    Card(modifier = modifier) {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column {
+                    Text(
+                        text = "预估费用",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    Text(
+                        text = if (totalCost != null) String.format(Locale.US, "%.2f %s", totalCost, currency) else "--",
+                        style = MiuixTheme.textStyles.headline2,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (snapshot.totalModelCount > 0) {
+                        Text(
+                            text = "已设单价 ${snapshot.pricedModelCount}/${snapshot.totalModelCount} 个模型",
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+            }
+            snapshot.modelBreakdowns.take(6).forEach { model ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onEditPrice(model.modelId.ifBlank { model.key }) },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = model.displayName,
+                            style = MiuixTheme.textStyles.body2,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = model.modelId.ifBlank { model.key },
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Text(
+                        text = model.costAmount?.let { String.format(Locale.US, "%.2f %s", it, model.costCurrency.ifBlank { currency }) }
+                            ?: "设置单价",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = if (model.costAmount != null) MiuixTheme.colorScheme.onSurface
+                            else MiuixTheme.colorScheme.primary,
+                    )
+                }
             }
         }
     }
