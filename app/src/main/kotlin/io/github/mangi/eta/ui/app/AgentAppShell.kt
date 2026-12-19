@@ -1,6 +1,5 @@
 package io.github.mangi.eta.ui.app
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -433,15 +432,14 @@ private fun CouiTopBarOverflowMenu(
     val autoReadEnabled = speechSettings?.chatAutoSpeak == true
     val anchor = rememberCouiMenuAnchor()
     val appearance = LocalAppearanceSettings.current
-    val systemDark = isSystemInDarkTheme()
-    val darkNow = when (appearance.themeMode) {
-        AppearanceThemeMode.SYSTEM -> systemDark
-        AppearanceThemeMode.LIGHT -> false
-        AppearanceThemeMode.DARK -> true
-    }
-    val themeToggleText = stringResource(
-        if (darkNow) R.string.appearance_switch_to_light else R.string.appearance_switch_to_dark,
+    val themeModeLabel = stringResource(
+        when (appearance.themeMode) {
+            AppearanceThemeMode.SYSTEM -> R.string.appearance_theme_system
+            AppearanceThemeMode.LIGHT -> R.string.appearance_theme_light
+            AppearanceThemeMode.DARK -> R.string.appearance_theme_dark
+        },
     )
+    val themeToggleText = stringResource(R.string.appearance_cycle_theme, themeModeLabel)
 
     val newConversationText = stringResource(R.string.action_new_conversation)
     val chatOnlyText = stringResource(R.string.action_chat_only_conversation)
@@ -508,9 +506,9 @@ private fun CouiTopBarOverflowMenu(
                     }
                     5 -> scope.launch {
                         AppearanceSettingsRepository.update { current ->
-                            current.copy(
-                                themeMode = if (darkNow) AppearanceThemeMode.LIGHT else AppearanceThemeMode.DARK,
-                            )
+                            val modes = AppearanceThemeMode.entries
+                            val next = modes[(modes.indexOf(current.themeMode) + 1) % modes.size]
+                            current.copy(themeMode = next)
                         }
                     }
                 }
@@ -765,15 +763,14 @@ private fun TopBarOverflowMenu(
     val hasSpeechPlayback = speechSettings?.let { it.tts != TtsProvider.NONE } == true
     val autoReadEnabled = speechSettings?.chatAutoSpeak == true
     val appearance = LocalAppearanceSettings.current
-    val systemDark = isSystemInDarkTheme()
-    val darkNow = when (appearance.themeMode) {
-        AppearanceThemeMode.SYSTEM -> systemDark
-        AppearanceThemeMode.LIGHT -> false
-        AppearanceThemeMode.DARK -> true
-    }
-    val themeToggleText = stringResource(
-        if (darkNow) R.string.appearance_switch_to_light else R.string.appearance_switch_to_dark,
+    val themeModeLabel = stringResource(
+        when (appearance.themeMode) {
+            AppearanceThemeMode.SYSTEM -> R.string.appearance_theme_system
+            AppearanceThemeMode.LIGHT -> R.string.appearance_theme_light
+            AppearanceThemeMode.DARK -> R.string.appearance_theme_dark
+        },
     )
+    val themeToggleText = stringResource(R.string.appearance_cycle_theme, themeModeLabel)
     val chatOnlyText = stringResource(R.string.action_chat_only_conversation)
     val newConversationText = stringResource(R.string.action_new_conversation)
     val openTerminalText = stringResource(R.string.action_open_terminal)
@@ -893,14 +890,14 @@ private fun TopBarOverflowMenu(
                 }
                 GlassPopupItem(
                     text = themeToggleText,
-                    icon = rememberSymbolVector(MiuixIcons.Symbol.Theme),
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.Tune),
                     onClick = {
                         showMenu = false
                         scope.launch {
                             AppearanceSettingsRepository.update { current ->
-                                current.copy(
-                                    themeMode = if (darkNow) AppearanceThemeMode.LIGHT else AppearanceThemeMode.DARK,
-                                )
+                                val modes = AppearanceThemeMode.entries
+                                val next = modes[(modes.indexOf(current.themeMode) + 1) % modes.size]
+                                current.copy(themeMode = next)
                             }
                         }
                     },

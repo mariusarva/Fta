@@ -112,11 +112,11 @@ internal fun ChatBackgroundLayer(
 
 internal enum class ChatSurfaceRole(val minAlpha: Float) {
     MESSAGE(0f),
-    INPUT(0.45f),
-    CONTROL(0.50f),
-    NOTICE(0.55f),
-    CONTENT(0.50f),
-    TOOL_BLOCK(0.50f),
+    INPUT(0.20f),
+    CONTROL(0.22f),
+    NOTICE(0.25f),
+    CONTENT(0.20f),
+    TOOL_BLOCK(0.20f),
 }
 
 /**
@@ -131,7 +131,7 @@ internal fun resolveChatSurfaceAlpha(
     if (settings.type == ChatBackgroundType.NONE || settings.surfaceStyle != ChatMessageSurfaceStyle.TRANSLUCENT_CARD) {
         return 1f
     }
-    return settings.cardAlpha.coerceIn(0.12f, 0.96f).coerceAtLeast(role.minAlpha)
+    return settings.cardAlpha.coerceIn(0f, 1f).coerceAtLeast(role.minAlpha)
 }
 
 /** 内容卡片底色：自定义背景 + 半透明卡片时按角色下限透出壁纸，否则原样返回。 */
@@ -163,7 +163,7 @@ internal fun resolveChatMessageCardSurface(
             if (isDark) Color(0xFF1C1D21) else Color(0xFFFFFFFF)
         }
         ChatMessageSurfaceStyle.TRANSLUCENT_CARD -> {
-            val alpha = settings.cardAlpha.coerceIn(0.12f, 0.96f)
+            val alpha = settings.cardAlpha.coerceIn(0f, 1f)
             if (isDark) {
                 Color(0xFF18191D).copy(alpha = alpha)
             } else {

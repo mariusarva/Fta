@@ -167,12 +167,9 @@
   <string name="appearance_ui_style_miuix">Miuix</string>
   <string name="appearance_theme_mode">主題模式</string>
   <string name="appearance_theme_system">跟隨系統</string>
-  <string name="appearance_theme_light">淺色</string>
-  <string name="appearance_theme_dark">深色</string>
-  <string name="appearance_dark_switch_title">深色模式（手動）</string>
-  <string name="appearance_dark_switch_summary">開啟為夜間模式，關閉為日間模式；會覆蓋「跟隨系統」</string>
-  <string name="appearance_switch_to_light">切換到日間模式</string>
-  <string name="appearance_switch_to_dark">切換到夜間模式</string>
+  <string name="appearance_theme_light">日間模式</string>
+  <string name="appearance_theme_dark">夜間模式</string>
+  <string name="appearance_cycle_theme">外觀模式：%1$s（點擊切換）</string>
   <string name="appearance_monet">Monet 取色</string>
   <string name="appearance_monet_summary">可用時使用系統動態取色</string>
   <string name="appearance_palette_style">色彩風格</string>
