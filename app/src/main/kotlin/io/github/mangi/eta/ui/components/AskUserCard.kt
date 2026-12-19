@@ -159,7 +159,7 @@ internal fun AskUserCard(
             modifier = modifier
                 .fillMaxWidth()
                 .background(
-                    color = opaqueThemedSurface(),
+                    color = themedContentSurface(),
                     shape = RoundedCornerShape(18.dp),
                 )
                 .border(
@@ -200,7 +200,7 @@ internal fun AskUserCard(
             .background(
                 // 必须用不透明合成色：Miuix 的 surfaceContainer 系列在深色下带 alpha，
                 // 直接当底色会透出后面的聊天正文（实测卡片与选项糊成一片灰）。
-                color = opaqueThemedSurface(),
+                color = themedContentSurface(),
                 shape = RoundedCornerShape(18.dp),
             )
             .border(
@@ -249,7 +249,7 @@ internal fun AskUserCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(
-                        color = opaqueThemedSurface(),
+                        color = themedContentSurface(),
                         shape = RoundedCornerShape(12.dp),
                     )
                     .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -323,9 +323,9 @@ internal fun AskUserCard(
                         // 与卡片形成一档层次，选中时叠主题色。
                         color = if (selected) {
                             MiuixTheme.colorScheme.primary.copy(alpha = 0.22f)
-                                .compositeOver(opaqueThemedSurface())
+                                .compositeOver(themedContentSurface())
                         } else {
-                            opaqueThemedSurface(MiuixTheme.colorScheme.surfaceContainer)
+                            themedContentSurface(MiuixTheme.colorScheme.surfaceContainer)
                         },
                         shape = RoundedCornerShape(12.dp),
                     )
@@ -393,7 +393,7 @@ internal fun AskUserCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(
-                        color = opaqueThemedSurface(MiuixTheme.colorScheme.surfaceContainer),
+                        color = themedContentSurface(MiuixTheme.colorScheme.surfaceContainer),
                         shape = RoundedCornerShape(12.dp),
                     )
                     .clickable { freeformOpen = true }

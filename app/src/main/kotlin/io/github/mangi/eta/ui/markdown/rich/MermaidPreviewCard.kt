@@ -57,6 +57,9 @@ import android.graphics.Color as AndroidColor
 import java.io.ByteArrayInputStream
 import org.json.JSONObject
 import androidx.compose.ui.unit.sp
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
+import io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatSurfaceAlpha
 import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.components.EtaMonospace
 import io.github.mangi.eta.ui.markdown.MarkdownStyle
@@ -96,18 +99,28 @@ internal fun MermaidPreviewCard(
 
     val kindLabel = spec.kind.displayLabel()
     val cardTitle = spec.title ?: kindLabel
+    val codeAlpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.CONTENT,
+    )
+    val cardBg = if (codeAlpha >= 0.999f) style.codeBackground else style.codeBackground.copy(alpha = codeAlpha)
+    val headerBg = if (codeAlpha >= 0.999f) {
+        style.codeHeaderBackground
+    } else {
+        style.codeHeaderBackground.copy(alpha = style.codeHeaderBackground.alpha * codeAlpha)
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .squircleSurface(color = style.codeBackground, cornerRadius = 14.dp)
+            .squircleSurface(color = cardBg, cornerRadius = 14.dp)
             .squircleBorder(width = 0.5.dp, color = style.subtleBorderColor, cornerRadius = 14.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 38.dp)
-                .background(style.codeHeaderBackground)
+                .background(headerBg)
                 .padding(start = 14.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

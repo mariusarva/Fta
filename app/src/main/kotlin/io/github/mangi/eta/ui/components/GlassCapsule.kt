@@ -8,6 +8,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
+import io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatSurfaceAlpha
 import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -44,6 +47,11 @@ internal fun Modifier.glassCapsule(
     borderColor: Color,
 ): Modifier {
     val solid = fallbackColor.solidOver(MiuixTheme.colorScheme.surface)
+    val controlAlpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.CONTROL,
+    )
+    val fill = if (controlAlpha >= 0.999f) solid else solid.copy(alpha = controlAlpha)
     // 两条分支合并成同一套绘制：不透明底 + 0.6dp 描边，不用 glassPanel。
     //
     // 之前 MIUIX 走 glassPanel（材质 + GlassShadows.Regular），浅色主题下那一圈
@@ -52,7 +60,7 @@ internal fun Modifier.glassCapsule(
     // 结果同一行里外扩量各不相同，看起来就是间距忽大忽小。
     // 现在外扩只剩描边的一半（0.3dp），所有键完全一致。
     return this
-        .background(solid, shape)
+        .background(fill, shape)
         .border(0.6.dp, borderColor, shape)
 }
 

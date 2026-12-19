@@ -118,7 +118,7 @@ internal fun RichFormBlock(spec: FormSpec, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .padding(vertical = 4.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(scheme.surfaceContainerHigh)
+            .background(themedContentSurface(scheme.surfaceContainerHigh))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -294,7 +294,7 @@ internal fun RichDocBlock(spec: DocSpec, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .padding(vertical = 4.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(scheme.surfaceContainerHigh)
+            .background(themedContentSurface(scheme.surfaceContainerHigh))
             .clickable { expanded = !expanded }
             .padding(14.dp),
     ) {

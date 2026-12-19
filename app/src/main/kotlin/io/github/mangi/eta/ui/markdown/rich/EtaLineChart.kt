@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatContentColor
 import io.github.mangi.eta.ui.markdown.MarkdownStyle
 import kotlin.math.abs
 import kotlin.math.max
@@ -50,6 +51,7 @@ internal fun EtaLineChart(
     style: MarkdownStyle,
     modifier: Modifier = Modifier,
 ) {
+    val cutoutColor = resolveChatContentColor(style.codeBackground)
     val series = remember(spec.series) { spec.series.filter { entry -> entry.values.any { it.isFinite() } } }
     val pointCount = remember(series, spec.labels) {
         max(spec.labels.size, series.maxOfOrNull { it.values.size } ?: 0)
@@ -271,7 +273,7 @@ internal fun EtaLineChart(
                 }
 
                 points.forEach { point ->
-                    drawCircle(color = style.codeBackground, radius = dotRadiusPx + 1f, center = point)
+                    drawCircle(color = cutoutColor, radius = dotRadiusPx + 1f, center = point)
                     drawCircle(color = color, radius = dotRadiusPx, center = point)
                 }
             }
@@ -294,7 +296,7 @@ internal fun EtaLineChart(
                     drawCircle(color = color.copy(alpha = 0.14f), radius = glowOuterPx, center = center)
                     drawCircle(color = color.copy(alpha = 0.26f), radius = glowMidPx, center = center)
                     drawCircle(
-                        color = style.codeBackground,
+                        color = cutoutColor,
                         radius = glowCorePx,
                         center = center,
                     )

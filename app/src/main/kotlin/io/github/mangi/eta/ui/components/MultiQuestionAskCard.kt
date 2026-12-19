@@ -66,7 +66,7 @@ internal fun MultiQuestionAskCard(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .background(color = opaqueThemedSurface(), shape = shape)
+                .background(color = themedContentSurface(), shape = shape)
                 .border(0.5.dp, MiuixTheme.colorScheme.outline.copy(alpha = 0.35f), shape)
                 .clickable { answeredExpanded = true }
                 .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -93,7 +93,7 @@ internal fun MultiQuestionAskCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(color = opaqueThemedSurface(), shape = shape)
+            .background(color = themedContentSurface(), shape = shape)
             .border(0.5.dp, MiuixTheme.colorScheme.outline.copy(alpha = 0.35f), shape)
             .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),

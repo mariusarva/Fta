@@ -63,7 +63,7 @@ internal fun RichTaskCardBlock(spec: TaskCardSpec, modifier: Modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(scheme.surfaceContainerHigh)
+            .background(themedContentSurface(scheme.surfaceContainerHigh))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

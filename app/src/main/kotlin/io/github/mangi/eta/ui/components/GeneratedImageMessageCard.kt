@@ -72,6 +72,9 @@ import io.github.mangi.eta.agent.imagegen.GeneratedImageActivityPayload
 import io.github.mangi.eta.agent.imagegen.GeneratedImageStore
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.ui.app.LocalUiStyle
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
+import io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatSurfaceAlpha
 import io.github.mangi.eta.ui.components.coui.CouiPageDefaults
 import io.github.mangi.eta.ui.model.ToolActivityMessageUi
 import io.github.mangi.eta.ui.model.ToolActivityStatusUi
@@ -184,11 +187,16 @@ private fun GeneratingPlaceholderCard(
 
     val aspectRatio = remember(payload?.aspectRatio) { parsePlaceholderRatio(payload?.aspectRatio) }
     val couiDark = if (isCoui) CouiTheme.isDark else false
-    val surfaceBg = if (isCoui) {
+    val contentAlpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.CONTENT,
+    )
+    val rawSurfaceBg = if (isCoui) {
         if (couiDark) Color(0xFF1F2229) else Color(0xFFF2F4F8)
     } else {
         MiuixTheme.colorScheme.surfaceContainerHigh
     }
+    val surfaceBg = if (contentAlpha >= 0.999f) rawSurfaceBg else rawSurfaceBg.copy(alpha = contentAlpha)
     val accent = if (isCoui) CouiPageDefaults.themeColors().accent else MiuixTheme.colorScheme.primary
     val titleColor = if (isCoui) CouiPageDefaults.themeColors().title else MiuixTheme.colorScheme.onSurface
     val summaryColor = if (isCoui) CouiPageDefaults.themeColors().summary else MiuixTheme.colorScheme.onSurfaceVariantSummary
@@ -305,11 +313,16 @@ private fun GeneratedImagesGalleryCard(
     var saving by remember { mutableStateOf(false) }
 
     val couiDark = if (isCoui) CouiTheme.isDark else false
-    val surfaceBg = if (isCoui) {
+    val contentAlpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.CONTENT,
+    )
+    val rawSurfaceBg = if (isCoui) {
         if (couiDark) Color(0xFF1F2229) else Color(0xFFF4F6FA)
     } else {
         MiuixTheme.colorScheme.surfaceContainerHigh
     }
+    val surfaceBg = if (contentAlpha >= 0.999f) rawSurfaceBg else rawSurfaceBg.copy(alpha = contentAlpha)
     val titleColor = if (isCoui) CouiPageDefaults.themeColors().title else MiuixTheme.colorScheme.onSurface
     val summaryColor = if (isCoui) CouiPageDefaults.themeColors().summary else MiuixTheme.colorScheme.onSurfaceVariantSummary
     val borderColor = if (isCoui) {
@@ -655,13 +668,18 @@ private fun GeneratedImageStatusNotice(
     isCoui: Boolean,
 ) {
     val dark = if (isCoui) CouiTheme.isDark else MiuixTheme.colorScheme.surface.luminance() < 0.5f
-    val bg = if (isError) {
+    val contentAlpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.CONTENT,
+    )
+    val rawBg = if (isError) {
         StatusError.copy(alpha = if (dark) 0.16f else 0.09f)
     } else if (isCoui) {
         CouiTheme.colorScheme.cardBackground
     } else {
         MiuixTheme.colorScheme.surfaceContainerHigh
     }
+    val bg = if (!isError && contentAlpha < 0.999f) rawBg.copy(alpha = contentAlpha) else rawBg
     val tint = if (isError) StatusError else MiuixTheme.colorScheme.primary
     val titleColor = if (isCoui) CouiPageDefaults.themeColors().title else MiuixTheme.colorScheme.onSurface
     val summaryColor = if (isCoui) CouiPageDefaults.themeColors().summary else MiuixTheme.colorScheme.onSurfaceVariantSummary

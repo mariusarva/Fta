@@ -52,6 +52,9 @@ import io.github.mangi.eta.agent.browser.BrowserSessionSnapshot
 import io.github.mangi.eta.agent.overlay.toolDisplayName
 import io.github.mangi.eta.agent.tasklist.AgentTaskListToolCatalog
 import io.github.mangi.eta.agent.terminal.files.FileActivityPayload
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
+import io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatSurfaceAlpha
 import io.github.mangi.eta.ui.components.chat.FileActivityInlineCard
 import io.github.mangi.eta.ui.components.chat.FileActivitySheet
 import io.github.mangi.eta.ui.components.chat.ToolRowTrailingBadge
@@ -423,6 +426,15 @@ private fun ToolActivityDetail(
         }
         val result = message.resultSummary?.takeIf(String::isNotBlank)
         if (result != null) {
+            val toolBlockAlpha = resolveChatSurfaceAlpha(
+                LocalAppearanceSettings.current.chatBackground,
+                ChatSurfaceRole.TOOL_BLOCK,
+            )
+            val resultBg = if (toolBlockAlpha >= 0.999f) {
+                MiuixTheme.colorScheme.surfaceContainer
+            } else {
+                MiuixTheme.colorScheme.surfaceContainer.copy(alpha = toolBlockAlpha)
+            }
             SelectionContainer {
                 Text(
                     text = result,
@@ -437,7 +449,7 @@ private fun ToolActivityDetail(
                     modifier = Modifier
                         .fillMaxWidth()
                         .squircleSurface(
-                            color = MiuixTheme.colorScheme.surfaceContainer,
+                            color = resultBg,
                             cornerRadius = 10.dp,
                         )
                         .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -505,6 +517,15 @@ private fun BrowserPagePreview(
     modifier: Modifier = Modifier,
 ) {
     val browser = LocalAgentBrowserSession.current ?: return
+    val previewAlpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.TOOL_BLOCK,
+    )
+    val previewBg = if (previewAlpha >= 0.999f) {
+        MiuixTheme.colorScheme.surfaceContainer
+    } else {
+        MiuixTheme.colorScheme.surfaceContainer.copy(alpha = previewAlpha)
+    }
     var preview by remember(snapshot.url) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(browser, snapshot.url, snapshot.isLoading) {
         while (true) {
@@ -520,7 +541,7 @@ private fun BrowserPagePreview(
         modifier = modifier
             .fillMaxWidth()
             .squircleSurface(
-                color = MiuixTheme.colorScheme.surfaceContainer,
+                color = previewBg,
                 cornerRadius = 10.dp,
             ),
     ) {
@@ -597,6 +618,15 @@ private fun ToolCommandBlock(
 ) {
     @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
+    val commandAlpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.TOOL_BLOCK,
+    )
+    val commandBg = if (commandAlpha >= 0.999f) {
+        MiuixTheme.colorScheme.surface
+    } else {
+        MiuixTheme.colorScheme.surface.copy(alpha = commandAlpha)
+    }
     var copied by remember(command) { mutableStateOf(false) }
     LaunchedEffect(copied) {
         if (copied) {
@@ -609,7 +639,7 @@ private fun ToolCommandBlock(
         modifier = modifier
             .fillMaxWidth()
             .squircleSurface(
-                color = MiuixTheme.colorScheme.surface,
+                color = commandBg,
                 cornerRadius = 10.dp,
             )
             .squircleBorder(

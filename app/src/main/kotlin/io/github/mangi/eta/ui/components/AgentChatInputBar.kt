@@ -77,6 +77,8 @@ import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.ui.focus.onFocusChanged
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardSurface
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatSurfaceAlpha
+import io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
@@ -427,7 +429,10 @@ internal fun AgentChatInputBar(
         }
         // 消息底包「半透明卡片」模式下，输入框底色跟随同一个 cardAlpha 一起透出壁纸；
         // 纯色卡片 / 无底板 / 无背景时返回的 alpha 为 1，保持原本表面不变。
-        val chatInputAlpha = resolveChatMessageCardSurface(appearance.chatBackground, isDark)?.alpha ?: 1f
+        val chatInputAlpha = resolveChatSurfaceAlpha(
+            appearance.chatBackground,
+            io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole.INPUT,
+        )
         val defaultInputBorderColor = if (isCoui) {
             couiColors.divider
         } else {
@@ -1068,6 +1073,10 @@ private fun PendingImageStrip(
     val listState = rememberLazyListState()
     val imagePreviewer = LocalChatImagePreviewer.current
     val itemBounds = remember { HashMap<String, Rect>() }
+    val attachmentBgAlpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.CONTROL,
+    )
     var previousCount by remember { mutableIntStateOf(images.size) }
     LaunchedEffect(images.size) {
         if (images.size > previousCount && images.isNotEmpty()) {
@@ -1104,7 +1113,10 @@ private fun PendingImageStrip(
                         alpha = if (imagePreviewer?.isPresenting(PendingImagesGroupKey, index) == true) 0f else 1f
                     }
                     .clip(RoundedCornerShape(12.dp))
-                    .background(MiuixTheme.colorScheme.surfaceContainer)
+                    .background(
+                        if (attachmentBgAlpha >= 0.999f) MiuixTheme.colorScheme.surfaceContainer
+                        else MiuixTheme.colorScheme.surfaceContainer.copy(alpha = attachmentBgAlpha),
+                    )
                     .border(
                         width = 0.5.dp,
                         color = MiuixTheme.colorScheme.outline.copy(alpha = 0.55f),

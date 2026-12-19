@@ -39,7 +39,7 @@ internal fun RichMermaidBlock(graph: String, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .padding(vertical = 4.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+            .background(themedContentSurface())
             .padding(8.dp),
     ) {
         AndroidView(

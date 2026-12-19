@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatContentColor
 import io.github.mangi.eta.ui.markdown.MarkdownStyle
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -54,6 +55,7 @@ internal fun EtaDonutChart(
     style: MarkdownStyle,
     modifier: Modifier = Modifier,
 ) {
+    val cutoutColor = resolveChatContentColor(style.codeBackground)
     val slices = remember(spec.slices) { spec.slices.filter { it.value.isFinite() && it.value > 0f } }
     val total = remember(slices) { slices.sumOf { it.value.toDouble() }.toFloat() }
     val colors = remember(slices, style.isDark) {
@@ -172,7 +174,7 @@ internal fun EtaDonutChart(
                         y = size.height / 2f + sin(radians) * arcRadius,
                     )
                     drawCircle(
-                        color = style.codeBackground,
+                        color = cutoutColor,
                         radius = strokeWidth * 0.20f,
                         center = markerCenter,
                     )

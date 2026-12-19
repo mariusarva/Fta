@@ -55,7 +55,7 @@ internal fun RichGalleryBlock(spec: GallerySpec, modifier: Modifier = Modifier) 
             .fillMaxWidth()
             .padding(vertical = 4.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(scheme.surfaceContainerHigh)
+            .background(themedContentSurface(scheme.surfaceContainerHigh))
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

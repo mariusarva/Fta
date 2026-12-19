@@ -72,6 +72,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatContentColor
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
+import io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatSurfaceAlpha
 import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.components.EtaMonospace
 import io.github.mangi.eta.ui.components.LocalHorizontalScrollLock
@@ -291,10 +295,11 @@ private fun MarkdownRichPlaceholderCard(
     block: MarkdownRichPlaceholder,
     style: MarkdownStyle,
 ) {
+    val placeholderBg = resolveChatContentColor(style.codeBackground)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .squircleSurface(color = style.codeBackground, cornerRadius = 14.dp)
+            .squircleSurface(color = placeholderBg, cornerRadius = 14.dp)
             .squircleBorder(width = 0.5.dp, color = style.subtleBorderColor, cornerRadius = 14.dp)
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
@@ -416,17 +421,27 @@ private fun MarkdownText(
 @Composable
 private fun MarkdownCodeBlock(block: MarkdownCode, scope: MarkdownRenderScope) {
     val style = scope.style
+    val codeAlpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.TOOL_BLOCK,
+    )
+    val codeBg = if (codeAlpha >= 0.999f) style.codeBackground else style.codeBackground.copy(alpha = codeAlpha)
+    val codeHeaderBg = if (codeAlpha >= 0.999f) {
+        style.codeHeaderBackground
+    } else {
+        style.codeHeaderBackground.copy(alpha = style.codeHeaderBackground.alpha * codeAlpha)
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .squircleSurface(color = style.codeBackground, cornerRadius = 12.dp)
+            .squircleSurface(color = codeBg, cornerRadius = 12.dp)
             .squircleBorder(width = 0.5.dp, color = style.subtleBorderColor, cornerRadius = 12.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 34.dp)
-                .background(style.codeHeaderBackground)
+                .background(codeHeaderBg)
                 .padding(start = 14.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -547,7 +562,11 @@ private fun MarkdownQuoteBlock(block: MarkdownQuote, scope: MarkdownRenderScope)
 @Composable
 private fun MarkdownAlertBlock(block: MarkdownAlert, scope: MarkdownRenderScope) {
     val accent = block.kind.accentColor()
-    val fillAlpha = if (scope.style.isDark) 0.10f else 0.055f
+    val alertChatAlpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.CONTENT,
+    )
+    val fillAlpha = (if (scope.style.isDark) 0.10f else 0.055f) * alertChatAlpha
     Column(
         modifier = Modifier
             .fillMaxWidth()

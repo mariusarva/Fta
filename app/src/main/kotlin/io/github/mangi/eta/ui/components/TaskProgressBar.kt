@@ -135,6 +135,7 @@ internal fun TaskProgressBar(
     val progressColor = if (allDone) StatusSuccess else colors.primary
     val shape = RoundedCornerShape(18.dp)
     val (cardBg, cardBorderColor) = rememberTaskCardSurface()
+    val cardShadowAlpha = 0.10f * (0.4f + 0.6f * cardBg.alpha.coerceIn(0f, 1f))
     val summary = buildString {
         append("$completed/$total")
         val title = current?.title ?: if (allDone) "已完成" else null
@@ -145,7 +146,7 @@ internal fun TaskProgressBar(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 4.dp)
-            .shadow(4.dp, shape, clip = false, ambientColor = colors.onSurface.copy(alpha = 0.10f), spotColor = colors.onSurface.copy(alpha = 0.10f))
+            .shadow(4.dp, shape, clip = false, ambientColor = colors.onSurface.copy(alpha = cardShadowAlpha), spotColor = colors.onSurface.copy(alpha = cardShadowAlpha))
             .clip(shape)
             .background(cardBg, shape)
             .border(0.5.dp, cardBorderColor, shape),

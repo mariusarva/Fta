@@ -44,6 +44,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
+import io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatSurfaceAlpha
 import io.github.mangi.eta.R
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
@@ -77,10 +80,17 @@ private fun rememberFormInk(style: MarkdownStyle): FormInk {
     val scheme = MiuixTheme.colorScheme
     val base = if (style.isDark) scheme.surfaceContainer else scheme.surface
     val ink = if (style.isDark) Color(0xFFF3F3F5) else Color(0xFF161618)
-    val surface = style.codeBackground.compositeOver(base)
+    val opaqueSurface = style.codeBackground.compositeOver(base)
+    val formAlpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.CONTENT,
+    )
+    val surface = if (formAlpha >= 0.999f) opaqueSurface else opaqueSurface.copy(alpha = formAlpha)
+    val raisedBase = ink.copy(alpha = if (style.isDark) 0.07f else 0.045f).compositeOver(opaqueSurface)
+    val raised = if (formAlpha >= 0.999f) raisedBase else raisedBase.copy(alpha = formAlpha)
     return FormInk(
         surface = surface,
-        raised = ink.copy(alpha = if (style.isDark) 0.07f else 0.045f).compositeOver(surface),
+        raised = raised,
         title = ink.copy(alpha = 0.96f),
         body = ink.copy(alpha = 0.90f),
         label = ink.copy(alpha = if (style.isDark) 0.74f else 0.68f),
