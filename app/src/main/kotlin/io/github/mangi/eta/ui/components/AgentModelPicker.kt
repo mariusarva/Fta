@@ -782,7 +782,6 @@ internal fun ModelPickerSheetContent(
                         opIndex to operatorGroup
                     }.flatMap { (opIndex, operatorGroup) ->
                         val operatorKey = operatorGroup.operator ?: "__other__"
-                        val collapseKey = "operator:${group.providerId}:$operatorKey"
                         val previousKey = operatorGroups.getOrNull(opIndex - 1)?.let { it.operator ?: "__other__" }
                         val nextKey = operatorGroups.getOrNull(opIndex + 1)?.let { it.operator ?: "__other__" }
                         val operatorHeader = if (showOperatorHeaders) {
@@ -799,12 +798,7 @@ internal fun ModelPickerSheetContent(
                         } else {
                             emptyList()
                         }
-                        val operatorModels = if (collapseKey in collapsedKeys) {
-                            emptyList()
-                        } else {
-                            operatorGroup.models.map(ModelSheetEntry::Option)
-                        }
-                        operatorHeader + operatorModels
+                        operatorHeader + operatorGroup.models.map(ModelSheetEntry::Option)
                     }
                     header + operatorEntries
                 }
@@ -975,8 +969,6 @@ internal fun ModelPickerSheetContent(
                                 entry.count,
                             ),
                             horizontalPadding = 28.dp,
-                            expanded = entry.key !in collapsedKeys,
-                            onToggle = { toggleGroup(entry.key) },
                             onRename = { renameTarget = entry },
                             onMoveUp = {
                                 entry.previousOperatorKey?.let { previous ->
