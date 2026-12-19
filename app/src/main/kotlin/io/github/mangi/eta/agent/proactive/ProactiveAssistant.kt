@@ -183,11 +183,11 @@ internal object ProactiveAssistant {
 
     private data class ExtractedInfo(val kind: String, val label: String, val value: String)
 
-    private val pickupCodeRegex = Regex(""(?:取件码|提货码|取货码)[^A-Za-z0-9]{0,6}([A-Za-z0-9-]{3,16})""", RegexOption.IGNORE_CASE)
-    private val amountRegex = Regex(""[¥￥]\\s*(\\d+(?:\\.\\d{1,2})?)|(\\d+(?:\\.\\d{1,2})?)\\s*元""")
-    private val flightRegex = Regex(""(?:航班号?)[^A-Z0-9]{0,4}([A-Z0-9]{2}\\d{3,4})""", RegexOption.IGNORE_CASE)
-    private val trainRegex = Regex(""(?:车次)[^A-Z0-9]{0,4}([GDCZTK]\\d{1,4})""", RegexOption.IGNORE_CASE)
-    private val timeRegex = Regex(""(?:今天|明天|后天)?\\s*(\\d{1,2}[:：]\\d{2})""")
+    private val pickupCodeRegex = Regex("(?:取件码|提货码|取货码)[^A-Za-z0-9]{0,6}([A-Za-z0-9-]{3,16})", RegexOption.IGNORE_CASE)
+    private val amountRegex = Regex("[¥￥]\\s*(\\d+(?:\\.\\d{1,2})?)|(\\d+(?:\\.\\d{1,2})?)\\s*元")
+    private val flightRegex = Regex("(?:航班号?)[^A-Z0-9]{0,4}([A-Z0-9]{2}\\d{3,4})", RegexOption.IGNORE_CASE)
+    private val trainRegex = Regex("(?:车次)[^A-Z0-9]{0,4}([GDCZTK]\\d{1,4})", RegexOption.IGNORE_CASE)
+    private val timeRegex = Regex("(?:今天|明天|后天)?\\s*(\\d{1,2}[:：]\\d{2})")
     private val travelContext = listOf("航班", "车次", "检票", "登机", "出发", "行程", "酒店", "预约")
 
     /** 通知结构化提取：取件码/金额/航班车次/时间；验证码通知直接跳过，避免落摘要。 */
