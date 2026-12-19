@@ -5,6 +5,9 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
+import io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatSurfaceAlpha
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -28,6 +31,23 @@ internal fun opaqueThemedSurface(
 ): Color {
     val base = MiuixTheme.colorScheme.background
     return if (container.alpha >= 0.999f) container else container.compositeOver(base)
+}
+
+/**
+ * 内容型卡片（待答卡、生成图片卡、文件预览卡等）的主题表面：
+ * 普通模式与 [opaqueThemedSurface] 一致；自定义聊天背景 + 半透明卡片时按 CONTENT 角色
+ * （下限 0.88）透出壁纸，保证文字和选项对比度。
+ */
+@Composable
+internal fun themedContentSurface(
+    container: Color = MiuixTheme.colorScheme.surfaceContainerHigh,
+): Color {
+    val base = opaqueThemedSurface(container)
+    val alpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.CONTENT,
+    )
+    return if (alpha >= 0.999f) base else base.copy(alpha = alpha)
 }
 
 /**
