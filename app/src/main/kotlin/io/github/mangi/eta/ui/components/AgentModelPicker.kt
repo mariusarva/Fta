@@ -1,5 +1,12 @@
 package io.github.mangi.eta.ui.components
 
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.ui.platform.LocalContext
+import io.github.mangi.eta.ui.model.ModelPickerGroupPrefs
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassTextField
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -668,11 +675,20 @@ internal fun ModelPickerSheetContent(
     followOption: ModelPickerFollowOption?,
     onSelectModel: (String?) -> Unit,
 ) {
+    val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var providerFilter by remember { mutableStateOf<String?>(null) }
-    var collapsedKeys by remember { mutableStateOf(emptySet<String>()) }
+    var collapsedKeys by remember {
+        mutableStateOf(ModelPickerGroupPrefs.collapsedKeys(context))
+    }
+    var operatorNames by remember {
+        mutableStateOf(ModelPickerGroupPrefs.operatorNames(context))
+    }
+    var renameTarget by remember { mutableStateOf<ModelSheetEntry.OperatorHeader?>(null) }
     val toggleGroup: (String) -> Unit = { key ->
-        collapsedKeys = if (key in collapsedKeys) collapsedKeys - key else collapsedKeys + key
+        val next = if (key in collapsedKeys) collapsedKeys - key else collapsedKeys + key
+        collapsedKeys = next
+        ModelPickerGroupPrefs.saveCollapsedKeys(context, next)
     }
     val entries = remember(pickerState.providerGroups, query, providerFilter, followOption, collapsedKeys) {
         val followEntries = if (followOption != null && query.isBlank() && providerFilter == null) {
@@ -843,16 +859,21 @@ internal fun ModelPickerSheetContent(
                         expanded = entry.key !in collapsedKeys,
                         onToggle = { toggleGroup(entry.key) },
                     )
-                    is ModelSheetEntry.OperatorHeader -> ModelProviderLabel(
-                        name = stringResource(
-                            R.string.provider_model_group_count,
-                            entry.operator ?: stringResource(R.string.provider_model_group_other),
-                            entry.count,
-                        ),
-                        horizontalPadding = 28.dp,
-                        expanded = entry.key !in collapsedKeys,
-                        onToggle = { toggleGroup(entry.key) },
-                    )
+                    is ModelSheetEntry.OperatorHeader -> {
+                        val defaultName = entry.operator ?: stringResource(R.string.provider_model_group_other)
+                        val displayName = operatorNames[entry.operator ?: "__other__"] ?: defaultName
+                        ModelProviderLabel(
+                            name = stringResource(
+                                R.string.provider_model_group_count,
+                                displayName,
+                                entry.count,
+                            ),
+                            horizontalPadding = 28.dp,
+                            expanded = entry.key !in collapsedKeys,
+                            onToggle = { toggleGroup(entry.key) },
+                            onRename = { renameTarget = entry },
+                        )
+                    }
                     is ModelSheetEntry.Option -> ModelPickerOptionRow(
                         title = entry.model.displayName,
                         subtitle = entry.model.modelId.takeIf {
@@ -864,6 +885,46 @@ internal fun ModelPickerSheetContent(
                         onClick = { select(entry.model.id) },
                     )
                 }
+            }
+        }
+    }
+
+    val activeRenameTarget = renameTarget
+    if (activeRenameTarget != null) {
+        val renameKey = activeRenameTarget.operator ?: "__other__"
+        val renameState = remember(activeRenameTarget.key, operatorNames[renameKey]) {
+            TextFieldState(operatorNames[renameKey] ?: activeRenameTarget.operator.orEmpty())
+        }
+        GlassDialog(
+            show = true,
+            backdrop = currentGlassOverlayBackdrop(),
+            title = stringResource(R.string.provider_model_group_rename),
+            summary = stringResource(R.string.provider_model_group_rename_hint),
+            onDismissRequest = { renameTarget = null },
+        ) {
+            Column {
+                GlassTextField(
+                    state = renameState,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    label = stringResource(R.string.provider_model_group_rename),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                MiuixDialogActions(
+                    confirmText = stringResource(R.string.action_save),
+                    onCancel = { renameTarget = null },
+                    onConfirm = {
+                        val newName = renameState.text.toString().trim().take(24)
+                        val next = if (newName.isEmpty()) {
+                            operatorNames - renameKey
+                        } else {
+                            operatorNames + (renameKey to newName)
+                        }
+                        operatorNames = next
+                        ModelPickerGroupPrefs.saveOperatorNames(context, next)
+                        renameTarget = null
+                    },
+                    modifier = Modifier.padding(top = 12.dp),
+                )
             }
         }
     }
@@ -911,30 +972,54 @@ private fun ModelProviderLabel(
     horizontalPadding: Dp = 24.dp,
     expanded: Boolean? = null,
     onToggle: (() -> Unit)? = null,
+    onRename: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (onToggle != null) Modifier.clickable(onClick = onToggle) else Modifier)
             .padding(horizontal = horizontalPadding)
             .padding(top = 12.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = name,
-            style = MiuixTheme.textStyles.footnote1,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (onToggle != null && expanded != null) {
-            Icon(
-                imageVector = if (expanded) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.72f),
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .then(if (onToggle != null) Modifier.clickable(onClick = onToggle) else Modifier)
+                .padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = name,
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
+            if (onToggle != null && expanded != null) {
+                Icon(
+                    imageVector = if (expanded) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.72f),
+                )
+            }
+        }
+        if (onRename != null) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onRename),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Edit,
+                    contentDescription = stringResource(R.string.provider_model_group_rename),
+                    modifier = Modifier.size(14.dp),
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.72f),
+                )
+            }
         }
     }
 }

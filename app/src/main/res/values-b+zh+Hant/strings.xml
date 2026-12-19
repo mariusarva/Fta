@@ -909,6 +909,9 @@
   <string name="provider_model_list_count">模型清單（共 %1$d 個）</string>
 
   <string name="provider_model_group_other">其他</string>
+
+  <string name="provider_model_group_rename">自訂分組名稱</string>
+  <string name="provider_model_group_rename_hint">留空恢復預設名稱</string>
   <string name="provider_model_group_count">%1$s（%2$d）</string>
   <string name="provider_model_list_matches">模型清單（符合 %1$d / %2$d 個）</string>
   <string name="provider_model_saved">已儲存：%1$s</string>
