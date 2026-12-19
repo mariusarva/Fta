@@ -24,6 +24,8 @@ internal data class EtaBackupPlan(
     val memoryMd: String,
     /** 需要写入修剪后 revisionsJson 的会话（键为会话 ID）。 */
     val prunedRevisions: Map<String, String> = emptyMap(),
+    /** 备份里可恢复的项目 ID；不在其中的会话 projectId 恢复时清空。 */
+    val projectIds: Set<String> = emptySet(),
 )
 
 internal object EtaBackupValidation {
@@ -37,8 +39,18 @@ internal object EtaBackupValidation {
         val conversationIds = mutableSetOf<String>()
         val revisionConversationIds = mutableSetOf<String>()
         val bindingIds = mutableSetOf<String>()
+        val projectIds = linkedSetOf<String>()
+        val duplicateProjectIds = mutableSetOf<String>()
+        header.projects.forEach { project ->
+            if (project.id.isNotBlank() && !projectIds.add(project.id)) duplicateProjectIds += project.id
+        }
+        if (duplicateProjectIds.isNotEmpty()) {
+            warnings += "${duplicateProjectIds.size} 个项目 ID 重复，恢复时只保留最后一个"
+        }
+        var orphanProjectConversationCount = 0
         try {
             staged.conversations { row ->
+                if (row.projectId != null && row.projectId !in projectIds) orphanProjectConversationCount++
                 if (row.id.isBlank() || !conversationIds.add(row.id)) {
                     throw EtaBackupException(
                         AppStrings.get(
@@ -49,6 +61,9 @@ internal object EtaBackupValidation {
                 }
                 if (row.revisionsJson.isNotBlank()) revisionConversationIds += row.id
                 CharacterBackupTransfer.validateBindings(listOf(row)).forEach { bindingIds += it.characterId }
+            }
+            if (orphanProjectConversationCount > 0) {
+                warnings += "$orphanProjectConversationCount 个会话所属项目不在备份中，恢复后归入未分组"
             }
             if (header.conversationState != null && header.conversationState.selectedConversationId !in conversationIds) {
                 // 选中会话丢了不影响数据本身，退化为不选中即可。
@@ -130,6 +145,7 @@ internal object EtaBackupValidation {
                 skippedProviderIds = skippedProviders,
                 memoryMd = memory,
                 prunedRevisions = prunedRevisions,
+                projectIds = projectIds,
             )
         } catch (failure: IllegalArgumentException) {
             if (failure is EtaBackupException) throw failure

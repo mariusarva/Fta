@@ -9,6 +9,7 @@ import io.github.mangi.eta.data.db.ConversationMessageEntity
 import io.github.mangi.eta.data.db.ConversationStateEntity
 import io.github.mangi.eta.data.db.EtaDatabase
 import io.github.mangi.eta.data.db.McpServerEntity
+import io.github.mangi.eta.data.db.ProjectEntity
 import io.github.mangi.eta.data.db.ProviderEntity
 import io.github.mangi.eta.data.db.ProviderModelEntity
 import io.github.mangi.eta.data.db.ProviderWithModelsSeed
@@ -52,6 +53,8 @@ internal data class EtaBackupDocument(
     val conversations: List<ConversationEntity> = emptyList(),
     /** 会话分类；旧版备份没有这个字段，恢复后分类列表为空，会话回落默认分类。 */
     val conversationCategories: List<ConversationCategoryEntity> = emptyList(),
+    /** 项目（含指令与工作目录）；旧版备份没有该字段，恢复后项目列表为空，会话回落时间分组。 */
+    val projects: List<ProjectEntity> = emptyList(),
     val messages: List<ConversationMessageEntity> = emptyList(),
     val contextCheckpoints: List<ConversationContextCheckpointEntity> = emptyList(),
     val conversationState: ConversationStateEntity? = null,
@@ -74,7 +77,8 @@ internal data class EtaBackupDocument(
         const val FORMAT = "eta-backup"
         // 旧版会把未知原生 Provider 当作 OpenAI-compatible，必须通过备份版本阻止错误恢复。
         // v5：新增定时任务、技能、MCP、语音设置；旧版文件缺这些字段，按空处理即可。
-        const val SCHEMA_VERSION = 5
+        // v6：新增项目表；旧版文件缺 projects 字段，按空处理，会话的 projectId 回落未分组。
+        const val SCHEMA_VERSION = 6
     }
 }
 
@@ -173,6 +177,14 @@ internal object EtaBackupRepository {
                             "conversationCategories",
                             ListSerializer(ConversationCategoryEntity.serializer()),
                             categories,
+                        )
+                    }
+                    // 项目必须排在会话前面：会话的 projectId 依赖它，旧版没有该字段时为空列表。
+                    runCatching { database.projectDao().projects() }.getOrDefault(emptyList()).let { projects ->
+                        writer.value(
+                            "projects",
+                            ListSerializer(ProjectEntity.serializer()),
+                            projects,
                         )
                     }
                     val boundAvatars = linkedMapOf<String, String?>()
@@ -337,11 +349,27 @@ internal object EtaBackupRepository {
                             document.conversationCategories.forEach { category ->
                                 if (category.id.isNotBlank()) dao.upsertCategory(category)
                             }
+                            phase = "restore_projects"
+                            // 项目是会话 projectId 的宿主；旧备份没有 projects 字段时清空后为空，
+                            // 会话会回落时间分组，与以前行为一致。
+                            val projectDao = database.projectDao()
+                            projectDao.deleteAll()
+                            val restorableProjects = document.projects
+                                .filter { it.id.isNotBlank() }
+                                .associateBy { it.id }
+                                .values
+                                .toList()
+                            if (restorableProjects.isNotEmpty()) projectDao.insertAll(restorableProjects)
                             phase = "restore_conversations"
                             staged.conversations { row ->
                                 cancellation.ensureActive()
                                 val merged = plan.prunedRevisions[row.id]?.let { row.copy(revisionsJson = it) } ?: row
-                                dao.insertConversations(listOf(CharacterBackupTransfer.remapConversation(merged, avatarPaths)))
+                                val sanitized = if (merged.projectId != null && merged.projectId !in plan.projectIds) {
+                                    merged.copy(projectId = null)
+                                } else {
+                                    merged
+                                }
+                                dao.insertConversations(listOf(CharacterBackupTransfer.remapConversation(sanitized, avatarPaths)))
                             }
                             // 恢复阶段按校验阶段的同一规则过滤：孤儿消息、重复 ID 直接跳过，
                             // 序号冲突的从该会话最大序号往后顺延，不再让整包失败。
