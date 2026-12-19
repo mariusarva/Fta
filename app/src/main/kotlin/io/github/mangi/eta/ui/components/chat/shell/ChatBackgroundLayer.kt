@@ -109,6 +109,29 @@ internal fun ChatBackgroundLayer(
     }
 }
 
+internal enum class ChatSurfaceRole(val minAlpha: Float) {
+    MESSAGE(0f),
+    INPUT(0.68f),
+    CONTROL(0.72f),
+    NOTICE(0.82f),
+    CONTENT(0.88f),
+}
+
+/**
+ * 聊天背景半透明卡片模式下，按表面角色返回可用的不透明度：
+ * 只有「自定义背景 + 半透明卡片」才跟随 cardAlpha，其他模式返回 1（保持原实色）。
+ * 各角色有最低可读性下限，避免 55% 的卡片透明度把输入框、按钮和文字压到看不清。
+ */
+internal fun resolveChatSurfaceAlpha(
+    settings: ChatBackgroundSettings,
+    role: ChatSurfaceRole,
+): Float {
+    if (settings.type == ChatBackgroundType.NONE || settings.surfaceStyle != ChatMessageSurfaceStyle.TRANSLUCENT_CARD) {
+        return 1f
+    }
+    return settings.cardAlpha.coerceIn(0.55f, 0.96f).coerceAtLeast(role.minAlpha)
+}
+
 /**
  * 消息卡片底板色。
  *

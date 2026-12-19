@@ -158,6 +158,8 @@ import io.github.mangi.eta.ui.app.ConversationTimeLabels
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardBorder
 import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardSurface
+import io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatSurfaceAlpha
 import androidx.compose.ui.semantics.Role
 
 private val chatImageBitmapCache = object : LruCache<String, ImageBitmap>(48 * 1024 * 1024) {
@@ -1494,11 +1496,20 @@ private fun CandidateSwitcher(
     enabled: Boolean,
     onSelect: (Int) -> Unit,
 ) {
+    val candidateAlpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.NOTICE,
+    )
+    val candidateBg = if (candidateAlpha >= 0.999f) {
+        MiuixTheme.colorScheme.surfaceContainerHigh
+    } else {
+        MiuixTheme.colorScheme.surfaceContainerHigh.copy(alpha = candidateAlpha)
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .clip(RoundedCornerShape(percent = 50))
-            .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+            .background(candidateBg)
             .padding(horizontal = 2.dp),
     ) {
         AnswerActionButton(

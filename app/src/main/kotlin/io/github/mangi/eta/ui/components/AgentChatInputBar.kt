@@ -76,6 +76,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.ui.focus.onFocusChanged
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardSurface
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatSurfaceAlpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
@@ -424,6 +426,12 @@ internal fun AgentChatInputBar(
         } else {
             MiuixTheme.colorScheme.surfaceContainer
         }
+        // 消息底包「半透明卡片」模式下，输入框底色跟随同一个 cardAlpha 一起透出壁纸；
+        // 纯色卡片 / 无底板 / 无背景时返回的 alpha 为 1，保持原本表面不变。
+        val chatInputAlpha = resolveChatSurfaceAlpha(
+            appearance.chatBackground,
+            io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole.INPUT,
+        )
         val defaultInputBorderColor = if (isCoui) {
             couiColors.divider
         } else {
@@ -497,7 +505,7 @@ internal fun AgentChatInputBar(
                                     ambientColor = Color.Black.copy(alpha = if (couiDark) 0.30f else 0.12f),
                                     spotColor = Color.Black.copy(alpha = if (couiDark) 0.30f else 0.12f),
                                 )
-                                .background(couiColors.surface, inputCardShape)
+                                .background(couiColors.surface.copy(alpha = chatInputAlpha), inputCardShape)
                                 .clip(inputCardShape)
                                 .border(
                                     width = inputBorderWidth,
@@ -518,7 +526,7 @@ internal fun AgentChatInputBar(
                                     ambientColor = Color.Black.copy(alpha = if (isDark) 0.30f else 0.12f),
                                     spotColor = Color.Black.copy(alpha = if (isDark) 0.30f else 0.12f),
                                 )
-                                .background(miuixInputBg, inputCardShape)
+                                .background(miuixInputBg.copy(alpha = chatInputAlpha), inputCardShape)
                                 .clip(inputCardShape)
                                 .border(
                                     width = inputBorderWidth,

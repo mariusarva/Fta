@@ -43,6 +43,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.compositeOver
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
+import io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatSurfaceAlpha
 import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.model.QueuedMessageUi
 import top.yukonga.miuix.kmp.basic.Icon
@@ -86,13 +90,23 @@ internal fun AgentChatQueueStrip(
         label = "queue_chevron",
     )
     val first = queuedMessages.first()
+    val stripAlpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.CONTROL,
+    )
+    val baseStripColor = MiuixTheme.colorScheme.surfaceContainerHigh
+    val stripColor = if (stripAlpha >= 0.999f) {
+        baseStripColor
+    } else {
+        baseStripColor.compositeOver(MiuixTheme.colorScheme.surface).copy(alpha = stripAlpha)
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             // 圆角矩形：胶囊太圆会和输入框糊成一片，纯直角又太生硬，14dp 居中。
             .clip(RoundedCornerShape(14.dp))
-            .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+            .background(stripColor)
             .border(
                 width = 0.5.dp,
                 color = MiuixTheme.colorScheme.outline.copy(alpha = 0.9f),

@@ -53,6 +53,8 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.model.AgentModelClient
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
+import io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatSurfaceAlpha
 import io.github.mangi.eta.ui.markdown.MarkdownTone
 import io.github.mangi.eta.ui.markdown.StaticMarkdown
 import io.github.mangi.eta.ui.model.SystemNoticeMessageUi
@@ -171,7 +173,17 @@ internal fun ContextCompactionMarker(
     val pulseAlpha = rememberActivePulse(active = message.running, label = "compaction_pulse")
     val colors = MiuixTheme.colorScheme
     val pillShape = RoundedCornerShape(percent = 50)
-    val containerColor = if (failed) StatusError.copy(alpha = 0.08f) else colors.surfaceContainer
+    val noticeAlpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.NOTICE,
+    )
+    val containerColor = if (failed) {
+        StatusError.copy(alpha = 0.08f)
+    } else if (noticeAlpha < 0.999f) {
+        colors.surfaceContainer.copy(alpha = noticeAlpha)
+    } else {
+        colors.surfaceContainer
+    }
     val borderColor = if (failed) StatusError.copy(alpha = 0.28f) else colors.outline.copy(alpha = 0.45f)
     val iconTint = when {
         message.running -> colors.primary
