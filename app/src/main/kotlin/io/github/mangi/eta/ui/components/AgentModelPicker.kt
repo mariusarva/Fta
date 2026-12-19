@@ -34,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -669,7 +670,11 @@ internal fun ModelPickerSheetContent(
 ) {
     var query by remember { mutableStateOf("") }
     var providerFilter by remember { mutableStateOf<String?>(null) }
-    val entries = remember(pickerState.providerGroups, query, providerFilter, followOption) {
+    var collapsedKeys by remember { mutableStateOf(emptySet<String>()) }
+    val toggleGroup: (String) -> Unit = { key ->
+        collapsedKeys = if (key in collapsedKeys) collapsedKeys - key else collapsedKeys + key
+    }
+    val entries = remember(pickerState.providerGroups, query, providerFilter, followOption, collapsedKeys) {
         val followEntries = if (followOption != null && query.isBlank() && providerFilter == null) {
             listOf(ModelSheetEntry.Follow(followOption))
         } else {
@@ -679,28 +684,39 @@ internal fun ModelPickerSheetContent(
             .filter { providerFilter == null || it.providerId == providerFilter }
             .flatMap { group ->
                 // 只看一个服务商时，筛选标签已经说明了归属，服务商标题只会重复。
+                val providerKey = "header:${group.providerId}"
                 val header = if (providerFilter == null) {
                     listOf(ModelSheetEntry.Header(group.providerId, group.providerName))
                 } else {
                     emptyList()
                 }
-                val operatorGroups = groupModelOptionsByOperator(group.models)
-                val showOperatorHeaders = operatorGroups.size > 1 || operatorGroups.any { it.operator != null }
-                val operatorEntries = operatorGroups.flatMap { operatorGroup ->
-                    val operatorHeader = if (showOperatorHeaders) {
-                        listOf(
-                            ModelSheetEntry.OperatorHeader(
-                                providerId = group.providerId,
-                                operator = operatorGroup.operator,
-                                count = operatorGroup.models.size,
-                            ),
-                        )
-                    } else {
-                        emptyList()
+                if (providerKey in collapsedKeys) {
+                    header
+                } else {
+                    val operatorGroups = groupModelOptionsByOperator(group.models)
+                    val showOperatorHeaders = operatorGroups.size > 1 || operatorGroups.any { it.operator != null }
+                    val operatorEntries = operatorGroups.flatMap { operatorGroup ->
+                        val operatorKey = "operator:${group.providerId}:${operatorGroup.operator ?: "__other__"}"
+                        val operatorHeader = if (showOperatorHeaders) {
+                            listOf(
+                                ModelSheetEntry.OperatorHeader(
+                                    providerId = group.providerId,
+                                    operator = operatorGroup.operator,
+                                    count = operatorGroup.models.size,
+                                ),
+                            )
+                        } else {
+                            emptyList()
+                        }
+                        val operatorModels = if (operatorKey in collapsedKeys) {
+                            emptyList()
+                        } else {
+                            operatorGroup.models.map(ModelSheetEntry::Option)
+                        }
+                        operatorHeader + operatorModels
                     }
-                    operatorHeader + operatorGroup.models.map(ModelSheetEntry::Option)
+                    header + operatorEntries
                 }
-                header + operatorEntries
             }
         followEntries + groupEntries
     }
@@ -822,7 +838,11 @@ internal fun ModelPickerSheetContent(
                         selected = isFollowSelected,
                         onClick = { select(null) },
                     )
-                    is ModelSheetEntry.Header -> ModelProviderLabel(entry.name)
+                    is ModelSheetEntry.Header -> ModelProviderLabel(
+                        name = entry.name,
+                        expanded = entry.key !in collapsedKeys,
+                        onToggle = { toggleGroup(entry.key) },
+                    )
                     is ModelSheetEntry.OperatorHeader -> ModelProviderLabel(
                         name = stringResource(
                             R.string.provider_model_group_count,
@@ -830,6 +850,8 @@ internal fun ModelPickerSheetContent(
                             entry.count,
                         ),
                         horizontalPadding = 28.dp,
+                        expanded = entry.key !in collapsedKeys,
+                        onToggle = { toggleGroup(entry.key) },
                     )
                     is ModelSheetEntry.Option -> ModelPickerOptionRow(
                         title = entry.model.displayName,
@@ -884,18 +906,37 @@ private fun rememberConfirmedSelection(onConfirm: (String?) -> Unit): ConfirmedS
 }
 
 @Composable
-private fun ModelProviderLabel(name: String, horizontalPadding: Dp = 24.dp) {
-    Text(
-        text = name,
-        style = MiuixTheme.textStyles.footnote1,
-        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+private fun ModelProviderLabel(
+    name: String,
+    horizontalPadding: Dp = 24.dp,
+    expanded: Boolean? = null,
+    onToggle: (() -> Unit)? = null,
+) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (onToggle != null) Modifier.clickable(onClick = onToggle) else Modifier)
             .padding(horizontal = horizontalPadding)
             .padding(top = 12.dp, bottom = 4.dp),
-    )
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = name,
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (onToggle != null && expanded != null) {
+            Icon(
+                imageVector = if (expanded) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.72f),
+            )
+        }
+    }
 }
 
 @Composable
