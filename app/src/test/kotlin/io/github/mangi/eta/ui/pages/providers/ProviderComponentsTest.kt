@@ -191,6 +191,24 @@ class ProviderComponentsTest {
     }
 
     @Test
+    fun modelListGroupsByProviderPrefixAndKeepsOtherLast() {
+        val models = listOf(
+            model(id = "1", modelId = "workbuddy/deepseek-v4.1-flash", displayName = "DeepSeek V4.1 Flash", sortOrder = 1),
+            model(id = "2", modelId = "raccoon/sn-deepseek-v4-1-flash-1017", displayName = "DeepSeek V4.1 Flash 1017", sortOrder = 2),
+            model(id = "3", modelId = "opencode-zen-free/hy4-flash-free", displayName = "Hy4 flash Free", sortOrder = 3),
+            model(id = "4", modelId = "opencode-zen-free/deepseek-v4.1-flash-free", displayName = "DeepSeek V4.1 Flash Free", sortOrder = 4),
+            model(id = "5", modelId = "models/gemini-2.5-pro", displayName = "Gemini 2.5 Pro", sortOrder = 5),
+            model(id = "6", modelId = "plain-model", displayName = "Plain", sortOrder = 6),
+        )
+
+        val groups = groupProviderModels(models)
+
+        assertEquals(listOf("opencode-zen-free", "raccoon", "workbuddy", null), groups.map { it.provider })
+        assertEquals(listOf("3", "4"), groups.first().models.map { it.id })
+        assertEquals(listOf("5", "6"), groups.last().models.map { it.id })
+    }
+
+    @Test
     fun modelSearchKeepsSortOrderForBlankQueryAndReturnsEmptyForNoMatch() {
         val models = listOf(
             model(id = "later", modelId = "model-b", displayName = "Model B", sortOrder = 20),

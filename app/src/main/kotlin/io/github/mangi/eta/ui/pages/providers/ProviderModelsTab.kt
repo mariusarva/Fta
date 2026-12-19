@@ -207,6 +207,30 @@ internal fun filterProviderModels(models: List<Model>, query: String): List<Mode
         .filter { model -> search.matches(model.displayName, model.modelId) }
 }
 
+/** 模型列表按 modelId 前缀（如 raccoon/xxx）自动归组；无前缀或 models/ 路径归入「其他」。 */
+internal data class ProviderModelGroup(
+    val provider: String?,
+    val models: List<Model>,
+)
+
+internal fun groupProviderModels(models: List<Model>): List<ProviderModelGroup> {
+    if (models.isEmpty()) return emptyList()
+    val grouped = LinkedHashMap<String?, MutableList<Model>>()
+    models.forEach { model ->
+        val rawId = model.modelId.trim()
+        val normalizedId = if (rawId.startsWith("models/")) rawId.removePrefix("models/") else rawId
+        val slash = normalizedId.indexOf('/')
+        val provider = if (slash > 0) normalizedId.substring(0, slash).trim().takeIf { it.isNotEmpty() } else null
+        grouped.getOrPut(provider) { mutableListOf() }.add(model)
+    }
+    return grouped.entries
+        .sortedWith(
+            compareBy<Map.Entry<String?, MutableList<Model>>> { it.key == null }
+                .thenBy { it.key?.lowercase().orEmpty() },
+        )
+        .map { ProviderModelGroup(provider = it.key, models = it.value) }
+}
+
 @Composable
 internal fun ProviderModelsTab(
     provider: ProviderSetting,
@@ -242,6 +266,8 @@ internal fun ProviderModelsTab(
     val filteredModels = remember(provider.models, modelSearchQuery) {
         filterProviderModels(provider.models, modelSearchQuery)
     }
+    val groupedModels = remember(filteredModels) { groupProviderModels(filteredModels) }
+    val showProviderGroups = groupedModels.size > 1 || groupedModels.any { it.provider != null }
 
     val selectionBackState = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationBackHandler(
@@ -514,58 +540,77 @@ internal fun ProviderModelsTab(
                         SmallTitle(modelListTitle)
                     }
                 }
-                itemsIndexed(
-                    items = filteredModels,
-                    key = { _, model -> "model:${model.id}" },
-                    contentType = { _, _ -> "model" },
-                ) { index, model ->
-                    EtaPreferenceGroupItem(
-                        isFirst = index == 0,
-                        isLast = index == filteredModels.lastIndex,
-                    ) {
-                        ModelListItem(
-                            model = model,
-                            enabled = !isFetching && !isMutatingModel,
-                            isSelected = model.id == selectedModelId,
-                            selectionMode = selectionMode,
-                            checked = model.id in selectedModelIds,
-                            onToggleChecked = {
-                                selectedModelIds = if (model.id in selectedModelIds) {
-                                    selectedModelIds - model.id
-                                } else {
-                                    selectedModelIds + model.id
-                                }
-                            },
-                            onEnterSelection = {
-                                selectionMode = true
-                                selectedModelIds = setOf(model.id)
-                            },
-                            onEdit = {
-                                editorError = null
-                                isCreatingModel = false
-                                editingModel = model
-                            },
-                            onSetCurrent = {
-                                scope.launch {
-                                    try {
-                                        RuntimeConfigRepository.setSelectedModelId(model.id)
-                                        RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
-                                    } catch (cancelled: CancellationException) {
-                                        throw cancelled
-                                    } catch (failure: ProviderAuthException) {
-                                        message = context.getString(
-                                            R.string.provider_error,
-                                            failure.message ?: context.getString(R.string.state_ui_model_switching_failed_please_try_again_later_4af439),
-                                        )
-                                    } catch (_: Exception) {
-                                        message = context.getString(
-                                            R.string.provider_error,
-                                            context.getString(R.string.state_ui_model_switching_failed_please_try_again_later_4af439),
-                                        )
+                groupedModels.forEach { group ->
+                    if (showProviderGroups) {
+                        item(
+                            key = "model_group:${group.provider ?: "__other__"}",
+                            contentType = "group_title",
+                        ) {
+                            val groupTitle = stringResource(
+                                R.string.provider_model_group_count,
+                                group.provider ?: stringResource(R.string.provider_model_group_other),
+                                group.models.size,
+                            )
+                            if (uiStyle == AppearanceUiStyle.COUI) {
+                                CouiSectionTitle(text = groupTitle)
+                            } else {
+                                SmallTitle(groupTitle)
+                            }
+                        }
+                    }
+                    itemsIndexed(
+                        items = group.models,
+                        key = { _, model -> "model:${model.id}" },
+                        contentType = { _, _ -> "model" },
+                    ) { index, model ->
+                        EtaPreferenceGroupItem(
+                            isFirst = index == 0,
+                            isLast = index == group.models.lastIndex,
+                        ) {
+                            ModelListItem(
+                                model = model,
+                                enabled = !isFetching && !isMutatingModel,
+                                isSelected = model.id == selectedModelId,
+                                selectionMode = selectionMode,
+                                checked = model.id in selectedModelIds,
+                                onToggleChecked = {
+                                    selectedModelIds = if (model.id in selectedModelIds) {
+                                        selectedModelIds - model.id
+                                    } else {
+                                        selectedModelIds + model.id
                                     }
-                                }
-                            },
-                        )
+                                },
+                                onEnterSelection = {
+                                    selectionMode = true
+                                    selectedModelIds = setOf(model.id)
+                                },
+                                onEdit = {
+                                    editorError = null
+                                    isCreatingModel = false
+                                    editingModel = model
+                                },
+                                onSetCurrent = {
+                                    scope.launch {
+                                        try {
+                                            RuntimeConfigRepository.setSelectedModelId(model.id)
+                                            RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (failure: ProviderAuthException) {
+                                            message = context.getString(
+                                                R.string.provider_error,
+                                                failure.message ?: context.getString(R.string.state_ui_model_switching_failed_please_try_again_later_4af439),
+                                            )
+                                        } catch (_: Exception) {
+                                            message = context.getString(
+                                                R.string.provider_error,
+                                                context.getString(R.string.state_ui_model_switching_failed_please_try_again_later_4af439),
+                                            )
+                                        }
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
                 item(key = "models_section_gap", contentType = "spacer") {
