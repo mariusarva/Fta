@@ -609,9 +609,40 @@ private sealed interface ModelSheetEntry {
         override val key: String get() = "header:$providerId"
     }
 
+    data class OperatorHeader(
+        val providerId: String,
+        val operator: String?,
+        val count: Int,
+    ) : ModelSheetEntry {
+        override val key: String get() = "operator:$providerId:${operator ?: "__other__"}"
+    }
+
     data class Option(val model: AgentModelOptionUi) : ModelSheetEntry {
         override val key: String get() = "model:${model.providerId}:${model.id}"
     }
+}
+
+private data class ModelOperatorGroup(
+    val operator: String?,
+    val models: List<AgentModelOptionUi>,
+)
+
+private fun groupModelOptionsByOperator(models: List<AgentModelOptionUi>): List<ModelOperatorGroup> {
+    if (models.isEmpty()) return emptyList()
+    val grouped = LinkedHashMap<String?, MutableList<AgentModelOptionUi>>()
+    models.forEach { model ->
+        val rawId = model.modelId.trim()
+        val normalizedId = if (rawId.startsWith("models/")) rawId.removePrefix("models/") else rawId
+        val slash = normalizedId.indexOf('/')
+        val operator = if (slash > 0) normalizedId.substring(0, slash).trim().takeIf { it.isNotEmpty() } else null
+        grouped.getOrPut(operator) { mutableListOf() }.add(model)
+    }
+    return grouped.entries
+        .sortedWith(
+            compareBy<Map.Entry<String?, MutableList<AgentModelOptionUi>>> { it.key == null }
+                .thenBy { it.key?.lowercase().orEmpty() },
+        )
+        .map { ModelOperatorGroup(operator = it.key, models = it.value) }
 }
 
 @Composable
@@ -647,13 +678,29 @@ internal fun ModelPickerSheetContent(
         val groupEntries = pickerState.filterGroups(query)
             .filter { providerFilter == null || it.providerId == providerFilter }
             .flatMap { group ->
-                // 只看一个服务商时，筛选标签已经说明了归属，分组标题只会重复。
+                // 只看一个服务商时，筛选标签已经说明了归属，服务商标题只会重复。
                 val header = if (providerFilter == null) {
                     listOf(ModelSheetEntry.Header(group.providerId, group.providerName))
                 } else {
                     emptyList()
                 }
-                header + group.models.map(ModelSheetEntry::Option)
+                val operatorGroups = groupModelOptionsByOperator(group.models)
+                val showOperatorHeaders = operatorGroups.size > 1 || operatorGroups.any { it.operator != null }
+                val operatorEntries = operatorGroups.flatMap { operatorGroup ->
+                    val operatorHeader = if (showOperatorHeaders) {
+                        listOf(
+                            ModelSheetEntry.OperatorHeader(
+                                providerId = group.providerId,
+                                operator = operatorGroup.operator,
+                                count = operatorGroup.models.size,
+                            ),
+                        )
+                    } else {
+                        emptyList()
+                    }
+                    operatorHeader + operatorGroup.models.map(ModelSheetEntry::Option)
+                }
+                header + operatorEntries
             }
         followEntries + groupEntries
     }
@@ -662,6 +709,7 @@ internal fun ModelPickerSheetContent(
             is ModelSheetEntry.Follow -> selectedModelId == null
             is ModelSheetEntry.Option -> entry.model.id == selectedModelId
             is ModelSheetEntry.Header -> false
+            is ModelSheetEntry.OperatorHeader -> false
         }
     }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (selectedIndex - 2).coerceAtLeast(0))
@@ -775,6 +823,14 @@ internal fun ModelPickerSheetContent(
                         onClick = { select(null) },
                     )
                     is ModelSheetEntry.Header -> ModelProviderLabel(entry.name)
+                    is ModelSheetEntry.OperatorHeader -> ModelProviderLabel(
+                        name = stringResource(
+                            R.string.provider_model_group_count,
+                            entry.operator ?: stringResource(R.string.provider_model_group_other),
+                            entry.count,
+                        ),
+                        horizontalPadding = 28.dp,
+                    )
                     is ModelSheetEntry.Option -> ModelPickerOptionRow(
                         title = entry.model.displayName,
                         subtitle = entry.model.modelId.takeIf {
