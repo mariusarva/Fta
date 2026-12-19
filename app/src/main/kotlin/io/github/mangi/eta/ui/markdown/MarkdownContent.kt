@@ -562,7 +562,11 @@ private fun MarkdownQuoteBlock(block: MarkdownQuote, scope: MarkdownRenderScope)
 @Composable
 private fun MarkdownAlertBlock(block: MarkdownAlert, scope: MarkdownRenderScope) {
     val accent = block.kind.accentColor()
-    val fillAlpha = if (scope.style.isDark) 0.10f else 0.055f
+    val alertChatAlpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.CONTENT,
+    )
+    val fillAlpha = (if (scope.style.isDark) 0.10f else 0.055f) * alertChatAlpha
     Column(
         modifier = Modifier
             .fillMaxWidth()

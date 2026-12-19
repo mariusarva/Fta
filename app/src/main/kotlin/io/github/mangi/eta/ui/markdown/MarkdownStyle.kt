@@ -10,7 +10,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.components.EtaMonospace
+import io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatSurfaceAlpha
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 正文与思考共用同一套渲染器，只在字号、墨色浓度与留白节奏上区分层级。 */
@@ -77,9 +80,13 @@ internal class MarkdownStyle(
 internal fun rememberMarkdownStyle(tone: MarkdownTone): MarkdownStyle {
     val colors = MiuixTheme.colorScheme
     val textStyles = MiuixTheme.textStyles
-    return remember(tone, colors, textStyles) {
+    val chatBg = LocalAppearanceSettings.current.chatBackground
+    return remember(tone, colors, textStyles, chatBg) {
         val answer = tone == MarkdownTone.Answer
         val isDark = colors.surface.luminance() < 0.5f
+        val chatAlpha = resolveChatSurfaceAlpha(chatBg, ChatSurfaceRole.CONTENT)
+        fun chatTint(color: Color): Color =
+            if (chatAlpha >= 0.999f) color else color.copy(alpha = (color.alpha * chatAlpha).coerceIn(0f, 1f))
         // 统一将 onSurface 归一为纯墨色基色后再按层级分配浓度，确保细线、引用与正文视觉重量稳定。
         val ink = colors.onSurface.copy(alpha = 1f)
         val strongColor = if (answer) {
@@ -187,14 +194,14 @@ internal fun rememberMarkdownStyle(tone: MarkdownTone): MarkdownStyle {
             markerColor = markerColor,
             subtleBorderColor = ink.copy(alpha = if (isDark) 0.11f else 0.075f),
             ruleColor = ink.copy(alpha = if (isDark) 0.09f else 0.065f),
-            quoteBackground = ink.copy(alpha = if (isDark) 0.055f else 0.034f),
+            quoteBackground = chatTint(ink.copy(alpha = if (isDark) 0.055f else 0.034f)),
             quoteBarColor = ink.copy(alpha = if (isDark) 0.24f else 0.18f),
             codeBackground = codeSurface,
             codeHeaderBackground = ink.copy(alpha = if (isDark) 0.04f else 0.025f),
-            tableHeaderBackground = ink.copy(alpha = if (isDark) 0.065f else 0.038f),
+            tableHeaderBackground = chatTint(ink.copy(alpha = if (isDark) 0.065f else 0.038f)),
             inline = MarkdownInlineStyle(
                 linkColor = colors.primary,
-                codeBackground = ink.copy(alpha = if (isDark) 0.11f else 0.06f),
+                codeBackground = chatTint(ink.copy(alpha = if (isDark) 0.11f else 0.06f)),
                 strongColor = strongColor,
                 codeColor = inlineCodeColor,
                 isDark = isDark,

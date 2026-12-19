@@ -1052,6 +1052,15 @@ private fun UserMessageImageCard(
     onLongClick: (() -> Unit)?,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val imageBgAlpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.CONTENT,
+    )
+    val imageBg = if (imageBgAlpha >= 0.999f) {
+        MiuixTheme.colorScheme.surfaceContainer
+    } else {
+        MiuixTheme.colorScheme.surfaceContainer.copy(alpha = imageBgAlpha)
+    }
     val clickModifier = when {
         onLongClick != null || (isCoui && onClick != null) -> Modifier.combinedClickable(
             interactionSource = interactionSource,
@@ -1077,7 +1086,7 @@ private fun UserMessageImageCard(
                         val shape = RoundedCornerShape(cornerRadius)
                         Modifier
                             .clip(shape)
-                            .background(MiuixTheme.colorScheme.surfaceContainer, shape)
+                            .background(imageBg, shape)
                             .border(borderWidth, borderColor, shape)
                     }
                     isCoui -> {
@@ -1091,11 +1100,11 @@ private fun UserMessageImageCard(
                                 },
                             )
                             .clip(shape)
-                            .background(MiuixTheme.colorScheme.surfaceContainer, shape)
+                            .background(imageBg, shape)
                             .border(borderWidth, borderColor, shape)
                     }
                     else -> Modifier.squircleSurface(
-                        color = MiuixTheme.colorScheme.surfaceContainer,
+                        color = imageBg,
                         cornerRadius = cornerRadius,
                     )
                 },

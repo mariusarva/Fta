@@ -95,15 +95,20 @@ private fun rememberDiffPalette(): DiffVisualPalette {
     val isDark = colors.surface.luminance() < 0.5f
     val addFg = if (isDark) Color(0xFF4CD97B) else Color(0xFF188038)
     val removeFg = StatusError
+    val diffAlpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.TOOL_BLOCK,
+    )
+    fun diffTint(alpha: Float): Float = if (diffAlpha >= 0.999f) alpha else alpha * diffAlpha
     return DiffVisualPalette(
         addFg = addFg,
-        addBg = StatusSuccess.copy(alpha = if (isDark) 0.14f else 0.10f),
+        addBg = StatusSuccess.copy(alpha = diffTint(if (isDark) 0.14f else 0.10f)),
         addBar = StatusSuccess.copy(alpha = if (isDark) 0.85f else 0.72f),
         removeFg = removeFg,
-        removeBg = removeFg.copy(alpha = if (isDark) 0.14f else 0.09f),
+        removeBg = removeFg.copy(alpha = diffTint(if (isDark) 0.14f else 0.09f)),
         removeBar = removeFg.copy(alpha = if (isDark) 0.85f else 0.72f),
         gutterFg = colors.onSurfaceVariantSummary.copy(alpha = 0.58f),
-        gapBg = colors.surfaceVariant.copy(alpha = if (isDark) 0.55f else 0.48f),
+        gapBg = colors.surfaceVariant.copy(alpha = diffTint(if (isDark) 0.55f else 0.48f)),
     )
 }
 
