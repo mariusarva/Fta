@@ -42,7 +42,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +54,9 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.tool.AgentTaskItem
 import io.github.mangi.eta.agent.tool.AgentTaskListStore
 import io.github.mangi.eta.agent.tool.AgentTaskStatus
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardBorder
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardSurface
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
@@ -129,6 +134,7 @@ internal fun TaskProgressBar(
     )
     val progressColor = if (allDone) StatusSuccess else colors.primary
     val shape = RoundedCornerShape(18.dp)
+    val (cardBg, cardBorderColor) = rememberTaskCardSurface()
     val summary = buildString {
         append("$completed/$total")
         val title = current?.title ?: if (allDone) "已完成" else null
@@ -141,8 +147,8 @@ internal fun TaskProgressBar(
             .padding(horizontal = 14.dp, vertical = 4.dp)
             .shadow(4.dp, shape, clip = false, ambientColor = colors.onSurface.copy(alpha = 0.10f), spotColor = colors.onSurface.copy(alpha = 0.10f))
             .clip(shape)
-            .background(colors.surface, shape)
-            .border(0.5.dp, colors.outline.copy(alpha = 0.35f), shape),
+            .background(cardBg, shape)
+            .border(0.5.dp, cardBorderColor, shape),
     ) {
         Row(
             modifier = Modifier
@@ -289,6 +295,7 @@ private fun TaskListCompactPill(
     onClick: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
+    val (pillBg, pillBorder) = rememberTaskCardSurface()
     val pillShape = RoundedCornerShape(50)
     Box(
         modifier = modifier
@@ -300,8 +307,8 @@ private fun TaskListCompactPill(
             modifier = Modifier
                 .height(28.dp)
                 .clip(pillShape)
-                .background(colors.surface, pillShape)
-                .border(0.5.dp, colors.outline.copy(alpha = 0.30f), pillShape)
+                .background(pillBg, pillShape)
+                .border(0.5.dp, pillBorder, pillShape)
                 .clickable(onClick = onClick)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -330,6 +337,7 @@ private fun TaskListRestoreChip(
     onRestore: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
+    val (pillBg, pillBorder) = rememberTaskCardSurface()
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -340,8 +348,8 @@ private fun TaskListRestoreChip(
             modifier = Modifier
                 .size(26.dp)
                 .clip(CircleShape)
-                .background(colors.surface, CircleShape)
-                .border(0.5.dp, colors.outline.copy(alpha = 0.30f), CircleShape)
+                .background(pillBg, CircleShape)
+                .border(0.5.dp, pillBorder, CircleShape)
                 .clickable(onClick = onRestore),
             contentAlignment = Alignment.Center,
         ) {
@@ -352,5 +360,24 @@ private fun TaskListRestoreChip(
                 tint = colors.onSurfaceVariantSummary,
             )
         }
+    }
+}
+
+
+/**
+ * 任务卡片底板：与消息气泡共用同一套「底包不透明」——
+ * 自定义聊天背景 + 半透明卡片时返回带 cardAlpha 的底板与配套描边；
+ * 无背景 / 无底板 / 纯色卡片时回退原本的主题表面色。
+ */
+@Composable
+private fun rememberTaskCardSurface(): Pair<Color, Color> {
+    val colors = MiuixTheme.colorScheme
+    val isDark = colors.surface.luminance() < 0.5f
+    val chatBg = LocalAppearanceSettings.current.chatBackground
+    val surface = resolveChatMessageCardSurface(chatBg, isDark)
+    return if (surface != null) {
+        surface to resolveChatMessageCardBorder(chatBg, isDark)
+    } else {
+        colors.surface to colors.outline.copy(alpha = 0.35f)
     }
 }
