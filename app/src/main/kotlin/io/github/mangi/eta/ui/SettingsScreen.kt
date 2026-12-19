@@ -1660,6 +1660,11 @@ private fun SettingsPageContent(
                                 onClick = { onNavigate(AppRoute.AppearanceSettings) },
                             )
                             ArrowPreference(
+                                title = stringResource(R.string.token_usage_title),
+                                startAction = { SettingsIcon(Icons.Rounded.Dashboard) },
+                                onClick = { onNavigate(AppRoute.TokenUsage) },
+                            )
+                            ArrowPreference(
                                 title = stringResource(R.string.app_icon_settings_title),
                                 startAction = { SettingsIcon(Icons.Rounded.Star) },
                                 onClick = { onNavigate(AppRoute.AppIconSettings) },
