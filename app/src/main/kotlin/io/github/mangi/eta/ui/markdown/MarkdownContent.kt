@@ -72,6 +72,9 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
+import io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatSurfaceAlpha
 import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.components.EtaMonospace
 import io.github.mangi.eta.ui.components.LocalHorizontalScrollLock
@@ -416,17 +419,27 @@ private fun MarkdownText(
 @Composable
 private fun MarkdownCodeBlock(block: MarkdownCode, scope: MarkdownRenderScope) {
     val style = scope.style
+    val codeAlpha = resolveChatSurfaceAlpha(
+        LocalAppearanceSettings.current.chatBackground,
+        ChatSurfaceRole.TOOL_BLOCK,
+    )
+    val codeBg = if (codeAlpha >= 0.999f) style.codeBackground else style.codeBackground.copy(alpha = codeAlpha)
+    val codeHeaderBg = if (codeAlpha >= 0.999f) {
+        style.codeHeaderBackground
+    } else {
+        style.codeHeaderBackground.copy(alpha = style.codeHeaderBackground.alpha * codeAlpha)
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .squircleSurface(color = style.codeBackground, cornerRadius = 12.dp)
+            .squircleSurface(color = codeBg, cornerRadius = 12.dp)
             .squircleBorder(width = 0.5.dp, color = style.subtleBorderColor, cornerRadius = 12.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 34.dp)
-                .background(style.codeHeaderBackground)
+                .background(codeHeaderBg)
                 .padding(start = 14.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

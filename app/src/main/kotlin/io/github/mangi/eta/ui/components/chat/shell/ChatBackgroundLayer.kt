@@ -115,6 +115,7 @@ internal enum class ChatSurfaceRole(val minAlpha: Float) {
     CONTROL(0.72f),
     NOTICE(0.82f),
     CONTENT(0.88f),
+    TOOL_BLOCK(0.78f),
 }
 
 /**
