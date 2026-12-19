@@ -61,11 +61,10 @@ internal fun PromptInjectionScreen(
         val block = template?.blocks?.firstOrNull()
         nameState = TextFieldState(template?.name.orEmpty())
         titleState = TextFieldState(block?.title.orEmpty())
-        contentState = TextFieldState(contentText(block?.content.orEmpty()))
+        contentState = TextFieldState(block?.content.orEmpty())
         showDialog = true
     }
 
-    fun contentText(raw: String): String = raw
 
     MiuixScaffoldPage(
         title = "提示词注入",
