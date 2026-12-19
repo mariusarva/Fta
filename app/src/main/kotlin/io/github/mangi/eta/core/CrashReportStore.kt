@@ -340,17 +340,23 @@ internal object CrashReportStore {
             false
         }
 
-        val activityStarted = runCatching {
-            val clazz = Class.forName("io.github.mangi.eta.ui.screens.crash.CrashReportActivity")
-            val intent = Intent(appContext, clazz).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                putExtra(EXTRA_REPORT_FILE_NAME, reportFile.name)
-                putExtra(EXTRA_ERROR_HEADLINE, headline)
-                putExtra(EXTRA_LOG_PATH, displayPath)
-            }
-            appContext.startActivity(intent)
-            true
-        }.getOrDefault(false)
+        // 浮窗已起来时不再叠一层全屏诊断页，避免同一次崩溃弹出两个对话框；
+        // 只有浮窗权限缺失或启动失败才退回诊断页。
+        val activityStarted = if (overlayStarted) {
+            false
+        } else {
+            runCatching {
+                val clazz = Class.forName("io.github.mangi.eta.ui.screens.crash.CrashReportActivity")
+                val intent = Intent(appContext, clazz).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    putExtra(EXTRA_REPORT_FILE_NAME, reportFile.name)
+                    putExtra(EXTRA_ERROR_HEADLINE, headline)
+                    putExtra(EXTRA_LOG_PATH, displayPath)
+                }
+                appContext.startActivity(intent)
+                true
+            }.getOrDefault(false)
+        }
 
         return overlayStarted || activityStarted
     }

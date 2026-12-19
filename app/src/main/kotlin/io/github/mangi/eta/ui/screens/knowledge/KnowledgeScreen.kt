@@ -118,8 +118,7 @@ internal fun KnowledgeScreen(
                         style = MiuixTheme.textStyles.body2,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .verticalScroll(rememberScrollState()),
+                            .padding(horizontal = 16.dp),
                     )
                 }
             }
