@@ -532,7 +532,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                             }
                             updateBusy == "更新网关" -> "正在后台更新…"
                             else -> buildString {
-                                append("后台下载并替换 bin/magpie")
+                                append("优先走网关内置更新（增量补丁），失败回退脚本")
                                 val size = formatBytes(updateInfo?.expectedBytes ?: 0L)
                                 if (size.isNotBlank()) append("（$size）")
                                 append("，失败自动回滚")

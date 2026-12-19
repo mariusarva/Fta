@@ -145,11 +145,17 @@ internal object MagpieUpdater {
         val moduleDir = MagpieController.moduleDirOrNull() ?: return@withContext "没有安装 Magpie"
         val dataDir = MagpieController.dataDirOrNull() ?: moduleDir
         val script = "$moduleDir/scripts/magpie-bin-update.sh"
+        val bin = "$moduleDir/bin/magpie"
         val log = "$dataDir/run/bin-update.log"
+        val cert = "$dataDir/data/certs/ca-bundle.crt"
         // 轮转而不是清空：清空会把上一轮的痕迹一起抹掉，UI 若在清空瞬间读到旧的 EXIT
         // 就会误判「已完成」，表现就是进度条一闪而过。保留一轮 log.1 便于追查。
+        // 优先走 magpie 内置 update：支持增量补丁 + SHA 校验（实测比下载 94MB 整包快得多）；
+        // 必须注入服务同款 SSL_CERT_FILE，否则 Go 校验 usemagpie.ai / GitHub 证书失败会回退整包脚本。
         val command = "mkdir -p $dataDir/run; [ -f $log ] && mv -f $log $log.1 2>/dev/null; " +
-            "setsid sh -c 'cd $dataDir && sh $script --force >> $log 2>&1; echo EXIT=\$? >> $log' " +
+            "setsid sh -c 'cd $dataDir && export HOME=$dataDir/data MAGPIE_HOME=$dataDir/data; " +
+            "if [ -f $cert ]; then export SSL_CERT_FILE=$cert NODE_EXTRA_CA_CERTS=$cert NODE_USE_SYSTEM_CA=1; fi; " +
+            "$bin update --force >> $log 2>&1 || sh $script --force >> $log 2>&1; echo EXIT=\$? >> $log' " +
             ">/dev/null 2>&1 & echo STARTED"
         val result = run(command, 15_000L)
         if (!result.ok || !result.stdout.contains("STARTED")) {
