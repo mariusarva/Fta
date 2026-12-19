@@ -138,6 +138,7 @@ import io.github.mangi.eta.ui.screens.prompts.PromptEditorScreen
 import io.github.mangi.eta.ui.screens.prompts.PromptEffectiveScreen
 import io.github.mangi.eta.ui.screens.prompts.PromptIntegrityScreen
 import io.github.mangi.eta.ui.screens.knowledge.KnowledgeScreen
+import io.github.mangi.eta.ui.screens.localmodel.LocalModelsScreen
 import io.github.mangi.eta.ui.screens.proactive.ProactiveAssistantScreen
 import io.github.mangi.eta.ui.screens.prompts.PromptInjectionScreen
 import io.github.mangi.eta.ui.screens.prompts.PromptPresetsScreen
@@ -754,6 +755,9 @@ fun AgentAppRoot(
                     }
                     entry<AppRoute.Knowledge>(swipeDismiss = activeSwipeDismiss) {
                         KnowledgeScreen(onBack = ::popRoute)
+                    }
+                    entry<AppRoute.LocalModels>(swipeDismiss = activeSwipeDismiss) {
+                        LocalModelsScreen(onBack = ::popRoute)
                     }
                     entry<AppRoute.ProactiveAssistant>(swipeDismiss = activeSwipeDismiss) {
                         ProactiveAssistantScreen(onBack = ::popRoute)
