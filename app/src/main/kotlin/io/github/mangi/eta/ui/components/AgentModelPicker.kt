@@ -4,6 +4,9 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.ui.platform.LocalContext
+import io.github.mangi.eta.ui.model.formatModelUpstreamName
+import io.github.mangi.eta.ui.model.modelUpstreamKey
+import io.github.mangi.eta.ui.model.AgentModelProviderGroupUi
 import io.github.mangi.eta.ui.model.ModelPickerGroupPrefs
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassTextField
@@ -621,8 +624,11 @@ private sealed interface ModelSheetEntry {
         val providerId: String,
         val operator: String?,
         val count: Int,
+        val operatorKey: String = operator ?: "__other__",
+        val previousOperatorKey: String? = null,
+        val nextOperatorKey: String? = null,
     ) : ModelSheetEntry {
-        override val key: String get() = "operator:$providerId:${operator ?: "__other__"}"
+        override val key: String get() = "operator:$providerId:$operatorKey"
     }
 
     data class Option(val model: AgentModelOptionUi) : ModelSheetEntry {
@@ -639,10 +645,7 @@ private fun groupModelOptionsByOperator(models: List<AgentModelOptionUi>): List<
     if (models.isEmpty()) return emptyList()
     val grouped = LinkedHashMap<String?, MutableList<AgentModelOptionUi>>()
     models.forEach { model ->
-        val rawId = model.modelId.trim()
-        val normalizedId = if (rawId.startsWith("models/")) rawId.removePrefix("models/") else rawId
-        val slash = normalizedId.indexOf('/')
-        val operator = if (slash > 0) normalizedId.substring(0, slash).trim().takeIf { it.isNotEmpty() } else null
+        val operator = modelUpstreamKey(model.modelId)
         grouped.getOrPut(operator) { mutableListOf() }.add(model)
     }
     return grouped.entries
@@ -651,6 +654,32 @@ private fun groupModelOptionsByOperator(models: List<AgentModelOptionUi>): List<
                 .thenBy { it.key?.lowercase().orEmpty() },
         )
         .map { ModelOperatorGroup(operator = it.key, models = it.value) }
+}
+
+private fun orderedOperatorGroups(
+    groups: List<ModelOperatorGroup>,
+    customOrder: List<String>,
+): List<ModelOperatorGroup> {
+    if (customOrder.isEmpty()) return groups
+    val orderMap = customOrder.withIndex().associate { it.value to it.index }
+    return groups.withIndex()
+        .sortedWith(compareBy { (index, group) ->
+            orderMap[group.operator ?: "__other__"] ?: (orderMap.size + index)
+        })
+        .map { it.value }
+}
+
+private fun effectiveOperatorOrder(
+    providerGroups: List<AgentModelProviderGroupUi>,
+    customOrder: List<String>,
+): List<String> {
+    val defaults = providerGroups
+        .flatMap { group -> groupModelOptionsByOperator(group.models).map { it.operator ?: "__other__" } }
+        .distinct()
+        .sortedWith(compareBy({ it == "__other__" }, { it.lowercase() }))
+    if (customOrder.isEmpty()) return defaults
+    val listed = customOrder.filter { it in defaults }
+    return listed + defaults.filterNot { it in listed }
 }
 
 @Composable
@@ -678,11 +707,15 @@ internal fun ModelPickerSheetContent(
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var providerFilter by remember { mutableStateOf<String?>(null) }
+    var operatorFilter by remember(providerFilter) { mutableStateOf<String?>(null) }
     var collapsedKeys by remember {
         mutableStateOf(ModelPickerGroupPrefs.collapsedKeys(context))
     }
     var operatorNames by remember {
         mutableStateOf(ModelPickerGroupPrefs.operatorNames(context))
+    }
+    var operatorOrder by remember {
+        mutableStateOf(ModelPickerGroupPrefs.operatorOrder(context))
     }
     var renameTarget by remember { mutableStateOf<ModelSheetEntry.OperatorHeader?>(null) }
     val toggleGroup: (String) -> Unit = { key ->
@@ -690,14 +723,40 @@ internal fun ModelPickerSheetContent(
         collapsedKeys = next
         ModelPickerGroupPrefs.saveCollapsedKeys(context, next)
     }
-    val entries = remember(pickerState.providerGroups, query, providerFilter, followOption, collapsedKeys) {
+    val effectiveOperatorKeys = remember(pickerState.providerGroups, operatorOrder) {
+        effectiveOperatorOrder(pickerState.providerGroups, operatorOrder)
+    }
+    val swapOperatorGroups: (String, String) -> Unit = { currentKey, targetKey ->
+        val mutable = effectiveOperatorKeys.toMutableList()
+        val currentIndex = mutable.indexOf(currentKey)
+        val targetIndex = mutable.indexOf(targetKey)
+        if (currentIndex >= 0 && targetIndex >= 0) {
+            val tmp = mutable[currentIndex]
+            mutable[currentIndex] = mutable[targetIndex]
+            mutable[targetIndex] = tmp
+            operatorOrder = mutable
+            ModelPickerGroupPrefs.saveOperatorOrder(context, mutable)
+        }
+    }
+    val filteredProviderGroups = remember(pickerState.providerGroups, query, providerFilter) {
+        pickerState.filterGroups(query).filter { providerFilter == null || it.providerId == providerFilter }
+    }
+    val singleProviderOperators = remember(filteredProviderGroups, operatorOrder) {
+        filteredProviderGroups.singleOrNull()?.let { group ->
+            orderedOperatorGroups(groupModelOptionsByOperator(group.models), operatorOrder)
+        }.orEmpty()
+    }
+    val showOperatorFilter = singleProviderOperators.size >= 2
+    val activeOperatorFilter = operatorFilter?.takeIf { value ->
+        singleProviderOperators.any { (it.operator ?: "__other__") == value }
+    }
+    val entries = remember(pickerState.providerGroups, query, providerFilter, followOption, collapsedKeys, operatorOrder, activeOperatorFilter) {
         val followEntries = if (followOption != null && query.isBlank() && providerFilter == null) {
             listOf(ModelSheetEntry.Follow(followOption))
         } else {
             emptyList()
         }
-        val groupEntries = pickerState.filterGroups(query)
-            .filter { providerFilter == null || it.providerId == providerFilter }
+        val groupEntries = filteredProviderGroups
             .flatMap { group ->
                 // 只看一个服务商时，筛选标签已经说明了归属，服务商标题只会重复。
                 val providerKey = "header:${group.providerId}"
@@ -709,27 +768,37 @@ internal fun ModelPickerSheetContent(
                 if (providerKey in collapsedKeys) {
                     header
                 } else {
-                    val operatorGroups = groupModelOptionsByOperator(group.models)
-                    val showOperatorHeaders = operatorGroups.size > 1 || operatorGroups.any { it.operator != null }
-                    val operatorEntries = operatorGroups.flatMap { operatorGroup ->
-                        val operatorKey = "operator:${group.providerId}:${operatorGroup.operator ?: "__other__"}"
+                    val allOperatorGroups = orderedOperatorGroups(
+                        groupModelOptionsByOperator(group.models),
+                        operatorOrder,
+                    )
+                    val operatorGroups = if (activeOperatorFilter != null) {
+                        allOperatorGroups.filter { (it.operator ?: "__other__") == activeOperatorFilter }
+                    } else {
+                        allOperatorGroups
+                    }
+                    val showOperatorHeaders = allOperatorGroups.size > 1 || allOperatorGroups.any { it.operator != null }
+                    val operatorEntries = operatorGroups.mapIndexed { opIndex, operatorGroup ->
+                        opIndex to operatorGroup
+                    }.flatMap { (opIndex, operatorGroup) ->
+                        val operatorKey = operatorGroup.operator ?: "__other__"
+                        val previousKey = operatorGroups.getOrNull(opIndex - 1)?.let { it.operator ?: "__other__" }
+                        val nextKey = operatorGroups.getOrNull(opIndex + 1)?.let { it.operator ?: "__other__" }
                         val operatorHeader = if (showOperatorHeaders) {
                             listOf(
                                 ModelSheetEntry.OperatorHeader(
                                     providerId = group.providerId,
                                     operator = operatorGroup.operator,
                                     count = operatorGroup.models.size,
+                                    operatorKey = operatorKey,
+                                    previousOperatorKey = previousKey,
+                                    nextOperatorKey = nextKey,
                                 ),
                             )
                         } else {
                             emptyList()
                         }
-                        val operatorModels = if (operatorKey in collapsedKeys) {
-                            emptyList()
-                        } else {
-                            operatorGroup.models.map(ModelSheetEntry::Option)
-                        }
-                        operatorHeader + operatorModels
+                        operatorHeader + operatorGroup.models.map(ModelSheetEntry::Option)
                     }
                     header + operatorEntries
                 }
@@ -824,6 +893,35 @@ internal fun ModelPickerSheetContent(
                 }
             }
         }
+        if (showOperatorFilter) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(bottom = 8.dp),
+            ) {
+                item(key = "operator_all") {
+                    EtaChoiceChip(
+                        text = stringResource(R.string.model_picker_filter_all),
+                        selected = activeOperatorFilter == null,
+                        onClick = { operatorFilter = null },
+                    )
+                }
+                items(singleProviderOperators, key = { it.operator ?: "__other__" }) { group ->
+                    val key = group.operator ?: "__other__"
+                    val label = operatorNames[key]
+                        ?: formatModelUpstreamName(group.operator)
+                        ?: group.operator
+                        ?: stringResource(R.string.provider_model_group_other)
+                    EtaChoiceChip(
+                        text = label,
+                        selected = activeOperatorFilter == key,
+                        onClick = {
+                            operatorFilter = if (activeOperatorFilter == key) null else key
+                        },
+                    )
+                }
+            }
+        }
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(top = 2.dp, bottom = 16.dp),
@@ -860,7 +958,9 @@ internal fun ModelPickerSheetContent(
                         onToggle = { toggleGroup(entry.key) },
                     )
                     is ModelSheetEntry.OperatorHeader -> {
-                        val defaultName = entry.operator ?: stringResource(R.string.provider_model_group_other)
+                        val defaultName = formatModelUpstreamName(entry.operator)
+                            ?: entry.operator
+                            ?: stringResource(R.string.provider_model_group_other)
                         val displayName = operatorNames[entry.operator ?: "__other__"] ?: defaultName
                         ModelProviderLabel(
                             name = stringResource(
@@ -869,9 +969,19 @@ internal fun ModelPickerSheetContent(
                                 entry.count,
                             ),
                             horizontalPadding = 28.dp,
-                            expanded = entry.key !in collapsedKeys,
-                            onToggle = { toggleGroup(entry.key) },
                             onRename = { renameTarget = entry },
+                            onMoveUp = {
+                                entry.previousOperatorKey?.let { previous ->
+                                    swapOperatorGroups(entry.operatorKey, previous)
+                                }
+                            },
+                            onMoveDown = {
+                                entry.nextOperatorKey?.let { next ->
+                                    swapOperatorGroups(entry.operatorKey, next)
+                                }
+                            },
+                            canMoveUp = entry.previousOperatorKey != null,
+                            canMoveDown = entry.nextOperatorKey != null,
                         )
                     }
                     is ModelSheetEntry.Option -> ModelPickerOptionRow(
@@ -973,6 +1083,10 @@ private fun ModelProviderLabel(
     expanded: Boolean? = null,
     onToggle: (() -> Unit)? = null,
     onRename: (() -> Unit)? = null,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
+    canMoveUp: Boolean = true,
+    canMoveDown: Boolean = true,
 ) {
     Row(
         modifier = Modifier
@@ -1002,6 +1116,42 @@ private fun ModelProviderLabel(
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                     tint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.72f),
+                )
+            }
+        }
+        if (onMoveUp != null) {
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 2.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .then(if (canMoveUp) Modifier.clickable(onClick = onMoveUp) else Modifier)
+                    .padding(horizontal = 5.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.provider_model_group_move_up),
+                    style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.5.sp),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = if (canMoveUp) 0.78f else 0.26f),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+        if (onMoveDown != null) {
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 2.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .then(if (canMoveDown) Modifier.clickable(onClick = onMoveDown) else Modifier)
+                    .padding(horizontal = 5.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.provider_model_group_move_down),
+                    style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.5.sp),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = if (canMoveDown) 0.78f else 0.26f),
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
         }
