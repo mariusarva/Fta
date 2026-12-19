@@ -3,6 +3,7 @@ package io.github.mangi.eta.ui.screens.knowledge
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -37,6 +38,8 @@ import io.github.mangi.eta.ui.components.EtaPreferenceGroupTitle
 import io.github.mangi.eta.ui.components.EtaPreferenceIcon
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
+import io.github.mangi.eta.ui.markdown.MarkdownTone
+import io.github.mangi.eta.ui.markdown.StaticMarkdown
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,6 +84,12 @@ internal fun KnowledgeScreen(
         tables = (0 until tableArr.length()).mapNotNull { i ->
             tableArr.optJSONObject(i)?.let { Triple(i, it.optString("title").ifBlank { it.optString("id") }, it.optInt("rows")) }
         }
+        // 打开文档时先展示第一章，避免阅读区一片空白还要再点一次。
+        sections.firstOrNull()?.let { (index, heading, _) ->
+            val sec = KnowledgeBase.readSection(context, id, index.toString())
+            detailTitle = sec.optString("heading").ifBlank { heading.ifBlank { "章节 $index" } }
+            detailText = sec.optString("content")
+        }
     }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -113,13 +122,15 @@ internal fun KnowledgeScreen(
                     EtaPreferenceGroupTitle(detailTitle.ifBlank { "内容" })
                 }
                 item(key = "kb_detail_body") {
-                    Text(
-                        text = detailText,
-                        style = MiuixTheme.textStyles.body2,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                    )
+                    EtaPreferenceGroup(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                            StaticMarkdown(
+                                content = detailText,
+                                tone = MarkdownTone.Answer,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
                 }
             }
             if (sections.isNotEmpty()) {
@@ -157,10 +168,19 @@ internal fun KnowledgeScreen(
                                     val headers = res.optJSONArray("headers") ?: org.json.JSONArray()
                                     val body = res.optJSONArray("rows") ?: org.json.JSONArray()
                                     val sb = StringBuilder()
-                                    sb.append((0 until headers.length()).joinToString(" | ") { headers.optString(it) }).append("\n")
+                                    if (headers.length() > 0) {
+                                        sb.append("| ")
+                                            .append((0 until headers.length()).joinToString(" | ") { headers.optString(it) })
+                                            .append(" |\n")
+                                        sb.append("| ")
+                                            .append((0 until headers.length()).joinToString(" | ") { "---" })
+                                            .append(" |\n")
+                                    }
                                     for (i in 0 until body.length()) {
                                         val row = body.optJSONArray(i) ?: continue
-                                        sb.append((0 until row.length()).joinToString(" | ") { row.optString(it) }).append("\n")
+                                        sb.append("| ")
+                                            .append((0 until row.length()).joinToString(" | ") { row.optString(it) })
+                                            .append(" |\n")
                                     }
                                     detailTitle = title
                                     detailText = sb.toString()
