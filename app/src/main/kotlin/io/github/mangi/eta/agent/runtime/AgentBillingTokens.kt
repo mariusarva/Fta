@@ -1,7 +1,7 @@
 package io.github.mangi.eta.agent.runtime
 
 /** Protocol-specific token accounting. Raw provider counters remain available for reconciliation. */
-data class AgentBillingTokens(
+internal data class AgentBillingTokens(
     val uncachedInput: Long?, val cacheRead: Long?, val cacheWrite: Long?, val output: Long?,
 ) {
     val complete: Boolean get() = listOf(uncachedInput, cacheRead, cacheWrite, output).all { it != null }

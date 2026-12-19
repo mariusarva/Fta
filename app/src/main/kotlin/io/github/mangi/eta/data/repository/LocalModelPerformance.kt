@@ -298,7 +298,7 @@ internal object LocalModelPerformanceMonitor {
     suspend fun benchmark(record: LocalModelRecord): LocalModelPerformanceResult = withContext(Dispatchers.IO) {
         if (record.runtime in setOf(LocalModelRuntime.BUILT_IN_LITERT_LM,
                 LocalModelRuntime.BUILT_IN_LLAMA_CPP, LocalModelRuntime.BUILT_IN_MNN)) {
-            val config = requireNotNull(RuntimeConfigRepository.runtimeConfigForSelection(record.boundModelSelectionId)) {
+            val config = requireNotNull(RuntimeConfigRepository.runtimeConfigFor(record.boundModelSelectionId)) {
                 "本地模型尚未连接到可用的模型选择器"
             }
             val context = io.github.mangi.eta.agent.runtime.AgentAppContext.resolve()
