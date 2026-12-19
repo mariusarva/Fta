@@ -134,6 +134,7 @@ internal object EtaBackupValidation {
                 messageCount = messageCount,
                 memoryBytes = memory.toByteArray(Charsets.UTF_8).size,
                 characterCount = header.roleplay?.characters?.size ?: 0,
+                projectCount = projectIds.size,
                 droppedFields = staged.unknownFields,
                 warnings = warnings.toList(),
             )

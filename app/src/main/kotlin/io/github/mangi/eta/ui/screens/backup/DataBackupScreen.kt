@@ -180,6 +180,7 @@ internal fun DataBackupScreen(
                         R.string.data_backup_exported,
                         summary.conversationCount,
                         summary.providerCount,
+                        summary.projectCount,
                     ),
                     Toast.LENGTH_SHORT,
                 ).show()
@@ -226,12 +227,14 @@ internal fun DataBackupScreen(
                             R.string.data_backup_imported_restart,
                             summary.conversationCount,
                             summary.providerCount,
+                            summary.projectCount,
                         )
                     } else {
                         context.getString(
                             R.string.data_backup_imported,
                             summary.conversationCount,
                             summary.providerCount,
+                            summary.projectCount,
                         )
                     }
                     val notes = buildList {
