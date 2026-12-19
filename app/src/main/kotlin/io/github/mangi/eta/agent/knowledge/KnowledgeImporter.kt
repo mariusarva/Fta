@@ -123,7 +123,8 @@ internal object KnowledgeImporter {
                 }
             }
         }
-        walk(doc.body(), 0)
+        val body = doc.body() ?: return ""
+        walk(body, 0)
         return sb.toString().trim()
     }
 
