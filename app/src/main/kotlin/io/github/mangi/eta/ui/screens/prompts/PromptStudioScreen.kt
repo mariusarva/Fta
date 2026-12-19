@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.GppMaybe
 import androidx.compose.material.icons.rounded.History
@@ -113,6 +114,15 @@ internal fun PromptStudioScreen(
                         EtaPreferenceIcon(icon = Icons.Rounded.Terminal, tint = EtaPreferenceColors.Orange)
                     },
                     onClick = { onNavigate(AppRoute.PromptTools) },
+                )
+                EtaPreferenceDivider(hasLeading = true)
+                EtaArrowPreference(
+                    title = "提示词注入",
+                    summary = "多作用域注入模板：系统层/用户消息前后/末尾消息，支持宏替换",
+                    startAction = {
+                        EtaPreferenceIcon(icon = Icons.Rounded.AutoAwesome, tint = EtaPreferenceColors.Green)
+                    },
+                    onClick = { onNavigate(AppRoute.PromptInjection) },
                 )
                 EtaPreferenceDivider(hasLeading = true)
                 EtaArrowPreference(

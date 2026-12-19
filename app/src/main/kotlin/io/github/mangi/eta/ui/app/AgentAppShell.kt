@@ -893,6 +893,7 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.PromptSnapshotDetail -> "快照详情"
     is AppRoute.PromptPresetEditor -> "编辑预设"
     is AppRoute.PromptIntegrity -> "提示词完整性"
+    is AppRoute.PromptInjection -> "提示词注入"
     is AppRoute.PromptEffective -> "实际生效内容"
     is AppRoute.PromptEffectiveItem -> "分段详情"
     is AppRoute.PromptToolGroups -> "工具分组"

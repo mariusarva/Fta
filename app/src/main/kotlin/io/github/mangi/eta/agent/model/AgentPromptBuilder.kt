@@ -4,6 +4,8 @@ import io.github.mangi.eta.agent.memory.AgentMemoryContext
 import io.github.mangi.eta.agent.prompt.PromptCustomization
 import io.github.mangi.eta.agent.prompt.PromptCustomizationStore
 import io.github.mangi.eta.agent.prompt.PromptCustomizationMode
+import io.github.mangi.eta.agent.prompt.PromptInjectionStore
+import io.github.mangi.eta.agent.prompt.PromptRunScope
 import io.github.mangi.eta.agent.skill.SkillContext
 import io.github.mangi.eta.agent.roleplay.RoleplayRunContext
 import io.github.mangi.eta.agent.terminal.TerminalExecutionContext
@@ -46,7 +48,18 @@ internal object AgentPromptBuilder {
             if (chatOnly && (json.optString("role") == "tool" || json.has("tool_calls"))) return@forEach
             messages.put(json)
         }
-        messages.put(AgentConversationCodec.userMessage(prompt, images))
+        val injection = runCatching {
+            PromptInjectionStore.resolve(config, PromptRunScope(), latestUserText = prompt)
+        }.getOrNull()
+        if (!injection?.postHistoryText.isNullOrBlank()) {
+            messages.put(systemMessage(injection!!.postHistoryText))
+        }
+        val finalPrompt = listOfNotNull(
+            injection?.userPrefixText?.takeIf { it.isNotBlank() },
+            prompt,
+            injection?.userSuffixText?.takeIf { it.isNotBlank() },
+        ).joinToString("\n\n")
+        messages.put(AgentConversationCodec.userMessage(finalPrompt, images))
         return messages
     }
 
@@ -244,6 +257,12 @@ internal object AgentPromptBuilder {
         custom?.let { value -> customInstructionsMessage(value) }?.let(messages::put)
         if (extraSystemContext.isNotBlank()) {
             messages.put(systemMessage(extraSystemContext))
+        }
+        // Nexo 风格多作用域提示词注入：GLOBAL/服务商/模型绑定模板的系统层文本。
+        runCatching { PromptInjectionStore.resolve(config, PromptRunScope()) }.getOrNull()?.let { injection ->
+            val top = listOf(injection.systemTopText, injection.prefixText, injection.developerText)
+                .filter { it.isNotBlank() }.joinToString("\n\n")
+            if (top.isNotBlank()) messages.put(systemMessage(top))
         }
         return messages
     }
