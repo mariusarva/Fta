@@ -101,6 +101,9 @@ internal object MagpieController {
             error = "两种形态都没装：App 模式可在本页在线安装，模块模式请用 KSU/Magisk 管理器装",
         )
         val command = buildString {
+            // 网关自更新（WebUI 内更新本体）会自行重启，但不会调用 status.sh，
+            // status.json 会停留在旧版本；读之前先刷新一次，保证显示与磁盘二进制/进程一致。
+            append("sh ").append(layout.statusScript).append(" >/dev/null 2>&1; ")
             append("printf '\\001'; cat ").append(layout.statusJson).append(" 2>/dev/null; ")
             append("printf '\\001'; test -f ").append(layout.stoppedFlag).append(" && echo 1 || echo 0; ")
             append("printf '\\001'")
