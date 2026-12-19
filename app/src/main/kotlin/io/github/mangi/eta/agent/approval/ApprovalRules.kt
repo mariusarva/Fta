@@ -134,51 +134,6 @@ internal object ApprovalRules {
             }
             "clipboard" -> if (action == "set") "set_clipboard" else "get_clipboard"
             "present" -> if (action == "release") "release_gui" else "present_to_user"
-            // 设备聚合入口：按 action 还原成旧工具名，沿用它原来的审批档位
-            "device_info" -> when (action.ifBlank { "device_state" }) {
-                "device_state" -> "get_device_state"
-                "display" -> "get_display_state"
-                "sound" -> "get_sound_state"
-                "flashlight" -> "get_flashlight"
-                "hotspot" -> "get_hotspot"
-                "setting" -> "get_setting"
-                "app" -> "inspect_app"
-                "status" -> "device_status"
-                "network" -> "network_info"
-                "memory" -> "top_memory_apps"
-                "storage" -> "top_storage_apps"
-                else -> name
-            }
-            // 活动与凭据聚合入口：action → 旧工具名
-            "personal_activity", "read_credentials" -> {
-                val spec = io.github.mangi.eta.agent.model.AgentActivityCredentialCatalog.specOf(name)
-                spec?.members?.get(action.ifBlank { spec.defaultSelector }) ?: name
-            }
-            // 个人检索聚合入口：source → 旧工具名
-            "personal_search" -> {
-                val spec = io.github.mangi.eta.agent.model.AgentPersonalSearchConsolidatedCatalog.spec
-                spec.members[action.ifBlank { spec.defaultSource }] ?: name
-            }
-            // 个人域聚合入口：selector 直接就是旧工具名（calendar/alarm/note 三组）
-            "calendar", "alarm", "note" -> {
-                val spec = io.github.mangi.eta.agent.model.AgentPersonalDomainToolCatalog.specOf(name)
-                val sel = action.ifBlank { spec?.defaultSelector.orEmpty() }
-                spec?.members?.get(sel) ?: name
-            }
-            "device_control" -> when (action.ifBlank { "brightness" }) {
-                "brightness" -> "set_brightness"
-                "screen_timeout" -> "set_screen_timeout"
-                "sound_mode" -> "set_sound_mode"
-                "do_not_disturb" -> "set_do_not_disturb"
-                "volume" -> "set_volume"
-                "media" -> "media_control"
-                "flashlight" -> "set_flashlight"
-                "hotspot" -> "set_hotspot"
-                "state" -> "set_device_state"
-                "setting" -> "set_setting"
-                "app_state" -> "app_state_control"
-                else -> name
-            }
             else -> name
         }
     }
