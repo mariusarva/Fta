@@ -20,6 +20,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -92,6 +93,19 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
     val appearance = LocalAppearanceSettings.current
     val coroutineScope = rememberCoroutineScope()
+    val systemDark = isSystemInDarkTheme()
+    val resolvedDark = when (appearance.themeMode) {
+        AppearanceThemeMode.SYSTEM -> systemDark
+        AppearanceThemeMode.LIGHT -> false
+        AppearanceThemeMode.DARK -> true
+    }
+    val toggleDarkMode: (Boolean) -> Unit = { enabled ->
+        coroutineScope.launch {
+            AppearanceSettingsRepository.update { current ->
+                current.copy(themeMode = if (enabled) AppearanceThemeMode.DARK else AppearanceThemeMode.LIGHT)
+            }
+        }
+    }
 
     fun update(transform: (AppearanceSettings) -> AppearanceSettings) {
         coroutineScope.launch {
@@ -201,6 +215,14 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                                     update { current -> current.copy(themeMode = mode) }
                                 }
                             },
+                        )
+                    }
+                    item {
+                        CouiSwitchPreference(
+                            title = stringResource(R.string.appearance_dark_switch_title),
+                            summary = stringResource(R.string.appearance_dark_switch_summary),
+                            checked = resolvedDark,
+                            onCheckedChange = toggleDarkMode,
                         )
                     }
                 }
@@ -325,6 +347,12 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                                     update { current -> current.copy(themeMode = mode) }
                                 }
                             },
+                        )
+                        SwitchPreference(
+                            title = stringResource(R.string.appearance_dark_switch_title),
+                            summary = stringResource(R.string.appearance_dark_switch_summary),
+                            checked = resolvedDark,
+                            onCheckedChange = toggleDarkMode,
                         )
                         SwitchPreference(
                             title = stringResource(R.string.appearance_monet),

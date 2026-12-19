@@ -167,6 +167,10 @@
   <string name="appearance_theme_system">Follow system</string>
   <string name="appearance_theme_light">Light</string>
   <string name="appearance_theme_dark">Dark</string>
+  <string name="appearance_dark_switch_title">Dark mode (manual)</string>
+  <string name="appearance_dark_switch_summary">On for night mode, off for day mode; overrides System</string>
+  <string name="appearance_switch_to_light">Switch to day mode</string>
+  <string name="appearance_switch_to_dark">Switch to night mode</string>
   <string name="appearance_monet">Monet colors</string>
   <string name="appearance_monet_summary">Use system dynamic colors when available</string>
   <string name="appearance_palette_style">Color style</string>

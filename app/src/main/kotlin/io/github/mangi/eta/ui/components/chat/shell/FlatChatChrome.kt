@@ -35,7 +35,7 @@ internal fun resolveFlatChromeFillAlpha(
 ): Float {
     if (chatBg.type == ChatBackgroundType.NONE) return 1f
     val factor = if (isDark) 0.72f else 0.78f
-    return (chatBg.cardAlpha * factor).coerceIn(0.46f, 0.76f)
+    return (chatBg.cardAlpha * factor).coerceIn(0.16f, 0.76f)
 }
 
 internal fun resolveFlatChromeBorderBrush(

@@ -1,5 +1,6 @@
 package io.github.mangi.eta.ui.app
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.automirrored.outlined.ShortText
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.MapsUgc
 import androidx.compose.material.icons.rounded.Terminal
@@ -55,8 +57,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.ui.components.chatGlassPopupVisuals
 import io.github.mangi.eta.R
+import io.github.mangi.eta.data.model.AppearanceThemeMode
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.TtsProvider
+import io.github.mangi.eta.data.repository.AppearanceSettingsRepository
 import io.github.mangi.eta.data.repository.SpeechSettingsRepository
 import io.github.mangi.eta.ui.components.AdaptiveTopAppBar
 import io.github.mangi.eta.ui.components.AgentTopBarChatHeader
@@ -428,6 +432,16 @@ private fun CouiTopBarOverflowMenu(
     val hasSpeechPlayback = speechSettings?.let { it.tts != TtsProvider.NONE } == true
     val autoReadEnabled = speechSettings?.chatAutoSpeak == true
     val anchor = rememberCouiMenuAnchor()
+    val appearance = LocalAppearanceSettings.current
+    val systemDark = isSystemInDarkTheme()
+    val darkNow = when (appearance.themeMode) {
+        AppearanceThemeMode.SYSTEM -> systemDark
+        AppearanceThemeMode.LIGHT -> false
+        AppearanceThemeMode.DARK -> true
+    }
+    val themeToggleText = stringResource(
+        if (darkNow) R.string.appearance_switch_to_light else R.string.appearance_switch_to_dark,
+    )
 
     val newConversationText = stringResource(R.string.action_new_conversation)
     val chatOnlyText = stringResource(R.string.action_chat_only_conversation)
@@ -442,6 +456,7 @@ private fun CouiTopBarOverflowMenu(
         openTerminalText,
         openBrowserText,
         autoReadText,
+        themeToggleText,
         hasSpeechPlayback,
         autoReadEnabled,
     ) {
@@ -460,6 +475,7 @@ private fun CouiTopBarOverflowMenu(
                     ),
                 )
             }
+            add(CouiMenuItem(value = 5, text = themeToggleText, icon = Icons.Rounded.BrightnessHigh))
         }
     }
 
@@ -488,6 +504,13 @@ private fun CouiTopBarOverflowMenu(
                     3 -> speechSettings?.let { current ->
                         scope.launch {
                             SpeechSettingsRepository.save(current.copy(chatAutoSpeak = !current.chatAutoSpeak))
+                        }
+                    }
+                    5 -> scope.launch {
+                        AppearanceSettingsRepository.update { current ->
+                            current.copy(
+                                themeMode = if (darkNow) AppearanceThemeMode.LIGHT else AppearanceThemeMode.DARK,
+                            )
                         }
                     }
                 }
@@ -741,6 +764,16 @@ private fun TopBarOverflowMenu(
     val speechSettings by remember { SpeechSettingsRepository.settingsFlow() }.collectAsState(initial = null)
     val hasSpeechPlayback = speechSettings?.let { it.tts != TtsProvider.NONE } == true
     val autoReadEnabled = speechSettings?.chatAutoSpeak == true
+    val appearance = LocalAppearanceSettings.current
+    val systemDark = isSystemInDarkTheme()
+    val darkNow = when (appearance.themeMode) {
+        AppearanceThemeMode.SYSTEM -> systemDark
+        AppearanceThemeMode.LIGHT -> false
+        AppearanceThemeMode.DARK -> true
+    }
+    val themeToggleText = stringResource(
+        if (darkNow) R.string.appearance_switch_to_light else R.string.appearance_switch_to_dark,
+    )
     val chatOnlyText = stringResource(R.string.action_chat_only_conversation)
     val newConversationText = stringResource(R.string.action_new_conversation)
     val openTerminalText = stringResource(R.string.action_open_terminal)
@@ -858,6 +891,20 @@ private fun TopBarOverflowMenu(
                         },
                     )
                 }
+                GlassPopupItem(
+                    text = themeToggleText,
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.Theme),
+                    onClick = {
+                        showMenu = false
+                        scope.launch {
+                            AppearanceSettingsRepository.update { current ->
+                                current.copy(
+                                    themeMode = if (darkNow) AppearanceThemeMode.LIGHT else AppearanceThemeMode.DARK,
+                                )
+                            }
+                        }
+                    },
+                )
             }
         }
     }

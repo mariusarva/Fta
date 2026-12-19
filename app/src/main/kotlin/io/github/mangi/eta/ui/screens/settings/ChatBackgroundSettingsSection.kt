@@ -153,7 +153,7 @@ internal fun ChatBackgroundSettingsSection(
                             ValueSlider(
                                 label = stringResource(R.string.chat_bg_card_alpha_label),
                                 value = settings.cardAlpha,
-                                valueRange = 0.55f..0.96f,
+                                valueRange = 0.12f..0.96f,
                                 display = formatPercent(settings.cardAlpha),
                                 isDark = isDark,
                                 onValueChange = { next ->

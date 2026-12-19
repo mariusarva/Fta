@@ -170,6 +170,10 @@
   <string name="appearance_theme_system">跟随系统</string>
   <string name="appearance_theme_light">浅色</string>
   <string name="appearance_theme_dark">深色</string>
+  <string name="appearance_dark_switch_title">深色模式（手动）</string>
+  <string name="appearance_dark_switch_summary">打开为夜间模式，关闭为日间模式；会覆盖「跟随系统」</string>
+  <string name="appearance_switch_to_light">切换到日间模式</string>
+  <string name="appearance_switch_to_dark">切换到夜间模式</string>
   <string name="appearance_monet">Monet 取色</string>
   <string name="appearance_monet_summary">可用时使用系统动态取色</string>
   <string name="appearance_palette_style">色彩风格</string>

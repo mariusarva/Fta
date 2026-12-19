@@ -112,17 +112,17 @@ internal fun ChatBackgroundLayer(
 
 internal enum class ChatSurfaceRole(val minAlpha: Float) {
     MESSAGE(0f),
-    INPUT(0.68f),
-    CONTROL(0.72f),
-    NOTICE(0.82f),
-    CONTENT(0.88f),
-    TOOL_BLOCK(0.78f),
+    INPUT(0.45f),
+    CONTROL(0.50f),
+    NOTICE(0.55f),
+    CONTENT(0.50f),
+    TOOL_BLOCK(0.50f),
 }
 
 /**
  * 聊天背景半透明卡片模式下，按表面角色返回可用的不透明度：
  * 只有「自定义背景 + 半透明卡片」才跟随 cardAlpha，其他模式返回 1（保持原实色）。
- * 各角色有最低可读性下限，避免 55% 的卡片透明度把输入框、按钮和文字压到看不清。
+ * 各角色有最低可读性下限；下限已随滑块最低值一起下调，让白底/浅色壁纸也能调出通透感。
  */
 internal fun resolveChatSurfaceAlpha(
     settings: ChatBackgroundSettings,
@@ -131,7 +131,7 @@ internal fun resolveChatSurfaceAlpha(
     if (settings.type == ChatBackgroundType.NONE || settings.surfaceStyle != ChatMessageSurfaceStyle.TRANSLUCENT_CARD) {
         return 1f
     }
-    return settings.cardAlpha.coerceIn(0.55f, 0.96f).coerceAtLeast(role.minAlpha)
+    return settings.cardAlpha.coerceIn(0.12f, 0.96f).coerceAtLeast(role.minAlpha)
 }
 
 /** 内容卡片底色：自定义背景 + 半透明卡片时按角色下限透出壁纸，否则原样返回。 */
@@ -163,7 +163,7 @@ internal fun resolveChatMessageCardSurface(
             if (isDark) Color(0xFF1C1D21) else Color(0xFFFFFFFF)
         }
         ChatMessageSurfaceStyle.TRANSLUCENT_CARD -> {
-            val alpha = settings.cardAlpha.coerceIn(0.55f, 0.96f)
+            val alpha = settings.cardAlpha.coerceIn(0.12f, 0.96f)
             if (isDark) {
                 Color(0xFF18191D).copy(alpha = alpha)
             } else {
