@@ -103,7 +103,7 @@ internal object KnowledgeImporter {
                     "table" -> {
                         val rows = child.select("tr")
                         if (rows.isNotEmpty()) {
-                            val headers = rows.first().select("th,td").map { it.text().trim().replace("|", "\\|") }
+                            val headers = rows.firstOrNull()?.select("th,td")?.map { it.text().trim().replace("|", "\\|") }.orEmpty()
                             if (headers.isNotEmpty()) {
                                 sb.append("\n| ").append(headers.joinToString(" | ")).append(" |\n")
                                 sb.append("| ").append(headers.joinToString(" | ") { "---" }).append(" |\n")
