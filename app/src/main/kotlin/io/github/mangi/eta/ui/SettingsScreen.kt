@@ -901,7 +901,7 @@ private fun SettingsPageContent(
                             title = "本地模型",
                             icon = {
                                 CouiSettingsIcon(
-                                    Icons.Rounded.Memory,
+                                    Icons.Rounded.Tune,
                                     SettingsIconColors.Blue,
                                 )
                             },
@@ -1518,7 +1518,7 @@ private fun SettingsPageContent(
                             )
                             ArrowPreference(
                                 title = "本地模型",
-                                startAction = { SettingsIcon(Icons.Rounded.Memory) },
+                                startAction = { SettingsIcon(Icons.Rounded.Tune) },
                                 onClick = { onNavigate(AppRoute.LocalModels) },
                             )
                             ArrowPreference(

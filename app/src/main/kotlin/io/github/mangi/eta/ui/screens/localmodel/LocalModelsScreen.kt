@@ -13,7 +13,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
@@ -30,7 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.agent.model.LocalModelApplicationService
-import io.github.mangi.eta.data.repository.LocalModelCatalogService
+import io.github.mangi.eta.application.localmodel.LocalModelCatalogService
 import io.github.mangi.eta.data.repository.LocalModelFiles
 import io.github.mangi.eta.data.repository.LocalModelPreset
 import io.github.mangi.eta.data.repository.LocalModelRecord
@@ -125,7 +124,7 @@ internal fun LocalModelsScreen(onBack: () -> Unit) {
                         if (runtime.backend.isNotBlank()) append(" · ${runtime.backend}")
                         if (runtime.message.isNotBlank()) append(" · ${runtime.message}")
                     },
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Memory, tint = EtaPreferenceColors.Blue) },
+                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Tune, tint = EtaPreferenceColors.Blue) },
                     onClick = {
                         scope.launch {
                             val result = runCatching { service.refreshCatalog(context) }
