@@ -156,6 +156,10 @@ import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.blur.ProgressiveBlur
 import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
+import io.github.suqi8.coui.kmp.blur.BlendColorEntry as CouiBlendColorEntry
+import io.github.suqi8.coui.kmp.blur.BlurDefaults as CouiBlurDefaults
+import io.github.suqi8.coui.kmp.blur.ProgressiveBlur as CouiProgressiveBlur
+import io.github.suqi8.coui.kmp.blur.progressiveTextureBlur as couiProgressiveTextureBlur
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.glass.GlassIconButton
@@ -541,6 +545,20 @@ private fun AgentChatScaffold(
     // 卡片内正在自由输入时收起底部输入栏：否则屏上会有两个可写区域。
     var askEditing by remember(conversationId) { mutableStateOf(false) }
 
+    // 横向 Pager 状态提到 Scaffold 之前：底部栏的渐变模糊需要知道对话页是否停稳，
+    // 只有停稳后才允许采样 chatBackdrop（滑动中途采样会拿到半途位置的旧帧）。
+    val pagerState = androidx.compose.foundation.pager.rememberPagerState(
+        initialPage = currentPage,
+        pageCount = { ChatPage.entries.size },
+    )
+    val pagerScope = rememberCoroutineScope()
+    var pagerScrollInProgress by remember { mutableStateOf(false) }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.isScrollInProgress }.collect { pagerScrollInProgress = it }
+    }
+    val chatBackdropActive = !pagerScrollInProgress &&
+        pagerState.currentPage == ChatPage.CONVERSATION.ordinal
+
     CompositionLocalProvider(
         LocalCustomComposer provides customComposer,
         LocalCustomContinue provides customContinueHandler,
@@ -592,6 +610,7 @@ private fun AgentChatScaffold(
                 focusInputOnSync = focusInputOnSync,
                 messageEdit = messageEdit,
                 glassBackdrop = chatBackdrop,
+                backdropReady = chatBackdropActive,
                 couiBackdrop = couiChatBackdrop,
                 onSubmit = onSubmit,
                 onInterruptAndSubmit = onInterruptAndSubmit,
@@ -645,11 +664,6 @@ private fun AgentChatScaffold(
         // 三页横向 Pager：左=工作文件夹，中=对话，右=纯聊天。
         // 输入栏在 Scaffold.bottomBar 里，不随页面平移；这里只翻内容区。
         // 页索引与顶栏图标共享同一份状态：顶栏高亮跟着滑动走，点图标也能翻页。
-        val pagerState = androidx.compose.foundation.pager.rememberPagerState(
-            initialPage = currentPage,
-            pageCount = { ChatPage.entries.size },
-        )
-        val pagerScope = rememberCoroutineScope()
         // 滑动 → 通知外部；外部改动（点图标）→ 滚过去。
         LaunchedEffect(pagerState.currentPage) {
             onPageChanged(pagerState.currentPage)
@@ -724,6 +738,16 @@ private fun AgentChatScaffold(
                 }
             }
         }
+        // backdrop 捕获挂在固定全屏 Box 上（Pager 外层），不随页面平移：
+        // 之前挂在 Pager 页内，从文件区滑回时记录层停在半途位置，
+        // 底部输入栏的渐变模糊按窗口坐标采样就会错位、露出未模糊的旧帧。
+        // 滑动未停稳时不挂捕获，停稳后重新录制当帧。
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .captureGlassBackdrop(if (chatBackdropActive) chatBackdrop else null)
+                .then(if (chatBackdropActive) couiCapture else Modifier),
+        ) {
         androidx.compose.foundation.pager.HorizontalPager(
             state = pagerState,
             modifier = Modifier.fillMaxSize().then(pageSwipeModifier),
@@ -745,10 +769,7 @@ private fun AgentChatScaffold(
                 }
                 ChatPage.CONVERSATION -> {
                     Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .captureGlassBackdrop(chatBackdrop)
-                            .then(couiCapture)
+                        modifier = Modifier.fillMaxSize()
                     ) {
                         val chatBg = LocalAppearanceSettings.current.chatBackground
                         if (chatBg.type != ChatBackgroundType.NONE) {
@@ -808,6 +829,7 @@ private fun AgentChatScaffold(
                     }
                 }
             }
+        }
         }
     }
     }
@@ -1547,6 +1569,7 @@ private fun AgentChatBottomBar(
     focusInputOnSync: Boolean,
     messageEdit: MessageEditUiState?,
     glassBackdrop: Backdrop?,
+    backdropReady: Boolean = true,
     couiBackdrop: CouiLayerBackdrop?,
     onSubmit: (String) -> Unit,
     onInterruptAndSubmit: (String) -> Unit,
@@ -1584,10 +1607,15 @@ private fun AgentChatBottomBar(
         // 底部与顶栏同一套渐进纹理模糊：自定义聊天背景时从页面 backdrop 采样并向下渐强，
         // 没有背景或运行时着色器不可用时回退为渐隐遮罩。
         val hasChatBackground = LocalAppearanceSettings.current.chatBackground.type != ChatBackgroundType.NONE
+        val progressiveBlurEnabled = LocalAppearanceSettings.current.progressiveBlurEnabled &&
+            isRuntimeShaderSupported()
         val progressiveBackdrop = glassBackdrop.takeIf {
-            hasChatBackground &&
-                LocalAppearanceSettings.current.progressiveBlurEnabled &&
-                isRuntimeShaderSupported()
+            backdropReady && hasChatBackground && progressiveBlurEnabled
+        }
+        // COUI 主题下 glassBackdrop 为空，改采样 couiChatBackdrop 走 COUI 的渐变模糊；
+        // 两者现在都挂在固定全屏 Box 上，且只在 Pager 停稳后挂载，采样坐标与内容对齐。
+        val progressiveCouiBackdrop = couiBackdrop.takeIf {
+            backdropReady && hasChatBackground && progressiveBlurEnabled
         }
         val bottomScrimBrush = if (hasChatBackground) {
             Brush.verticalGradient(
@@ -1615,6 +1643,20 @@ private fun AgentChatBottomBar(
                     gradient = ProgressiveBlur.Bottom.copy(curve = 0.25f),
                     blurRadius = GlassTopAppBarDefaults.ProgressiveBlurRadius.value,
                     colors = BlurDefaults.blurColors(blendColors = tint),
+                )
+                .drawWithContent {
+                    drawContent()
+                    drawRect(brush = bottomScrimBrush)
+                }
+        } else if (progressiveCouiBackdrop != null) {
+            val tint = remember(surface) { listOf(CouiBlendColorEntry(surface.copy(alpha = 0.2f))) }
+            Modifier
+                .couiProgressiveTextureBlur(
+                    backdrop = progressiveCouiBackdrop,
+                    shape = RectangleShape,
+                    blurRadius = 56f,
+                    gradient = CouiProgressiveBlur.Bottom.copy(curve = 1.6f),
+                    colors = CouiBlurDefaults.blurColors(blendColors = tint),
                 )
                 .drawWithContent {
                     drawContent()
