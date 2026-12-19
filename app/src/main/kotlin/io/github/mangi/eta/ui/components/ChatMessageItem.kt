@@ -111,6 +111,7 @@ import io.github.mangi.eta.agent.imagegen.ImageGenToolCatalog
 import io.github.mangi.eta.agent.model.AgentFileReferencePromptCodec
 import io.github.mangi.eta.agent.overlay.toolDisplayName
 import io.github.mangi.eta.data.model.AppearanceUiStyle
+import io.github.mangi.eta.data.model.ChatMessageSurfaceStyle
 import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.coui.CouiMenu
 import io.github.mangi.eta.ui.components.coui.CouiMenuItem
@@ -626,10 +627,11 @@ private fun UserMessageBubble(
             // - 浅色：向 accent 混一点，拿到淡淡的主色调，和纯白背景拉开；
             // - 深色：**不混 accent**，改向白色混。深色背景本来就深，混主题色会变成一块
             //   突兀的蓝紫（截图反馈「不搭配」），向白混得到中性深灰，观感统一。
-            val couiBubbleBg = if (couiDark) {
-                lerp(CouiTheme.colorScheme.cardBackground, Color.White, 0.10f)
-            } else {
-                lerp(CouiTheme.colorScheme.cardBackground, couiColors.accent, 0.16f)
+            val couiNoBubbleBg = chatBg.surfaceStyle == ChatMessageSurfaceStyle.TRANSPARENT
+            val couiBubbleBg = when {
+                couiNoBubbleBg -> Color.Transparent
+                couiDark -> lerp(CouiTheme.colorScheme.cardBackground, Color.White, 0.10f)
+                else -> lerp(CouiTheme.colorScheme.cardBackground, couiColors.accent, 0.16f)
             }
             val destructiveColor = CouiTheme.colorScheme.error
             val copyText = stringResource(R.string.ui_copy_4edd1d)
@@ -687,10 +689,10 @@ private fun UserMessageBubble(
                                 .clip(UserBubbleShape)
                                 .background(couiBubbleBg, UserBubbleShape)
                                 .then(
-                                    if (isEditing) {
-                                        Modifier.border(1.dp, couiColors.accent, UserBubbleShape)
-                                    } else {
-                                        Modifier.border(
+                                    when {
+                                        isEditing -> Modifier.border(1.dp, couiColors.accent, UserBubbleShape)
+                                        couiNoBubbleBg -> Modifier
+                                        else -> Modifier.border(
                                             width = 1.dp,
                                             color = if (couiDark) {
                                                 // 深色下描边只用中性白，避免整条气泡泛蓝。
@@ -805,6 +807,8 @@ private fun UserMessageBubble(
                             assistantOverlay -> OverlayUserBubbleShape
                             else -> UserBubbleShape
                         }
+                        val miuixNoBubbleBg = !assistantOverlay &&
+                            chatBg.surfaceStyle == ChatMessageSurfaceStyle.TRANSPARENT
                         Column(
                             modifier = Modifier
                                 .widthIn(max = 316.dp)
@@ -812,6 +816,8 @@ private fun UserMessageBubble(
                                 .background(
                                     color = if (assistantOverlay) {
                                         overlayBubbleColor
+                                    } else if (miuixNoBubbleBg) {
+                                        Color.Transparent
                                     } else {
                                         resolveChatMessageCardSurface(chatBg, isDark)?.let { card ->
                                             if (isDark) Color(0xFF282B33).copy(alpha = card.alpha)
@@ -821,7 +827,7 @@ private fun UserMessageBubble(
                                     shape = bubbleShape,
                                 )
                                 .then(
-                                    if (!assistantOverlay && !isEditing) {
+                                    if (!assistantOverlay && !isEditing && !miuixNoBubbleBg) {
                                         Modifier.border(
                                             width = 1.dp,
                                             color = if (isDark) {
