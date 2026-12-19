@@ -88,6 +88,7 @@ import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.repository.ModelRepository
 import io.github.mangi.eta.data.repository.RemoteModelFetcher
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
+import io.github.mangi.eta.ui.model.ModelPickerGroupPrefs
 import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.DecimalDigits
 import io.github.mangi.eta.ui.components.EtaChoiceChip
@@ -213,7 +214,10 @@ internal data class ProviderModelGroup(
     val models: List<Model>,
 )
 
-internal fun groupProviderModels(models: List<Model>): List<ProviderModelGroup> {
+internal fun groupProviderModels(
+    models: List<Model>,
+    customOrder: List<String> = emptyList(),
+): List<ProviderModelGroup> {
     if (models.isEmpty()) return emptyList()
     val grouped = LinkedHashMap<String?, MutableList<Model>>()
     models.forEach { model ->
@@ -223,12 +227,21 @@ internal fun groupProviderModels(models: List<Model>): List<ProviderModelGroup> 
         val provider = if (slash > 0) normalizedId.substring(0, slash).trim().takeIf { it.isNotEmpty() } else null
         grouped.getOrPut(provider) { mutableListOf() }.add(model)
     }
-    return grouped.entries
+    val defaultOrder = grouped.entries.sortedWith(
+        compareBy<Map.Entry<String?, MutableList<Model>>> { it.key == null }
+            .thenBy { it.key?.lowercase().orEmpty() },
+    )
+    if (customOrder.isEmpty()) {
+        return defaultOrder.map { ProviderModelGroup(provider = it.key, models = it.value) }
+    }
+    val orderMap = customOrder.withIndex().associate { it.value to it.index }
+    return defaultOrder.withIndex()
         .sortedWith(
-            compareBy<Map.Entry<String?, MutableList<Model>>> { it.key == null }
-                .thenBy { it.key?.lowercase().orEmpty() },
+            compareBy { (index, entry) ->
+                orderMap[entry.key ?: "__other__"] ?: (orderMap.size + index)
+            },
         )
-        .map { ProviderModelGroup(provider = it.key, models = it.value) }
+        .map { (_, entry) -> ProviderModelGroup(provider = entry.key, models = entry.value) }
 }
 
 @Composable
@@ -266,7 +279,11 @@ internal fun ProviderModelsTab(
     val filteredModels = remember(provider.models, modelSearchQuery) {
         filterProviderModels(provider.models, modelSearchQuery)
     }
-    val groupedModels = remember(filteredModels) { groupProviderModels(filteredModels) }
+    val pickerOperatorOrder = remember { ModelPickerGroupPrefs.operatorOrder(context) }
+    val pickerOperatorNames = remember { ModelPickerGroupPrefs.operatorNames(context) }
+    val groupedModels = remember(filteredModels, pickerOperatorOrder) {
+        groupProviderModels(filteredModels, pickerOperatorOrder)
+    }
     val showProviderGroups = groupedModels.size > 1 || groupedModels.any { it.provider != null }
 
     val selectionBackState = rememberNavigationEventState(NavigationEventInfo.None)
@@ -548,7 +565,9 @@ internal fun ProviderModelsTab(
                         ) {
                             val groupTitle = stringResource(
                                 R.string.provider_model_group_count,
-                                group.provider ?: stringResource(R.string.provider_model_group_other),
+                                pickerOperatorNames[group.provider ?: "__other__"]
+                                    ?: group.provider
+                                    ?: stringResource(R.string.provider_model_group_other),
                                 group.models.size,
                             )
                             if (uiStyle == AppearanceUiStyle.COUI) {
