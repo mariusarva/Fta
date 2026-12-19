@@ -145,11 +145,14 @@ internal object MagpieUpdater {
         val moduleDir = MagpieController.moduleDirOrNull() ?: return@withContext "没有安装 Magpie"
         val dataDir = MagpieController.dataDirOrNull() ?: moduleDir
         val script = "$moduleDir/scripts/magpie-bin-update.sh"
+        val bin = "$moduleDir/bin/magpie"
         val log = "$dataDir/run/bin-update.log"
         // 轮转而不是清空：清空会把上一轮的痕迹一起抹掉，UI 若在清空瞬间读到旧的 EXIT
         // 就会误判「已完成」，表现就是进度条一闪而过。保留一轮 log.1 便于追查。
+        // 优先走 magpie 内置 update：支持增量补丁 + SHA 校验（实测比下载 94MB 整包快得多）；
+        // 内置更新失败再回退到模块整包更新脚本，保持旧设备/旧版本兼容。
         val command = "mkdir -p $dataDir/run; [ -f $log ] && mv -f $log $log.1 2>/dev/null; " +
-            "setsid sh -c 'cd $dataDir && sh $script --force >> $log 2>&1; echo EXIT=\$? >> $log' " +
+            "setsid sh -c 'cd $dataDir && HOME=$dataDir/data $bin update --force >> $log 2>&1 || sh $script --force >> $log 2>&1; echo EXIT=\$? >> $log' " +
             ">/dev/null 2>&1 & echo STARTED"
         val result = run(command, 15_000L)
         if (!result.ok || !result.stdout.contains("STARTED")) {
