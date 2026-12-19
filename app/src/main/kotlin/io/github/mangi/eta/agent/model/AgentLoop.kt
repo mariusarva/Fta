@@ -44,6 +44,8 @@ internal class AgentLoop(
     private val purpose: ProviderRequestPurpose = ProviderRequestPurpose.CHAT,
     private val roleplayContext: RoleplayRunContext? = null,
     initialSupplementIndex: Int = 0,
+    /** 有序故障回退候选（按服务商列表顺序）；返回空表示关闭回退。 */
+    private val fallbackCandidates: () -> List<Pair<AgentModelClient.ModelConfig, AgentProviderClient>> = { emptyList() },
 ) {
     data class Result(
         val content: String,
@@ -178,6 +180,7 @@ internal class AgentLoop(
 
     fun run(): Result {
         var round = 1
+        val fallbackProgress = OrderedModelFallback.Progress()
 
         while (true) {
             runController.throwIfCancelled()
@@ -208,11 +211,37 @@ internal class AgentLoop(
             var lastTextBlockIndex: Int? = null
             var lastTextBlockChars = 0
             val reasoningLengthBeforeRound = accumulatedReasoning.length
+            fallbackProgress.roundStarted(round)
             val completedRound = try {
+                val primaryChoice = config to provider
+                var alternates: List<Pair<AgentModelClient.ModelConfig, AgentProviderClient>> = emptyList()
+                OrderedModelFallback.run(
+                    primary = primaryChoice,
+                    trackedFailureType = AgentModelFailure::class.java,
+                    progress = fallbackProgress,
+                    eligibleRun = { !runController.isCancelled },
+                    hasTranscript = { transcript.length() > 0 },
+                    routeRequirements = { Unit },
+                    loadCandidates = {
+                        alternates = runCatching { fallbackCandidates() }.getOrElse { emptyList() }
+                        alternates
+                    },
+                    onLookupFailure = { failure ->
+                        io.github.mangi.eta.core.AndroidAgentLogger.warn(
+                            "Ordered fallback candidate lookup failed: ${failure.javaClass.simpleName}",
+                        )
+                    },
+                    onFallback = { attempt ->
+                        io.github.mangi.eta.core.AndroidAgentLogger.info(
+                            "Ordered model fallback: round=${attempt.previousRound} attempt=${attempt.index}\/${attempt.count} kind=${attempt.failureKind}",
+                        )
+                    },
+                    constrainAlternate = { it },
+                    complete = { choice, _ ->
                 modelRetry.complete(
                     initialRound = round,
-                    request = ProviderRequest(config, requestMessages, roundTools, sessionId, purpose, pendingToolResultImages),
-                    provider = provider,
+                    request = ProviderRequest(choice.first, requestMessages, roundTools, sessionId, purpose, pendingToolResultImages),
+                    provider = choice.second,
                     controller = runController,
                     onEvent = { event ->
                         if (event is AgentEvent.RoundStarted) {
@@ -229,6 +258,9 @@ internal class AgentLoop(
                         // 流式期间也要能暂停：每个 provider 事件到达时先检查，
                         // 暂停后新的 token 不再被消费，直到恢复或取消。
                         runController.awaitIfPaused()
+                        if (providerEvent is ProviderEvent.BlockDelta && providerEvent.delta.isNotEmpty()) {
+                            fallbackProgress.observeContent(providerEvent.delta.length)
+                        }
                         if (!purpose.allowsTools && (providerEvent is ProviderEvent.HostedToolStarted ||
                                 providerEvent is ProviderEvent.BlockStart && providerEvent.kind == AssistantBlockKind.TOOL_CALL)) {
                             throw AgentModelFailure(
@@ -289,6 +321,8 @@ internal class AgentLoop(
                     rejectContentFilter(response.response)
                     if (purpose == ProviderRequestPurpose.CHAT) validateChatResponse(response.response)
                 }
+                    },
+                )
             } finally {
                 // 同一回合的重试仍需原始观察；整个回合结束后才移除截图。
                 clearPendingToolImages()

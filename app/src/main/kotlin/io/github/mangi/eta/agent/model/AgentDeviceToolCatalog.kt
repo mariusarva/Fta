@@ -191,9 +191,10 @@ internal object AgentDeviceToolCatalog {
             .put(
                 function(
                     "read_sms_code",
-                    "从最近短信中只提取 4 到 8 位验证码、发送方和时间，不返回完整短信正文。",
+                    "从最近短信中只提取 4 到 8 位验证码、发送方和时间，不返回完整短信正文。默认返回 {{OTP_n}} 占位符（输入时自动解析为真实验证码，不向模型/日志泄露）；display_to_user=true 时直接返回真实验证码。",
                     properties(
                         "max_age_minutes" to integer("只检查多少分钟内的短信，默认 10", 1, 1_440),
+                        "display_to_user" to boolean("是否把真实验证码直接展示给用户（默认 false，返回 OTP 占位符）"),
                     ),
                 ),
             )

@@ -701,6 +701,7 @@ internal class AgentStructuredDeviceTools(
 
     private fun readSmsCode(args: JSONObject): String {
         val maxAgeMinutes = args.optInt("max_age_minutes", 10).coerceIn(1, 1_440)
+        val displayToUser = args.optBoolean("display_to_user", false)
         val result =
             root.execute(
                 "content query --uri content://sms/inbox --projection address:body:date --sort 'date DESC'",
@@ -722,9 +723,22 @@ internal class AgentStructuredDeviceTools(
                     }
                     ?.groupValues
                     ?.get(1) ?: return@forEach
+            val exposed = if (displayToUser) {
+                io.github.mangi.eta.agent.approval.OtpPlaceholderVault.Default.registerDisplaySecret(
+                    io.github.mangi.eta.agent.approval.OtpPlaceholderVault.DEFAULT_RUN_ID,
+                    code,
+                )
+                code
+            } else {
+                io.github.mangi.eta.agent.approval.OtpPlaceholderVault.Default.mintPlaceholder(
+                    io.github.mangi.eta.agent.approval.OtpPlaceholderVault.DEFAULT_RUN_ID,
+                    code,
+                )
+            }
             items.put(
                 JSONObject()
-                    .put("code", code)
+                    .put("code", exposed)
+                    .put("placeholder", !displayToUser)
                     .put("sender", SMS_ADDRESS.find(line)?.groupValues?.get(1).orEmpty())
                     .put("timestamp_ms", date)
             )

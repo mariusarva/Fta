@@ -50,6 +50,10 @@ internal data class ModelTokenBreakdown(
     val outputTokens: Long,
     val totalTokens: Long,
     val requestCount: Int,
+    val cacheWriteTokens: Long = 0L,
+    val modelId: String = "",
+    val costAmount: Double? = null,
+    val costCurrency: String = "",
 )
 
 @Immutable
@@ -84,6 +88,10 @@ internal data class TokenUsageDashboardSnapshot(
     val modelBreakdowns: List<ModelTokenBreakdown>,
     val providerBreakdowns: List<ModelTokenBreakdown>,
     val topConversations: List<ConversationTokenBreakdown>,
+    val totalCost: Double? = null,
+    val costCurrency: String = "",
+    val pricedModelCount: Int = 0,
+    val totalModelCount: Int = 0,
 )
 
 internal object TokenUsageRepository {
@@ -178,7 +186,13 @@ internal object TokenUsageRepository {
         zoneId: ZoneId = ZoneId.systemDefault(),
     ): TokenUsageDashboardSnapshot = withContext(Dispatchers.IO) {
         val entries = EtaDatabase.get(context).tokenUsageDao().allEntries()
-        buildDashboardSnapshot(entries = entries, range = range, nowMs = nowMs, zoneId = zoneId)
+        buildDashboardSnapshot(
+            entries = entries,
+            range = range,
+            nowMs = nowMs,
+            zoneId = zoneId,
+            prices = TokenPricingStore.load(context),
+        )
     }
 
     suspend fun exportCsv(
@@ -299,6 +313,7 @@ internal object TokenUsageRepository {
         range: TokenUsageTimeRange,
         nowMs: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault(),
+        prices: Map<String, TokenPriceRule> = emptyMap(),
     ): TokenUsageDashboardSnapshot {
         val todayKey = dayKeyForTimestamp(nowMs, zoneId)
         val todayTotalTokens = entries.asSequence()
@@ -354,13 +369,26 @@ internal object TokenUsageRepository {
 
         val dailyPoints = buildDailyPoints(filtered, range, nowMs, zoneId)
         val modelBreakdowns = filtered
-            .groupBy { entry -> entry.modelName.ifBlank { entry.modelId } }
-            .map { (name, items) ->
-                aggregateBreakdown(
-                    key = name,
+            .groupBy { entry -> entry.modelId.ifBlank { entry.modelName } }
+            .map { (modelKey, items) ->
+                val name = items.firstOrNull { it.modelName.isNotBlank() }?.modelName ?: modelKey
+                val base = aggregateBreakdown(
+                    key = modelKey,
                     displayName = name,
                     secondaryLabel = items.firstOrNull()?.providerName.orEmpty(),
                     items = items,
+                )
+                val rule = prices[modelKey]
+                val cost = rule?.takeIf { it.valid }?.estimate(
+                    uncachedInputTokens = base.uncachedInputTokens,
+                    cachedTokens = base.cachedTokens,
+                    cacheWriteTokens = base.cacheWriteTokens,
+                    outputTokens = base.outputTokens,
+                )
+                base.copy(
+                    modelId = modelKey,
+                    costAmount = cost,
+                    costCurrency = rule?.currency.orEmpty(),
                 )
             }
             .sortedByDescending { it.totalTokens }
@@ -416,6 +444,10 @@ internal object TokenUsageRepository {
             modelBreakdowns = modelBreakdowns,
             providerBreakdowns = providerBreakdowns,
             topConversations = topConversations,
+            totalCost = modelBreakdowns.mapNotNull { it.costAmount }.takeIf { it.isNotEmpty() }?.sum(),
+            costCurrency = modelBreakdowns.firstOrNull { it.costCurrency.isNotBlank() }?.costCurrency.orEmpty(),
+            pricedModelCount = modelBreakdowns.count { it.costAmount != null },
+            totalModelCount = modelBreakdowns.size,
         )
     }
 
@@ -575,6 +607,7 @@ internal object TokenUsageRepository {
             outputTokens = output,
             totalTokens = prompt + output,
             requestCount = items.size,
+            cacheWriteTokens = write,
         )
     }
 

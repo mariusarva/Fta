@@ -18,6 +18,7 @@ import io.github.mangi.eta.agent.approval.ApprovalRequest
 import io.github.mangi.eta.agent.approval.ApprovalSettings
 import io.github.mangi.eta.agent.approval.PendingApprovalStore
 import io.github.mangi.eta.agent.approval.PolicyEngine
+import io.github.mangi.eta.agent.approval.OtpPlaceholderVault
 import io.github.mangi.eta.agent.approval.PolicyVerdict
 import io.github.mangi.eta.agent.approval.TaskApprovalGrant
 import io.github.mangi.eta.agent.ask.AskOption
@@ -266,7 +267,7 @@ internal class AgentLocalTools(
                 ApprovalSettings.mode(context),
             )
             // 本次任务允许：只把 AskUser 变放行；Deny（硬红线）照旧拒绝。
-            val effectiveVerdict = if (approvalVerdict is PolicyVerdict.AskUser && TaskApprovalGrant.isOn()) {
+            val effectiveVerdict = if (approvalVerdict is PolicyVerdict.AskUser && approvalVerdict.assessment.redLine == null && TaskApprovalGrant.isOn()) {
                 PolicyVerdict.Allow
             } else {
                 approvalVerdict
@@ -907,6 +908,11 @@ internal class AgentLocalTools(
      */
     private fun typeText(args: JSONObject, toolName: String = "type_text"): String {
         val displayId = currentActiveDisplayId()
+        val resolved = OtpPlaceholderVault.Default.resolveForKeystroke(
+            OtpPlaceholderVault.DEFAULT_RUN_ID,
+            args.requiredText("text"),
+        ).resolvedText
+        if (resolved != args.requiredText("text")) args.put("text", resolved)
         val text = args.requiredText("text")
         val mode = args.optString("mode", "replace").trim().lowercase(Locale.ROOT).ifBlank { "replace" }
         val written = when (mode) {
@@ -934,6 +940,11 @@ internal class AgentLocalTools(
     }
 
     private fun inputText(args: JSONObject): String {
+        val resolved = OtpPlaceholderVault.Default.resolveForKeystroke(
+            OtpPlaceholderVault.DEFAULT_RUN_ID,
+            args.requiredText("text"),
+        ).resolvedText
+        if (resolved != args.requiredText("text")) args.put("text", resolved)
         val text = args.requiredText("text")
         if (text.length > 1_000) {
             return errorResult("TEXT_TOO_LONG", "input_text 最多支持 1000 个字符")

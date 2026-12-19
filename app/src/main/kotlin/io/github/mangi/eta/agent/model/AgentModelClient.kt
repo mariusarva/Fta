@@ -8,6 +8,8 @@ import io.github.mangi.eta.agent.memory.AgentMemoryContext
 import io.github.mangi.eta.agent.skill.SkillContext
 import io.github.mangi.eta.agent.roleplay.RoleplayRunContext
 import io.github.mangi.eta.config.Prefs
+import io.github.mangi.eta.data.repository.RuntimeConfigRepository
+import kotlinx.coroutines.runBlocking
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.agent.tool.AgentToolCapabilities
 import io.github.mangi.eta.agent.tool.AgentToolRequirements
@@ -274,6 +276,16 @@ internal object AgentModelClient {
             roleplayContext = roleplayContext,
             initialSupplementIndex = initialSupplementIndex,
             toolsForRound = ::toolsForRound,
+            fallbackCandidates = if (rewriteReply || compactOnly) {
+                { emptyList() }
+            } else {
+                {
+                    runCatching {
+                        runBlocking { RuntimeConfigRepository.orderedFallbackConfigs(config) }
+                            .map { cfg -> cfg to ProviderClientFactory.getClient(cfg) }
+                    }.getOrElse { emptyList() }
+                }
+            },
         )
         val result = try {
             if (compactOnly) loop.compactOnly() else loop.run()

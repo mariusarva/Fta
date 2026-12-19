@@ -253,6 +253,33 @@ internal object RuntimeConfigRepository {
         return buildRuntimeConfig(provider, model)
     }
 
+    /**
+     * 有序故障回退候选：按服务商 sortOrder 顺序，取其它服务商的首个启用模型；
+     * 若不足再补主服务商下的其它启用模型。用于 OrderedModelFallback。
+     */
+    suspend fun orderedFallbackConfigs(
+        primary: AgentModelClient.ModelConfig,
+        limit: Int = 3,
+    ): List<AgentModelClient.ModelConfig> {
+        ProviderRepository.ensureBuiltInsMerged()
+        val providers = runCatching { ProviderRepository.allProviders() }.getOrElse { return emptyList() }
+        val out = mutableListOf<AgentModelClient.ModelConfig>()
+        fun addIfUsable(provider: ProviderSetting, model: Model) {
+            if (!provider.isEnabled || !model.isEnabled) return
+            if (provider.id == primary.providerId && model.modelId == primary.model) return
+            if (out.size >= limit) return
+            out += buildRuntimeConfig(provider, model)
+        }
+        // 先其它服务商，再主服务商其它模型
+        providers.filter { it.id != primary.providerId }.forEach { provider ->
+            provider.models.filter { it.isEnabled }.minByOrNull { it.sortOrder }?.let { addIfUsable(provider, it) }
+        }
+        providers.firstOrNull { it.id == primary.providerId }?.let { provider ->
+            provider.models.filter { it.isEnabled }.sortedBy { it.sortOrder }.forEach { addIfUsable(provider, it) }
+        }
+        return out.take(limit)
+    }
+
     /** 会话绑定的模型仍可用时使用它，否则回落到默认模型。 */
     suspend fun runtimeConfigFor(modelId: String?): AgentModelClient.ModelConfig? {
         ProviderRepository.ensureBuiltInsMerged()

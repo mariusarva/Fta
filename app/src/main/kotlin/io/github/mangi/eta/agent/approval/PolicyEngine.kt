@@ -19,12 +19,27 @@ internal object PolicyEngine {
         toolName: String,
         argumentsJson: String,
         mode: AgentPermissionMode,
+        explicitUserIntentText: String = "",
+        origin: PolicyOrigin = PolicyOrigin.LOCAL_USER,
     ): PolicyVerdict {
         val assessment = ApprovalRules.assess(toolName, argumentsJson)
         if (assessment.redLine != null) {
             return PolicyVerdict.Deny(
                 code = "HARD_RED_LINE",
                 message = "该操作命中硬红线（${assessment.redLine}），已拒绝执行",
+            )
+        }
+        // 四红线场景检测（移植自 Nexo HardRedLineDetector）：命中即强制弹确认，且不进入“本次任务允许”自动放行。
+        val request = buildPolicyRequest(toolName, argumentsJson, assessment, explicitUserIntentText, origin)
+        val sceneRedLine = HardRedLineDetector.detect(request)
+        if (sceneRedLine != null) {
+            val risk = when (sceneRedLine) {
+                HardRedLine.MASS_IRREVERSIBLE_DESTRUCTION -> ApprovalRisk.DESTRUCTIVE
+                HardRedLine.SENSITIVE_DATA_EXTERNAL_EGRESS -> ApprovalRisk.CREDENTIAL
+                else -> ApprovalRisk.SENSITIVE_WRITE
+            }
+            return PolicyVerdict.AskUser(
+                ApprovalAssessment(risk, sceneRedLine.reason(), redLine = sceneRedLine.displayLabel),
             )
         }
         return when (mode) {
@@ -38,6 +53,60 @@ internal object PolicyEngine {
                 if (assessment.risk == ApprovalRisk.SAFE) PolicyVerdict.Allow
                 else PolicyVerdict.AskUser(assessment)
         }
+    }
+
+    private val guiActionTools = setOf(
+        "pointer", "element", "input", "tap", "tap_element", "tap_area", "long_press", "swipe",
+        "press_key", "type_text", "input_text", "set_clipboard",
+    )
+    private val egressTools = setOf(
+        "fetch_url", "web_search", "image_search", "download_url", "connector_call",
+    )
+
+    private fun buildPolicyRequest(
+        toolName: String,
+        argumentsJson: String,
+        assessment: ApprovalAssessment,
+        explicitUserIntentText: String,
+        origin: PolicyOrigin,
+    ): PolicyRequest {
+        val obj = runCatching { org.json.JSONObject(argumentsJson.ifBlank { "{}" }) }.getOrNull()
+        fun pick(vararg keys: String): String? {
+            if (obj == null) return null
+            for (key in keys) {
+                val value = obj.optString(key, "").trim()
+                if (value.isNotEmpty()) return value
+            }
+            return null
+        }
+        val targetPackage = pick("package_name", "package", "app_package", "target_package")
+        val buttonLabel = pick("text", "label", "content_description", "description", "button_text")
+        val urlOrRecipient = pick("url", "to", "recipient", "email", "phone", "address")
+        val risk = when (assessment.risk) {
+            ApprovalRisk.SAFE, ApprovalRisk.SENSITIVE_READ -> PolicyRisk.READ_ONLY
+            ApprovalRisk.DESTRUCTIVE -> PolicyRisk.HIGH_RISK_IRREVERSIBLE
+            else -> PolicyRisk.STANDARD_WRITE
+        }
+        val effectClass = when {
+            risk == PolicyRisk.READ_ONLY -> EffectClass.READ
+            toolName in egressTools || toolName.startsWith("mcp_") -> EffectClass.EXTERNAL_SIDE_EFFECT
+            assessment.risk == ApprovalRisk.DESTRUCTIVE -> EffectClass.DESTRUCTIVE
+            toolName in guiActionTools -> EffectClass.GUI_ACTION
+            else -> EffectClass.REVERSIBLE_WRITE
+        }
+        return PolicyRequest(
+            origin = origin,
+            actionName = toolName,
+            risk = risk,
+            effectClass = effectClass,
+            dataSensitivity = DataSensitivityClassifier.classifyTool(toolName, argumentsJson),
+            target = buttonLabel ?: targetPackage ?: urlOrRecipient.orEmpty(),
+            argumentsSummary = argumentsJson,
+            targetPackage = targetPackage,
+            buttonOrControlLabel = buttonLabel,
+            urlOrRecipient = urlOrRecipient,
+            explicitUserIntentText = explicitUserIntentText,
+        )
     }
 
     /**
