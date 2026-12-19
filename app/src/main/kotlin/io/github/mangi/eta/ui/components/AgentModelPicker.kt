@@ -43,7 +43,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -1084,32 +1083,36 @@ private fun ModelProviderLabel(
         if (onMoveUp != null) {
             Box(
                 modifier = Modifier
-                    .size(26.dp)
-                    .clip(CircleShape)
-                    .then(if (canMoveUp) Modifier.clickable(onClick = onMoveUp) else Modifier),
+                    .padding(horizontal = 2.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .then(if (canMoveUp) Modifier.clickable(onClick = onMoveUp) else Modifier)
+                    .padding(horizontal = 5.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.KeyboardArrowUp,
-                    contentDescription = stringResource(R.string.provider_model_group_move_up),
-                    modifier = Modifier.size(16.dp),
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = if (canMoveUp) 0.72f else 0.22f),
+                Text(
+                    text = stringResource(R.string.provider_model_group_move_up),
+                    style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.5.sp),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = if (canMoveUp) 0.78f else 0.26f),
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
         }
         if (onMoveDown != null) {
             Box(
                 modifier = Modifier
-                    .size(26.dp)
-                    .clip(CircleShape)
-                    .then(if (canMoveDown) Modifier.clickable(onClick = onMoveDown) else Modifier),
+                    .padding(horizontal = 2.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .then(if (canMoveDown) Modifier.clickable(onClick = onMoveDown) else Modifier)
+                    .padding(horizontal = 5.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = stringResource(R.string.provider_model_group_move_down),
-                    modifier = Modifier.size(16.dp),
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = if (canMoveDown) 0.72f else 0.22f),
+                Text(
+                    text = stringResource(R.string.provider_model_group_move_down),
+                    style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.5.sp),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = if (canMoveDown) 0.78f else 0.26f),
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
         }
