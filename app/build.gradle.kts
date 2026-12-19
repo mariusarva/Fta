@@ -54,10 +54,10 @@ android {
         // forkBaseCode 跳到 2026121200：必须严格大于上一代最后构建值（1.0.67 = 2026120667），
         // 否则新包 versionCode 回退，覆盖安装会被系统拒绝。
         // 再次升大版本时同样只换这里的基准，保证单调递增。
-        // 1.3 大版本：基准跳到 2026130000，必须大于 1.2 最后构建值 2026122074，
+        // 1.5 大版本：基准跳到 2026150000，必须大于 1.3 最后构建值 2026130064，
         // 保证覆盖安装不会因 versionCode 回退被系统拒绝。
-        val forkBaseCode = 2026130000
-        val forkBaseName = "1.3"
+        val forkBaseCode = 2026150000
+        val forkBaseName = "1.5"
         versionCode = forkBaseCode + forkVersion
         versionName = "$forkBaseName.$forkVersion"
 
