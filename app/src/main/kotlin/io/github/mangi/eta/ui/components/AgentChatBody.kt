@@ -156,6 +156,10 @@ import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.blur.ProgressiveBlur
 import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
+import io.github.suqi8.coui.kmp.blur.BlendColorEntry as CouiBlendColorEntry
+import io.github.suqi8.coui.kmp.blur.BlurDefaults as CouiBlurDefaults
+import io.github.suqi8.coui.kmp.blur.ProgressiveBlur as CouiProgressiveBlur
+import io.github.suqi8.coui.kmp.blur.progressiveTextureBlur as couiProgressiveTextureBlur
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.glass.GlassIconButton
@@ -1603,11 +1607,15 @@ private fun AgentChatBottomBar(
         // 底部与顶栏同一套渐进纹理模糊：自定义聊天背景时从页面 backdrop 采样并向下渐强，
         // 没有背景或运行时着色器不可用时回退为渐隐遮罩。
         val hasChatBackground = LocalAppearanceSettings.current.chatBackground.type != ChatBackgroundType.NONE
+        val progressiveBlurEnabled = LocalAppearanceSettings.current.progressiveBlurEnabled &&
+            isRuntimeShaderSupported()
         val progressiveBackdrop = glassBackdrop.takeIf {
-            backdropReady &&
-                hasChatBackground &&
-                LocalAppearanceSettings.current.progressiveBlurEnabled &&
-                isRuntimeShaderSupported()
+            backdropReady && hasChatBackground && progressiveBlurEnabled
+        }
+        // COUI 主题下 glassBackdrop 为空，改采样 couiChatBackdrop 走 COUI 的渐变模糊；
+        // 两者现在都挂在固定全屏 Box 上，且只在 Pager 停稳后挂载，采样坐标与内容对齐。
+        val progressiveCouiBackdrop = couiBackdrop.takeIf {
+            backdropReady && hasChatBackground && progressiveBlurEnabled
         }
         val bottomScrimBrush = if (hasChatBackground) {
             Brush.verticalGradient(
@@ -1635,6 +1643,20 @@ private fun AgentChatBottomBar(
                     gradient = ProgressiveBlur.Bottom.copy(curve = 0.25f),
                     blurRadius = GlassTopAppBarDefaults.ProgressiveBlurRadius.value,
                     colors = BlurDefaults.blurColors(blendColors = tint),
+                )
+                .drawWithContent {
+                    drawContent()
+                    drawRect(brush = bottomScrimBrush)
+                }
+        } else if (progressiveCouiBackdrop != null) {
+            val tint = remember(surface) { listOf(CouiBlendColorEntry(surface.copy(alpha = 0.2f))) }
+            Modifier
+                .couiProgressiveTextureBlur(
+                    backdrop = progressiveCouiBackdrop,
+                    shape = RectangleShape,
+                    blurRadius = 56f,
+                    gradient = CouiProgressiveBlur.Bottom.copy(curve = 1.6f),
+                    colors = CouiBlurDefaults.blurColors(blendColors = tint),
                 )
                 .drawWithContent {
                     drawContent()
