@@ -100,6 +100,9 @@ sealed interface AppRoute : NavKey {
     data object PromptInjection : AppRoute
 
     @Serializable
+    data object Knowledge : AppRoute
+
+    @Serializable
     data object PromptEffective : AppRoute
 
     @Serializable

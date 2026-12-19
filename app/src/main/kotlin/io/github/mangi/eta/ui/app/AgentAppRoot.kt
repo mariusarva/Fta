@@ -137,6 +137,7 @@ import io.github.mangi.eta.ui.screens.permissions.PermissionHealthScreen
 import io.github.mangi.eta.ui.screens.prompts.PromptEditorScreen
 import io.github.mangi.eta.ui.screens.prompts.PromptEffectiveScreen
 import io.github.mangi.eta.ui.screens.prompts.PromptIntegrityScreen
+import io.github.mangi.eta.ui.screens.knowledge.KnowledgeScreen
 import io.github.mangi.eta.ui.screens.prompts.PromptInjectionScreen
 import io.github.mangi.eta.ui.screens.prompts.PromptPresetsScreen
 import io.github.mangi.eta.ui.screens.prompts.PromptSnapshotDetailScreen
@@ -749,6 +750,9 @@ fun AgentAppRoot(
                     }
                     entry<AppRoute.PromptInjection>(swipeDismiss = activeSwipeDismiss) {
                         PromptInjectionScreen(onBack = ::popRoute)
+                    }
+                    entry<AppRoute.Knowledge>(swipeDismiss = activeSwipeDismiss) {
+                        KnowledgeScreen(onBack = ::popRoute)
                     }
                     entry<AppRoute.PromptEffective>(swipeDismiss = activeSwipeDismiss) {
                         PromptEffectiveScreen(

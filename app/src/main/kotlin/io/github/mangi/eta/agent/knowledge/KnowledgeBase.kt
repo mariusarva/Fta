@@ -177,6 +177,20 @@ internal object KnowledgeBase {
             .put("rows", targetRows.length())
     }
 
+    /** 列出文档的微表摘要：[{index,id,title,headers,rows}]。 */
+    fun listTables(context: Context, docId: String): JSONArray {
+        val doc = loadDoc(context, docId) ?: return JSONArray()
+        val tables = tablesOf(doc)
+        return JSONArray().apply {
+            for (i in 0 until tables.length()) {
+                val t = tables.optJSONObject(i) ?: continue
+                put(JSONObject().put("index", i).put("id", t.optString("id"))
+                    .put("title", t.optString("title"))
+                    .put("rows", t.optJSONArray("rows")?.length() ?: 0))
+            }
+        }
+    }
+
     private fun loadDoc(context: Context, docId: String): JSONObject? {
         val file = File(File(context.filesDir, DIR), "${slug(docId)}.json")
         if (!file.isFile) return null

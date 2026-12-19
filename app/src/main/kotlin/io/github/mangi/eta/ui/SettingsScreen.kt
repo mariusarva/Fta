@@ -885,6 +885,18 @@ private fun SettingsPageContent(
                     }
                     item {
                         CouiPreference(
+                            title = "知识库",
+                            icon = {
+                                CouiSettingsIcon(
+                                    Icons.AutoMirrored.Rounded.MenuBook,
+                                    SettingsIconColors.Green,
+                                )
+                            },
+                            onClick = { onNavigate(AppRoute.Knowledge) },
+                        )
+                    }
+                    item {
+                        CouiPreference(
                             title = stringResource(R.string.route_mcp_servers),
                             icon = {
                                 CouiSettingsIcon(
@@ -1473,6 +1485,11 @@ private fun SettingsPageContent(
                                 title = stringResource(R.string.route_skills),
                                 startAction = { SettingsIcon(Icons.Rounded.ImportContacts) },
                                 onClick = { onNavigate(AppRoute.Skills) },
+                            )
+                            ArrowPreference(
+                                title = "知识库",
+                                startAction = { SettingsIcon(Icons.AutoMirrored.Rounded.MenuBook) },
+                                onClick = { onNavigate(AppRoute.Knowledge) },
                             )
                             ArrowPreference(
                                 title = stringResource(R.string.route_mcp_servers),
