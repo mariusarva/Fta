@@ -119,7 +119,7 @@ internal fun iconForTool(toolId: String): ImageVector = when (toolId) {
     "read_sms_code" -> Icons.Rounded.Key
     "recent_notifications", "search_notification_history" -> Icons.Rounded.Notifications
     "get_setting", "set_setting" -> Icons.Rounded.Settings
-    "inspect_app", "app_state_control" -> Icons.Rounded.AdminPanelSettings
+    "inspect_app", "app_inspect", "app_state_control" -> Icons.Rounded.AdminPanelSettings
     "get_logcat" -> Icons.Rounded.Description
     "get_current_location", "search_saved_places" -> Icons.Rounded.LocationOn
     "get_health_summary" -> Icons.Rounded.MonitorHeart

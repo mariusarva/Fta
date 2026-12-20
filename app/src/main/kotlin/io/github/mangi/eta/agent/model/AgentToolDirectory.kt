@@ -78,6 +78,11 @@ internal object AgentToolDirectory {
         "web_search", "fetch_url", "browser_use", "read_image", "download_url",
         "skills_list", "skills_read", "skills_read_resource", "skills_search", "skills_inspect",
         "subagent", "conversation_history", "goal_manage", "plan_manage", "task_list", "update_task_list",
-        "ask_user", "ask_user_question", "memory_get", "memory_write", "knowledge_ingest", "knowledge_search",
+        "ask_user", "ask_user_question", "memory_get", "memory_write",
+        "kb_ingest", "kb_search", "kb_list", "kb_read_section", "kb_table_query", "kb_table_upsert",
+        "connector_install", "connector_list", "connector_call",
+        "update_task_list", "app_inspect",
+        "skills_list_curated", "skills_inspect_github", "skills_install_from_github",
+        "terminal", "terminal_job", "terminal_daemon", "run_command",
     )
 }
