@@ -123,6 +123,7 @@ internal object AgentModelClient {
         toolFilter: ((JSONArray) -> JSONArray)? = null,
         onContextSnapshot: (AgentContextSnapshot) -> Unit = {},
         onTranscript: (List<ConversationMessage>) -> Unit = {},
+        onLoopGuardHardStop: ((AgentLoopGuard.GuardDecision.HardStop) -> Unit)? = null,
         onEvent: (AgentEvent) -> Unit = {}
     ): ModelResponse.Text {
         config.validate()
@@ -276,6 +277,8 @@ internal object AgentModelClient {
             roleplayContext = roleplayContext,
             initialSupplementIndex = initialSupplementIndex,
             toolsForRound = ::toolsForRound,
+            loopGuard = if (rewriteReply || compactOnly) null else AgentLoopGuard(),
+            onLoopGuardHardStop = onLoopGuardHardStop,
             fallbackCandidates = if (rewriteReply || compactOnly) {
                 { emptyList() }
             } else {

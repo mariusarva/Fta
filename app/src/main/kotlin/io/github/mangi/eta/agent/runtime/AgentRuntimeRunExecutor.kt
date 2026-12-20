@@ -11,6 +11,8 @@ import io.github.mangi.eta.agent.model.AgentConversationToolCatalog
 import io.github.mangi.eta.agent.model.AgentAskToolCatalog
 import io.github.mangi.eta.agent.tool.ConversationHistoryTool
 import io.github.mangi.eta.data.db.EtaDatabase
+import io.github.mangi.eta.agent.ask.PendingAsk
+import io.github.mangi.eta.agent.ask.PendingAskStore
 import io.github.mangi.eta.agent.model.AgentModelClient
 import io.github.mangi.eta.agent.model.LocalToolProfile
 import io.github.mangi.eta.agent.model.LocalToolProfileStore
@@ -491,6 +493,28 @@ internal class AgentRuntimeRunExecutor(
                 ).joinToString("\n\n"),
                 sessionChatOnly = request.chatOnly,
                 toolFilter = scheduledToolFilter,
+                onLoopGuardHardStop = { stop ->
+                    val targetConversation = conversationId
+                    if (!targetConversation.isNullOrBlank()) {
+                        runCatching {
+                            PendingAskStore.init(appContext)
+                            PendingAskStore.put(
+                                PendingAsk(
+                                    token = stop.promptId,
+                                    conversationId = targetConversation,
+                                    question = stop.title,
+                                    body = stop.userSummary,
+                                    options = stop.options,
+                                    allowMultiple = false,
+                                )
+                            )
+                        }.onFailure { failure ->
+                            AndroidAgentLogger.warn(
+                                "loop guard pending ask failed: type=${failure.safeLogType()}",
+                            )
+                        }
+                    }
+                },
                 toolExecutor = runToolExecutor,
                 images = request.images,
                 history = request.history,

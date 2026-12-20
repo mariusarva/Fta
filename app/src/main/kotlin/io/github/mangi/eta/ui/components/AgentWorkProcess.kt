@@ -71,6 +71,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardBorder
 import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardSurface
+import io.github.mangi.eta.ui.components.chat.resolveTerminalDisplayTitle
 import io.github.mangi.eta.agent.overlay.toolDisplayName
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.ui.app.LocalUiStyle
@@ -183,7 +184,15 @@ private fun AgentWorkHeader(
             R.plurals.work_processing_step,
             summary.toolCount,
             summary.toolCount,
-        ) + " · " + runningTool.argumentsSummary.ifBlank { toolDisplayName(runningTool.toolName) }
+        ) + " · " + if (runningTool.toolName in setOf("terminal", "terminal_job", "terminal_daemon", "run_command")) {
+            resolveTerminalDisplayTitle(
+                argumentsSummary = runningTool.argumentsSummary,
+                command = runningTool.command,
+                displayName = toolDisplayName(runningTool.toolName),
+            )
+        } else {
+            runningTool.argumentsSummary.ifBlank { toolDisplayName(runningTool.toolName) }
+        }
         working -> stringResource(R.string.work_analyzing)
         else -> workSummaryText(summary)
     }
