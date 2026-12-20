@@ -114,19 +114,19 @@ internal fun DataBackupScreen(
 
     fun runAutoNow() {
         if (autoBusy) return
-        scope.launch {
-            autoBusy = true
-            val result = runCatching { AutoBackupRunner.maybeRun(context, force = true) }
-                .getOrElse { AutoBackupResult.Failed(it.message ?: context.getString(R.string.data_backup_failed)) }
-            autoSettings = runCatching { SettingsDataStore.autoBackupSettings() }
-                .getOrDefault(autoSettings)
-            autoBackups = runCatching { AutoBackupRunner.backups(context, autoSettings) }.getOrDefault(emptyList())
-            autoStatusText = when (result) {
-                is AutoBackupResult.Done -> "已备份 ${result.fileName}（${result.sizeBytes / 1024} KB）"
-                is AutoBackupResult.Skipped -> "已跳过：${result.reason}"
-                is AutoBackupResult.Failed -> "失败：${result.message}"
+        autoBusy = true
+        AutoBackupRunner.launchManual(context) { result ->
+            scope.launch {
+                autoSettings = runCatching { SettingsDataStore.autoBackupSettings() }
+                    .getOrDefault(autoSettings)
+                autoBackups = runCatching { AutoBackupRunner.backups(context, autoSettings) }.getOrDefault(emptyList())
+                autoStatusText = when (result) {
+                    is AutoBackupResult.Done -> "已备份 ${result.fileName}（${result.sizeBytes / 1024} KB）"
+                    is AutoBackupResult.Skipped -> "已跳过：${result.reason}"
+                    is AutoBackupResult.Failed -> "失败：${result.message}"
+                }
+                autoBusy = false
             }
-            autoBusy = false
         }
     }
 
