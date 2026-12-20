@@ -858,11 +858,13 @@ internal class AgentAppState(
         refreshConversationSummaries()
         val observationJob = scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
             val client = AgentRuntimeClient(appContext, AndroidAgentLogger)
-            val outcome = client.attachRun(
-                runId = runId,
-                onReplay = { events -> restoreRunEvents(runId, events, replayEpochMs = System.currentTimeMillis()) },
-                onEvent = { event -> enqueueRunEvent(runId, event) },
-            )
+            val outcome = runInterruptible {
+                client.attachRun(
+                    runId = runId,
+                    onReplay = { events -> restoreRunEvents(runId, events, replayEpochMs = System.currentTimeMillis()) },
+                    onEvent = { event -> enqueueRunEvent(runId, event) },
+                )
+            }
             when (outcome) {
                 is AgentRuntimeClient.AttachOutcome.Completed -> {
                     withContext(Dispatchers.Main) {
@@ -2871,7 +2873,7 @@ internal class AgentAppState(
                 }
                 return@launch
             }
-            val result = runInterruptible {
+            val outcome = runInterruptible {
                 AgentRuntimeClient(appContext, AndroidAgentLogger).run(
                     request = AgentRuntimeWire.RunRequest(
                         operation = operation,
@@ -2891,8 +2893,10 @@ internal class AgentAppState(
                     onEvent = { event -> enqueueRunEvent(runId, event) },
                 )
             }
-            withContext(Dispatchers.Main) {
-                applyRunResult(runId, result, acknowledgeRuntimeResult = true)
+            if (outcome is AgentRuntimeClient.RunOutcome.Completed) {
+                withContext(Dispatchers.Main) {
+                    applyRunResult(runId, outcome.result, acknowledgeRuntimeResult = true)
+                }
             }
         }
         runStore.observe(runId, preparationJob)

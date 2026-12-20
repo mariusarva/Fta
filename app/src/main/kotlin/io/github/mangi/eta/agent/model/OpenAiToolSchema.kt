@@ -3,9 +3,14 @@ package io.github.mangi.eta.agent.model
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** 订阅接口独立编译根联合的对象分支；仅展开依赖外层字段的 required 分支。 */
-internal object GrokToolSchema {
-    fun project(parameters: JSONObject): JSONObject {
+/**
+ * OpenAI 协议族（Chat Completions / Responses）发送边界的工具参数 Schema 归一化。
+ *
+ * 部分上游与兼容网关会独立编译根级 `oneOf`/`anyOf` 的每个分支，要求每个分支自身都是完整对象 Schema；
+ * 此处仅对只声明 `required` 的简写分支做语义等价展开，普通 Schema、完整分支及含引用的 Schema 保持原样。
+ */
+internal object OpenAiToolSchema {
+    fun normalize(parameters: JSONObject): JSONObject {
         val result = JSONObject(parameters.toString())
         if (result.optString("type") != "object" || hasReferences(result)) return result
         val union = listOf("oneOf", "anyOf").singleOrNull(result::has) ?: return result
@@ -30,6 +35,22 @@ internal object GrokToolSchema {
             }
         })
         return result
+    }
+
+    /** 对 OpenAI 工具数组逐项归一化 function.parameters，返回新数组，不改写入参。 */
+    fun normalizeTools(tools: JSONArray): JSONArray = JSONArray().also { result ->
+        for (index in 0 until tools.length()) {
+            val tool = tools.optJSONObject(index) ?: continue
+            val function = tool.optJSONObject("function")
+            val parameters = function?.optJSONObject("parameters")
+            if (function == null || parameters == null) {
+                result.put(JSONObject(tool.toString()))
+                continue
+            }
+            val copy = JSONObject(tool.toString())
+            copy.getJSONObject("function").put("parameters", normalize(parameters))
+            result.put(copy)
+        }
     }
 
     // 引用或锚点的复制可能改变解析作用域，保留原样交给服务端解释。

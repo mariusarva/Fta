@@ -199,4 +199,133 @@ class FtaSyncFeaturesTest {
         assertEquals(AsrProvider.SYSTEM, AsrProvider.SYSTEM.canonical)
         assertEquals(AsrProvider.LOCAL, AsrProvider.SHERPA_NCNN.canonical)
     }
+
+    @Test
+    fun openAiToolSchemasNormalizeShorthandRootUnionsAtSendBoundary() {
+        val catalog = JSONArray().also { AgentWebToolCatalog.appendTo(it) }
+        val fetch = (0 until catalog.length()).map { catalog.getJSONObject(it).getJSONObject("function") }
+            .single { it.getString("name") == "fetch_url" }.getJSONObject("parameters")
+        assertFalse(fetch.has("oneOf"))
+        assertFalse(fetch.has("anyOf"))
+        val fetchProperties = fetch.getJSONObject("properties")
+        for (prop in listOf("url", "document_id", "offset_chars", "max_chars")) {
+            assertTrue(prop, fetchProperties.has(prop))
+        }
+
+        val shorthand = JSONObject(
+            """{"type":"function","function":{"name":"mcp_fetch","description":"外部工具",
+            "parameters":{"type":"object","properties":{"url":{"type":"string"},"document_id":{"type":"string"}},
+            "oneOf":[{"required":["url"]},{"required":["document_id"]}],"additionalProperties":false}}}""",
+        )
+        val request = OpenAiChatCompletionsProvider.buildRequestJson(
+            config = AgentModelClient.ModelConfig(
+                baseUrl = "https://relay.example.test/v1",
+                apiKey = "test-key",
+                model = "grok-4.7",
+                systemPrompt = "",
+            ),
+            messages = JSONArray().put(AgentConversationCodec.userTextMessage("读取网页")),
+            tools = JSONArray().put(shorthand),
+        )
+        val sent = request.getJSONArray("tools").getJSONObject(0)
+            .getJSONObject("function").getJSONObject("parameters")
+        val branches = sent.getJSONArray("oneOf")
+        assertEquals(2, branches.length())
+        for (index in 0 until branches.length()) {
+            val branch = branches.getJSONObject(index)
+            assertEquals("object", branch.getString("type"))
+            assertFalse(branch.getBoolean("additionalProperties"))
+            assertTrue(branch.getJSONObject("properties").has("url"))
+            assertTrue(branch.getJSONObject("properties").has("document_id"))
+        }
+        assertFalse(
+            shorthand.getJSONObject("function").getJSONObject("parameters")
+                .getJSONArray("oneOf").getJSONObject(0).has("type"),
+        )
+    }
+
+    @Test
+    fun vertexKeepsToolResponsesSeparateFromSteeringUserTurnAndOrdersByCall() {
+        val assistantParts = JSONArray()
+            .put(
+                JSONObject().put(
+                    "functionCall",
+                    JSONObject().put("name", "read_file").put("args", JSONObject()).put("id", "native-1"),
+                ),
+            )
+            .put(
+                JSONObject().put(
+                    "functionCall",
+                    JSONObject().put("name", "write_file").put("args", JSONObject()).put("id", "native-2"),
+                ),
+            )
+        val assistant = JSONObject()
+            .put("role", "assistant")
+            .put("content", "")
+            .put(
+                "tool_calls",
+                JSONArray()
+                    .put(
+                        JSONObject().put("id", "c1").put("type", "function").put(
+                            "function",
+                            JSONObject().put("name", "read_file").put("arguments", "{}"),
+                        ),
+                    )
+                    .put(
+                        JSONObject().put("id", "c2").put("type", "function").put(
+                            "function",
+                            JSONObject().put("name", "write_file").put("arguments", "{}"),
+                        ),
+                    ),
+            )
+            .put("_eta_vertex_parts", assistantParts)
+        val messages = JSONArray()
+            .put(JSONObject().put("role", "user").put("content", "开始").put("_eta_gemini_run_start", true))
+            .put(assistant)
+            .put(JSONObject().put("role", "user").put("content", "steering 补充"))
+            .put(JSONObject().put("role", "tool").put("tool_call_id", "c2").put("content", "{\"ok\":true}"))
+            .put(JSONObject().put("role", "tool").put("tool_call_id", "c1").put("content", "{\"ok\":true}"))
+
+        val contents = VertexContentHistory.contents(messages)
+
+        assertEquals(4, contents.length())
+        assertEquals("user", contents.getJSONObject(0).getString("role"))
+        assertEquals("model", contents.getJSONObject(1).getString("role"))
+        val toolTurn = contents.getJSONObject(2)
+        assertEquals("user", toolTurn.getString("role"))
+        val responseParts = toolTurn.getJSONArray("parts")
+        assertEquals(2, responseParts.length())
+        assertEquals(
+            "read_file",
+            responseParts.getJSONObject(0).getJSONObject("functionResponse").getString("name"),
+        )
+        assertEquals(
+            "write_file",
+            responseParts.getJSONObject(1).getJSONObject("functionResponse").getString("name"),
+        )
+        for (index in 0 until responseParts.length()) {
+            assertTrue(responseParts.getJSONObject(index).has("functionResponse"))
+            assertFalse(responseParts.getJSONObject(index).has("text"))
+        }
+        val steering = contents.getJSONObject(3)
+        assertEquals("user", steering.getString("role"))
+        assertEquals("steering 补充", steering.getJSONArray("parts").getJSONObject(0).getString("text"))
+    }
+
+    @Test
+    fun runtimeDetachOutcomeIsExplicit() {
+        val outcomes: List<io.github.mangi.eta.agent.runtime.AgentRuntimeClient.RunOutcome> = listOf(
+            io.github.mangi.eta.agent.runtime.AgentRuntimeClient.RunOutcome.Detached,
+            io.github.mangi.eta.agent.runtime.AgentRuntimeClient.RunOutcome.Completed(
+                io.github.mangi.eta.agent.runtime.AgentRuntimeWire.RunResult("run-1", true, "ok", ""),
+            ),
+        )
+        assertEquals(
+            io.github.mangi.eta.agent.runtime.AgentRuntimeClient.RunOutcome.Detached,
+            outcomes[0],
+        )
+        assertTrue(
+            outcomes[1] is io.github.mangi.eta.agent.runtime.AgentRuntimeClient.RunOutcome.Completed,
+        )
+    }
 }
