@@ -4,6 +4,13 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -235,21 +242,25 @@ internal fun KnowledgeScreen(
                         if (idx > 0) EtaPreferenceDivider(hasLeading = true)
                         EtaArrowPreference(
                             title = title.ifBlank { id },
-                            summary = "点击阅读",
+                            summary = "点击阅读 · 右侧删除",
                             startAction = { EtaPreferenceIcon(icon = Icons.AutoMirrored.Rounded.MenuBook, tint = EtaPreferenceColors.Blue) },
-                            onClick = { openDoc(id, title) },
-                        )
-                        EtaPreferenceDivider(hasLeading = true)
-                        EtaArrowPreference(
-                            title = "删除：${title.ifBlank { id }}",
-                            summary = "从知识库移除",
-                            startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Delete, tint = EtaPreferenceColors.Orange) },
-                            onClick = {
-                                if (KnowledgeBase.delete(context, id)) {
-                                    Toast.makeText(context, "已删除", Toast.LENGTH_SHORT).show()
-                                    nonce++
+                            endActions = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .clickable(role = Role.Button, onClickLabel = "删除") {
+                                            if (KnowledgeBase.delete(context, id)) {
+                                                Toast.makeText(context, "已删除", Toast.LENGTH_SHORT).show()
+                                                nonce++
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    EtaPreferenceIcon(icon = Icons.Rounded.Delete, tint = EtaPreferenceColors.Orange)
                                 }
                             },
+                            onClick = { openDoc(id, title) },
                         )
                     }
                 }
