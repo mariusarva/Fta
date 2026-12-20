@@ -52,7 +52,11 @@ internal class AgentLoop(
     private val loopGuard: AgentLoopGuard? = AgentLoopGuard(AgentLoopGuard.fromPreferences()),
     /** 硬熔断时由宿主落盘待答确认卡（需要会话上下文）。 */
     private val onLoopGuardHardStop: ((AgentLoopGuard.GuardDecision.HardStop) -> String?)? = null,
+    /** 双阶段编排：规划层只读 + handoff_to_executor → 执行层执行 + report_to_planner。 */
+    private val orchestratorEnabled: Boolean = false,
 ) {
+    private var orchestratorMode: String = if (orchestratorEnabled) "planner" else "off"
+
     data class Result(
         val content: String,
         val reasoningContent: String,
@@ -195,12 +199,17 @@ internal class AgentLoop(
             if (purpose.allowsTools) appendPendingSteeringMessage()
 
             // 带签名的工具链沿用发出调用时的请求前缀，工具链完成后再刷新目录。
-            val roundTools = if (SignedToolContext.hasPendingResponse(messages)) {
+            val baseRoundTools = if (SignedToolContext.hasPendingResponse(messages)) {
                 precedingTools ?: tools
             } else if (purpose.allowsTools) {
                 toolsForRound?.invoke() ?: tools
             } else {
                 JSONArray()
+            }
+            val roundTools = when (orchestratorMode) {
+                "planner" -> AgentOrchestrator.filterPlannerTools(baseRoundTools)
+                "executor" -> AgentOrchestrator.filterExecutorTools(baseRoundTools)
+                else -> baseRoundTools
             }
             precedingTools = roundTools
             availableToolNames = (0 until roundTools.length()).mapNotNullTo(mutableSetOf()) { index ->
@@ -420,6 +429,81 @@ internal class AgentLoop(
             }
 
             if (toolCalls.isNotEmpty()) {
+                if (orchestratorMode == "planner") {
+                    val handoff = toolCalls.firstOrNull { it.name == AgentOrchestrator.HANDOFF_TOOL_NAME }
+                    if (handoff != null) {
+                        val args = runCatching { JSONObject(handoff.argumentsJson) }.getOrDefault(JSONObject())
+                        val goal = args.optString("goal").trim()
+                        val plan = args.optString("plan").trim()
+                        val stepsArr = args.optJSONArray("steps")
+                        val steps = buildList {
+                            if (stepsArr != null) {
+                                for (i in 0 until stepsArr.length()) {
+                                    val step = stepsArr.optString(i).trim()
+                                    if (step.isNotEmpty()) add(step)
+                                }
+                            }
+                        }
+                        orchestratorMode = "executor"
+                        toolCalls.filter { it.id != handoff.id }.forEach { other ->
+                            appendMessage(
+                                AgentConversationCodec.toolResultMessage(
+                                    other,
+                                    AgentModelClient.ToolResult(
+                                        content = JSONObject()
+                                            .put("ok", false)
+                                            .put("code", "HANDOFF_TAKEOVER")
+                                            .put("message", "已交给执行层接管，本次调用未执行")
+                                            .toString(),
+                                    ),
+                                )
+                            )
+                        }
+                        appendMessage(
+                            AgentConversationCodec.toolResultMessage(
+                                handoff,
+                                AgentModelClient.ToolResult(
+                                    content = JSONObject()
+                                        .put("ok", true)
+                                        .put("status", "handoff_accepted")
+                                        .put("message", "已交给执行层开始落地")
+                                        .toString(),
+                                ),
+                            )
+                        )
+                        appendMessage(
+                            AgentConversationCodec.userTextMessage(
+                                AgentOrchestrator.executorPrompt(goal, plan, steps),
+                            )
+                        )
+                        publishTranscript()
+                        round += 1
+                        continue
+                    }
+                }
+                if (orchestratorMode == "executor") {
+                    val report = toolCalls.firstOrNull { it.name == AgentOrchestrator.REPORT_TOOL_NAME }
+                    if (report != null) {
+                        val args = runCatching { JSONObject(report.argumentsJson) }.getOrDefault(JSONObject())
+                        val summary = args.optString("summary").trim().ifBlank { "执行完成" }
+                        appendMessage(
+                            AgentConversationCodec.toolResultMessage(
+                                report,
+                                AgentModelClient.ToolResult(
+                                    content = JSONObject().put("ok", true).put("status", "reported").toString(),
+                                ),
+                            )
+                        )
+                        publishTranscript()
+                        if (purpose.allowsTools) context.compact(final = true)
+                        onEvent(AgentEvent.RunFinished(round = round, contentChars = summary.length))
+                        return Result(
+                            content = summary,
+                            reasoningContent = reasoningSnapshot(),
+                            sensitiveToolCallIds = sensitiveToolCallIds.toSet(),
+                        )
+                    }
+                }
                 val outcomes = executeToolBatch(round, toolCalls, providerResponse.stopReason)
                 val awaitingUser = outcomes.any { outcome ->
                     runCatching { JSONObject(outcome.result.content).optString("status") == "awaiting_user" }

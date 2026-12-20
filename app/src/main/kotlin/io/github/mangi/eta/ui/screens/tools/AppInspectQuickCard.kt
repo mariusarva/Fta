@@ -139,6 +139,9 @@ internal fun GuardSettingsQuickCard(modifier: Modifier = Modifier) {
     var softText by remember(prefs) {
         mutableStateOf(prefs?.getString("agent_guard_soft_text", null).orEmpty())
     }
+    var orchestrator by remember(prefs) {
+        mutableStateOf(prefs?.getBoolean("agent_two_phase_orchestrator", false) == true)
+    }
     fun cycle(current: Int, steps: List<Int>): Int {
         val idx = steps.indexOf(current)
         return steps[(idx + 1) % steps.size]
@@ -172,6 +175,11 @@ internal fun GuardSettingsQuickCard(modifier: Modifier = Modifier) {
                 val next = softTextPresets[(idx + 1) % softTextPresets.size].first
                 softText = next
                 prefs?.edit()?.putString("agent_guard_soft_text", next)?.apply()
+            }
+            QuickRow(label = if (orchestrator) "双阶段编排：已开启（点击关闭）" else "双阶段编排：已关闭（点击开启）") {
+                val next = !orchestrator
+                orchestrator = next
+                prefs?.edit()?.putBoolean("agent_two_phase_orchestrator", next)?.apply()
             }
             QuickRow(label = "恢复默认参数（20 轮 / 30 轮 / 默认文案）") {
                 softInterval = 20

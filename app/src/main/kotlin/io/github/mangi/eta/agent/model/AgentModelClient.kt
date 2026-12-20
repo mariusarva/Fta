@@ -129,6 +129,17 @@ internal object AgentModelClient {
         config.validate()
         // 工具白名单是正式配置：每次 run 开始读一次，避免轮内改动让请求前缀反复失效。
         val toolPolicy = AgentToolPolicyStore.load()
+        val orchestratorEnabled = !rewriteReply && !compactOnly && roleplayContext == null && !sessionChatOnly &&
+            runCatching {
+                Prefs.localAgentPreferences()?.getBoolean(AgentOrchestrator.PREF_KEY, false) == true
+            }.getOrDefault(false)
+        val effectiveExtraSystemContext = if (orchestratorEnabled) {
+            listOf(extraSystemContext, AgentOrchestrator.plannerGuidance())
+                .filter { it.isNotBlank() }
+                .joinToString("\n\n")
+        } else {
+            extraSystemContext
+        }
         val initialCapabilities = capabilitiesProvider()
         val messages = AgentPromptBuilder.buildInitialMessages(
             config,
@@ -140,7 +151,7 @@ internal object AgentModelClient {
             rootAvailable = initialCapabilities.rootAvailable,
             roleplayContext = roleplayContext,
             executionContext = executionContext,
-            extraSystemContext = extraSystemContext,
+            extraSystemContext = effectiveExtraSystemContext,
             sessionChatOnly = sessionChatOnly,
         )
         if (rewriteReply) {
@@ -166,7 +177,7 @@ internal object AgentModelClient {
             initialCapabilities.rootAvailable,
             roleplayContext,
             executionContext,
-            extraSystemContext,
+            effectiveExtraSystemContext,
             sessionChatOnly = sessionChatOnly,
         ).length()
         fun toolsFor(capabilities: AgentToolCapabilities): JSONArray {
@@ -220,7 +231,7 @@ internal object AgentModelClient {
                     capabilities.rootAvailable,
                     roleplayContext,
                     executionContext,
-                    extraSystemContext,
+                    effectiveExtraSystemContext,
                     sessionChatOnly = sessionChatOnly,
                 )
                 for (index in 0 until systemMessages.length()) {
@@ -282,6 +293,7 @@ internal object AgentModelClient {
             initialSupplementIndex = initialSupplementIndex,
             toolsForRound = ::toolsForRound,
             loopGuard = if (rewriteReply || compactOnly) null else AgentLoopGuard(),
+            orchestratorEnabled = orchestratorEnabled,
             onLoopGuardHardStop = onLoopGuardHardStop,
             fallbackCandidates = if (rewriteReply || compactOnly) {
                 { emptyList() }
