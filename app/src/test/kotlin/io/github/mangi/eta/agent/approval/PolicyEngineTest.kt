@@ -117,7 +117,7 @@ class PolicyEngineTest {
     @Test
     fun argumentsSummaryIsTruncated() {
         val long = "{\"command\":\"" + "a".repeat(400) + "\"}"
-        val summary = PolicyEngine.summarizeArguments(long)
+        val summary = PolicyEngine.summarizeArguments("terminal", long)
         assertTrue(summary.length <= 201)
         assertTrue(summary.endsWith("…"))
     }
