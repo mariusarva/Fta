@@ -148,6 +148,15 @@ internal class AgentLoopGuard(
                 lastFailure = repeated,
             )
         }
+        // 无进展接近上限时先软提醒一次（达到上限一半时），给模型自我纠偏机会。
+        if (config.noProgressRoundLimit > 0 &&
+            noProgressRounds == (config.noProgressRoundLimit / 2).coerceAtLeast(1)
+        ) {
+            return GuardDecision.SoftRemind(
+                reasonCode = REASON_SOFT_NO_PROGRESS,
+                reminderText = "\n\n[Runtime 提醒] 已连续 $noProgressRounds 轮没有新的成功进展。请换一种方法、缩小范围或先向用户确认前提，避免重复失败操作。",
+            )
+        }
         if (config.noProgressRoundLimit > 0 && noProgressRounds >= config.noProgressRoundLimit) {
             return hardStop(
                 reasonCode = REASON_NO_PROGRESS,
@@ -248,6 +257,7 @@ internal class AgentLoopGuard(
         const val REASON_MAX_ROUNDS = "MAX_ROUNDS"
         const val REASON_SOFT_CONSECUTIVE_FAILURES = "SOFT_CONSECUTIVE_FAILURES"
         const val REASON_SOFT_MAX_ROUNDS = "SOFT_MAX_ROUNDS"
+        const val REASON_SOFT_NO_PROGRESS = "SOFT_NO_PROGRESS"
         const val REASON_NO_PROGRESS = "NO_PROGRESS"
 
         private val WHITESPACE_REGEX = Regex("\\s+")

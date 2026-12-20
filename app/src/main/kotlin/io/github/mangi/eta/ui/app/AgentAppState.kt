@@ -1306,9 +1306,11 @@ internal class AgentAppState(
 
     private fun changeMessageWindow(loadEarlier: Boolean) {
         val conversationId = selectedConversationId ?: return
+        // 流式运行期间允许只读加载更早历史（不打断尾部写入）；释放旧页仍等流式结束。
         if (historyPageJob?.isActive == true || !homeState.isConversationLoaded ||
             (loadEarlier && !homeState.hasEarlierMessages) ||
-            homeState.isStreaming || homeState.messageEdit != null) return
+            (!loadEarlier && homeState.isStreaming) ||
+            homeState.messageEdit != null) return
         val pageVersion = ++historyPageVersion
         historyPageReleasesEarlier = !loadEarlier
         historyLoadState = ConversationHistoryLoadState.Loading
@@ -1329,9 +1331,14 @@ internal class AgentAppState(
                     }
                     if (historyPageVersion != pageVersion) return@withLock
                     val current = conversationsById[conversationId] ?: return@withLock
-                    if (!current.canReplaceMessageWindowOf(state)) return@withLock
+                    val streamingNow = current.isStreaming
+                    if (!streamingNow && !current.canReplaceMessageWindowOf(state)) return@withLock
                     var window = RoleplayConversationReducer.decorate(state.copy(
-                        messages = if (loadEarlier) page.messages + state.messages else page.messages,
+                        messages = if (loadEarlier) {
+                            page.messages + if (streamingNow) current.messages else state.messages
+                        } else {
+                            page.messages
+                        },
                         messageStartIndex = page.startIndex,
                         hasEarlierMessages = page.hasEarlierMessages,
                     ))
@@ -1345,7 +1352,9 @@ internal class AgentAppState(
                         conversationId in conversationPinnedIds,
                     )
                     val latest = conversationsById[conversationId] ?: return@withLock
-                    if (historyPageVersion != pageVersion || !latest.canReplaceMessageWindowOf(state)) return@withLock
+                    if (historyPageVersion != pageVersion ||
+                        (!latest.isStreaming && !latest.canReplaceMessageWindowOf(state))
+                    ) return@withLock
                     updateConversation(conversationId, latest.copy(
                         messages = window.messages,
                         messageStartIndex = window.messageStartIndex,

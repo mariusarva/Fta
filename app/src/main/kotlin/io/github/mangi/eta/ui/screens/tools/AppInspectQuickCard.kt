@@ -131,6 +131,14 @@ internal fun GuardSettingsQuickCard(modifier: Modifier = Modifier) {
     var noProgress by remember(prefs) {
         mutableStateOf(prefs?.getString("agent_guard_no_progress_limit", null)?.toIntOrNull() ?: 30)
     }
+    val softTextPresets = listOf(
+        "" to "默认",
+        "\n\n[Runtime 提醒] 请尽快收敛，直接给出当前结论或下一步。" to "简短",
+        "\n\n[Runtime 提醒] 已连续执行较多轮工具调用。请先梳理已完成与未完成项，判断是否已有足够信息作答；若仍需工具，请说明下一步计划。" to "详细",
+    )
+    var softText by remember(prefs) {
+        mutableStateOf(prefs?.getString("agent_guard_soft_text", null).orEmpty())
+    }
     fun cycle(current: Int, steps: List<Int>): Int {
         val idx = steps.indexOf(current)
         return steps[(idx + 1) % steps.size]
@@ -157,6 +165,13 @@ internal fun GuardSettingsQuickCard(modifier: Modifier = Modifier) {
                 val next = cycle(noProgress, listOf(15, 30, 45, 60, 0))
                 noProgress = next
                 prefs?.edit()?.putString("agent_guard_no_progress_limit", next.toString())?.apply()
+            }
+            val presetLabel = softTextPresets.firstOrNull { it.first == softText }?.second ?: "自定义"
+            QuickRow(label = "软提醒文案：$presetLabel") {
+                val idx = softTextPresets.indexOfFirst { it.first == softText }
+                val next = softTextPresets[(idx + 1) % softTextPresets.size].first
+                softText = next
+                prefs?.edit()?.putString("agent_guard_soft_text", next)?.apply()
             }
         }
     }
