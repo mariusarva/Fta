@@ -206,8 +206,8 @@ fun AgentToolsScreen(
                     )
                 }
                 item(key = "app-inspect") { AppInspectQuickCard() }
-                
-                    ToolCategoryFilterStrip(
+                item(key = "category-filter") {
+ToolCategoryFilterStrip(
                         groups = visibleGroups,
                         disabledTools = disabledTools,
                         selectedGroupId = activeFilterId,
@@ -400,8 +400,8 @@ fun AgentToolsScreen(
                         ),
                     ) {
                         item(key = "app-inspect") { AppInspectQuickCard() }
-                        
-                            ToolCategoryFilterStrip(
+                        item(key = "category-filter") {
+ToolCategoryFilterStrip(
                                 groups = pageVisibleGroups,
                                 disabledTools = disabledTools,
                                 selectedGroupId = pageFilterId,

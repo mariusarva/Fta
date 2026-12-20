@@ -479,9 +479,9 @@ internal class AgentTraceFormatter {
         val returnedCount = json.optInt("returned_count", -1)
         val matchedCount = json.optInt("matched_count", -1)
         return when {
-            returnedCount >= 0 -> AppStrings.get(R.string.trace_res_app_inspect_list, "已提取 %1$d 条列表数据", returnedCount)
-            nodeCount >= 0 -> AppStrings.get(R.string.trace_res_app_inspect_tree, "已透视 %1$d 个节点", nodeCount)
-            matchedCount >= 0 -> AppStrings.get(R.string.trace_res_app_inspect_find, "已检索 %1$d 个内存实例", matchedCount)
+            returnedCount >= 0 -> AppStrings.get(R.string.trace_res_app_inspect_list, "已提取 %1\$d 条列表数据", returnedCount)
+            nodeCount >= 0 -> AppStrings.get(R.string.trace_res_app_inspect_tree, "已透视 %1\$d 个节点", nodeCount)
+            matchedCount >= 0 -> AppStrings.get(R.string.trace_res_app_inspect_find, "已检索 %1\$d 个内存实例", matchedCount)
             else -> AppStrings.get(R.string.trace_res_app_inspected, "已获取应用信息")
         }
     }
