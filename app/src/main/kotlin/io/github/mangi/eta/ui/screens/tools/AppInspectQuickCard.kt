@@ -120,3 +120,44 @@ internal fun LocalToolProfileQuickCard(modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** 循环守卫参数快捷设置：软提醒间隔 / 无进展轮数上限（0 = 关闭）。 */
+@Composable
+internal fun GuardSettingsQuickCard(modifier: Modifier = Modifier) {
+    val prefs = Prefs.localAgentPreferences()
+    var softInterval by remember(prefs) {
+        mutableStateOf(prefs?.getString("agent_guard_soft_interval", null)?.toIntOrNull() ?: 20)
+    }
+    var noProgress by remember(prefs) {
+        mutableStateOf(prefs?.getString("agent_guard_no_progress_limit", null)?.toIntOrNull() ?: 30)
+    }
+    fun cycle(current: Int, steps: List<Int>): Int {
+        val idx = steps.indexOf(current)
+        return steps[(idx + 1) % steps.size]
+    }
+    Card(modifier = modifier.padding(horizontal = 12.dp).padding(top = 4.dp, bottom = 8.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Text(
+                text = "循环守卫",
+                style = MiuixTheme.textStyles.body2.copy(fontSize = 14.sp),
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "按总轮数不再暂停；只有连续失败/超时/重复调用，或连续无进展达到上限时才暂停。点击切换。",
+                style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp),
+                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
+            )
+            QuickRow(label = if (softInterval <= 0) "软提醒：关闭" else "软提醒：每 $softInterval 轮") {
+                val next = cycle(softInterval, listOf(10, 20, 30, 60, 0))
+                softInterval = next
+                prefs?.edit()?.putString("agent_guard_soft_interval", next.toString())?.apply()
+            }
+            QuickRow(label = if (noProgress <= 0) "无进展上限：关闭" else "无进展上限：$noProgress 轮") {
+                val next = cycle(noProgress, listOf(15, 30, 45, 60, 0))
+                noProgress = next
+                prefs?.edit()?.putString("agent_guard_no_progress_limit", next.toString())?.apply()
+            }
+        }
+    }
+}

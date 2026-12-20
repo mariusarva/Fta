@@ -207,6 +207,7 @@ fun AgentToolsScreen(
                 }
                 item(key = "app-inspect") { AppInspectQuickCard() }
                 item(key = "tool-profile") { LocalToolProfileQuickCard() }
+                item(key = "guard-settings") { GuardSettingsQuickCard() }
                 item(key = "category-filter") {
 ToolCategoryFilterStrip(
                         groups = visibleGroups,
@@ -402,6 +403,7 @@ ToolCategoryFilterStrip(
                     ) {
                         item(key = "app-inspect") { AppInspectQuickCard() }
                         item(key = "tool-profile") { LocalToolProfileQuickCard() }
+                        item(key = "guard-settings") { GuardSettingsQuickCard() }
                         item(key = "category-filter") {
 ToolCategoryFilterStrip(
                                 groups = pageVisibleGroups,
