@@ -16,8 +16,8 @@ internal class AgentLoopGuard(
     private val promptIdFactory: () -> String = { "guard-${UUID.randomUUID()}" },
 ) {
     data class Config(
-        val softReminderRound: Int = 8,
-        val hardStopRound: Int = 18,
+        val softReminderRound: Int = 16,
+        val hardStopRound: Int = 60,
         val softConsecutiveFailures: Int = 2,
         val hardConsecutiveFailures: Int = 3,
         val hardConsecutiveTimeouts: Int = 2,
@@ -175,7 +175,7 @@ internal class AgentLoopGuard(
             options = listOf(
                 AskOption(
                     id = "guard-continue",
-                    label = "继续执行（再给 10 轮）",
+                    label = "继续执行（再给 30 轮）",
                     description = "沿用当前进度与上下文继续排查处理",
                     recommended = true,
                 ),
