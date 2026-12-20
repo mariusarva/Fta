@@ -24,6 +24,12 @@ internal sealed interface AgentEvent {
         val reasonCode: String = "",
         val usage: AgentTokenUsage? = null,
         val archiveId: String = "",
+        /** 压缩成功后的摘要正文（供时间线胶囊详情直接展示）。 */
+        val summaryText: String = "",
+        /** 被该次压缩覆盖的用户轮数。 */
+        val coveredUserTurns: Int = 0,
+        /** 压缩失败时的具体原因，展示在红色失败胶囊上。 */
+        val errorDetail: String = "",
     ) : AgentEvent {
         val displayMessage: String get() = when (phase) {
             PHASE_STARTED -> RUNNING_DETAIL
@@ -31,7 +37,11 @@ internal sealed interface AgentEvent {
                 val archiveTag = archiveId.takeIf { it.isNotBlank() }?.let { "（$it）" }.orEmpty()
                 "上下文已压缩$archiveTag，用量将在下一次模型响应后更新。"
             }
-            else -> "上下文压缩失败，原始上下文已保留。"
+            else -> if (errorDetail.isBlank()) {
+                "上下文压缩失败，原始上下文已保留。"
+            } else {
+                "上下文压缩失败：$errorDetail"
+            }
         }
         override fun toLogLine(): String = buildString {
             append("context_compaction phase=").append(phase.toSafeLogToken())
@@ -50,6 +60,7 @@ internal sealed interface AgentEvent {
         companion object {
             const val PHASE_STARTED = "started"
             const val PHASE_COMPLETED = "completed"
+            const val PHASE_FAILED = "failed"
             /** 进行中的展示文案同时是 UI 判定运行态的依据，改动必须与 UI 侧同步。 */
             const val RUNNING_DETAIL = "正在压缩上下文…"
         }

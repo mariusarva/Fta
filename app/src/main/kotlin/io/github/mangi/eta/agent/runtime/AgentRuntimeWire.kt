@@ -785,6 +785,9 @@ internal object AgentRuntimeWire {
                 event.tokensAfter?.let { putInt("tokens_after", it) }
                 putString("reason_code", event.reasonCode)
                 if (event.archiveId.isNotBlank()) putString("compaction_archive_id", event.archiveId)
+                if (event.summaryText.isNotBlank()) putString("summary_text", event.summaryText)
+                if (event.coveredUserTurns > 0) putInt("covered_user_turns", event.coveredUserTurns)
+                if (event.errorDetail.isNotBlank()) putString("error_detail", event.errorDetail)
                 event.usage?.takeUnless { it.isEmpty }?.let { putTokenUsage(it, prefix = "compaction_usage_") }
             }
 
@@ -971,6 +974,9 @@ internal object AgentRuntimeWire {
             reasonCode = bundle.getString("reason_code").orEmpty(),
             usage = bundle.getTokenUsage(prefix = "compaction_usage_").takeUnless { it.isEmpty },
             archiveId = bundle.getString("compaction_archive_id").orEmpty(),
+            summaryText = bundle.getString("summary_text").orEmpty(),
+            coveredUserTurns = bundle.getInt("covered_user_turns", 0),
+            errorDetail = bundle.getString("error_detail").orEmpty(),
         )
         "model_retry_scheduled" -> AgentEvent.ModelRetryScheduled(
             round = bundle.getInt("round"),
