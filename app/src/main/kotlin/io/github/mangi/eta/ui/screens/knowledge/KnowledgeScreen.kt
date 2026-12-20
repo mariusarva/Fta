@@ -73,6 +73,7 @@ internal fun KnowledgeScreen(
     var detailText by remember { mutableStateOf("") }
     var showTextDialog by remember { mutableStateOf(false) }
     var showUrlDialog by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<Pair<String, String>?>(null) }
     val titleState = remember(showTextDialog) { TextFieldState() }
     val contentState = remember(showTextDialog) { TextFieldState() }
     val urlState = remember(showUrlDialog) { TextFieldState() }
@@ -250,10 +251,7 @@ internal fun KnowledgeScreen(
                                         .size(34.dp)
                                         .clip(RoundedCornerShape(50))
                                         .clickable(role = Role.Button, onClickLabel = "删除") {
-                                            if (KnowledgeBase.delete(context, id)) {
-                                                Toast.makeText(context, "已删除", Toast.LENGTH_SHORT).show()
-                                                nonce++
-                                            }
+                                            pendingDelete = id to title.ifBlank { id }
                                         },
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -334,6 +332,29 @@ internal fun KnowledgeScreen(
                         if (result.ok) nonce++
                     }
                 },
+                modifier = Modifier.padding(top = 16.dp),
+            )
+        }
+    }
+    pendingDelete?.let { (id, title) ->
+        GlassDialog(
+            show = true,
+            backdrop = backdrop,
+            title = "删除文档？",
+            summary = "将移除《$title》，删除后无法恢复。",
+            onDismissRequest = { pendingDelete = null },
+        ) {
+            DialogActions(
+                confirmText = "删除",
+                onCancel = { pendingDelete = null },
+                onConfirm = {
+                    if (KnowledgeBase.delete(context, id)) {
+                        Toast.makeText(context, "已删除", Toast.LENGTH_SHORT).show()
+                        nonce++
+                    }
+                    pendingDelete = null
+                },
+                destructive = true,
                 modifier = Modifier.padding(top = 16.dp),
             )
         }
