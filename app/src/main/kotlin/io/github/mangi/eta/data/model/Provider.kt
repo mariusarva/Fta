@@ -48,6 +48,9 @@ internal object ProviderSourceTypes {
     const val SILICONFLOW = "siliconflow"
     const val OPENROUTER = "openrouter"
     const val MISTRAL = "mistral"
+    const val VOLCENGINE = "volcengine"
+    const val ZHIPU = "zhipu"
+    const val HUNYUAN = "hunyuan"
 }
 
 @Serializable
