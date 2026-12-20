@@ -57,6 +57,7 @@ class FtaSyncFeaturesTest {
             AgentToolDirectory.build(
                 terminalTools = true, browserTools = true, deviceDirectTools = true,
                 deviceSensitiveReadTools = true, deviceSensitiveActionTools = true,
+                appInspectTools = true, appInspectAdvanced = true,
                 skillGitHubDiscovery = true, skillGitHubInstall = true,
                 memoryTools = true, memoryWritable = true, capabilities = caps,
                 localWebSearch = true, localProfile = profile, policy = AgentToolPolicy(),
