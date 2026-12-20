@@ -16,8 +16,10 @@ import kotlinx.coroutines.runBlocking
 class AutoBackupReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        val pending = goAsync()
         val app = context.applicationContext
+        // 广播时限约 60 秒，备份导出可能更久：不占用 goAsync 生命周期，
+        // 立即把备份任务丢到后台线程，避免长时间持锁触发 Broadcast ANR。
+        AndroidAgentLogger.info("Auto backup broadcast: action=${intent.action}")
         worker.execute {
             try {
                 runBlocking {
@@ -30,8 +32,6 @@ class AutoBackupReceiver : BroadcastReceiver() {
                 }
             } catch (error: Throwable) {
                 AndroidAgentLogger.warn("Auto backup receiver failed: type=${error.safeLogType()}")
-            } finally {
-                pending.finish()
             }
         }
     }
