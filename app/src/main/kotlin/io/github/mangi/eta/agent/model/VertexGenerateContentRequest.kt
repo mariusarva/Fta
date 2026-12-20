@@ -241,15 +241,16 @@ internal object VertexContentHistory {
     }
 
     private fun imagePart(url: String, mimeType: String? = null): JSONObject {
-        if (url.startsWith("data:image/", ignoreCase = true)) {
-            val comma = url.indexOf(',')
-            require(comma > 0 && url.substring(0, comma).endsWith(";base64", ignoreCase = true)) {
-                AppStrings.get(R.string.provider_err_gemini_image_source, "Gemini 图片输入必须为 Base64 图片或可访问的图片地址。")
-            }
+        val dataUrl = DataUrlImage.parseBase64(url, requireImageMediaType = true)
+        if (dataUrl != null) {
             return JSONObject().put(
                 "inlineData",
-                JSONObject().put("mimeType", url.substring(5, comma).substringBefore(';'))
-                    .put("data", url.substring(comma + 1)),
+                JSONObject().put("mimeType", dataUrl.mimeType).put("data", dataUrl.base64Data),
+            )
+        }
+        if (url.startsWith("data:", ignoreCase = true)) {
+            throw IllegalArgumentException(
+                AppStrings.get(R.string.provider_err_gemini_image_source, "Gemini 图片输入必须为 Base64 图片或可访问的图片地址。"),
             )
         }
         require(url.startsWith("https://", true) || url.startsWith("http://", true) || url.startsWith("gs://")) {

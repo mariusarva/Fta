@@ -173,6 +173,16 @@ internal fun GuardSettingsQuickCard(modifier: Modifier = Modifier) {
                 softText = next
                 prefs?.edit()?.putString("agent_guard_soft_text", next)?.apply()
             }
+            QuickRow(label = "恢复默认参数（20 轮 / 30 轮 / 默认文案）") {
+                softInterval = 20
+                noProgress = 30
+                softText = ""
+                prefs?.edit()
+                    ?.putString("agent_guard_soft_interval", "20")
+                    ?.putString("agent_guard_no_progress_limit", "30")
+                    ?.putString("agent_guard_soft_text", "")
+                    ?.apply()
+            }
         }
     }
 }

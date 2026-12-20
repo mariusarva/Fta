@@ -181,13 +181,14 @@ internal object GeminiInteractionHistory {
                 "image_url" -> {
                     val url = item.optJSONObject("image_url")?.optString("url").orEmpty()
                     val image = JSONObject().put("type", "image")
-                    if (url.startsWith("data:image/", ignoreCase = true)) {
-                        val comma = url.indexOf(',')
-                        require(comma > 0 && url.substring(0, comma).endsWith(";base64", ignoreCase = true)) {
-                            AppStrings.get(R.string.provider_err_gemini_image_http_source, "Gemini 图片输入必须为 Base64 图片或 HTTP 地址。")
-                        }
-                        image.put("mime_type", url.substring(5, comma).substringBefore(';'))
-                            .put("data", url.substring(comma + 1))
+                    val dataUrl = DataUrlImage.parseBase64(url, requireImageMediaType = true)
+                    if (dataUrl != null) {
+                        image.put("mime_type", dataUrl.mimeType)
+                            .put("data", dataUrl.base64Data)
+                    } else if (url.startsWith("data:", ignoreCase = true)) {
+                        throw IllegalArgumentException(
+                            AppStrings.get(R.string.provider_err_gemini_image_http_source, "Gemini 图片输入必须为 Base64 图片或 HTTP 地址。"),
+                        )
                     } else {
                         require(url.startsWith("https://") || url.startsWith("http://")) {
                             AppStrings.get(R.string.provider_err_gemini_image_url_invalid, "Gemini 图片输入地址无效。")
