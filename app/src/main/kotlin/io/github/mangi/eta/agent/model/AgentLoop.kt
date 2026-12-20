@@ -803,6 +803,7 @@ internal class AgentLoop(
                                 if (!runController.isCancelled) {
                                     turnMetrics.recordToolMs(elapsedMs)
                                     emitToolFinished(round, toolCall, result)
+                                    emitUsageSnapshot(round)
                                 }
                             }
                             ToolOutcome(toolCall, result)
@@ -864,6 +865,7 @@ internal class AgentLoop(
             )
         }
         turnMetrics.recordToolMs((monotonicNowMs() - toolStartMs).coerceAtLeast(0L))
+        emitUsageSnapshot(round)
         if (result.sensitive || AgentSensitiveToolPolicy.isSensitive(roundCall.name)) {
             sensitiveToolCallIds += roundCall.id
         }
@@ -898,6 +900,14 @@ internal class AgentLoop(
         if (result.sensitive) sensitiveToolCallIds += toolCall.id
         emitToolFinished(round, toolCall, result)
         return ToolOutcome(toolCall, result)
+    }
+
+    /** 每一步工具完成后立即刷新实时用量，不等下一轮模型响应。 */
+    private fun emitUsageSnapshot(round: Int) {
+        val usage = turnMetrics.snapshot()
+        if (!usage.isEmpty) {
+            onEvent(AgentEvent.UsageReceived(round = round, usage = usage))
+        }
     }
 
     private fun emitToolFinished(
