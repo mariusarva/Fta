@@ -24,7 +24,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -79,7 +83,13 @@ internal fun CapabilityCapsule(
     val mcpTotal = counts.mcpTotal
     val skillEnabled = counts.skillEnabled
     val skillTotal = counts.skillTotal
-    Box(modifier = modifier) {
+    var capsuleBounds by remember { mutableStateOf(Rect.Zero) }
+    val windowHeightPx = LocalWindowInfo.current.containerSize.height
+    Box(
+        modifier = modifier.onGloballyPositioned { coordinates ->
+            capsuleBounds = coordinates.boundsInWindow()
+        },
+    ) {
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(10.dp))
@@ -94,11 +104,19 @@ internal fun CapabilityCapsule(
         }
         // 用 WindowDialog 而不是 GlassDialog：后者有固定最大高度，多出一行按钮就会挤压/裁掉明细；
         // 这里按内容自适应高度，按钮行出现时容器跟着长高。
-        EtaWindowDialog(
-            show = showDetail,
-            title = "能力与占用",
-            onDismissRequest = { showDetail = false },
-        ) {
+        if (showDetail) {
+            val bottomInsetPx = (windowHeightPx - capsuleBounds.bottom).toInt().coerceAtLeast(0)
+            ChatStatsPopoverPopup(
+                onDismissRequest = { showDetail = false },
+                bottomInsetPx = bottomInsetPx,
+                anchorRect = capsuleBounds.takeIf { it != Rect.Zero },
+            ) {
+                Text(
+                    text = "能力与占用",
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
             Column(modifier = Modifier.fillMaxWidth()) {
                 DetailRow("MCP 服务", mcpEnabled.toString() + " 个启用 / 共 " + mcpTotal + " 个")
                 DetailRow("技能", skillEnabled.toString() + " 个启用 / 共 " + skillTotal + " 个")
@@ -197,6 +215,7 @@ internal fun CapabilityCapsule(
                     Text(text = "关闭", style = MiuixTheme.textStyles.button, maxLines = 1)
                 }
             }
+        }
         }
     }
 }
