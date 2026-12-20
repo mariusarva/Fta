@@ -35,13 +35,24 @@ internal object AgentOrchestrator {
         appendLine("</orchestrator_planner_mode>")
     }.trim()
 
-    fun executorPrompt(goal: String, plan: String, steps: List<String>): String = buildString {
+    fun executorPrompt(
+        goal: String,
+        plan: String,
+        steps: List<String>,
+        verification: String = "",
+        replanConditions: List<String> = emptyList(),
+    ): String = buildString {
         appendLine("【执行层任务】现在进入双阶段编排的执行层（Executor）。")
         if (goal.isNotBlank()) appendLine("目标：$goal")
         if (plan.isNotBlank()) appendLine("冻结方案：\n$plan")
         if (steps.isNotEmpty()) {
             appendLine("步骤：")
             steps.forEachIndexed { index, step -> appendLine("${index + 1}. $step") }
+        }
+        if (verification.isNotBlank()) appendLine("验收标准：$verification")
+        if (replanConditions.isNotEmpty()) {
+            appendLine("遇到以下情况立即停止并调用 $REPORT_TOOL_NAME 汇报 status=blocked 交回规划层：")
+            replanConditions.forEach { appendLine("- $it") }
         }
         appendLine("请严格按方案执行；完成后调用 $REPORT_TOOL_NAME 汇报 status 与 summary，不要向用户直接提问。")
     }.trim()
@@ -62,6 +73,17 @@ internal object AgentOrchestrator {
                             .put("type", "array")
                             .put("items", JSONObject().put("type", "string"))
                             .put("description", "执行步骤列表"),
+                    )
+                    .put(
+                        "verification",
+                        JSONObject().put("type", "string").put("description", "验收标准：执行层完成后如何验证结果"),
+                    )
+                    .put(
+                        "replan_conditions",
+                        JSONObject()
+                            .put("type", "array")
+                            .put("items", JSONObject().put("type", "string"))
+                            .put("description", "需要停止并交回规划层复审的条件列表"),
                     ),
             )
             .put("required", JSONArray().put("goal").put("plan")),
