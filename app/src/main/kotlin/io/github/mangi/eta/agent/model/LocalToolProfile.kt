@@ -10,6 +10,9 @@ internal enum class LocalToolProfile(val id: String) {
     /** 正常：工具与描述原样发送，不做任何压缩。 */
     FULL("full"),
 
+    /** 开发：只保留文件/终端/网页/技能/子代理等开发相关工具，过滤设备与个人数据工具。 */
+    DEV("dev"),
+
     /** 纯聊天：不发送任何工具定义，只做对话（仍可接收图片）。 */
     CHAT("chat");
 

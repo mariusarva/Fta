@@ -19,6 +19,8 @@ import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.agent.inspect.AppInspectConfig
 import io.github.mangi.eta.agent.inspect.AppInspectTier
 import io.github.mangi.eta.config.Prefs
+import io.github.mangi.eta.agent.model.LocalToolProfile
+import io.github.mangi.eta.agent.model.LocalToolProfileStore
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -81,5 +83,40 @@ private fun QuickRow(label: String, onClick: () -> Unit) {
             style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp),
             color = MiuixTheme.colorScheme.primary,
         )
+    }
+}
+
+/** 工具档位快捷切换：全能 / 开发 / 纯聊（全局默认档位）。 */
+@Composable
+internal fun LocalToolProfileQuickCard(modifier: Modifier = Modifier) {
+    var profile by remember { mutableStateOf(LocalToolProfileStore.current()) }
+    val label = when (profile) {
+        LocalToolProfile.FULL -> "全能（全部工具）"
+        LocalToolProfile.DEV -> "开发（文件/终端/网页/技能/子代理）"
+        LocalToolProfile.CHAT -> "纯聊（不声明任何工具）"
+    }
+    Card(modifier = modifier.padding(horizontal = 12.dp).padding(top = 4.dp, bottom = 8.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Text(
+                text = "工具档位",
+                style = MiuixTheme.textStyles.body2.copy(fontSize = 14.sp),
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "只影响发给模型的工具目录与系统提示，不改变工具执行能力。点击切换下一档。",
+                style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp),
+                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
+            )
+            QuickRow(label = "当前：$label") {
+                val next = when (profile) {
+                    LocalToolProfile.FULL -> LocalToolProfile.DEV
+                    LocalToolProfile.DEV -> LocalToolProfile.CHAT
+                    LocalToolProfile.CHAT -> LocalToolProfile.FULL
+                }
+                LocalToolProfileStore.save(next)
+                profile = next
+            }
+        }
     }
 }
