@@ -7,7 +7,7 @@ private const val DEEPSEEK_SPEECH_BASE_URL = "https://api.deepseek.com"
 private const val FISH_SPEECH_BASE_URL = "https://api.fish.audio"
 
 @Serializable
-enum class AsrProvider { QWEN_REALTIME, QWEN_FLASH, QWEN_FILE, DOUBAO, MIMO, SHERPA_NCNN, QWEN3_LOCAL, LOCAL, DEEPSEEK, FISH;
+enum class AsrProvider { QWEN_REALTIME, QWEN_FLASH, QWEN_FILE, DOUBAO, MIMO, SHERPA_NCNN, QWEN3_LOCAL, LOCAL, DEEPSEEK, FISH, SYSTEM;
 
     /** 保留旧枚举名与序数可读，新 UI 只提供 LOCAL。 */
     val canonical: AsrProvider get() = when (this) {

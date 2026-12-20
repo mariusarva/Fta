@@ -47,6 +47,11 @@ internal suspend fun recognizeSpeechFile(
                 onProgress("正在识别")
                 recognizeFishSpeech(settings.fishAsr, credentials.fishAsr, wav)
             }
+            AsrProvider.SYSTEM ->
+                throw SpeechFailure(
+                    SpeechErrorCode.CONFIGURATION,
+                    AppStrings.get(R.string.voice_i18n_asr_requires_streaming, "当前语音服务需要流式识别"),
+                )
             AsrProvider.QWEN_REALTIME, AsrProvider.DOUBAO ->
                 throw SpeechFailure(
                     SpeechErrorCode.CONFIGURATION,
