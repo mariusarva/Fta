@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.model
 
+import io.github.mangi.eta.agent.device.AgentDeviceProfile
 import io.github.mangi.eta.agent.memory.AgentMemoryContext
 import io.github.mangi.eta.agent.prompt.PromptCustomization
 import io.github.mangi.eta.agent.prompt.PromptCustomizationStore
@@ -96,6 +97,13 @@ internal object AgentPromptBuilder {
             val identity = custom?.let { value -> customIdentityMessage(value, basePrompt) }
             messages.put(identity ?: systemMessage(basePrompt))
         }
+        // 恒定设备画像（机型/Android 版本/SoC），进程生命周期内不变，不击穿系统提示词 KV Cache。
+        messages.put(
+            systemMessage(
+                "设备画像：" + AgentDeviceProfile.current().formatSummary() +
+                    "。其他设备细节请按需通过工具查询，不要凭猜测回答。"
+            )
+        )
         if (chatOnly) {
             // 纯聊天档：不声明工具、不注入记忆与技能索引，避免模型去调用不存在的工具。
             messages.put(
