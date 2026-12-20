@@ -140,6 +140,11 @@ internal suspend fun buildEffectivePreview(
         deviceDirectTools = config.deviceDirectTools,
         deviceSensitiveReadTools = config.deviceSensitiveReadTools,
         deviceSensitiveActionTools = config.deviceSensitiveActionTools,
+        appInspectTools = io.github.mangi.eta.agent.inspect.AppInspectConfig
+            .fromPreferences(io.github.mangi.eta.config.Prefs.localAgentPreferences()).let { it.enabled },
+        appInspectAdvanced = io.github.mangi.eta.agent.inspect.AppInspectConfig
+            .fromPreferences(io.github.mangi.eta.config.Prefs.localAgentPreferences())
+            .let { it.effectiveTier == io.github.mangi.eta.agent.inspect.AppInspectTier.ADVANCED },
         skillGitHubDiscovery = true,
         skillGitHubInstall = true,
         memoryTools = memoryContext.enabled,

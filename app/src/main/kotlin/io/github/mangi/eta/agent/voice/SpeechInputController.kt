@@ -57,6 +57,16 @@ internal class SpeechInputController(
         (String) -> Unit,
     ) -> String = ::recognizeSpeechFile,
     private val loadSettings: suspend () -> SpeechSettings = SpeechSettingsRepository::settings,
+    private val recognizeSystem: suspend (
+        Context,
+        SpeechSettings,
+        Int,
+        (SystemSpeechControl) -> Unit,
+        () -> Unit,
+        (Float) -> Unit,
+        (String) -> Unit,
+        () -> Unit,
+    ) -> String = ::recognizeSystemSpeech,
     private val loadCredentials: suspend () -> SpeechCredentials = { SpeechSettingsRepository.credentials(context) },
     private val onHoldResult: ((String) -> Unit)? = null,
     private val onResult: (String) -> Unit,
@@ -67,6 +77,7 @@ internal class SpeechInputController(
     private var finishRequested = false
     private var job: Job? = null
     private var recorder: SpeechAudioCapture? = null
+    private var systemControl: SystemSpeechControl? = null
     private var lease: SpeechAudioLease? = null
     private var capturing = false
 
@@ -98,7 +109,51 @@ internal class SpeechInputController(
                         if (generation == session) mutableState.value = transform(mutableState.value)
                     }
                 }
-                val text = coroutineScope {
+                val text = if (config.asr == AsrProvider.SYSTEM) {
+                    beforeCapture()
+                    capturing = true
+                    try {
+                        recognizeSystem(
+                            context,
+                            config,
+                            endpointSilenceMs,
+                            { control ->
+                                if (generation == session) systemControl = control else control.cancel()
+                            },
+                            {
+                                update {
+                                    it.copy(
+                                        phase = EtaSpeechPhase.LISTENING,
+                                        progress = if (it.holdToTalk) {
+                                            AppStrings.get(R.string.voice_i18n_progress_hold_to_talk, "松开发送，移出取消")
+                                        } else {
+                                            AppStrings.get(R.string.voice_i18n_progress_listening_tap_done, "正在聆听，点击完成结束")
+                                        },
+                                    )
+                                }
+                            },
+                            { level -> update { it.copy(level = level) } },
+                            { preview -> update { it.copy(preview = preview) } },
+                            {
+                                update {
+                                    it.copy(
+                                        phase = EtaSpeechPhase.RECOGNIZING,
+                                        level = 0f,
+                                        progress = if (it.holdToTalk) {
+                                            AppStrings.get(R.string.voice_i18n_progress_recognizing_and_sending, "正在识别并发送")
+                                        } else {
+                                            AppStrings.get(R.string.voice_i18n_progress_recognizing, "正在识别")
+                                        },
+                                    )
+                                }
+                            },
+                        )
+                    } finally {
+                        systemControl?.cancel()
+                        systemControl = null
+                        releaseCapture()
+                    }
+                } else coroutineScope {
                     var recording: Job? = null
                     val begin = {
                         if (recording == null) {
@@ -233,6 +288,7 @@ internal class SpeechInputController(
         finishRequested = true
         if (mutableState.value.phase == EtaSpeechPhase.STARTING) { cancel(); return }
         recorder?.finish()
+        systemControl?.stopListening()
         val progressText = if (mutableState.value.holdToTalk) {
             AppStrings.get(R.string.voice_i18n_progress_recognizing_and_sending, "正在识别并发送")
         } else {
@@ -246,6 +302,7 @@ internal class SpeechInputController(
         finishRequested = false
         // 先取消识别协程，避免关闭录音通道被当作正常录音完成而提交请求。
         job?.cancel(); job = null
+        systemControl?.cancel(); systemControl = null
         recorder?.cancel(); recorder = null
         releaseCapture()
         lease?.close(); lease = null

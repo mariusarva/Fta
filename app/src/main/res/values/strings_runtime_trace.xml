@@ -798,4 +798,19 @@
     <string name="runtime_err_image_open_local">Unable to open local image</string>
     <string name="runtime_err_image_ref_unreadable">Image reference is unreadable</string>
     <string name="runtime_err_image_inline_unsupported">Unsupported inline image format</string>
+    <string name="trace_arg_app_inspect_view_tree">Inspect native view tree</string>
+    <string name="trace_arg_app_inspect_extract_list">Extract list data</string>
+    <string name="trace_arg_app_inspect_object">Inspect runtime object</string>
+    <string name="trace_arg_app_inspect_find">Find memory instances</string>
+    <string name="trace_res_app_inspect_list">Extracted %1$d list rows</string>
+    <string name="trace_res_app_inspect_tree">Inspected %1$d nodes</string>
+    <string name="trace_res_app_inspect_find">Found %1$d memory instances</string>
+    <string name="speech_asr_system">System speech recognition</string>
+    <string name="voice_i18n_system_asr_unavailable">No system speech recognition service is available. Enable one in system settings or switch to a cloud provider.</string>
+    <string name="voice_i18n_system_asr_audio_error">System audio error. Check whether the microphone is in use.</string>
+    <string name="voice_i18n_system_asr_permission">Microphone permission is required for system speech recognition.</string>
+    <string name="voice_i18n_system_asr_network">System speech service network request failed. Try again later.</string>
+    <string name="voice_i18n_system_asr_busy">System speech recognition is busy. Try again later.</string>
+    <string name="voice_i18n_system_asr_language">System speech service does not support the current language.</string>
+    <string name="voice_i18n_system_asr_failed_code">System speech recognition failed (code %1$d)</string>
 </resources>

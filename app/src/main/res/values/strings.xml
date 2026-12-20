@@ -1975,4 +1975,5 @@
   <string name="photo_picker_fallback_title">System photo picker unavailable</string>
   <string name="photo_picker_fallback_summary">The selected image could not be read from the system Photo Picker. Switch to the file picker instead?</string>
   <string name="photo_picker_fallback_action">Use file picker</string>
+    <string name="tool_app_inspect">Application runtime inspector</string>
 </resources>

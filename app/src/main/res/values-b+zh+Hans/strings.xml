@@ -2237,4 +2237,5 @@
   <string name="photo_picker_fallback_title">系统相册选图不可用</string>
   <string name="photo_picker_fallback_summary">读取系统相册选区里的图片失败，改用文件选择器选图？</string>
   <string name="photo_picker_fallback_action">改用文件选择</string>
+    <string name="tool_app_inspect">应用运行时透视</string>
 </resources>

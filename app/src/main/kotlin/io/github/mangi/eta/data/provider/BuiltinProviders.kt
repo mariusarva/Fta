@@ -26,6 +26,9 @@ internal object BuiltinProviders {
     const val OPENROUTER_ID = "builtin-openrouter"
     const val XAI_ID = "builtin-xai"
     const val GEMINI_ID = "builtin-gemini"
+    const val VOLCENGINE_ID = "builtin-volcengine"
+    const val ZHIPU_ID = "builtin-zhipu"
+    const val HUNYUAN_ID = "builtin-hunyuan"
 
     val PROVIDERS: List<ProviderSetting> = listOf(
         OpenAiCompatibleProviderSetting(
@@ -125,6 +128,36 @@ internal object BuiltinProviders {
             isBuiltIn = true,
             sortOrder = 11,
             systemPrompt = DEFAULT_SYSTEM_PROMPT,
+        ),
+        OpenAiCompatibleProviderSetting(
+            id = VOLCENGINE_ID,
+            name = "火山方舟",
+            baseUrl = "https://ark.cn-beijing.volces.com/api/v3",
+            sourceType = ProviderSourceTypes.VOLCENGINE,
+            isBuiltIn = true,
+            sortOrder = 11,
+            systemPrompt = DEFAULT_SYSTEM_PROMPT,
+            endpointMode = OpenAiEndpointMode.RESPONSES,
+        ),
+        OpenAiCompatibleProviderSetting(
+            id = ZHIPU_ID,
+            name = "智谱 AI",
+            baseUrl = "https://open.bigmodel.cn/api/v1",
+            sourceType = ProviderSourceTypes.ZHIPU,
+            isBuiltIn = true,
+            sortOrder = 12,
+            systemPrompt = DEFAULT_SYSTEM_PROMPT,
+            endpointMode = OpenAiEndpointMode.RESPONSES,
+        ),
+        OpenAiCompatibleProviderSetting(
+            id = HUNYUAN_ID,
+            name = "腾讯混元",
+            baseUrl = "https://tokenhub.tencentmaas.com/v1",
+            sourceType = ProviderSourceTypes.HUNYUAN,
+            isBuiltIn = true,
+            sortOrder = 13,
+            systemPrompt = DEFAULT_SYSTEM_PROMPT,
+            endpointMode = OpenAiEndpointMode.RESPONSES,
         ),
     )
 

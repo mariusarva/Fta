@@ -129,6 +129,7 @@ internal fun validateSpeechSettings(
         }
     } else when (settings.asr) {
         AsrProvider.LOCAL, AsrProvider.SHERPA_NCNN, AsrProvider.QWEN3_LOCAL -> Unit // 本地引擎无凭据/URL/云端校验
+        AsrProvider.SYSTEM -> Unit // 系统语音识别无云端凭据
         AsrProvider.MIMO -> {
             required(secrets.mimoAsr, R.string.voice_i18n_field_mimo_asr_api_key, "MiMo 识别 API Key")
             speechBaseUrl(settings.mimoAsr.baseUrl)

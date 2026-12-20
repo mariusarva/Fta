@@ -8,6 +8,8 @@ import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.agent.runtime.AgentTokenUsage
 import io.github.mangi.eta.agent.roleplay.RoleplayRunContext
 import io.github.mangi.eta.agent.subagent.AgentSubagentToolCatalog
+import io.github.mangi.eta.agent.subagent.SubagentActivitySnapshot
+import io.github.mangi.eta.agent.subagent.SubagentStepSnapshot
 import io.github.mangi.eta.core.AppStrings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -49,10 +51,25 @@ internal class AgentLoop(
     /** 有序故障回退候选（按服务商列表顺序）；返回空表示关闭回退。 */
     private val fallbackCandidates: () -> List<Pair<AgentModelClient.ModelConfig, AgentProviderClient>> = { emptyList() },
     /** 循环守卫：软提醒 + 硬熔断，防止工具死循环空转。 */
-    private val loopGuard: AgentLoopGuard? = AgentLoopGuard(),
+    private val loopGuard: AgentLoopGuard? = AgentLoopGuard(AgentLoopGuard.fromPreferences()),
     /** 硬熔断时由宿主落盘待答确认卡（需要会话上下文）。 */
-    private val onLoopGuardHardStop: ((AgentLoopGuard.GuardDecision.HardStop) -> Unit)? = null,
+    private val onLoopGuardHardStop: ((AgentLoopGuard.GuardDecision.HardStop) -> String?)? = null,
+    /** 双阶段编排：规划层只读 + handoff_to_executor → 执行层执行 + report_to_planner。 */
+    private val orchestratorEnabled: Boolean = false,
 ) {
+    private var orchestratorMode: String = if (orchestratorEnabled) "planner" else "off"
+    private var orchestratorCycle = 0
+    private val orchestratorMaxCycles = 3
+    private var plannerMessagesBackup: JSONArray? = null
+    private var orchestratorHandoffCall: AgentModelClient.ToolCall? = null
+    private var orchestratorGoal: String = ""
+    private var orchestratorSubagentId: String = ""
+    private val orchestratorSteps = mutableListOf<SubagentStepSnapshot>()
+    private val orchestratorPlanSteps = mutableListOf<String>()
+    private var orchestratorTaskCompleted = 0
+    private var orchestratorTaskFailed = false
+    private var orchestratorTaskSeq = 0
+
     data class Result(
         val content: String,
         val reasoningContent: String,
@@ -192,22 +209,69 @@ internal class AgentLoop(
 
         while (true) {
             runController.throwIfCancelled()
+            if (purpose.allowsTools && orchestratorMode == "executor") {
+                val steering = runController.pollSteeringMessage()
+                if (steering != null) {
+                    emitOrchestratorProgress(
+                        round = round,
+                        running = false,
+                        currentAction = "用户中途插话，交回规划层",
+                    )
+                    orchestratorHandoffCall?.let { handoffCall ->
+                        onEvent(
+                            AgentEvent.ToolFinished(
+                                round = round,
+                                toolCallId = handoffCall.id,
+                                name = AgentOrchestrator.HANDOFF_TOOL_NAME,
+                                resultSummary = "用户中途插话，交回规划层",
+                                imageCount = 0,
+                                imageBytes = 0,
+                                success = true,
+                                command = orchestratorSnapshotJson(running = false),
+                            )
+                        )
+                    }
+                    restorePlannerMessages(
+                        handoffResult = JSONObject()
+                            .put("ok", true)
+                            .put("status", "steering")
+                            .put("summary", steering.text)
+                            .toString(),
+                    )
+                    orchestratorMode = "planner"
+                    val note = steering.text.trim().ifEmpty { "（用户补充了一张图片）" }
+                    appendMessage(
+                        AgentConversationCodec.userTextMessage(
+                            "【用户中途插话】$note\n请规划层结合当前执行进度与用户补充指令重新决策；" +
+                                "若继续执行可再次调用 ${AgentOrchestrator.HANDOFF_TOOL_NAME}。",
+                        )
+                    )
+                    publishTranscript()
+                    round += 1
+                    continue
+                }
+            }
             if (purpose.allowsTools) appendPendingSteeringMessage()
 
             // 带签名的工具链沿用发出调用时的请求前缀，工具链完成后再刷新目录。
-            val roundTools = if (SignedToolContext.hasPendingResponse(messages)) {
+            val baseRoundTools = if (SignedToolContext.hasPendingResponse(messages)) {
                 precedingTools ?: tools
             } else if (purpose.allowsTools) {
                 toolsForRound?.invoke() ?: tools
             } else {
                 JSONArray()
             }
+            val roundTools = when (orchestratorMode) {
+                "planner" -> AgentOrchestrator.filterPlannerTools(baseRoundTools)
+                "executor" -> AgentOrchestrator.filterExecutorTools(baseRoundTools)
+                else -> baseRoundTools
+            }
             precedingTools = roundTools
             availableToolNames = (0 until roundTools.length()).mapNotNullTo(mutableSetOf()) { index ->
                 roundTools.optJSONObject(index)?.optJSONObject("function")?.optString("name")
             }
             publishTranscript()
-            if (purpose.allowsTools) context.compact()
+            if (purpose.allowsTools && orchestratorMode != "executor") context.compact()
             var requestMessages = AssistantScreenContextProjection.project(
                 roleplayContext?.projectMessages(messages) ?: messages,
             )
@@ -420,6 +484,161 @@ internal class AgentLoop(
             }
 
             if (toolCalls.isNotEmpty()) {
+                if (orchestratorMode == "planner") {
+                    val handoff = toolCalls.firstOrNull { it.name == AgentOrchestrator.HANDOFF_TOOL_NAME }
+                    if (handoff != null) {
+                        val args = runCatching { JSONObject(handoff.argumentsJson) }.getOrDefault(JSONObject())
+                        val goal = args.optString("goal").trim()
+                        val plan = args.optString("plan").trim()
+                        val stepsArr = args.optJSONArray("steps")
+                        val steps = buildList {
+                            if (stepsArr != null) {
+                                for (i in 0 until stepsArr.length()) {
+                                    val step = stepsArr.optString(i).trim()
+                                    if (step.isNotEmpty()) add(step)
+                                }
+                            }
+                        }
+                        val verification = args.optString("verification").trim()
+                        val replanArr = args.optJSONArray("replan_conditions")
+                        val replanConditions = buildList {
+                            if (replanArr != null) {
+                                for (i in 0 until replanArr.length()) {
+                                    val item = replanArr.optString(i).trim()
+                                    if (item.isNotEmpty()) add(item)
+                                }
+                            }
+                        }
+                        orchestratorPlanSteps.clear()
+                        orchestratorPlanSteps.addAll(steps)
+                        orchestratorTaskCompleted = 0
+                        orchestratorTaskFailed = false
+                        orchestratorMode = "executor"
+                        orchestratorCycle += 1
+                        orchestratorHandoffCall = handoff
+                        orchestratorGoal = goal.ifBlank { "执行任务" }
+                        orchestratorSubagentId = "orchestrator-${operationId}-${orchestratorCycle}"
+                        orchestratorSteps.clear()
+                        onEvent(
+                            AgentEvent.ToolStarted(
+                                round = round,
+                                toolCallId = handoff.id,
+                                name = AgentOrchestrator.HANDOFF_TOOL_NAME,
+                                argsPreview = orchestratorGoal,
+                                command = null,
+                            )
+                        )
+                        // 隔离执行层上下文：备份规划层消息，执行层只看系统提示与冻结方案。
+                        val backup = JSONArray(messages.toString())
+                        plannerMessagesBackup = backup
+                        val systemMessages = JSONArray().also { systems ->
+                            for (i in 0 until backup.length()) {
+                                val msg = backup.optJSONObject(i) ?: continue
+                                if (msg.optString("role") == "system") systems.put(msg)
+                            }
+                        }
+                        while (messages.length() > 0) messages.remove(messages.length() - 1)
+                        for (i in 0 until systemMessages.length()) messages.put(systemMessages.getJSONObject(i))
+                        messages.put(
+                            AgentConversationCodec.userTextMessage(
+                                AgentOrchestrator.executorPrompt(goal, plan, steps, verification, replanConditions),
+                            )
+                        )
+                        pushOrchestratorTaskList()
+                        emitOrchestratorProgress(round, running = true, currentAction = "执行层开始执行")
+                        toolCalls.filter { it.id != handoff.id }.forEach { other ->
+                            appendMessage(
+                                AgentConversationCodec.toolResultMessage(
+                                    other,
+                                    AgentModelClient.ToolResult(
+                                        content = JSONObject()
+                                            .put("ok", false)
+                                            .put("code", "HANDOFF_TAKEOVER")
+                                            .put("message", "已交给执行层接管，本次调用未执行")
+                                            .toString(),
+                                    ),
+                                )
+                            )
+                        }
+                        publishTranscript()
+                        round += 1
+                        continue
+                    }
+                }
+                if (orchestratorMode == "executor") {
+                    val report = toolCalls.firstOrNull { it.name == AgentOrchestrator.REPORT_TOOL_NAME }
+                    if (report != null) {
+                        val args = runCatching { JSONObject(report.argumentsJson) }.getOrDefault(JSONObject())
+                        val summary = args.optString("summary").trim().ifBlank { "执行完成" }
+                        appendMessage(
+                            AgentConversationCodec.toolResultMessage(
+                                report,
+                                AgentModelClient.ToolResult(
+                                    content = JSONObject().put("ok", true).put("status", "reported").toString(),
+                                ),
+                            )
+                        )
+                        val reportStatus = args.optString("status").trim().ifBlank { "done" }
+                        if (reportStatus == "blocked") {
+                            orchestratorTaskFailed = true
+                        } else {
+                            orchestratorTaskCompleted = orchestratorPlanSteps.size
+                        }
+                        pushOrchestratorTaskList()
+                        emitOrchestratorProgress(
+                            round = round,
+                            running = false,
+                            currentAction = "执行层已汇报",
+                            output = summary,
+                            status = if (reportStatus == "blocked") SubagentActivitySnapshot.STATUS_FAILED else SubagentActivitySnapshot.STATUS_COMPLETED,
+                        )
+                        orchestratorHandoffCall?.let { handoffCall ->
+                            onEvent(
+                                AgentEvent.ToolFinished(
+                                    round = round,
+                                    toolCallId = handoffCall.id,
+                                    name = AgentOrchestrator.HANDOFF_TOOL_NAME,
+                                    resultSummary = summary.take(80),
+                                    imageCount = 0,
+                                    imageBytes = 0,
+                                    success = reportStatus != "blocked",
+                                    command = orchestratorSnapshotJson(running = false),
+                                )
+                            )
+                        }
+                        restorePlannerMessages(
+                            handoffResult = JSONObject()
+                                .put("ok", true)
+                                .put("status", "reported")
+                                .put("report_status", reportStatus)
+                                .put("summary", summary)
+                                .toString(),
+                        )
+                        publishTranscript()
+                        if (orchestratorCycle < orchestratorMaxCycles) {
+                            // 交回规划层复审：达标则直接回答，未达标可再派一次（最多 3 轮）。
+                            orchestratorMode = "planner"
+                            appendMessage(
+                                AgentConversationCodec.userTextMessage(
+                                    "【执行层汇报】status=$reportStatus\n$summary\n" +
+                                        "请规划层复审：若已达标，直接用精炼中文向用户给出最终结论；" +
+                                        "若未达标或需要补充，可修正方案后再次调用 ${AgentOrchestrator.HANDOFF_TOOL_NAME}" +
+                                        "（剩余 ${orchestratorMaxCycles - orchestratorCycle} 次）。",
+                                )
+                            )
+                            publishTranscript()
+                            round += 1
+                            continue
+                        }
+                        if (purpose.allowsTools) context.compact(final = true)
+                        onEvent(AgentEvent.RunFinished(round = round, contentChars = summary.length))
+                        return Result(
+                            content = summary,
+                            reasoningContent = reasoningSnapshot(),
+                            sensitiveToolCallIds = sensitiveToolCallIds.toSet(),
+                        )
+                    }
+                }
                 val outcomes = executeToolBatch(round, toolCalls, providerResponse.stopReason)
                 val awaitingUser = outcomes.any { outcome ->
                     runCatching { JSONObject(outcome.result.content).optString("status") == "awaiting_user" }
@@ -439,6 +658,9 @@ internal class AgentLoop(
                         index == outcomes.lastIndex
                     if (isLastForSoftRemind) {
                         val reminder = guardDecision.reminderText
+                        io.github.mangi.eta.core.AndroidAgentLogger.info(
+                            "loop guard soft remind: code=${guardDecision.reasonCode}, round=$round",
+                        )
                         // 软提醒仅注入模型请求消息尾部以保 KV Cache，不写入持久 transcript。
                         messages.put(
                             AgentConversationCodec.toolResultMessage(
@@ -456,7 +678,69 @@ internal class AgentLoop(
                 publishTranscript()
                 if (guardDecision is AgentLoopGuard.GuardDecision.HardStop) {
                     val summary = guardDecision.userSummary
-                    onLoopGuardHardStop?.invoke(guardDecision)
+                    if (orchestratorMode == "executor") {
+                        // 执行层被守卫拦下：不打断用户，改为向规划层汇报 blocked 交回复审。
+                        orchestratorTaskFailed = true
+                        pushOrchestratorTaskList()
+                        emitOrchestratorProgress(
+                            round = round,
+                            running = false,
+                            currentAction = "执行层被循环守卫暂停",
+                            output = summary,
+                            status = SubagentActivitySnapshot.STATUS_FAILED,
+                        )
+                        orchestratorHandoffCall?.let { handoffCall ->
+                            onEvent(
+                                AgentEvent.ToolFinished(
+                                    round = round,
+                                    toolCallId = handoffCall.id,
+                                    name = AgentOrchestrator.HANDOFF_TOOL_NAME,
+                                    resultSummary = "执行层被循环守卫暂停",
+                                    imageCount = 0,
+                                    imageBytes = 0,
+                                    success = false,
+                                    command = orchestratorSnapshotJson(running = false),
+                                )
+                            )
+                        }
+                        restorePlannerMessages(
+                            handoffResult = JSONObject()
+                                .put("ok", false)
+                                .put("status", "blocked")
+                                .put("code", guardDecision.reasonCode)
+                                .put("summary", summary)
+                                .toString(),
+                        )
+                        publishTranscript()
+                        if (orchestratorCycle < orchestratorMaxCycles) {
+                            orchestratorMode = "planner"
+                            appendMessage(
+                                AgentConversationCodec.userTextMessage(
+                                    "【执行层汇报】status=blocked（${guardDecision.reasonCode}）\n$summary\n" +
+                                        "请规划层复审并决定：直接向用户说明，或修正方案后再次调用 ${AgentOrchestrator.HANDOFF_TOOL_NAME}。",
+                                )
+                            )
+                            publishTranscript()
+                            round += 1
+                            continue
+                        }
+                    }
+                    io.github.mangi.eta.core.AndroidAgentLogger.warn(
+                        "loop guard hard stop: code=${guardDecision.reasonCode}, round=$round",
+                    )
+                    val resumeDecision = onLoopGuardHardStop?.invoke(guardDecision)
+                    if (resumeDecision != null && resumeDecision.contains("继续")) {
+                        // 同 run 内继续：不新增 UI 消息，只在模型上下文里补一句用户已确认。
+                        loopGuard?.reset()
+                        context.userAppended()
+                        messages.put(
+                            AgentConversationCodec.userTextMessage(
+                                "用户已确认：继续执行。请沿用当前进度与上下文继续处理，不要重复已经完成或已经验证过的操作。",
+                            )
+                        )
+                        round += 1
+                        continue
+                    }
                     appendMessage(
                         JSONObject()
                             .put("role", "assistant")
@@ -791,6 +1075,7 @@ internal class AgentLoop(
                                 if (!runController.isCancelled) {
                                     turnMetrics.recordToolMs(elapsedMs)
                                     emitToolFinished(round, toolCall, result)
+                                    emitUsageSnapshot(round)
                                 }
                             }
                             ToolOutcome(toolCall, result)
@@ -852,6 +1137,7 @@ internal class AgentLoop(
             )
         }
         turnMetrics.recordToolMs((monotonicNowMs() - toolStartMs).coerceAtLeast(0L))
+        emitUsageSnapshot(round)
         if (result.sensitive || AgentSensitiveToolPolicy.isSensitive(roundCall.name)) {
             sensitiveToolCallIds += roundCall.id
         }
@@ -888,11 +1174,128 @@ internal class AgentLoop(
         return ToolOutcome(toolCall, result)
     }
 
+    /** 把冻结方案的 steps 同步到实时任务清单（驱动底部 TaskProgressBar）。 */
+    private fun pushOrchestratorTaskList() {
+        if (orchestratorPlanSteps.isEmpty()) return
+        val tasks = org.json.JSONArray()
+        orchestratorPlanSteps.forEachIndexed { index, step ->
+            val status = when {
+                orchestratorTaskFailed && index == orchestratorTaskCompleted -> "failed"
+                orchestratorTaskFailed -> if (index < orchestratorTaskCompleted) "completed" else "pending"
+                index < orchestratorTaskCompleted -> "completed"
+                index == orchestratorTaskCompleted -> "in_progress"
+                else -> "pending"
+            }
+            tasks.put(
+                JSONObject()
+                    .put("id", "orch-step-${index + 1}")
+                    .put("title", step)
+                    .put("status", status)
+            )
+        }
+        val args = JSONObject().put("tasks", tasks)
+        orchestratorTaskSeq += 1
+        val call = AgentModelClient.ToolCall(
+            id = "orch-task-$operationId-$orchestratorTaskSeq",
+            name = "update_task_list",
+            argumentsJson = args.toString(),
+        )
+        runCatching { toolExecutor.execute(call) }
+    }
+
+    private fun orchestratorSnapshotJson(running: Boolean): String {
+        val snapshot = SubagentActivitySnapshot(
+            subagentId = orchestratorSubagentId,
+            subagentType = "executor",
+            description = orchestratorGoal,
+            prompt = "",
+            status = if (running) SubagentActivitySnapshot.STATUS_RUNNING else SubagentActivitySnapshot.STATUS_COMPLETED,
+            currentAction = if (running) "执行中" else "已完成",
+            steps = orchestratorSteps.toList(),
+            totalToolSteps = orchestratorSteps.size,
+        )
+        return snapshot.encodeForWire()
+    }
+
+    private fun emitOrchestratorProgress(
+        round: Int,
+        running: Boolean,
+        currentAction: String,
+        output: String = "",
+        status: String? = null,
+    ) {
+        val callId = orchestratorHandoffCall?.id ?: return
+        val snapshot = SubagentActivitySnapshot(
+            subagentId = orchestratorSubagentId,
+            subagentType = "executor",
+            description = orchestratorGoal,
+            prompt = "",
+            status = status ?: if (running) SubagentActivitySnapshot.STATUS_RUNNING else SubagentActivitySnapshot.STATUS_COMPLETED,
+            currentAction = currentAction,
+            steps = orchestratorSteps.toList(),
+            output = output,
+            totalToolSteps = orchestratorSteps.size,
+        )
+        onEvent(
+            AgentEvent.SubagentProgress(
+                round = round,
+                toolCallId = callId,
+                subagentId = orchestratorSubagentId,
+                subagentType = "executor",
+                snapshotJson = snapshot.encodeForWire(),
+            )
+        )
+    }
+
+    /** 把规划层消息备份恢复回来，并补上 handoff 工具结果，保证工具调用配对闭合。 */
+    private fun restorePlannerMessages(handoffResult: String) {
+        val backup = plannerMessagesBackup ?: return
+        while (messages.length() > 0) messages.remove(messages.length() - 1)
+        for (i in 0 until backup.length()) {
+            messages.put(JSONObject(backup.getJSONObject(i).toString()))
+        }
+        val handoffCall = orchestratorHandoffCall
+        if (handoffCall != null) {
+            messages.put(
+                AgentConversationCodec.toolResultMessage(
+                    handoffCall,
+                    AgentModelClient.ToolResult(content = handoffResult),
+                )
+            )
+        }
+        plannerMessagesBackup = null
+        orchestratorHandoffCall = null
+    }
+
+    /** 每一步工具完成后立即刷新实时用量，不等下一轮模型响应。 */
+    private fun emitUsageSnapshot(round: Int) {
+        val usage = turnMetrics.snapshot()
+        if (!usage.isEmpty) {
+            onEvent(AgentEvent.UsageReceived(round = round, usage = usage))
+        }
+    }
+
     private fun emitToolFinished(
         round: Int,
         toolCall: AgentModelClient.ToolCall,
         result: AgentModelClient.ToolResult,
     ) {
+        if (orchestratorMode == "executor" && toolCall.name != AgentOrchestrator.REPORT_TOOL_NAME) {
+            val ok = traceFormatter.isSuccessResult(result)
+            orchestratorSteps += SubagentStepSnapshot(
+                id = toolCall.id,
+                kind = SubagentStepSnapshot.KIND_TOOL,
+                title = toolCall.name,
+                detail = traceFormatter.summarizeResult(toolCall.name, result).take(120),
+                status = if (ok) SubagentStepSnapshot.STATUS_SUCCESS else SubagentStepSnapshot.STATUS_FAILED,
+                toolName = toolCall.name,
+            )
+            if (orchestratorPlanSteps.isNotEmpty() && orchestratorTaskCompleted < orchestratorPlanSteps.size) {
+                orchestratorTaskCompleted += 1
+                pushOrchestratorTaskList()
+            }
+            emitOrchestratorProgress(round, running = true, currentAction = "正在执行 ${toolCall.name}")
+        }
         onEvent(
             AgentEvent.ToolFinished(
                 round = round,
@@ -1083,6 +1486,23 @@ internal class AgentLoop(
                 decodeTokens = decodeTokens.takeIf { decodeMs > 0L && it > 0 },
             )
         }
+
+        fun snapshot(): AgentTokenUsage = AgentTokenUsage(
+            contextTokens = contextTokens,
+            inputTokens = inputTokens,
+            outputTokens = outputTokens,
+            reasoningTokens = reasoningTokens,
+            cachedTokens = cachedTokens,
+            cacheWriteTokens = cacheWriteTokens,
+            requestKind = AgentTokenUsage.REQUEST_KIND_CHAT,
+            stepCount = stepCount.takeIf { it > 0 },
+            llmMs = llmMs.takeIf { stepCount > 0 || it > 0L },
+            toolMs = toolMs.takeIf { it > 0L },
+            ttftMs = ttftMs.takeIf { ttftSteps > 0 },
+            ttftSteps = ttftSteps.takeIf { it > 0 },
+            decodeMs = decodeMs.takeIf { decodeTokens > 0 && it > 0L },
+            decodeTokens = decodeTokens.takeIf { decodeMs > 0L && it > 0 },
+        )
 
         fun recordToolMs(elapsedMs: Long) {
             toolMs += elapsedMs.coerceAtLeast(0L)

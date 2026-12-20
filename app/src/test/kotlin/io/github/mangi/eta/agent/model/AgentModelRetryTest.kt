@@ -20,7 +20,7 @@ class AgentModelRetryTest {
     @Test
     fun retriesAreBoundedAndBackoffIsPerModelRound() {
         val delays = mutableListOf<Long>()
-        val retry = AgentModelRetry { _, delay -> delays += delay }
+        val retry = AgentModelRetry(waitBeforeRetry = { _, delay -> delays += delay })
         var calls = 0
         val failure = assertThrows(AgentModelFailure::class.java) {
             complete(retry, provider { _, _ -> calls++; throw SocketTimeoutException("timeout") })
@@ -44,7 +44,7 @@ class AgentModelRetryTest {
         var calls = 0
         assertThrows(AgentRunCancelledException::class.java) {
             complete(
-                AgentModelRetry { control, _ -> control.cancel() },
+                AgentModelRetry(waitBeforeRetry = { control, _ -> control.cancel() }),
                 provider { _, _ -> calls++; throw SocketTimeoutException() },
                 controller,
             )
@@ -54,7 +54,7 @@ class AgentModelRetryTest {
 
     @Test
     fun callbackFailuresAndHostedToolFailuresDoNotReplayProvider() {
-        val noRetry = AgentModelRetry { _, _ -> fail("不应重试") }
+        val noRetry = AgentModelRetry(waitBeforeRetry = { _, _ -> fail("不应重试") })
         val callbackFailure = IOException("checkpoint write failed")
         val thrown = assertThrows(IOException::class.java) {
             complete(noRetry, provider { _, emit ->

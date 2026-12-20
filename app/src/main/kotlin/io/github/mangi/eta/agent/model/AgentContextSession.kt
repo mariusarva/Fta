@@ -81,8 +81,15 @@ internal class AgentContextSession(
                 runController.throwIfCancelled()
                 if (!final) throw failure
                 committedSnapshot = createSnapshot(messages)
-                onEvent(AgentEvent.ContextCompaction(operationId, "failed", before,
-                    reasonCode = "CONTEXT_CHECKPOINT_FAILED"))
+                onEvent(
+                    AgentEvent.ContextCompaction(
+                        operationId = operationId,
+                        phase = AgentEvent.ContextCompaction.PHASE_FAILED,
+                        tokensBefore = before,
+                        reasonCode = "CONTEXT_CHECKPOINT_FAILED",
+                        errorDetail = "检查点写入失败",
+                    )
+                )
             }
             return
         }
@@ -123,12 +130,22 @@ internal class AgentContextSession(
                     tokensBefore = before,
                     usage = outcome.usage,
                     archiveId = outcome.archiveId,
+                    summaryText = outcome.summaryText,
+                    coveredUserTurns = outcome.coveredUserTurns,
                 ),
             )
         } catch (failure: Exception) {
             runController.throwIfCancelled()
-            onEvent(AgentEvent.ContextCompaction(operation, "failed", before,
-                reasonCode = (failure as? AgentModelFailure)?.code ?: "CONTEXT_SUMMARY_FAILED"))
+            val modelFailure = failure as? AgentModelFailure
+            onEvent(
+                AgentEvent.ContextCompaction(
+                    operationId = operation,
+                    phase = AgentEvent.ContextCompaction.PHASE_FAILED,
+                    tokensBefore = before,
+                    reasonCode = modelFailure?.code ?: "CONTEXT_SUMMARY_FAILED",
+                    errorDetail = modelFailure?.message ?: failure.message.orEmpty(),
+                )
+            )
             if (!final) throw failure
             // 已完成的回答仍成功交付；完整快照随终态 outbox 保存，不依赖先前检查点写入成功。
             committedSnapshot = createSnapshot(messages)

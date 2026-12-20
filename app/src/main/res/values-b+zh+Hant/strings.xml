@@ -1604,4 +1604,5 @@
   <string name="photo_picker_fallback_title">系統相簿選圖不可用</string>
   <string name="photo_picker_fallback_summary">讀取系統相簿選區裡的圖片失敗，改用檔案選擇器選圖？</string>
   <string name="photo_picker_fallback_action">改用檔案選擇</string>
+    <string name="tool_app_inspect">应用运行时透视</string>
 </resources>

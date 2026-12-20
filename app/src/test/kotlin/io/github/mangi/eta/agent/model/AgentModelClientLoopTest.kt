@@ -876,7 +876,7 @@ class AgentModelClientLoopTest {
                 )
             },
             runController = AgentRunController(), traceFormatter = AgentTraceFormatter(),
-            onEvent = events::add, modelRetry = AgentModelRetry { _, _ -> },
+            onEvent = events::add, modelRetry = AgentModelRetry(waitBeforeRetry = { _, _ -> }),
             sessionId = "conversation-retry",
         )
         val result = loop.run()

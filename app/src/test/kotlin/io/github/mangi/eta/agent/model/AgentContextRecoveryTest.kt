@@ -167,7 +167,7 @@ class AgentContextRecoveryTest {
                 }
                 response("完成")
             }, AgentModelClient.ToolExecutor { error("不应执行工具") }, AgentRunController(), AgentTraceFormatter(), {},
-            modelRetry = AgentModelRetry { _, _ -> }, systemCount = 1,
+            modelRetry = AgentModelRetry(waitBeforeRetry = { _, _ -> }), systemCount = 1,
         )
         assertEquals("完成", loop.run().content)
         assertEquals(2, requests)

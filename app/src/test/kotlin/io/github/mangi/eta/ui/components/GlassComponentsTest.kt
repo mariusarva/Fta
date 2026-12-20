@@ -91,7 +91,7 @@ import org.robolectric.shadows.ShadowLooper
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [36])
@@ -375,7 +375,7 @@ class GlassComponentsTest {
                     appearance = AppearanceUiStyle.MIUIX.let { AppearanceSettings(uiStyle = it) },
                 ) {
                     MiuixTopBarActionButton(
-                        icon = MiuixIcons.Glass.Refresh,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Refresh),
                         contentDescription = "刷新",
                         enabled = enabled,
                         onClick = { clickCount++ },

@@ -80,6 +80,10 @@ rebase:
             ./gradlew --no-daemon --no-configuration-cache \
               "-Peta.buildMetadata=${CNB_COMMIT_SHORT}" \
               "-Peta.forkVersion=${FORK_VERSION}" \
+              :app:testDebugUnitTest --tests 'io.github.mangi.eta.agent.model.AgentOrchestratorTest' --tests 'io.github.mangi.eta.agent.model.FtaSyncFeaturesTest' --tests 'io.github.mangi.eta.data.provider.SyncProvidersTest'
+            ./gradlew --no-daemon --no-configuration-cache \
+              "-Peta.buildMetadata=${CNB_COMMIT_SHORT}" \
+              "-Peta.forkVersion=${FORK_VERSION}" \
               :app:assembleRelease
             ls -l app/build/outputs/apk/release/
             # 产物必须真的被签名：未签名/签名损坏的包不能进入上传阶段

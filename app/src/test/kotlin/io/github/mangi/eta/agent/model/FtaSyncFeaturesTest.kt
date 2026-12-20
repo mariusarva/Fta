@@ -1,0 +1,155 @@
+package io.github.mangi.eta.agent.model
+
+import io.github.mangi.eta.agent.prompt.AgentToolPolicy
+import io.github.mangi.eta.agent.tool.AgentToolCapabilities
+import io.github.mangi.eta.agent.tool.AgentToolRequirements
+import io.github.mangi.eta.agent.tool.RootRequirement
+import io.github.mangi.eta.data.model.AsrProvider
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FtaSyncFeaturesTest {
+    private fun schema(name: String): JSONObject = JSONObject().put("type", "function").put(
+        "function", JSONObject().put("name", name)
+            .put("parameters", JSONObject().put("type", "object").put("properties", JSONObject()))
+    )
+
+    private fun names(tools: JSONArray): List<String> = (0 until tools.length()).map {
+        tools.getJSONObject(it).getJSONObject("function").getString("name")
+    }
+
+    @Test
+    fun dataUrlImageParsesBase64AndRejectsNonImageWhenRequired() {
+        val ok = DataUrlImage.parseBase64("data:image/png;base64,QUJD")
+        assertNotNull(ok)
+        assertEquals("image/png", ok!!.mimeType)
+        assertEquals("QUJD", ok.base64Data)
+        val upper = DataUrlImage.parseBase64("DATA:image/jpeg;BASE64,eA==")
+        assertEquals("image/jpeg", upper!!.mimeType)
+        assertEquals("eA==", upper.base64Data)
+        assertNull(DataUrlImage.parseBase64("data:image/png,QUJD"))
+        assertNull(DataUrlImage.parseBase64("data:image/png;base64,"))
+        assertNull(DataUrlImage.parseBase64("data:text/plain;base64,QUJD", requireImageMediaType = true))
+        assertEquals("image/jpeg", DataUrlImage.parseBase64("data:;base64,QUJD")!!.mimeType)
+    }
+
+    @Test
+    fun appInspectIsRegisteredAndProjectedByRootAvailability() {
+        assertEquals(RootRequirement.REQUIRED, AgentToolRequirements.rootRequirement("app_inspect"))
+        assertTrue("app_inspect" in AgentToolRequirements.toolNames)
+        val input = JSONArray().put(schema("app_inspect")).put(schema("read_file"))
+        assertEquals(listOf("read_file"), names(AgentToolRequirements.project(input, rootAvailable = false)))
+        assertEquals(listOf("app_inspect", "read_file"), names(AgentToolRequirements.project(input, rootAvailable = true)))
+    }
+
+    @Test
+    fun devToolProfileKeepsDeveloperToolsAndDropsDeviceTools() {
+        assertEquals(LocalToolProfile.DEV, LocalToolProfile.fromId("dev"))
+        assertEquals(LocalToolProfile.FULL, LocalToolProfile.fromId("legacy"))
+        val caps = AgentToolCapabilities(rootAvailable = true, accessibilityAvailable = true)
+        fun build(profile: LocalToolProfile) = names(
+            AgentToolDirectory.build(
+                terminalTools = true, browserTools = true, deviceDirectTools = true,
+                deviceSensitiveReadTools = true, deviceSensitiveActionTools = true,
+                appInspectTools = true, appInspectAdvanced = true,
+                skillGitHubDiscovery = true, skillGitHubInstall = true,
+                memoryTools = true, memoryWritable = true, capabilities = caps,
+                localWebSearch = true, localProfile = profile, policy = AgentToolPolicy(),
+            )
+        )
+        val dev = build(LocalToolProfile.DEV)
+        assertTrue("read_file" in dev)
+        assertTrue("terminal" in dev)
+        assertTrue("app_inspect" in dev)
+        assertTrue("kb_search" in dev)
+        assertTrue("connector_call" in dev)
+        assertTrue("update_task_list" in dev)
+        assertFalse("observe_screen" in dev)
+        assertFalse("screen" in dev)
+        assertFalse("tap" in dev)
+        assertFalse("get_current_context" in dev)
+        assertFalse("search_personal_orders" in dev)
+        val full = build(LocalToolProfile.FULL)
+        // 减工具收口后 full 暴露的是聚合入口 screen/pointer/element，不再是 observe_screen
+        assertTrue("screen" in full)
+        assertTrue("pointer" in full)
+        assertTrue("get_current_context" in full)
+        assertTrue(build(LocalToolProfile.CHAT).isEmpty())
+    }
+
+    @Test
+    fun loopGuardNoProgressSoftRemindThenHardStopAndReset() {
+        val guard = AgentLoopGuard(
+            AgentLoopGuard.Config(
+                softReminderRound = 0, hardStopRound = 0, softConsecutiveFailures = 99,
+                hardConsecutiveFailures = 99, hardConsecutiveTimeouts = 99,
+                hardRepeatedFailureSignature = 99, noProgressRoundLimit = 4,
+            )
+        )
+        val ok = AgentLoopGuard.ToolObservation("read_file", "same", ok = true, timedOut = false)
+        assertEquals(AgentLoopGuard.GuardDecision.Continue, guard.onToolBatchCompleted(1, listOf(ok)))
+        assertEquals(AgentLoopGuard.GuardDecision.Continue, guard.onToolBatchCompleted(2, listOf(ok)))
+        val soft = guard.onToolBatchCompleted(3, listOf(ok))
+        assertTrue(soft is AgentLoopGuard.GuardDecision.SoftRemind)
+        assertEquals(AgentLoopGuard.REASON_SOFT_NO_PROGRESS, (soft as AgentLoopGuard.GuardDecision.SoftRemind).reasonCode)
+        assertEquals(AgentLoopGuard.GuardDecision.Continue, guard.onToolBatchCompleted(4, listOf(ok)))
+        val hard = guard.onToolBatchCompleted(5, listOf(ok))
+        assertTrue(hard is AgentLoopGuard.GuardDecision.HardStop)
+        assertEquals(AgentLoopGuard.REASON_NO_PROGRESS, (hard as AgentLoopGuard.GuardDecision.HardStop).reasonCode)
+        guard.reset()
+        assertEquals(AgentLoopGuard.GuardDecision.Continue, guard.onToolBatchCompleted(1, listOf(ok)))
+    }
+
+    @Test
+    fun loopGuardRepeatedFailureTimeoutsAndCustomSoftMessage() {
+        val repeatGuard = AgentLoopGuard(
+            AgentLoopGuard.Config(
+                softReminderRound = 0, softConsecutiveFailures = 99, hardConsecutiveFailures = 99,
+                hardConsecutiveTimeouts = 99, noProgressRoundLimit = 0,
+            )
+        )
+        val fail = AgentLoopGuard.ToolObservation("terminal", "cmd", ok = false, timedOut = false, errorCode = "E")
+        assertEquals(AgentLoopGuard.GuardDecision.Continue, repeatGuard.onToolBatchCompleted(1, listOf(fail)))
+        val repeat = repeatGuard.onToolBatchCompleted(2, listOf(fail))
+        assertTrue(repeat is AgentLoopGuard.GuardDecision.HardStop)
+        assertEquals(AgentLoopGuard.REASON_REPEATED_FAILURE, (repeat as AgentLoopGuard.GuardDecision.HardStop).reasonCode)
+
+        val timeoutGuard = AgentLoopGuard(
+            AgentLoopGuard.Config(
+                softReminderRound = 0, softConsecutiveFailures = 99, hardConsecutiveFailures = 99,
+                hardRepeatedFailureSignature = 99, noProgressRoundLimit = 0,
+            )
+        )
+        assertEquals(
+            AgentLoopGuard.GuardDecision.Continue,
+            timeoutGuard.onToolBatchCompleted(1, listOf(AgentLoopGuard.ToolObservation("t", "a", ok = false, timedOut = true))),
+        )
+        val timeout = timeoutGuard.onToolBatchCompleted(2, listOf(AgentLoopGuard.ToolObservation("t", "b", ok = false, timedOut = true)))
+        assertTrue(timeout is AgentLoopGuard.GuardDecision.HardStop)
+        assertEquals(AgentLoopGuard.REASON_CONSECUTIVE_TIMEOUTS, (timeout as AgentLoopGuard.GuardDecision.HardStop).reasonCode)
+
+        val softGuard = AgentLoopGuard(
+            AgentLoopGuard.Config(
+                softReminderRound = 2, hardStopRound = 0, softConsecutiveFailures = 99,
+                noProgressRoundLimit = 0, softReminderMessage = "自定义提醒",
+            )
+        )
+        softGuard.onToolBatchCompleted(1, listOf(AgentLoopGuard.ToolObservation("r", "1", ok = true, timedOut = false)))
+        val soft = softGuard.onToolBatchCompleted(2, listOf(AgentLoopGuard.ToolObservation("r", "2", ok = true, timedOut = false)))
+        assertTrue(soft is AgentLoopGuard.GuardDecision.SoftRemind)
+        assertEquals("自定义提醒", (soft as AgentLoopGuard.GuardDecision.SoftRemind).reminderText)
+    }
+
+    @Test
+    fun systemAsrProviderIsSelectable() {
+        assertTrue(AsrProvider.SYSTEM in AsrProvider.selectable)
+        assertEquals(AsrProvider.SYSTEM, AsrProvider.SYSTEM.canonical)
+        assertEquals(AsrProvider.LOCAL, AsrProvider.SHERPA_NCNN.canonical)
+    }
+}

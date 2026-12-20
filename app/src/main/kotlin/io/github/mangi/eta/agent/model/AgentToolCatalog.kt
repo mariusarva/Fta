@@ -16,6 +16,8 @@ internal object AgentToolCatalog {
         deviceDirectTools: Boolean = true,
         deviceSensitiveReadTools: Boolean = false,
         deviceSensitiveActionTools: Boolean = false,
+        appInspectTools: Boolean = false,
+        appInspectAdvanced: Boolean = false,
         skillGitHubDiscovery: Boolean = false,
         skillGitHubInstall: Boolean = false,
         memoryTools: Boolean = false,
@@ -41,6 +43,9 @@ internal object AgentToolCatalog {
             // 减工具第三批：app / present 两个入口替换 6 个旧工具
             AgentAppToolCatalog.removeConsolidated(tools)
             AgentAppToolCatalog.appendTo(tools)
+            if (appInspectTools) {
+                io.github.mangi.eta.agent.inspect.AppInspectToolCatalog.appendTo(tools, advanced = appInspectAdvanced)
+            }
             AgentDeviceToolCatalog.appendTo(
                 tools,
                 directTools = deviceDirectTools,

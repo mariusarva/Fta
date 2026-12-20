@@ -48,6 +48,7 @@ internal fun AsrProvider.label(): String = if (this == AsrProvider.FISH) "Fish A
         AsrProvider.MIMO -> R.string.speech_asr_mimo
         AsrProvider.DEEPSEEK -> R.string.speech_asr_deepseek
         AsrProvider.FISH -> error("Fish Audio 已在分支外处理")
+        AsrProvider.SYSTEM -> R.string.speech_asr_system
         AsrProvider.LOCAL, AsrProvider.SHERPA_NCNN, AsrProvider.QWEN3_LOCAL -> R.string.speech_asr_local_engine
     },
 )

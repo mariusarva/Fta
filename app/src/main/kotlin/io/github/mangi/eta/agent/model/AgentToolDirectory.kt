@@ -17,6 +17,8 @@ internal object AgentToolDirectory {
         deviceDirectTools: Boolean,
         deviceSensitiveReadTools: Boolean,
         deviceSensitiveActionTools: Boolean,
+        appInspectTools: Boolean = false,
+        appInspectAdvanced: Boolean = false,
         skillGitHubDiscovery: Boolean,
         skillGitHubInstall: Boolean,
         memoryTools: Boolean,
@@ -38,6 +40,8 @@ internal object AgentToolDirectory {
             deviceDirectTools = deviceDirectTools,
             deviceSensitiveReadTools = deviceSensitiveReadTools,
             deviceSensitiveActionTools = deviceSensitiveActionTools,
+            appInspectTools = appInspectTools,
+            appInspectAdvanced = appInspectAdvanced,
             skillGitHubDiscovery = skillGitHubDiscovery,
             skillGitHubInstall = skillGitHubInstall,
             memoryTools = memoryTools,
@@ -51,6 +55,15 @@ internal object AgentToolDirectory {
             }
         }
         val policyTools = policy.filterTools(tools)
+        if (localProfile == LocalToolProfile.DEV) {
+            return JSONArray().also { filtered ->
+                for (index in 0 until policyTools.length()) {
+                    val schema = policyTools.getJSONObject(index)
+                    val name = schema.optJSONObject("function")?.optString("name").orEmpty()
+                    if (name in DEV_TOOL_NAMES) filtered.put(schema)
+                }
+            }
+        }
         return if (restrictedToolNames == null) {
             policyTools
         } else JSONArray().also { filtered ->
@@ -60,4 +73,20 @@ internal object AgentToolDirectory {
             }
         }
     }
+
+    /** 开发档保留的工具集合：文件、终端、网页、图像、技能、子代理、计划与历史。 */
+    private val DEV_TOOL_NAMES: Set<String> = setOf(
+        "read_file", "write_file", "edit_file", "stat_file",
+        "list_directory", "glob_files", "grep_files",
+        "terminal", "terminal_job", "terminal_daemon", "run_command",
+        "web_search", "fetch_url", "browser_use", "read_image", "download_url",
+        "skills_list", "skills_read", "skills_read_resource", "skills_search", "skills_inspect",
+        "subagent", "conversation_history", "goal_manage", "plan_manage", "task_list", "update_task_list",
+        "ask_user", "ask_user_question", "memory_get", "memory_write",
+        "kb_ingest", "kb_search", "kb_list", "kb_read_section", "kb_table_query", "kb_table_upsert",
+        "connector_install", "connector_list", "connector_call",
+        "update_task_list", "app_inspect",
+        "skills_list_curated", "skills_inspect_github", "skills_install_from_github",
+        "terminal", "terminal_job", "terminal_daemon", "run_command",
+    )
 }

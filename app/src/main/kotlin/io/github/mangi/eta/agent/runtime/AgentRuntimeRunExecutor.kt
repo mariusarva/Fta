@@ -495,7 +495,9 @@ internal class AgentRuntimeRunExecutor(
                 toolFilter = scheduledToolFilter,
                 onLoopGuardHardStop = { stop ->
                     val targetConversation = conversationId
-                    if (!targetConversation.isNullOrBlank()) {
+                    if (targetConversation.isNullOrBlank()) {
+                        null
+                    } else {
                         runCatching {
                             PendingAskStore.init(appContext)
                             PendingAskStore.put(
@@ -513,6 +515,22 @@ internal class AgentRuntimeRunExecutor(
                                 "loop guard pending ask failed: type=${failure.safeLogType()}",
                             )
                         }
+                        // 等用户拍板（最长 10 分钟）；选「继续」时返回标签让同一 run 续跑。
+                        var chosen: String? = null
+                        val deadline = System.currentTimeMillis() + 600_000L
+                        while (System.currentTimeMillis() < deadline && !runController.isCancelled) {
+                            val answer = PendingAskStore.find(stop.promptId)?.answer
+                            if (answer != null) {
+                                if (!answer.skipped) chosen = answer.labels.firstOrNull()
+                                break
+                            }
+                            try {
+                                Thread.sleep(250L)
+                            } catch (_: InterruptedException) {
+                                break
+                            }
+                        }
+                        chosen
                     }
                 },
                 toolExecutor = runToolExecutor,
