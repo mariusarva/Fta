@@ -17,7 +17,8 @@ internal class AgentLoopGuard(
 ) {
     data class Config(
         val softReminderRound: Int = 16,
-        val hardStopRound: Int = 60,
+        /** 0 表示不按总轮数硬熔断：只保留连续失败/超时/重复调用的死循环检测。 */
+        val hardStopRound: Int = 0,
         val softConsecutiveFailures: Int = 2,
         val hardConsecutiveFailures: Int = 3,
         val hardConsecutiveTimeouts: Int = 2,
@@ -53,7 +54,7 @@ internal class AgentLoopGuard(
 
     private var consecutiveFailedRounds = 0
     private var consecutiveTimeoutRounds = 0
-    private var softRoundReminded = false
+    private var lastSoftRemindRound = -1
     private var softFailureRemindedForStreak = false
     private val repeatedFailureCounts = mutableMapOf<String, Int>()
 
@@ -123,7 +124,7 @@ internal class AgentLoopGuard(
                 lastFailure = repeated,
             )
         }
-        if (round >= config.hardStopRound) {
+        if (config.hardStopRound > 0 && round >= config.hardStopRound) {
             return hardStop(
                 reasonCode = REASON_MAX_ROUNDS,
                 round = round,
@@ -140,8 +141,8 @@ internal class AgentLoopGuard(
                 reminderText = "\n\n[Runtime 提醒] 工具已连续失败 $consecutiveFailedRounds 轮。请先停下来反思根因，换用不同方法或调用 ask_user_question 向用户确认路径/前提，不要重复失败操作。",
             )
         }
-        if (round == config.softReminderRound && !softRoundReminded) {
-            softRoundReminded = true
+        if (config.softReminderRound > 0 && round % config.softReminderRound == 0 && lastSoftRemindRound != round) {
+            lastSoftRemindRound = round
             return GuardDecision.SoftRemind(
                 reasonCode = REASON_SOFT_MAX_ROUNDS,
                 reminderText = "\n\n[Runtime 提醒] 本次任务已连续执行 $round 轮工具调用。请评估是否已有足够信息可以收敛作答，或先用 1 句人话同步进展。",
