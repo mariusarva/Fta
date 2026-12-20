@@ -1604,7 +1604,4 @@
   <string name="photo_picker_fallback_title">系統相簿選圖不可用</string>
   <string name="photo_picker_fallback_summary">讀取系統相簿選區裡的圖片失敗，改用檔案選擇器選圖？</string>
   <string name="photo_picker_fallback_action">改用檔案選擇</string>
-  <string name="local_models_download_foreground">正在下載本地模型</string>
-  <string name="local_models_download_running">正在下載「%1$s」</string>
-  <string name="local_models_notification_channel">本地模型下載</string>
 </resources>

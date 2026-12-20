@@ -89,10 +89,6 @@ internal object AgentConversationCodec {
         )
     }
 
-    fun isActualUserInput(message: JSONObject): Boolean =
-        message.optString("role") == "user" && !message.optBoolean("_eta_observation") &&
-            !message.optBoolean("_eta_context_summary")
-
     fun userTextMessage(text: String): JSONObject =
         JSONObject()
             .put("role", "user")

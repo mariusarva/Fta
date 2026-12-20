@@ -103,9 +103,6 @@ sealed interface AppRoute : NavKey {
     data object Knowledge : AppRoute
 
     @Serializable
-    data object LocalModels : AppRoute
-
-    @Serializable
     data object ProactiveAssistant : AppRoute
 
     @Serializable

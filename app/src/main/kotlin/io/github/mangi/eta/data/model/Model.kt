@@ -66,5 +66,4 @@ enum class ModelSource {
     MANUAL,
     REMOTE,
     CATALOG,
-    LOCAL,
 }

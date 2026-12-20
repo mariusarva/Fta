@@ -132,8 +132,6 @@ internal class AgentRunController {
         if (cancelled) throw AgentRunCancelledException()
     }
 
-    fun throwIfStopped() = throwIfCancelled()
-
     /** 正在等退避的线程把它挂出来，网络恢复时直接放行。 */
     @Volatile private var retryDelayLatch: CountDownLatch? = null
 
@@ -182,6 +180,4 @@ internal class AgentRunController {
     }
 }
 
-internal class AgentRunCancelledException(
-    val localRuntime: io.github.mangi.eta.metrics.LocalRuntimeMetrics? = null,
-) : RuntimeException("Agent run cancelled")
+internal class AgentRunCancelledException : RuntimeException("Agent run cancelled")

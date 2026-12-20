@@ -2237,7 +2237,4 @@
   <string name="photo_picker_fallback_title">系统相册选图不可用</string>
   <string name="photo_picker_fallback_summary">读取系统相册选区里的图片失败，改用文件选择器选图？</string>
   <string name="photo_picker_fallback_action">改用文件选择</string>
-  <string name="local_models_download_foreground">正在下载本地模型</string>
-  <string name="local_models_download_running">正在下载「%1$s」</string>
-  <string name="local_models_notification_channel">本地模型下载</string>
 </resources>

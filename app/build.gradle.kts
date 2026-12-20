@@ -104,7 +104,6 @@ android {
     }
 
     buildFeatures {
-        aidl = true
         buildConfig = true
         compose = true
     }
@@ -222,9 +221,6 @@ dependencies {
     ksp(libs.room.compiler)
 
     // OkHttp：替代 HttpURLConnection，支持 SSE
-    // 本地模型运行时：LiteRT-LM（.litertlm）；GGUF/MNN 走 jniLibs 的 libiris_llama/libiris_mnn
-    implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.1")
-    implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation(libs.okhttp)
     implementation(libs.nimbus.jose.jwt)
     implementation(libs.okhttp.sse)

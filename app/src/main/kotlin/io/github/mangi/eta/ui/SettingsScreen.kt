@@ -898,18 +898,6 @@ private fun SettingsPageContent(
                     }
                     item {
                         CouiPreference(
-                            title = "本地模型",
-                            icon = {
-                                CouiSettingsIcon(
-                                    Icons.Rounded.Tune,
-                                    SettingsIconColors.Blue,
-                                )
-                            },
-                            onClick = { onNavigate(AppRoute.LocalModels) },
-                        )
-                    }
-                    item {
-                        CouiPreference(
                             title = "主动助手",
                             icon = {
                                 CouiSettingsIcon(
@@ -1515,11 +1503,6 @@ private fun SettingsPageContent(
                                 title = "知识库",
                                 startAction = { SettingsIcon(Icons.AutoMirrored.Rounded.MenuBook) },
                                 onClick = { onNavigate(AppRoute.Knowledge) },
-                            )
-                            ArrowPreference(
-                                title = "本地模型",
-                                startAction = { SettingsIcon(Icons.Rounded.Tune) },
-                                onClick = { onNavigate(AppRoute.LocalModels) },
                             )
                             ArrowPreference(
                                 title = "主动助手",

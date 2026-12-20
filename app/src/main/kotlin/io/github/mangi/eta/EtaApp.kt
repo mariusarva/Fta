@@ -95,7 +95,6 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
         PredictiveBackController.apply(applicationInfo, predictiveBackEnabled)
         AgentMemoryRepository.init(this)
         ProviderRepository.init(this)
-        io.github.mangi.eta.data.repository.LocalModelRepository.bind(this)
         McpServerRepository.init(this)
         ScheduledTaskRepository.init(this)
         // 只绑定 context，不读角色库；否则首次点「角色」按钮时 CharacterRepository 未初始化，
@@ -112,16 +111,6 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
                 AndroidAgentLogger.warn(
                     "Scheduled task reconcile failed: type=${throwable.safeLogType()}"
                 )
-            }
-        }
-        applicationScope.launch {
-            runCatching {
-                io.github.mangi.eta.agent.model.LiteRtLmRuntimeManager.initialize(this@EtaApp)
-                io.github.mangi.eta.agent.model.LlamaCppRuntimeManager.initialize(this@EtaApp)
-                io.github.mangi.eta.agent.model.MnnRuntimeManager.initialize(this@EtaApp)
-                io.github.mangi.eta.data.repository.LocalModelRepository.refresh()
-            }.onFailure { throwable ->
-                AndroidAgentLogger.warn("Local model startup skipped: type=${throwable.safeLogType()}")
             }
         }
         XposedServiceHelper.registerListener(this)

@@ -15,11 +15,6 @@ internal data class AgentTokenUsage(
     val ttftSteps: Int? = null,
     val decodeMs: Long? = null,
     val decodeTokens: Int? = null,
-    val localRuntime: io.github.mangi.eta.metrics.LocalRuntimeMetrics? = null,
-    val billingBasis: Int = AgentBillingTokens.UNKNOWN,
-    val toolUseTokens: Int? = null,
-    val upstreamCost: Double? = null,
-    val upstreamCurrency: String? = null,
 ) {
     val isEmpty: Boolean
         get() = contextTokens == null &&

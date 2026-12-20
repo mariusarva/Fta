@@ -968,7 +968,6 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.PromptIntegrity -> "提示词完整性"
     is AppRoute.PromptInjection -> "提示词注入"
     is AppRoute.Knowledge -> "知识库"
-    is AppRoute.LocalModels -> "本地模型"
     is AppRoute.ProactiveAssistant -> "主动助手"
     is AppRoute.PromptEffective -> "实际生效内容"
     is AppRoute.PromptEffectiveItem -> "分段详情"

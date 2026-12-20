@@ -1975,7 +1975,4 @@
   <string name="photo_picker_fallback_title">System photo picker unavailable</string>
   <string name="photo_picker_fallback_summary">The selected image could not be read from the system Photo Picker. Switch to the file picker instead?</string>
   <string name="photo_picker_fallback_action">Use file picker</string>
-  <string name="local_models_download_foreground">Downloading local model</string>
-  <string name="local_models_download_running">Downloading “%1$s”</string>
-  <string name="local_models_notification_channel">Local model downloads</string>
 </resources>

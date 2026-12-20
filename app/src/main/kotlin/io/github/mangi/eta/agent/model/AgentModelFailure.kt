@@ -14,11 +14,7 @@ internal class AgentModelFailure(
     val retryable: Boolean,
     message: String,
     cause: Throwable? = null,
-    val localRuntime: io.github.mangi.eta.metrics.LocalRuntimeMetrics? = null,
 ) : IllegalStateException(message, cause) {
-    fun withLocalRuntime(metrics: io.github.mangi.eta.metrics.LocalRuntimeMetrics): AgentModelFailure =
-        AgentModelFailure(code, retryable, message.orEmpty(), this, metrics)
-
     companion object {
         private val transientStatus = setOf(408, 429, 500, 502, 503, 504, 524, 529)
         private val permanentCodes = setOf(
