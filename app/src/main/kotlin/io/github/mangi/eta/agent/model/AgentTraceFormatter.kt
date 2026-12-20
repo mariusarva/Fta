@@ -236,6 +236,16 @@ internal class AgentTraceFormatter {
                 toolName == "terminal" && arguments.optString("action", "exec") in setOf("open", "exec", "open_and_exec") ||
                     arguments.optString("action") in setOf("start", "daemon_start"))
             val environment = if (hasEnvironment) arguments.optString("environment", "android").terminalEnvironmentLabel() else null
+            val customDescription = arguments.optString("description")
+                .let { sanitizeSummaryValue(it, MAX_TERMINAL_DESC_CHARS) }
+                .takeIf { it.isNotBlank() }
+            if (customDescription != null) {
+                return@runCatching buildList {
+                    add(terminalLabel(toolName))
+                    add(customDescription)
+                    environment?.takeIf { it != "Android" }?.let(::add)
+                }.joinToString(" · ")
+            }
             val identity = arguments.optString("identity")
                 .takeIf { it == "root" || it == "user" }
             buildList {
@@ -1063,6 +1073,7 @@ internal class AgentTraceFormatter {
         const val BROWSER_TOOL_NAME = "browser_use"
         const val MAX_DISPLAY_COMMAND_CHARS = 4_000
         const val MAX_QUERY_SUMMARY_CHARS = 30
+        const val MAX_TERMINAL_DESC_CHARS = 36
         const val MAX_LISTED_APP_NAMES = 3
         const val MAX_TERMINAL_PREVIEW_LINES = 10
         const val MAX_TERMINAL_PREVIEW_CHARS = 800

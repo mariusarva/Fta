@@ -8,6 +8,7 @@ internal class AgentModelRetry(
     private val waitBeforeRetry: (AgentRunController, Long) -> Unit = { controller, delay ->
         controller.awaitRetryDelay(delay)
     },
+    private val maxRetries: Int = MAX_RETRIES,
 ) {
     data class Result(val round: Int, val response: ProviderResponse)
 
@@ -46,10 +47,10 @@ internal class AgentModelRetry(
                     classified.code, false, classified.message.orEmpty(), classified,
                 )
                 if (!classified.retryable) throw classified
-                if (retries == MAX_RETRIES) {
+                if (retries == maxRetries) {
                     throw AgentModelFailure(
                         classified.code, false,
-                        "${classified.message} 已重试 $MAX_RETRIES 次仍未恢复，已保留此前完成的工具结果。",
+                        "${classified.message} 已重试 $maxRetries 次仍未恢复，已保留此前完成的工具结果。",
                         classified,
                     )
                 }
@@ -60,7 +61,7 @@ internal class AgentModelRetry(
                 val baseDelay = if (transport) TRANSPORT_BASE_DELAY_MS else BASE_DELAY_MS
                 val capDelay = if (transport) TRANSPORT_MAX_DELAY_MS else MAX_DELAY_MS
                 val delayMs = minOf(baseDelay shl (retries - 1), capDelay)
-                onEvent(AgentEvent.ModelRetryScheduled(round, retries, MAX_RETRIES, delayMs.toInt(), classified.code))
+                onEvent(AgentEvent.ModelRetryScheduled(round, retries, maxRetries, delayMs.toInt(), classified.code))
                 waitBeforeRetry(controller, delayMs)
                 controller.throwIfCancelled()
                 // 展示保留失败尝试，模型上下文与最终思考摘要只接纳成功尝试。

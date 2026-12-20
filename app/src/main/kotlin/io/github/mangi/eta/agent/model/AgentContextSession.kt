@@ -21,6 +21,7 @@ internal class AgentContextSession(
     private val mainSessionId: String = operationId,
     private val messageProjector: ((JSONArray) -> JSONArray)? = null,
     private val enableCacheReuse: Boolean = false,
+    private val summaryRetry: AgentModelRetry = AgentContextSummarizer.defaultRetry(),
 ) {
     private val contextWindow = config.knownContextWindow
     private var inputTokens: Int? = null
@@ -63,7 +64,7 @@ internal class AgentContextSession(
         )
     }
 
-    fun compact(force: Boolean = false, final: Boolean = false) {
+    fun compact(force: Boolean = false, final: Boolean = false, retainRecentTail: Boolean = true) {
         val before = inputTokens
         if (SignedToolContext.hasPendingResponse(messages)) {
             if (force) {
@@ -97,8 +98,10 @@ internal class AgentContextSession(
                 mainSessionId = mainSessionId,
                 messageProjector = messageProjector,
                 enableCacheReuse = enableCacheReuse,
+                summaryRetry = summaryRetry,
             ).compactWithOutcome(
                 messages, systemCount, sensitiveIds(),
+                retainRecentTail = retainRecentTail,
             )
             val candidate = outcome.messages
             runController.throwIfCancelled()

@@ -59,6 +59,7 @@ import io.github.mangi.eta.ui.components.chat.FileActivityInlineCard
 import io.github.mangi.eta.ui.components.chat.FileActivitySheet
 import io.github.mangi.eta.ui.components.chat.ToolRowTrailingBadge
 import io.github.mangi.eta.ui.components.chat.rememberFileActivityRowPresentation
+import io.github.mangi.eta.ui.components.chat.resolveTerminalDisplayTitle
 import io.github.mangi.eta.agent.tasklist.TaskListSnapshot
 import io.github.mangi.eta.ui.components.chat.ArchivedTaskListWorkRow
 import io.github.mangi.eta.agent.subagent.AgentSubagentToolCatalog
@@ -174,8 +175,15 @@ internal fun ToolActivityRow(
             failed = failed,
         )
     }
-    val title = filePresentation?.title
-        ?: message.argumentsSummary.ifBlank { toolDisplayName(message.toolName) }
+    val title = when {
+        filePresentation != null -> filePresentation.title
+        message.isTerminalTool() -> resolveTerminalDisplayTitle(
+            argumentsSummary = message.argumentsSummary,
+            command = message.command,
+            displayName = toolDisplayName(message.toolName),
+        )
+        else -> message.argumentsSummary.ifBlank { toolDisplayName(message.toolName) }
+    }
     val outcome = outcomePreview
     val browserLine = browserSnapshot?.let { snapshot ->
         when {
