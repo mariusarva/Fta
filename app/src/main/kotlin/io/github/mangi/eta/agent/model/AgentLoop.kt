@@ -523,7 +523,7 @@ internal class AgentLoop(
                             running = false,
                             currentAction = "执行层已汇报",
                             output = summary,
-                            status = if (reportStatus == "blocked") SubagentActivitySnapshot.STATUS_FAILED else SubagentActivitySnapshot.STATUS_SUCCESS,
+                            status = if (reportStatus == "blocked") SubagentActivitySnapshot.STATUS_FAILED else SubagentActivitySnapshot.STATUS_COMPLETED,
                         )
                         orchestratorHandoffCall?.let { handoffCall ->
                             onEvent(
@@ -1111,7 +1111,7 @@ internal class AgentLoop(
             subagentType = "executor",
             description = orchestratorGoal,
             prompt = "",
-            status = if (running) SubagentActivitySnapshot.STATUS_RUNNING else SubagentActivitySnapshot.STATUS_SUCCESS,
+            status = if (running) SubagentActivitySnapshot.STATUS_RUNNING else SubagentActivitySnapshot.STATUS_COMPLETED,
             currentAction = if (running) "执行中" else "已完成",
             steps = orchestratorSteps.toList(),
             totalToolSteps = orchestratorSteps.size,
@@ -1132,7 +1132,7 @@ internal class AgentLoop(
             subagentType = "executor",
             description = orchestratorGoal,
             prompt = "",
-            status = status ?: if (running) SubagentActivitySnapshot.STATUS_RUNNING else SubagentActivitySnapshot.STATUS_SUCCESS,
+            status = status ?: if (running) SubagentActivitySnapshot.STATUS_RUNNING else SubagentActivitySnapshot.STATUS_COMPLETED,
             currentAction = currentAction,
             steps = orchestratorSteps.toList(),
             output = output,
