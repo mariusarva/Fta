@@ -56,6 +56,8 @@ internal class AgentLoop(
     private val orchestratorEnabled: Boolean = false,
 ) {
     private var orchestratorMode: String = if (orchestratorEnabled) "planner" else "off"
+    private var orchestratorCycle = 0
+    private val orchestratorMaxCycles = 3
 
     data class Result(
         val content: String,
@@ -445,6 +447,7 @@ internal class AgentLoop(
                             }
                         }
                         orchestratorMode = "executor"
+                        orchestratorCycle += 1
                         toolCalls.filter { it.id != handoff.id }.forEach { other ->
                             appendMessage(
                                 AgentConversationCodec.toolResultMessage(
@@ -495,6 +498,22 @@ internal class AgentLoop(
                             )
                         )
                         publishTranscript()
+                        if (orchestratorCycle < orchestratorMaxCycles) {
+                            // 交回规划层复审：达标则直接回答，未达标可再派一次（最多 3 轮）。
+                            orchestratorMode = "planner"
+                            val status = args.optString("status").trim().ifBlank { "done" }
+                            appendMessage(
+                                AgentConversationCodec.userTextMessage(
+                                    "【执行层汇报】status=$status\n$summary\n" +
+                                        "请规划层复审：若已达标，直接用精炼中文向用户给出最终结论；" +
+                                        "若未达标或需要补充，可修正方案后再次调用 ${AgentOrchestrator.HANDOFF_TOOL_NAME}" +
+                                        "（剩余 ${orchestratorMaxCycles - orchestratorCycle} 次）。",
+                                )
+                            )
+                            publishTranscript()
+                            round += 1
+                            continue
+                        }
                         if (purpose.allowsTools) context.compact(final = true)
                         onEvent(AgentEvent.RunFinished(round = round, contentChars = summary.length))
                         return Result(
