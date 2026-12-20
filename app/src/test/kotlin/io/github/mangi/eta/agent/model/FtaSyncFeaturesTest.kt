@@ -71,11 +71,14 @@ class FtaSyncFeaturesTest {
         assertTrue("connector_call" in dev)
         assertTrue("update_task_list" in dev)
         assertFalse("observe_screen" in dev)
+        assertFalse("screen" in dev)
         assertFalse("tap" in dev)
         assertFalse("get_current_context" in dev)
         assertFalse("search_personal_orders" in dev)
         val full = build(LocalToolProfile.FULL)
-        assertTrue("observe_screen" in full)
+        // 减工具收口后 full 暴露的是聚合入口 screen/pointer/element，不再是 observe_screen
+        assertTrue("screen" in full)
+        assertTrue("pointer" in full)
         assertTrue("get_current_context" in full)
         assertTrue(build(LocalToolProfile.CHAT).isEmpty())
     }
