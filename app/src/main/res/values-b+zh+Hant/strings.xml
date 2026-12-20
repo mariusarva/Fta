@@ -1295,8 +1295,8 @@
   <string name="speech_hold_recognizing_send">正在識別並傳送…</string>
   <string name="speech_read_aloud">朗讀回答</string>
   <string name="speech_read_stop">停止朗讀</string>
-  <string name="speech_disable_auto_read">關閉自動朗讀</string>
-  <string name="speech_enable_auto_read">開啟自動朗讀</string>
+  <string name="speech_disable_auto_read">自動朗讀</string>
+  <string name="speech_enable_auto_read">自動朗讀</string>
   <string name="read_aloud_channel">朗讀</string>
   <string name="read_aloud_notification_title">Fta 正在朗讀</string>
   <string name="speech_mic_permission">請允許 Fta 使用麥克風</string>

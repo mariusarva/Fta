@@ -1,5 +1,6 @@
 package io.github.mangi.eta.ui.app
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,6 +31,8 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.BrightnessHigh
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.MapsUgc
 import androidx.compose.material.icons.rounded.Terminal
@@ -126,10 +129,12 @@ import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.symbol.Computer
+import top.yukonga.miuix.kmp.icon.symbol.DisplayBrightness
 import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
 import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.NewMessage
 import top.yukonga.miuix.kmp.icon.symbol.Sidebar
+import top.yukonga.miuix.kmp.icon.symbol.Theme
 import top.yukonga.miuix.kmp.icon.symbol.Tune
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.symbol.VolumeOff
@@ -433,14 +438,18 @@ private fun CouiTopBarOverflowMenu(
     val autoReadEnabled = speechSettings?.chatAutoSpeak == true
     val anchor = rememberCouiMenuAnchor()
     val appearance = LocalAppearanceSettings.current
-    val themeModeLabel = stringResource(
+    val themeModeText = stringResource(
         when (appearance.themeMode) {
             AppearanceThemeMode.SYSTEM -> R.string.appearance_theme_system
             AppearanceThemeMode.LIGHT -> R.string.appearance_theme_light
             AppearanceThemeMode.DARK -> R.string.appearance_theme_dark
         },
     )
-    val themeToggleText = stringResource(R.string.appearance_cycle_theme, themeModeLabel)
+    val themeModeIcon = when (appearance.themeMode) {
+        AppearanceThemeMode.SYSTEM -> Icons.Rounded.BrightnessHigh
+        AppearanceThemeMode.LIGHT -> Icons.Rounded.LightMode
+        AppearanceThemeMode.DARK -> Icons.Rounded.DarkMode
+    }
 
     val newConversationText = stringResource(R.string.action_new_conversation)
     val chatOnlyText = stringResource(R.string.action_chat_only_conversation)
@@ -455,7 +464,8 @@ private fun CouiTopBarOverflowMenu(
         openTerminalText,
         openBrowserText,
         autoReadText,
-        themeToggleText,
+        themeModeText,
+        themeModeIcon,
         hasSpeechPlayback,
         autoReadEnabled,
     ) {
@@ -464,7 +474,6 @@ private fun CouiTopBarOverflowMenu(
             // 纯聊天对话：新建一个不带任何工具的会话。
             add(CouiMenuItem(value = 4, text = chatOnlyText, icon = Icons.Rounded.Forum))
             add(CouiMenuItem(value = 1, text = openTerminalText, icon = Icons.Rounded.Terminal))
-            add(CouiMenuItem(value = 2, text = openBrowserText, icon = Icons.Rounded.Language))
             if (hasSpeechPlayback) {
                 add(
                     CouiMenuItem(
@@ -474,7 +483,9 @@ private fun CouiTopBarOverflowMenu(
                     ),
                 )
             }
-            add(CouiMenuItem(value = 5, text = themeToggleText, icon = Icons.Rounded.BrightnessHigh))
+            add(CouiMenuItem(value = 5, text = themeModeText, icon = themeModeIcon))
+            // 打开浏览器放最下方。
+            add(CouiMenuItem(value = 2, text = openBrowserText, icon = Icons.Rounded.Language))
         }
     }
 
@@ -507,8 +518,11 @@ private fun CouiTopBarOverflowMenu(
                     }
                     5 -> scope.launch {
                         AppearanceSettingsRepository.update { current ->
-                            val modes = AppearanceThemeMode.entries
-                            val next = modes[(modes.indexOf(current.themeMode) + 1) % modes.size]
+                            val next = when (current.themeMode) {
+                                AppearanceThemeMode.SYSTEM -> AppearanceThemeMode.LIGHT
+                                AppearanceThemeMode.LIGHT -> AppearanceThemeMode.DARK
+                                AppearanceThemeMode.DARK -> AppearanceThemeMode.SYSTEM
+                            }
                             current.copy(themeMode = next)
                         }
                     }
@@ -764,14 +778,18 @@ private fun TopBarOverflowMenu(
     val hasSpeechPlayback = speechSettings?.let { it.tts != TtsProvider.NONE } == true
     val autoReadEnabled = speechSettings?.chatAutoSpeak == true
     val appearance = LocalAppearanceSettings.current
-    val themeModeLabel = stringResource(
+    val themeModeText = stringResource(
         when (appearance.themeMode) {
             AppearanceThemeMode.SYSTEM -> R.string.appearance_theme_system
             AppearanceThemeMode.LIGHT -> R.string.appearance_theme_light
             AppearanceThemeMode.DARK -> R.string.appearance_theme_dark
         },
     )
-    val themeToggleText = stringResource(R.string.appearance_cycle_theme, themeModeLabel)
+    val themeModeIcon = when (appearance.themeMode) {
+        AppearanceThemeMode.SYSTEM -> Icons.Rounded.BrightnessHigh
+        AppearanceThemeMode.LIGHT -> Icons.Rounded.LightMode
+        AppearanceThemeMode.DARK -> Icons.Rounded.DarkMode
+    }
     val chatOnlyText = stringResource(R.string.action_chat_only_conversation)
     val newConversationText = stringResource(R.string.action_new_conversation)
     val openTerminalText = stringResource(R.string.action_open_terminal)
@@ -867,14 +885,6 @@ private fun TopBarOverflowMenu(
                         onOpenTerminal()
                     },
                 )
-                GlassPopupItem(
-                    text = openBrowserText,
-                    icon = rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn),
-                    onClick = {
-                        showMenu = false
-                        onOpenBrowser()
-                    },
-                )
                 if (hasSpeechPlayback) {
                     GlassPopupItem(
                         text = autoReadText,
@@ -890,17 +900,35 @@ private fun TopBarOverflowMenu(
                     )
                 }
                 GlassPopupItem(
-                    text = themeToggleText,
-                    icon = rememberSymbolVector(MiuixIcons.Symbol.Tune),
+                    text = themeModeText,
+                    icon = rememberSymbolVector(
+                        when (appearance.themeMode) {
+                            AppearanceThemeMode.SYSTEM -> MiuixIcons.Symbol.Tune
+                            AppearanceThemeMode.LIGHT -> MiuixIcons.Symbol.DisplayBrightness
+                            AppearanceThemeMode.DARK -> MiuixIcons.Symbol.Theme
+                        },
+                    ),
                     onClick = {
                         showMenu = false
                         scope.launch {
                             AppearanceSettingsRepository.update { current ->
-                                val modes = AppearanceThemeMode.entries
-                                val next = modes[(modes.indexOf(current.themeMode) + 1) % modes.size]
+                                val next = when (current.themeMode) {
+                                    AppearanceThemeMode.SYSTEM -> AppearanceThemeMode.LIGHT
+                                    AppearanceThemeMode.LIGHT -> AppearanceThemeMode.DARK
+                                    AppearanceThemeMode.DARK -> AppearanceThemeMode.SYSTEM
+                                }
                                 current.copy(themeMode = next)
                             }
                         }
+                    },
+                )
+                // 打开浏览器放最下方。
+                GlassPopupItem(
+                    text = openBrowserText,
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn),
+                    onClick = {
+                        showMenu = false
+                        onOpenBrowser()
                     },
                 )
             }
