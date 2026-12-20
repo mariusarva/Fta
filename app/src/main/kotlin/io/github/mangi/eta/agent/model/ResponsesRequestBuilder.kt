@@ -121,12 +121,13 @@ internal object ResponsesRequestBuilder {
             for (index in 0 until tools.length()) {
                 val function = tools.optJSONObject(index)?.optJSONObject("function") ?: continue
                 if (hostedWebSearchEnabled && function.optString("name") == "web_search") continue
+                val parameters = (function.opt("parameters") as? JSONObject) ?: JSONObject()
                 result.put(
                     JSONObject()
                         .put("type", "function")
                         .put("name", function.optString("name"))
                         .put("description", function.optString("description"))
-                        .put("parameters", OpenAiToolSchema.normalize(deepCopy(function.opt("parameters") ?: JSONObject())))
+                        .put("parameters", OpenAiToolSchema.normalize(JSONObject(parameters.toString())))
                         .put("strict", false),
                 )
             }
