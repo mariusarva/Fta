@@ -123,7 +123,7 @@ internal object AgentModelClient {
         toolFilter: ((JSONArray) -> JSONArray)? = null,
         onContextSnapshot: (AgentContextSnapshot) -> Unit = {},
         onTranscript: (List<ConversationMessage>) -> Unit = {},
-        onLoopGuardHardStop: ((AgentLoopGuard.GuardDecision.HardStop) -> Unit)? = null,
+        onLoopGuardHardStop: ((AgentLoopGuard.GuardDecision.HardStop) -> String?)? = null,
         onEvent: (AgentEvent) -> Unit = {}
     ): ModelResponse.Text {
         config.validate()

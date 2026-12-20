@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.model
 
 import io.github.mangi.eta.agent.ask.AskOption
+import io.github.mangi.eta.config.Prefs
 import java.util.UUID
 import org.json.JSONObject
 
@@ -16,14 +17,29 @@ internal class AgentLoopGuard(
     private val promptIdFactory: () -> String = { "guard-${UUID.randomUUID()}" },
 ) {
     data class Config(
-        val softReminderRound: Int = 16,
+        val softReminderRound: Int = 20,
         /** 0 表示不按总轮数硬熔断：只保留连续失败/超时/重复调用的死循环检测。 */
         val hardStopRound: Int = 0,
         val softConsecutiveFailures: Int = 2,
         val hardConsecutiveFailures: Int = 3,
         val hardConsecutiveTimeouts: Int = 2,
         val hardRepeatedFailureSignature: Int = 2,
+        /** 连续多少轮没有任何「新的成功操作」后暂停（0 禁用）。 */
+        val noProgressRoundLimit: Int = 30,
+        /** 自定义软提醒文案；留空用默认文案。 */
+        val softReminderMessage: String = "",
     )
+
+    /** 重置守卫计数（用户选择「继续执行」后在同一 run 内继续时调用）。 */
+    fun reset() {
+        consecutiveFailedRounds = 0
+        consecutiveTimeoutRounds = 0
+        softFailureRemindedForStreak = false
+        noProgressRounds = 0
+        lastSoftRemindRound = -1
+        successfulSignatures.clear()
+        repeatedFailureCounts.clear()
+    }
 
     data class ToolObservation(
         val toolName: String,
@@ -56,6 +72,8 @@ internal class AgentLoopGuard(
     private var consecutiveTimeoutRounds = 0
     private var lastSoftRemindRound = -1
     private var softFailureRemindedForStreak = false
+    private var noProgressRounds = 0
+    private val successfulSignatures = mutableSetOf<String>()
     private val repeatedFailureCounts = mutableMapOf<String, Int>()
 
     fun onToolBatchCompleted(
@@ -91,6 +109,12 @@ internal class AgentLoopGuard(
             softFailureRemindedForStreak = false
         }
 
+        // 无进展：本轮没有任何「新的成功操作」（失败或与历史成功完全重复的调用都算无进展）。
+        val hasNewProgress = observations.any { obs ->
+            obs.ok && successfulSignatures.add("${obs.toolName}|${obs.argsSignature}")
+        }
+        noProgressRounds = if (hasNewProgress) 0 else noProgressRounds + 1
+
         if (anyTimedOut) {
             consecutiveTimeoutRounds += 1
         } else if (anySucceeded) {
@@ -124,6 +148,14 @@ internal class AgentLoopGuard(
                 lastFailure = repeated,
             )
         }
+        if (config.noProgressRoundLimit > 0 && noProgressRounds >= config.noProgressRoundLimit) {
+            return hardStop(
+                reasonCode = REASON_NO_PROGRESS,
+                round = round,
+                headline = "已连续 $noProgressRounds 轮没有新的成功进展（工具失败或重复相同操作）",
+                lastFailure = lastFailure,
+            )
+        }
         if (config.hardStopRound > 0 && round >= config.hardStopRound) {
             return hardStop(
                 reasonCode = REASON_MAX_ROUNDS,
@@ -145,7 +177,9 @@ internal class AgentLoopGuard(
             lastSoftRemindRound = round
             return GuardDecision.SoftRemind(
                 reasonCode = REASON_SOFT_MAX_ROUNDS,
-                reminderText = "\n\n[Runtime 提醒] 本次任务已连续执行 $round 轮工具调用。请评估是否已有足够信息可以收敛作答，或先用 1 句人话同步进展。",
+                reminderText = config.softReminderMessage.ifBlank {
+                    "\n\n[Runtime 提醒] 本次任务已连续执行 $round 轮工具调用。请评估是否已有足够信息可以收敛作答，或先用 1 句人话同步进展。"
+                },
             )
         }
 
@@ -195,12 +229,26 @@ internal class AgentLoopGuard(
     }
 
     companion object {
+        /** 从本地 Agent 配置读取守卫参数（可在偏好设置里覆盖）。 */
+        fun fromPreferences(): Config {
+            val prefs = runCatching { Prefs.localAgentPreferences() }.getOrNull() ?: return Config()
+            val softInterval = prefs.getString("agent_guard_soft_interval", null)?.toIntOrNull()?.takeIf { it >= 0 } ?: 20
+            val noProgress = prefs.getString("agent_guard_no_progress_limit", null)?.toIntOrNull()?.takeIf { it >= 0 } ?: 30
+            val softText = prefs.getString("agent_guard_soft_text", null).orEmpty()
+            return Config(
+                softReminderRound = softInterval,
+                noProgressRoundLimit = noProgress,
+                softReminderMessage = softText,
+            )
+        }
+
         const val REASON_CONSECUTIVE_TIMEOUTS = "CONSECUTIVE_TIMEOUTS"
         const val REASON_CONSECUTIVE_FAILURES = "CONSECUTIVE_FAILURES"
         const val REASON_REPEATED_FAILURE = "REPEATED_FAILURE"
         const val REASON_MAX_ROUNDS = "MAX_ROUNDS"
         const val REASON_SOFT_CONSECUTIVE_FAILURES = "SOFT_CONSECUTIVE_FAILURES"
         const val REASON_SOFT_MAX_ROUNDS = "SOFT_MAX_ROUNDS"
+        const val REASON_NO_PROGRESS = "NO_PROGRESS"
 
         private val WHITESPACE_REGEX = Regex("\\s+")
         private const val MAX_SIGNATURE_CHARS = 256

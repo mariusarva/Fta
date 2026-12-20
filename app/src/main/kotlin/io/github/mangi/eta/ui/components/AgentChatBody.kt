@@ -795,7 +795,10 @@ private fun AgentChatScaffold(
                                     // 状态由 PendingAskStore.pendings 推回，这里只负责回灌消息。
                                     // 用户选了答案才算真的回了话；跳过不发消息。
                                     val answer = answered.answer
-                                    if (answer != null && !answer.skipped && answer.labels.isNotEmpty()) {
+                                    // 守卫确认卡由同一 run 内等待处理，不再额外发用户消息。
+                                    if (answer != null && !answer.skipped && answer.labels.isNotEmpty() &&
+                                        !answered.token.startsWith("guard-")
+                                    ) {
                                         onBottomAnchorChanged(true)
                                         onSubmit(answer.labels.joinToString("、"))
                                     }

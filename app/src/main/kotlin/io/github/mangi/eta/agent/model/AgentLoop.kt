@@ -49,9 +49,9 @@ internal class AgentLoop(
     /** 有序故障回退候选（按服务商列表顺序）；返回空表示关闭回退。 */
     private val fallbackCandidates: () -> List<Pair<AgentModelClient.ModelConfig, AgentProviderClient>> = { emptyList() },
     /** 循环守卫：软提醒 + 硬熔断，防止工具死循环空转。 */
-    private val loopGuard: AgentLoopGuard? = AgentLoopGuard(),
+    private val loopGuard: AgentLoopGuard? = AgentLoopGuard(AgentLoopGuard.fromPreferences()),
     /** 硬熔断时由宿主落盘待答确认卡（需要会话上下文）。 */
-    private val onLoopGuardHardStop: ((AgentLoopGuard.GuardDecision.HardStop) -> Unit)? = null,
+    private val onLoopGuardHardStop: ((AgentLoopGuard.GuardDecision.HardStop) -> String?)? = null,
 ) {
     data class Result(
         val content: String,
@@ -456,7 +456,19 @@ internal class AgentLoop(
                 publishTranscript()
                 if (guardDecision is AgentLoopGuard.GuardDecision.HardStop) {
                     val summary = guardDecision.userSummary
-                    onLoopGuardHardStop?.invoke(guardDecision)
+                    val resumeDecision = onLoopGuardHardStop?.invoke(guardDecision)
+                    if (resumeDecision != null && resumeDecision.contains("继续")) {
+                        // 同 run 内继续：不新增 UI 消息，只在模型上下文里补一句用户已确认。
+                        loopGuard?.reset()
+                        context.userAppended()
+                        messages.put(
+                            AgentConversationCodec.userTextMessage(
+                                "用户已确认：继续执行。请沿用当前进度与上下文继续处理，不要重复已经完成或已经验证过的操作。",
+                            )
+                        )
+                        round += 1
+                        continue
+                    }
                     appendMessage(
                         JSONObject()
                             .put("role", "assistant")
