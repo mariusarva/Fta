@@ -84,10 +84,17 @@ internal object Prefs {
          * root 身份固定 /data/local/tmp/eta，不随此项变化。
          */
         const val AGENT_WORKSPACE_ROOT = "agent_workspace_root"
-        /** 迁移成功后待删除的旧工作目录路径（空 = 没有待删）。持久化，重启/离开页面后仍可删。 */
-        const val AGENT_WORKSPACE_OLD_ROOT = "agent_workspace_old_root"
         const val AGENT_RUNTIME_CONFIG_JSON = "agent_runtime_config_json"
         const val AGENT_DISABLED_TOOLS_JSON = "agent_disabled_tools_json"
+
+        /** 应用运行时透视（app_inspect）开关与档位。 */
+        const val AGENT_APP_INSPECT_ENABLED = "agent_app_inspect_enabled"
+        const val AGENT_APP_INSPECT_TIER = "agent_app_inspect_tier"
+        const val AGENT_APP_INSPECT_ADVANCED_RISK_ACCEPTED = "agent_app_inspect_advanced_risk_accepted"
+        const val AGENT_APP_INSPECT_ALLOW_SECURE_WINDOW = "agent_app_inspect_allow_secure_window"
+        const val AGENT_APP_INSPECT_REDACT_SENSITIVE_FIELDS = "agent_app_inspect_redact_sensitive_fields"
+        const val AGENT_APP_INSPECT_BLOCKED_PACKAGES_JSON = "agent_app_inspect_blocked_packages_json"
+        const val AGENT_APP_INSPECT_ALLOWED_PACKAGES_JSON = "agent_app_inspect_allowed_packages_json"
 
         /** 全部布尔开关及其默认值。 */
         val BOOLEAN_DEFAULTS: Map<String, Boolean> = mapOf(
@@ -103,6 +110,10 @@ internal object Prefs {
             AGENT_KEEP_SCREEN_ON_ENABLED to true,
             AGENT_START_IN_NEW_CHAT to false,
             AGENT_CHAT_ONLY_MODE to false,
+            AGENT_APP_INSPECT_ENABLED to false,
+            AGENT_APP_INSPECT_ADVANCED_RISK_ACCEPTED to false,
+            AGENT_APP_INSPECT_ALLOW_SECURE_WINDOW to false,
+            AGENT_APP_INSPECT_REDACT_SENSITIVE_FIELDS to true,
             // 已移除功能的历史默认值：仅残留代码读取，不再影响行为。
             POWER_KEY_TAKEOVER to false,
             ASSISTANT_AUTO_CONFIG to false,
@@ -124,6 +135,10 @@ internal object Prefs {
             AGENT_KEEP_SCREEN_ON_ENABLED,
             AGENT_START_IN_NEW_CHAT,
             AGENT_CHAT_ONLY_MODE,
+            AGENT_APP_INSPECT_ENABLED,
+            AGENT_APP_INSPECT_ADVANCED_RISK_ACCEPTED,
+            AGENT_APP_INSPECT_ALLOW_SECURE_WINDOW,
+            AGENT_APP_INSPECT_REDACT_SENSITIVE_FIELDS,
         )
     }
 
@@ -169,6 +184,12 @@ internal object Prefs {
         val preferences = if (key in Keys.LOCAL_AGENT_KEYS) localAgent ?: remote else remote
         return preferences?.getBoolean(key, default) ?: default
     }
+
+    fun getLocalString(
+        key: String,
+        defaultValue: String,
+        preferences: SharedPreferences? = localAgent,
+    ): String = preferences?.getString(key, defaultValue) ?: defaultValue
 
     fun getString(key: String): String {
         return remote?.getString(key, "") ?: ""

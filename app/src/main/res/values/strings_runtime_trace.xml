@@ -798,4 +798,11 @@
     <string name="runtime_err_image_open_local">Unable to open local image</string>
     <string name="runtime_err_image_ref_unreadable">Image reference is unreadable</string>
     <string name="runtime_err_image_inline_unsupported">Unsupported inline image format</string>
+    <string name="trace_arg_app_inspect_view_tree">Inspect native view tree</string>
+    <string name="trace_arg_app_inspect_extract_list">Extract list data</string>
+    <string name="trace_arg_app_inspect_object">Inspect runtime object</string>
+    <string name="trace_arg_app_inspect_find">Find memory instances</string>
+    <string name="trace_res_app_inspect_list">Extracted %1$d list rows</string>
+    <string name="trace_res_app_inspect_tree">Inspected %1$d nodes</string>
+    <string name="trace_res_app_inspect_find">Found %1$d memory instances</string>
 </resources>

@@ -1,0 +1,85 @@
+package io.github.mangi.eta.ui.screens.tools
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.mangi.eta.EtaApp
+import io.github.mangi.eta.agent.inspect.AppInspectConfig
+import io.github.mangi.eta.agent.inspect.AppInspectTier
+import io.github.mangi.eta.config.Prefs
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/** 应用运行时透视（app_inspect）的快捷开关：启用、标准/高级档位、高级风险确认。 */
+@Composable
+internal fun AppInspectQuickCard(modifier: Modifier = Modifier) {
+    val prefs = Prefs.localAgentPreferences()
+    var config by remember(prefs) {
+        mutableStateOf(AppInspectConfig.fromPreferences(prefs))
+    }
+    fun persist(updated: AppInspectConfig) {
+        val target = prefs ?: return
+        if (AppInspectConfig.saveToPreferences(target, updated)) {
+            config = updated
+            runCatching { Prefs.reconcileAgentPreferences(EtaApp.serviceInstance) }
+        }
+    }
+    Card(modifier = modifier.padding(horizontal = 12.dp).padding(top = 4.dp, bottom = 8.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Text(
+                text = "应用运行时透视（app_inspect）",
+                style = MiuixTheme.textStyles.body2.copy(fontSize = 14.sp),
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "需 Root；默认关闭。标准档只读 View 树与列表；高级档开放对象下钻与内存实例检索。",
+                style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp),
+                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
+            )
+            QuickRow(
+                label = if (config.enabled) "已启用（点击关闭）" else "已关闭（点击启用）",
+            ) { persist(config.copy(enabled = !config.enabled)) }
+            QuickRow(
+                label = "档位：" + if (config.effectiveTier == AppInspectTier.ADVANCED) "高级（已确认风险）" else "标准",
+            ) {
+                if (config.effectiveTier == AppInspectTier.ADVANCED) {
+                    persist(config.copy(tier = AppInspectTier.STANDARD))
+                } else {
+                    persist(config.copy(tier = AppInspectTier.ADVANCED, advancedRiskAccepted = true))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickRow(label: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+    ) {
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp),
+            color = MiuixTheme.colorScheme.primary,
+        )
+    }
+}

@@ -157,6 +157,14 @@ internal class AgentLocalTools(
         foregroundAction = ::executeForegroundIntent,
     )
     private val imageTools = AgentImageTools(context, rootCommandExecutor, rootAvailable, imageBudgetProvider)
+    private val appInspectExecutor = io.github.mangi.eta.agent.inspect.AppInspectToolExecutor(
+        context = context,
+        runRootCommand = { command, timeoutMillis, maxOutputBytes, input ->
+            rootCommandExecutor.execute(command, timeoutMillis, maxOutputBytes, input)
+        },
+        rootAvailable = rootAvailable,
+        activeDisplayId = { activeDisplayId },
+    )
     private val webTools = AgentWebTools(
         transport = WebHttpTransport(AgentHttpClient.client),
         localNetworkAccess = { LocalNetworkPermission.accessState(context).name.lowercase(Locale.ROOT) },
@@ -302,6 +310,7 @@ internal class AgentLocalTools(
             }
             when (toolCall.name) {
                 "get_current_context" -> textResult(DeviceContextTool.current(context))
+                io.github.mangi.eta.agent.inspect.AppInspectToolCatalog.TOOL_NAME -> textResult(appInspectExecutor.execute(args))
                 AgentTaskListTools.NAME -> textResult(AgentTaskListTools.execute(conversationId, args).toString())
                 WorkflowTools.GOAL -> textResult(WorkflowTools.executeGoal(context, conversationId, args).toString())
                 WorkflowTools.PLAN -> textResult(WorkflowTools.executePlan(context, conversationId, args).toString())
