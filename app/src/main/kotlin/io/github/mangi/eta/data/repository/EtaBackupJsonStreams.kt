@@ -33,7 +33,7 @@ import kotlinx.serialization.json.encodeToStream
 /** 沿用 JSON 备份合同，用磁盘暂存大数组，校验与恢复均逐条解码。 */
 @OptIn(ExperimentalSerializationApi::class)
 internal object EtaBackupJsonStreams {
-    const val MAX_BACKUP_BYTES = 512L * 1024L * 1024L
+    const val MAX_BACKUP_BYTES = 2048L * 1024L * 1024L
     const val CONVERSATIONS = "conversations"
     const val MESSAGES = "messages"
     const val CHECKPOINTS = "contextCheckpoints"

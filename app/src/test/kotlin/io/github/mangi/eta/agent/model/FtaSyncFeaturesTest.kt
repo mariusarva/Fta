@@ -147,6 +147,11 @@ class FtaSyncFeaturesTest {
     }
 
     @Test
+    fun backupJsonLimitIsRaisedToTwoGiB() {
+        assertEquals(2048L * 1024L * 1024L, io.github.mangi.eta.data.repository.EtaBackupJsonStreams.MAX_BACKUP_BYTES)
+    }
+
+    @Test
     fun systemAsrProviderIsSelectable() {
         assertTrue(AsrProvider.SYSTEM in AsrProvider.selectable)
         assertEquals(AsrProvider.SYSTEM, AsrProvider.SYSTEM.canonical)
