@@ -80,7 +80,7 @@ rebase:
             ./gradlew --no-daemon --no-configuration-cache \
               "-Peta.buildMetadata=${CNB_COMMIT_SHORT}" \
               "-Peta.forkVersion=${FORK_VERSION}" \
-              :app:testDebugUnitTest --tests 'io.github.mangi.eta.agent.model.AgentOrchestratorTest'
+              :app:testDebugUnitTest --tests 'io.github.mangi.eta.agent.model.AgentOrchestratorTest' --tests 'io.github.mangi.eta.agent.model.FtaSyncFeaturesTest' --tests 'io.github.mangi.eta.data.provider.SyncProvidersTest'
             ./gradlew --no-daemon --no-configuration-cache \
               "-Peta.buildMetadata=${CNB_COMMIT_SHORT}" \
               "-Peta.forkVersion=${FORK_VERSION}" \
