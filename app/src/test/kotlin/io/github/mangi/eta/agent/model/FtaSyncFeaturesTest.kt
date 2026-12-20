@@ -147,6 +147,48 @@ class FtaSyncFeaturesTest {
     }
 
     @Test
+    fun roundBudgetPresetsAndNonWorkTools() {
+        val off = AgentRoundBudget.DEFAULT
+        assertEquals(AgentRoundBudget.Preset.OFF, off.preset)
+        assertEquals(0, off.effectiveNormalHardStop)
+        assertEquals(0, off.effectiveExecutorHardStop)
+        assertEquals(3, off.effectiveOrchestratorMaxCycles)
+        assertEquals(off, AgentRoundBudget.fromJson(null))
+        val heavy = AgentRoundBudget.fromJson(AgentRoundBudget(preset = AgentRoundBudget.Preset.HEAVY).toJson())
+        assertEquals(35, heavy.effectiveNormalHardStop)
+        assertEquals(50, heavy.effectiveExecutorHardStop)
+        assertEquals(10, heavy.effectiveOrchestratorMaxCycles)
+        val custom = AgentRoundBudget(
+            preset = AgentRoundBudget.Preset.CUSTOM,
+            customNormalHardStop = 999,
+            customExecutorHardStop = 1,
+            customOrchestratorMaxCycles = 99,
+        ).sanitized()
+        assertEquals(120, custom.effectiveNormalHardStop)
+        assertEquals(8, custom.effectiveExecutorHardStop)
+        assertEquals(20, custom.effectiveOrchestratorMaxCycles)
+
+        val guard = AgentLoopGuard(
+            AgentLoopGuard.Config(
+                softReminderRound = 0, hardStopRound = 2, softConsecutiveFailures = 99,
+                hardConsecutiveFailures = 99, hardConsecutiveTimeouts = 99,
+                hardRepeatedFailureSignature = 99, noProgressRoundLimit = 0,
+            )
+        )
+        val nonWork = AgentLoopGuard.ToolObservation("update_task_list", "{}", ok = true, timedOut = false)
+        assertEquals(AgentLoopGuard.GuardDecision.Continue, guard.onToolBatchCompleted(1, listOf(nonWork)))
+        assertEquals(AgentLoopGuard.GuardDecision.Continue, guard.onToolBatchCompleted(2, listOf(nonWork)))
+        assertEquals(AgentLoopGuard.GuardDecision.Continue, guard.onToolBatchCompleted(3, listOf(nonWork)))
+        assertEquals(
+            AgentLoopGuard.GuardDecision.Continue,
+            guard.onToolBatchCompleted(4, listOf(AgentLoopGuard.ToolObservation("read_file", "a", ok = true, timedOut = false))),
+        )
+        val stop = guard.onToolBatchCompleted(5, listOf(AgentLoopGuard.ToolObservation("read_file", "b", ok = true, timedOut = false)))
+        assertTrue(stop is AgentLoopGuard.GuardDecision.HardStop)
+        assertEquals(AgentLoopGuard.REASON_MAX_ROUNDS, (stop as AgentLoopGuard.GuardDecision.HardStop).reasonCode)
+    }
+
+    @Test
     fun backupJsonLimitIsRaisedToTwoGiB() {
         assertEquals(2048L * 1024L * 1024L, io.github.mangi.eta.data.repository.EtaBackupJsonStreams.MAX_BACKUP_BYTES)
     }

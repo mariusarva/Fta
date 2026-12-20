@@ -59,7 +59,7 @@ internal class AgentLoop(
 ) {
     private var orchestratorMode: String = if (orchestratorEnabled) "planner" else "off"
     private var orchestratorCycle = 0
-    private val orchestratorMaxCycles = 3
+    private val orchestratorMaxCycles = AgentRoundBudget.fromPreferences().effectiveOrchestratorMaxCycles
     private var plannerMessagesBackup: JSONArray? = null
     private var orchestratorHandoffCall: AgentModelClient.ToolCall? = null
     private var orchestratorGoal: String = ""

@@ -34,6 +34,7 @@ internal class AgentLoopGuard(
     fun reset() {
         consecutiveFailedRounds = 0
         consecutiveTimeoutRounds = 0
+        nonWorkRounds = 0
         softFailureRemindedForStreak = false
         noProgressRounds = 0
         lastSoftRemindRound = -1
@@ -70,6 +71,7 @@ internal class AgentLoopGuard(
 
     private var consecutiveFailedRounds = 0
     private var consecutiveTimeoutRounds = 0
+    private var nonWorkRounds = 0
     private var lastSoftRemindRound = -1
     private var softFailureRemindedForStreak = false
     private var noProgressRounds = 0
@@ -81,6 +83,12 @@ internal class AgentLoopGuard(
         observations: List<ToolObservation>,
     ): GuardDecision {
         if (observations.isEmpty()) return GuardDecision.Continue
+        // 纯进度同步调用（如 update_task_list）不消耗有效工作轮次，也不干扰失败/超时计数。
+        if (observations.all { it.toolName in NON_WORK_TOOLS }) {
+            nonWorkRounds += 1
+            return GuardDecision.Continue
+        }
+        val effectiveRound = (round - nonWorkRounds).coerceAtLeast(1)
 
         val anySucceeded = observations.any { it.ok }
         val allFailed = observations.all { !it.ok }
@@ -165,11 +173,11 @@ internal class AgentLoopGuard(
                 lastFailure = lastFailure,
             )
         }
-        if (config.hardStopRound > 0 && round >= config.hardStopRound) {
+        if (config.hardStopRound > 0 && effectiveRound >= config.hardStopRound) {
             return hardStop(
                 reasonCode = REASON_MAX_ROUNDS,
-                round = round,
-                headline = "已连续执行 $round 轮工具调用，达到单轮安全上限",
+                round = effectiveRound,
+                headline = "已连续执行 $effectiveRound 轮工具调用，达到单轮安全上限",
                 lastFailure = lastFailure,
             )
         }
@@ -182,12 +190,12 @@ internal class AgentLoopGuard(
                 reminderText = "\n\n[Runtime 提醒] 工具已连续失败 $consecutiveFailedRounds 轮。请先停下来反思根因，换用不同方法或调用 ask_user_question 向用户确认路径/前提，不要重复失败操作。",
             )
         }
-        if (config.softReminderRound > 0 && round % config.softReminderRound == 0 && lastSoftRemindRound != round) {
-            lastSoftRemindRound = round
+        if (config.softReminderRound > 0 && effectiveRound % config.softReminderRound == 0 && lastSoftRemindRound != effectiveRound) {
+            lastSoftRemindRound = effectiveRound
             return GuardDecision.SoftRemind(
                 reasonCode = REASON_SOFT_MAX_ROUNDS,
                 reminderText = config.softReminderMessage.ifBlank {
-                    "\n\n[Runtime 提醒] 本次任务已连续执行 $round 轮工具调用。请评估是否已有足够信息可以收敛作答，或先用 1 句人话同步进展。"
+                    "\n\n[Runtime 提醒] 本次任务已连续执行 $effectiveRound 轮工具调用。请评估是否已有足够信息可以收敛作答，或先用 1 句人话同步进展。"
                 },
             )
         }
@@ -219,7 +227,7 @@ internal class AgentLoopGuard(
             options = listOf(
                 AskOption(
                     id = "guard-continue",
-                    label = "继续执行（再给 30 轮）",
+                    label = if (config.hardStopRound > 0) "继续执行（新一轮最多 ${config.hardStopRound} 轮）" else "继续执行（再给 30 轮）",
                     description = "沿用当前进度与上下文继续排查处理",
                     recommended = true,
                 ),
@@ -244,8 +252,11 @@ internal class AgentLoopGuard(
             val softInterval = prefs.getString("agent_guard_soft_interval", null)?.toIntOrNull()?.takeIf { it >= 0 } ?: 20
             val noProgress = prefs.getString("agent_guard_no_progress_limit", null)?.toIntOrNull()?.takeIf { it >= 0 } ?: 30
             val softText = prefs.getString("agent_guard_soft_text", null).orEmpty()
+            val budget = AgentRoundBudget.fromPreferences()
+            val hardStop = if (budget.preset == AgentRoundBudget.Preset.OFF) 0 else budget.effectiveNormalHardStop
             return Config(
                 softReminderRound = softInterval,
+                hardStopRound = hardStop,
                 noProgressRoundLimit = noProgress,
                 softReminderMessage = softText,
             )
@@ -260,6 +271,7 @@ internal class AgentLoopGuard(
         const val REASON_SOFT_NO_PROGRESS = "SOFT_NO_PROGRESS"
         const val REASON_NO_PROGRESS = "NO_PROGRESS"
 
+        private val NON_WORK_TOOLS = setOf("update_task_list")
         private val WHITESPACE_REGEX = Regex("\\s+")
         private const val MAX_SIGNATURE_CHARS = 256
         private const val MAX_ERROR_SUMMARY_CHARS = 120
