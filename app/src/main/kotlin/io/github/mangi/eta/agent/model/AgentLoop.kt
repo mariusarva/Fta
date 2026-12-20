@@ -439,6 +439,9 @@ internal class AgentLoop(
                         index == outcomes.lastIndex
                     if (isLastForSoftRemind) {
                         val reminder = guardDecision.reminderText
+                        io.github.mangi.eta.core.AndroidAgentLogger.info(
+                            "loop guard soft remind: code=${guardDecision.reasonCode}, round=$round",
+                        )
                         // 软提醒仅注入模型请求消息尾部以保 KV Cache，不写入持久 transcript。
                         messages.put(
                             AgentConversationCodec.toolResultMessage(
@@ -456,6 +459,9 @@ internal class AgentLoop(
                 publishTranscript()
                 if (guardDecision is AgentLoopGuard.GuardDecision.HardStop) {
                     val summary = guardDecision.userSummary
+                    io.github.mangi.eta.core.AndroidAgentLogger.warn(
+                        "loop guard hard stop: code=${guardDecision.reasonCode}, round=$round",
+                    )
                     val resumeDecision = onLoopGuardHardStop?.invoke(guardDecision)
                     if (resumeDecision != null && resumeDecision.contains("继续")) {
                         // 同 run 内继续：不新增 UI 消息，只在模型上下文里补一句用户已确认。
