@@ -29,7 +29,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.Composable
@@ -141,6 +144,20 @@ internal class ChatTurnNavigatorState {
 internal fun rememberChatTurnNavigatorState(): ChatTurnNavigatorState =
     remember { ChatTurnNavigatorState() }
 
+/**
+ * 底部浮层的避让高度（px），由浮层自身测量上报：
+ * - [panelHeightPx]：轮次面板展开高度，已计入 Scaffold.bottomBar 的 innerPadding；
+ * - [popoverHeightPx]：输入栏上方统计卡片（Token 用量）高度，不计入 innerPadding。
+ */
+@Stable
+internal class ChatOverlayAvoidState {
+    var panelHeightPx by mutableIntStateOf(0)
+    var popoverHeightPx by mutableIntStateOf(0)
+}
+
+/** 对话页注入；其他宿主（语音面板等）读到 null 时不做避让。 */
+internal val LocalChatOverlayAvoid = compositionLocalOf<ChatOverlayAvoidState?> { null }
+
 /** 把手：输入框上沿左侧的小横条，与能力胶囊同一行、左对齐。 */
 @Composable
 internal fun ChatTurnHandle(
@@ -209,10 +226,13 @@ internal fun ChatTurnPanel(
     // 没有任何轮次时不渲染。
     if (turns.isEmpty()) return
 
+    val avoidState = LocalChatOverlayAvoid.current
     LaunchedEffect(expanded) {
         if (expanded && turns.isNotEmpty()) {
             listState.scrollToItem(turns.lastIndex)
         }
+        // 收起时立刻归还避让高度：退出动画 160ms 期间内容可能短暂透出，可接受。
+        if (!expanded) avoidState?.panelHeightPx = 0
     }
 
     // 面板放在 bottomBar 里，铺满整行——与改造前一致，不再受输入栏插槽宽度限制。
@@ -261,6 +281,10 @@ internal fun ChatTurnPanel(
                                 }
                             }
                         }
+                    }
+                    .onGloballyPositioned { coordinates ->
+                        // 面板高度交给对话页做内容避让：内容区收缩到面板上方，不再压在玻璃后面。
+                        if (expanded) avoidState?.panelHeightPx = coordinates.size.height
                     }
                     // 与「搜索对话」框同款高级玻璃材质；fallback 用不透明主题容器色，
                     // 不支持 shader 时仍能盖住下层聊天气泡。

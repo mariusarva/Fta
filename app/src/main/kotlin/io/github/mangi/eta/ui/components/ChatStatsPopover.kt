@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.pluralStringResource
@@ -480,6 +481,11 @@ internal fun ChatStatsPopoverPopup(
         onDispose { onDismissed() }
     }
     val scrollState = rememberScrollState()
+    // 浮层高度交给对话页做避让：卡片打开期间消息区收缩到卡片上方，不再压在卡片后面。
+    val avoidState = LocalChatOverlayAvoid.current
+    DisposableEffect(Unit) {
+        onDispose { avoidState?.popoverHeightPx = 0 }
+    }
     val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     val couiDark = CouiTheme.isDark
     val popoverAlpha = resolveChatSurfaceAlpha(
@@ -537,6 +543,9 @@ internal fun ChatStatsPopoverPopup(
         Column(
             modifier = cardModifier
                 .heightIn(max = maxCardHeight)
+                .onGloballyPositioned { coordinates ->
+                    avoidState?.popoverHeightPx = coordinates.size.height
+                }
                 .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             content = content,
