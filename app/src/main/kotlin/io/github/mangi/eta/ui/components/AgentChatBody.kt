@@ -559,9 +559,13 @@ private fun AgentChatScaffold(
     val chatBackdropActive = !pagerScrollInProgress &&
         pagerState.currentPage == ChatPage.CONVERSATION.ordinal
 
+    // 轮次面板与 Token 用量卡片弹出时，消息区按它们上报的高度收缩避让。
+    val chatOverlayAvoid = remember { ChatOverlayAvoidState() }
+
     CompositionLocalProvider(
         LocalCustomComposer provides customComposer,
         LocalCustomContinue provides customContinueHandler,
+        LocalChatOverlayAvoid provides chatOverlayAvoid,
     ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -804,6 +808,8 @@ private fun AgentChatScaffold(
                                 isStreaming = isStreaming,
                                 topInset = topInset,
                                 bottomInset = bottomPadding,
+                                overlayAvoidPx = chatOverlayAvoid.panelHeightPx + chatOverlayAvoid.popoverHeightPx,
+                                panelInsetPx = chatOverlayAvoid.panelHeightPx,
                                 keepBottomAnchored = keepBottomAnchored,
                                 onBottomAnchorChanged = onBottomAnchorChanged,
                                 onSuggestionClick = onSuggestionClick,
@@ -845,6 +851,10 @@ internal fun AgentConversationMessages(
     onJumpHandled: () -> Unit = {},
     isStreaming: Boolean,
     bottomInset: Dp,
+    /** 底部浮层（轮次面板 + Token 用量卡片）遮挡总高度（px）：消息区收缩到浮层上方。 */
+    overlayAvoidPx: Int = 0,
+    /** 其中已计入 [bottomInset] 的部分（轮次面板高度，px），避免重复计算。 */
+    panelInsetPx: Int = 0,
     keepBottomAnchored: Boolean,
     onBottomAnchorChanged: (Boolean) -> Unit,
     assistantOverlay: Boolean = false,
@@ -957,6 +967,15 @@ internal fun AgentConversationMessages(
     }
     val earlierMessagesItemCount = if (hasEarlierMessages) 1 else 0
     val bottomItemIndex = timelineEntries.size + earlierMessagesItemCount
+    // 浮层弹出/收起时：若原本跟随底部，滚到末尾把消息让到浮层上方；
+    // 收缩后的 LazyColumn 已裁掉遮挡区，上翻查看历史时也不会把文字画到浮层后面。
+    val latestKeepBottomForAvoid by rememberUpdatedState(keepBottomAnchored)
+    LaunchedEffect(overlayAvoidPx) {
+        if (overlayAvoidPx > 0 && latestKeepBottomForAvoid) {
+            withFrameNanos { }
+            scrollState.scrollToItem(bottomItemIndex)
+        }
+    }
     val isUserDragging by scrollState.interactionSource.collectIsDraggedAsState()
     val isAtBottom by remember(scrollState) {
         derivedStateOf { !scrollState.canScrollForward }
@@ -1188,6 +1207,10 @@ internal fun AgentConversationMessages(
     val messagesBackdrop = if (isCoui || assistantOverlay) null else rememberGlassBackdrop()
     val density = LocalDensity.current
     val statusBarHeight = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
+    val overlayAvoidDp = with(density) { overlayAvoidPx.toDp() }
+    val panelInsetDp = with(density) { panelInsetPx.toDp() }
+    // 面板高度已由 Scaffold 的 bottomBar 计入 bottomInset，这里扣掉，避免重复让位。
+    val effectiveBottomInset = (bottomInset - panelInsetDp).coerceAtLeast(0.dp)
     CompositionLocalProvider(LocalOnChatItemExpand provides onExpandItem) {
         Box(modifier = modifier.clipToBounds().padding(top = statusBarHeight)) {
             LazyColumn(
@@ -1195,13 +1218,14 @@ internal fun AgentConversationMessages(
                 verticalArrangement = Arrangement.Top,
                 modifier = Modifier
                     .fillMaxSize()
+                    .padding(bottom = overlayAvoidDp)
                     .captureGlassBackdrop(messagesBackdrop)
                     .scrollEndHaptic()
                     .nestedScroll(historyPaging.scrollConnection)
                     .overScrollVertical(),
                 contentPadding = PaddingValues(
                     top = (topInset - statusBarHeight).coerceAtLeast(0.dp) + if (assistantOverlay) 8.dp else 10.dp,
-                    bottom = bottomInset + 14.dp,
+                    bottom = effectiveBottomInset + 14.dp,
                 ),
                 overscrollEffect = null,
             ) {
