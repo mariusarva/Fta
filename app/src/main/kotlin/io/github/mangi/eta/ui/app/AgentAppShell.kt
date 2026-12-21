@@ -454,6 +454,15 @@ private fun CouiTopBarOverflowMenu(
     val autoReadText = stringResource(
         if (autoReadEnabled) R.string.speech_disable_auto_read else R.string.speech_enable_auto_read,
     )
+    val newChatIcon = rememberSymbolVector(MiuixIcons.Symbol.Location)
+    val chatOnlyIcon = rememberSymbolVector(MiuixIcons.Symbol.Messages)
+    val openTerminalIcon = rememberSymbolVector(MiuixIcons.Symbol.Computer)
+    val autoReadIcon = if (autoReadEnabled) {
+        rememberSymbolVector(MiuixIcons.Symbol.VolumeUp)
+    } else {
+        rememberSymbolVector(MiuixIcons.Symbol.VolumeOff)
+    }
+    val openBrowserIcon = rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn)
     val menuItems = remember(
         newConversationText,
         chatOnlyText,
@@ -464,24 +473,29 @@ private fun CouiTopBarOverflowMenu(
         themeModeIcon,
         hasSpeechPlayback,
         autoReadEnabled,
+        newChatIcon,
+        chatOnlyIcon,
+        openTerminalIcon,
+        autoReadIcon,
+        openBrowserIcon,
     ) {
         buildList {
-            add(CouiMenuItem(value = 0, text = newConversationText, icon = rememberSymbolVector(MiuixIcons.Symbol.Location)))
+            add(CouiMenuItem(value = 0, text = newConversationText, icon = newChatIcon))
             // 纯聊天对话：新建一个不带任何工具的会话。
-            add(CouiMenuItem(value = 4, text = chatOnlyText, icon = rememberSymbolVector(MiuixIcons.Symbol.Messages)))
-            add(CouiMenuItem(value = 1, text = openTerminalText, icon = rememberSymbolVector(MiuixIcons.Symbol.Computer)))
+            add(CouiMenuItem(value = 4, text = chatOnlyText, icon = chatOnlyIcon))
+            add(CouiMenuItem(value = 1, text = openTerminalText, icon = openTerminalIcon))
             if (hasSpeechPlayback) {
                 add(
                     CouiMenuItem(
                         value = 3,
                         text = autoReadText,
-                        icon = if (autoReadEnabled) rememberSymbolVector(MiuixIcons.Symbol.VolumeUp) else rememberSymbolVector(MiuixIcons.Symbol.VolumeOff),
+                        icon = autoReadIcon,
                     ),
                 )
             }
             add(CouiMenuItem(value = 5, text = themeModeText, icon = themeModeIcon))
             // 打开浏览器放最下方。
-            add(CouiMenuItem(value = 2, text = openBrowserText, icon = rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn)))
+            add(CouiMenuItem(value = 2, text = openBrowserText, icon = openBrowserIcon))
         }
     }
 

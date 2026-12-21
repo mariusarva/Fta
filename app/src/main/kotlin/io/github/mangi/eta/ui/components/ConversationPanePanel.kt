@@ -1584,22 +1584,27 @@ private fun ConversationHistoryRow(
                 val destructiveColor = CouiTheme.colorScheme.error
                 val moveProjectText = "移到项目"
                 val removeProjectText = "从项目移除"
-                val menuItems = remember(pinText, renameText, exportText, deleteText, destructiveColor, onMoveToProject, onRemoveFromProject) {
+                val pinIcon = rememberSymbolVector(MiuixIcons.Symbol.Pin)
+                val renameIcon = rememberSymbolVector(MiuixIcons.Symbol.Edit)
+                val folderIcon = rememberSymbolVector(MiuixIcons.Symbol.Folder)
+                val exportIcon = rememberSymbolVector(MiuixIcons.Symbol.Download)
+                val deleteIcon = rememberSymbolVector(MiuixIcons.Symbol.Delete)
+                val menuItems = remember(pinText, renameText, exportText, deleteText, destructiveColor, onMoveToProject, onRemoveFromProject, pinIcon, renameIcon, folderIcon, exportIcon, deleteIcon) {
                     buildList {
-                        add(CouiMenuItem(value = 0, text = pinText, icon = rememberSymbolVector(MiuixIcons.Symbol.Pin)))
-                        add(CouiMenuItem(value = 1, text = renameText, icon = rememberSymbolVector(MiuixIcons.Symbol.Edit)))
+                        add(CouiMenuItem(value = 0, text = pinText, icon = pinIcon))
+                        add(CouiMenuItem(value = 1, text = renameText, icon = renameIcon))
                         if (onMoveToProject != null) {
-                            add(CouiMenuItem(value = 5, text = moveProjectText, icon = rememberSymbolVector(MiuixIcons.Symbol.Folder)))
+                            add(CouiMenuItem(value = 5, text = moveProjectText, icon = folderIcon))
                         }
                         if (onRemoveFromProject != null) {
-                            add(CouiMenuItem(value = 6, text = removeProjectText, icon = rememberSymbolVector(MiuixIcons.Symbol.Folder)))
+                            add(CouiMenuItem(value = 6, text = removeProjectText, icon = folderIcon))
                         }
-                        add(CouiMenuItem(value = 4, text = exportText, icon = rememberSymbolVector(MiuixIcons.Symbol.Download)))
+                        add(CouiMenuItem(value = 4, text = exportText, icon = exportIcon))
                         add(
                             CouiMenuItem(
                                 value = 3,
                                 text = deleteText,
-                                icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
+                                icon = deleteIcon,
                                 iconTint = destructiveColor,
                                 dividerBefore = true,
                             )

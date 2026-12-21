@@ -633,17 +633,20 @@ private fun UserMessageBubble(
             val copyText = stringResource(R.string.ui_copy_4edd1d)
             val editText = stringResource(R.string.ui_edit_a7f814)
             val deleteText = stringResource(R.string.ui_delete_3755f5)
-            val menuItems = remember(canCopy, copyText, editText, deleteText, destructiveColor) {
+            val copyIcon = rememberSymbolVector(MiuixIcons.Symbol.Copy)
+            val editIcon = rememberSymbolVector(MiuixIcons.Symbol.Edit)
+            val deleteIcon = rememberSymbolVector(MiuixIcons.Symbol.Delete)
+            val menuItems = remember(canCopy, copyText, editText, deleteText, destructiveColor, copyIcon, editIcon, deleteIcon) {
                 buildList {
                     if (canCopy) {
-                        add(CouiMenuItem(value = 0, text = copyText, icon = rememberSymbolVector(MiuixIcons.Symbol.Copy)))
+                        add(CouiMenuItem(value = 0, text = copyText, icon = copyIcon))
                     }
-                    add(CouiMenuItem(value = 1, text = editText, icon = rememberSymbolVector(MiuixIcons.Symbol.Edit)))
+                    add(CouiMenuItem(value = 1, text = editText, icon = editIcon))
                     add(
                         CouiMenuItem(
                             value = 2,
                             text = deleteText,
-                            icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
+                            icon = deleteIcon,
                             iconTint = destructiveColor,
                             dividerBefore = true,
                         ),
