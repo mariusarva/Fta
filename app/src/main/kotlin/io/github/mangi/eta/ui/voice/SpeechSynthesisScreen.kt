@@ -40,8 +40,8 @@ internal fun SpeechSynthesisScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val store = remember { SpeechSettingsStore(context, scope) }
-        overlay = { SpeechAccountVoiceSheet(store) },
     SpeechLifecycle { store.stop() }
+    SpeechAccountVoiceSheet(store)
     val settings = store.settings
     val ttsLabels = TtsProvider.entries.map { it.label() }
 
