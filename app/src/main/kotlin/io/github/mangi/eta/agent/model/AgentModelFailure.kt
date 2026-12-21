@@ -111,7 +111,7 @@ internal class AgentModelFailure(
             }
             val error = root?.optJSONObject("error")
             val rawErrorText = buildString {
-                error?.optString("message")?.takeIf { it.isNotBlank() }?.let(::append)
+                error?.optString("message")?.takeIf { it.isNotBlank() }?.let { append(it) }
                 root?.optString("error")?.takeIf { it.isNotBlank() && it != "null" }?.let {
                     if (isNotEmpty()) append(' ')
                     append(it)
