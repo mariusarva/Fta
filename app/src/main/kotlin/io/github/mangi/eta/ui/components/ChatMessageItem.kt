@@ -452,6 +452,8 @@ internal fun ChatMessageItem(
                 retainedStreamingState = null,
                 showCopyAction = showCopyAction,
                 showMessageActions = showMessageActions,
+                regenerateTooltip = stringResource(R.string.action_retry),
+                regenerateContentDescription = stringResource(R.string.action_retry),
                 messageActionsEnabled = messageActionsEnabled,
                 onDelete = { onDeleteMessage(message.id) },
                 onRegenerate = { onRegenerateMessage(message.id) },

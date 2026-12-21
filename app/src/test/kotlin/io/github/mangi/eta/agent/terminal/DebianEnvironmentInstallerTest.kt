@@ -7,6 +7,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import io.github.mangi.eta.R
+
 import org.junit.rules.TemporaryFolder
 
 class DebianEnvironmentInstallerTest {
@@ -78,5 +80,42 @@ class DebianEnvironmentInstallerTest {
             output.write(DebianEnvironmentInstaller.aptMirrorScript().toByteArray())
         }
         assertEquals(0, process.waitFor())
+    }
+
+    @Test
+    fun launchFailuresAreSeparatedFromAptErrorsAndUseAllowlistedTags() {
+        assertEquals(
+            "mount_workspace_mkdir",
+            io.github.mangi.eta.agent.terminal.linux.LinuxLaunchDiagnostics.extractFailureTag(
+                125, "mkdir: failed\nETA_LINUX_MOUNT_FAILED:workspace_mkdir\n",
+            ),
+        )
+        assertEquals(
+            "launch_setup_failed",
+            io.github.mangi.eta.agent.terminal.linux.LinuxLaunchDiagnostics.extractFailureTag(
+                125, "ETA_LINUX_MOUNT_FAILED:evil_stage",
+            ),
+        )
+        assertEquals(
+            DebianEnvironmentInstaller.ToolsInstallFailure.StageFailure("LINUX_MOUNT_FAILED", R.string.linux_launch_mount_failed),
+            DebianEnvironmentInstaller.classifyToolsInstallFailure(
+                InstallerCommandResult(125, "ETA_LINUX_MOUNT_FAILED:dev_mount"),
+                LinuxExecutionBackend.CHROOT,
+            ),
+        )
+        assertEquals(
+            DebianEnvironmentInstaller.ToolsInstallFailure.EnvironmentUnavailable,
+            DebianEnvironmentInstaller.classifyToolsInstallFailure(
+                InstallerCommandResult(127, "ETA_PROOT_UNAVAILABLE"),
+                LinuxExecutionBackend.PROOT,
+            ),
+        )
+        assertEquals(
+            DebianEnvironmentInstaller.ToolsInstallFailure.StageFailure("APT_INSTALL_FAILED", R.string.linux_debian_install_failed),
+            DebianEnvironmentInstaller.classifyToolsInstallFailure(
+                InstallerCommandResult(100, "E: Unable to locate package"),
+                LinuxExecutionBackend.CHROOT,
+            ),
+        )
     }
 }

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Forum
@@ -1138,6 +1139,13 @@ private fun SettingsPageContent(
                     }
                     item {
                         CouiPreference(
+                            title = stringResource(R.string.token_perf_settings_entry),
+                            icon = { CouiSettingsIcon(Icons.Rounded.MonitorHeart, SettingsIconColors.Purple) },
+                            onClick = { onNavigate(AppRoute.TokenPerformanceMonitor) },
+                        )
+                    }
+                    item {
+                        CouiPreference(
                             title = stringResource(R.string.app_icon_settings_title),
                             icon = { CouiSettingsIcon(Icons.Rounded.Star, SettingsIconColors.Yellow) },
                             onClick = { onNavigate(AppRoute.AppIconSettings) },
@@ -1698,6 +1706,11 @@ private fun SettingsPageContent(
                                 title = stringResource(R.string.token_usage_title),
                                 startAction = { SettingsIcon(Icons.Rounded.Dashboard) },
                                 onClick = { onNavigate(AppRoute.TokenUsage) },
+                            )
+                            ArrowPreference(
+                                title = stringResource(R.string.token_perf_settings_entry),
+                                startAction = { SettingsIcon(Icons.Rounded.MonitorHeart) },
+                                onClick = { onNavigate(AppRoute.TokenPerformanceMonitor) },
                             )
                             ArrowPreference(
                                 title = stringResource(R.string.app_icon_settings_title),

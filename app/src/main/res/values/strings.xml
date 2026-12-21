@@ -1931,6 +1931,8 @@
   <string name="token_usage_title">Token &amp; Performance Monitor</string>
   <string name="token_usage_view_performance_monitor">View Token &amp; Performance Monitor</string>
   <string name="token_performance_monitor_title">Token &amp; Performance Monitor</string>
+  <string name="token_perf_top_action">Monitor</string>
+  <string name="token_perf_settings_entry">Token &amp; Performance Monitor</string>
   <string name="token_perf_section_usage">Token Usage Overview</string>
   <string name="token_perf_section_performance">Performance Metrics</string>
   <string name="token_perf_row_today">Today</string>
