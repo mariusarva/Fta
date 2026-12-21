@@ -14,6 +14,7 @@ import io.github.mangi.eta.ui.components.isRoundBudgetDraftValid
 import io.github.mangi.eta.ui.components.shouldShowFloatingCollapse
 import io.github.mangi.eta.ui.components.shouldShowFloatingScrollToTop
 import io.github.mangi.eta.ui.components.isWorkProcessWorking
+import io.github.mangi.eta.ui.components.taskListHeaderState
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -802,6 +803,28 @@ class FtaSyncFeaturesTest {
                 hasRunningStep = true,
             )
         )
+    }
+
+    @Test
+    fun taskListHeaderRequiresStoppedSessionForCompleted() {
+        // 条目全绿但会话仍在运行：不显示已完成，进度条不满格
+        val running = taskListHeaderState(completedCount = 8, total = 8, sessionRunning = true)
+        assertFalse(running.isDone)
+        assertTrue(running.isRunning)
+        assertTrue(running.progressFraction < 1f)
+        // 会话停止且条目全完成：已完成，进度条满格
+        val done = taskListHeaderState(completedCount = 8, total = 8, sessionRunning = false)
+        assertTrue(done.isDone)
+        assertFalse(done.isRunning)
+        assertEquals(1f, done.progressFraction, 0.0001f)
+        // 会话停止但仍有未完成步骤：未完成
+        val partial = taskListHeaderState(completedCount = 7, total = 8, sessionRunning = false)
+        assertFalse(partial.isDone)
+        assertEquals(7f / 8f, partial.progressFraction, 0.0001f)
+        // 空清单：未完成，进度为 0
+        val empty = taskListHeaderState(completedCount = 0, total = 0, sessionRunning = false)
+        assertFalse(empty.isDone)
+        assertEquals(0f, empty.progressFraction, 0.0001f)
     }
 
     @Test
