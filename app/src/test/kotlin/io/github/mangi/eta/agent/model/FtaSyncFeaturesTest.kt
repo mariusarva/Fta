@@ -357,4 +357,26 @@ class FtaSyncFeaturesTest {
         assertEquals(0f, alpha(translucent.copy(cardAlpha = -0.2f)), 0f)
         assertEquals(1f, alpha(translucent.copy(cardAlpha = 1.4f)), 0f)
     }
+
+    @Test
+    fun chatPopoverControlAlphaMatchesCardAlpha() {
+        fun control(settings: io.github.mangi.eta.data.model.ChatBackgroundSettings): Float =
+            io.github.mangi.eta.ui.components.chat.shell.resolveChatPopoverControlAlpha(settings)
+        val translucent = io.github.mangi.eta.data.model.ChatBackgroundSettings(
+            type = io.github.mangi.eta.data.model.ChatBackgroundType.CUSTOM_IMAGE,
+            surfaceStyle = io.github.mangi.eta.data.model.ChatMessageSurfaceStyle.TRANSLUCENT_CARD,
+        )
+        // 非轻透明底板：按钮底色返回 1（保持原实色可读）
+        assertEquals(1f, control(io.github.mangi.eta.data.model.ChatBackgroundSettings()), 0f)
+        assertEquals(
+            1f,
+            control(translucent.copy(surfaceStyle = io.github.mangi.eta.data.model.ChatMessageSurfaceStyle.SOLID_CARD)),
+            0f,
+        )
+        // 轻透明底板：与卡片同源同值，0..1 全量跟随，无硬编码下限
+        assertEquals(0f, control(translucent.copy(cardAlpha = 0f)), 0f)
+        assertEquals(0.1f, control(translucent.copy(cardAlpha = 0.1f)), 0f)
+        assertEquals(0.3996f, control(translucent.copy(cardAlpha = 0.3996f)), 0f)
+        assertEquals(1f, control(translucent.copy(cardAlpha = 1f)), 0f)
+    }
 }

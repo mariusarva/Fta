@@ -151,6 +151,15 @@ internal fun resolveChatPopoverCardAlpha(settings: ChatBackgroundSettings): Floa
     return settings.cardAlpha.coerceIn(0f, 1f)
 }
 
+/**
+ * 浮层内控件（如「查看 Token 与性能监控」按钮）的底色不透明度。
+ *
+ * 与浮层卡片 [resolveChatPopoverCardAlpha] 同源同值：自定义背景 + 轻透明底板时
+ * 直接取 `cardAlpha`（0..1 全量跟随），其他背景模式返回 1（保持原实色）。
+ */
+internal fun resolveChatPopoverControlAlpha(settings: ChatBackgroundSettings): Float =
+    resolveChatPopoverCardAlpha(settings)
+
 /** 内容卡片底色：自定义背景 + 半透明卡片时按角色下限透出壁纸，否则原样返回。 */
 @Composable
 internal fun resolveChatContentColor(

@@ -61,6 +61,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.components.chat.shell.resolveChatPopoverCardAlpha
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatPopoverControlAlpha
 import io.github.mangi.eta.R
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.data.model.AppearanceUiStyle
@@ -406,6 +407,8 @@ internal fun ContextUsageStatsPopoverPopup(
         }
 
         Spacer(Modifier.height(12.dp))
+        // 按钮底色与浮层卡片同源：自定义背景 + 轻透明底板时跟随 cardAlpha（0..1），其他模式为 1。
+        val popoverControlAlpha = resolveChatPopoverControlAlpha(LocalAppearanceSettings.current.chatBackground)
         val performanceMonitorLabel = stringResource(R.string.token_usage_view_performance_monitor)
         if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
             CouiButton(
@@ -418,6 +421,8 @@ internal fun ContextUsageStatsPopoverPopup(
                 minHeight = 34.dp,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                 modifier = Modifier.fillMaxWidth(),
+                backgroundColor = CouiTheme.colorScheme.secondaryButton.copy(alpha = popoverControlAlpha),
+                disabledBackgroundColor = CouiTheme.colorScheme.disabledSecondaryButton.copy(alpha = popoverControlAlpha),
             )
         } else {
             TextButton(
@@ -429,7 +434,10 @@ internal fun ContextUsageStatsPopoverPopup(
                 minWidth = 0.dp,
                 minHeight = 34.dp,
                 cornerRadius = 17.dp,
-                colors = ButtonDefaults.textButtonColors(),
+                colors = ButtonDefaults.textButtonColors(
+                    color = MiuixTheme.colorScheme.secondaryVariant.copy(alpha = popoverControlAlpha),
+                    disabledColor = MiuixTheme.colorScheme.disabledSecondaryVariant.copy(alpha = popoverControlAlpha),
+                ),
                 insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
