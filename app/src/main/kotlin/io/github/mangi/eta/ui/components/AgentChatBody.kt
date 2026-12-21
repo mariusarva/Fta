@@ -52,6 +52,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -176,6 +177,7 @@ import io.github.suqi8.coui.kmp.squircle.SquircleShape as CouiShape
 import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ArrowDown
+import top.yukonga.miuix.kmp.icon.symbol.CollapseList
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 
 /**
@@ -1009,6 +1011,7 @@ internal fun AgentConversationMessages(
             onBottomAnchorChanged(false)
         }
     }
+    val workCollapseRegistry = remember { WorkProcessCollapseRegistry() }
 
     LaunchedEffect(
         isListMeasured,
@@ -1216,7 +1219,10 @@ internal fun AgentConversationMessages(
     val panelInsetDp = with(density) { panelInsetPx.toDp() }
     // 面板高度已由 Scaffold 的 bottomBar 计入 bottomInset，这里扣掉，避免重复让位。
     val effectiveBottomInset = (bottomInset - panelInsetDp).coerceAtLeast(0.dp)
-    CompositionLocalProvider(LocalOnChatItemExpand provides onExpandItem) {
+    CompositionLocalProvider(
+        LocalOnChatItemExpand provides onExpandItem,
+        LocalWorkProcessCollapseRegistry provides workCollapseRegistry,
+    ) {
         Box(modifier = modifier.clipToBounds().padding(top = statusBarHeight)) {
             LazyColumn(
                 state = scrollState,
@@ -1339,6 +1345,52 @@ internal fun AgentConversationMessages(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(1.dp),
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = workCollapseRegistry.hasExpanded,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp)
+                    .padding(bottom = bottomInset + 56.dp),
+                enter = fadeIn(tween(160)) + scaleIn(tween(180), initialScale = 0.86f),
+                exit = fadeOut(tween(100)) + scaleOut(tween(120), targetScale = 0.9f),
+            ) {
+                val collapseAll: () -> Unit = { workCollapseRegistry.collapseAll() }
+                Row(
+                    modifier = Modifier
+                        .dropShadow(
+                            shape = RoundedCornerShape(50),
+                            shadow = Shadow(
+                                radius = 10.dp,
+                                color = Color.Black,
+                                alpha = 0.18f,
+                            ),
+                        )
+                        .clip(RoundedCornerShape(50))
+                        .background(MiuixTheme.colorScheme.surface)
+                        .border(
+                            width = 0.5.dp,
+                            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                            shape = RoundedCornerShape(50),
+                        )
+                        .clickable(onClick = collapseAll)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.work_collapse_steps),
+                        style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp),
+                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.CollapseList),
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                     )
                 }
             }

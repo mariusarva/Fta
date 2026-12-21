@@ -20,6 +20,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,9 +34,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -108,11 +111,22 @@ internal fun AgentWorkProcess(
     // null 表示自动模式；用户点过之后只认手动选择。
     var manualExpanded by rememberSaveable(id) { mutableStateOf<Boolean?>(null) }
     val onExpandItem = LocalOnChatItemExpand.current
+    val collapseRegistry = LocalWorkProcessCollapseRegistry.current
 
     // 以“是否仍是本轮末尾的工作过程”判定收起，而不是 running：思考结束到工具开始之间
     // running 会短暂为 false，按它收起会造成反复开合。展开态在组合期同步推导，与正文
     // 条目插入落在同一帧，不经 LaunchedEffect 晚一帧收起。语音浮层空间有限，自动模式不展开。
     val bodyVisible = manualExpanded ?: (active && !assistantOverlay)
+
+    // 展开态上报给聊天列表层的悬浮「收起步骤」胶囊，折叠后立即注销。
+    DisposableEffect(collapseRegistry, id, bodyVisible) {
+        if (bodyVisible) {
+            collapseRegistry?.update(id) { manualExpanded = false }
+        }
+        onDispose {
+            collapseRegistry?.update(id, null)
+        }
+    }
 
     val chatBg = LocalAppearanceSettings.current.chatBackground
     val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
@@ -163,6 +177,7 @@ internal fun AgentWorkProcess(
                         )
                     }
                 }
+                WorkCollapseFooter(onClick = { manualExpanded = false })
             }
         }
     }
@@ -532,6 +547,49 @@ private val WorkDoneIconSize: Dp = 13.5.dp
  * 让聊天列表立即释放底部自动跟底，避免展开块被拉到底部而向上顶飞。
  */
 internal val LocalOnChatItemExpand = staticCompositionLocalOf<() -> Unit> { {} }
+
+/**
+ * 展开中的工作过程折叠登记表：聊天列表层据此显示悬浮「收起步骤」胶囊，
+ * 点击一次即可把当前展开的工作过程全部收起，无需上滑回标题行。
+ */
+internal class WorkProcessCollapseRegistry {
+    private val collapses = mutableStateMapOf<String, () -> Unit>()
+
+    val hasExpanded: Boolean
+        get() = collapses.isNotEmpty()
+
+    fun update(id: String, collapse: (() -> Unit)?) {
+        if (collapse == null) collapses.remove(id) else collapses[id] = collapse
+    }
+
+    fun collapseAll() {
+        collapses.values.toList().forEach { it() }
+    }
+}
+
+internal val LocalWorkProcessCollapseRegistry =
+    staticCompositionLocalOf<WorkProcessCollapseRegistry?> { null }
+
+@Composable
+private fun WorkCollapseFooter(onClick: () -> Unit) {
+    val muted = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.62f)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.work_collapse_steps),
+            style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp),
+            color = muted,
+        )
+    }
+}
 
 internal val ExpandDownEnter: EnterTransition = fadeIn(tween(160)) + expandVertically(
     animationSpec = spring(
