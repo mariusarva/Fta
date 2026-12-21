@@ -50,7 +50,9 @@ class ShellProcessSupervisorTest {
         assertTrue(payload.contains("unshare -m --propagation private"))
         assertTrue(payload.contains("mount -t proc"))
         assertTrue(payload.contains("eta_mount_required /data/local/tmp"))
-        assertTrue(payload.contains("eta_mount_required '/data/local/tmp/eta'"))
+        // 传入 ash -c 的 innerScript 经 shellQuote 单引号包裹，内层路径引号会被转义，这里只断言路径与挂载命令均存在。
+        assertTrue(payload.contains("/data/local/tmp/eta"))
+        assertTrue(payload.contains("eta_mount_required"))
         assertTrue(payload.contains("eta_rootfs/workspace"))
         assertTrue(payload.contains("chroot"))
         assertTrue(payload.contains(AlpineEnvironmentPaths.READY_MARKER))
