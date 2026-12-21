@@ -31,6 +31,7 @@ import io.github.mangi.eta.ui.components.ChoiceChip
 import io.github.mangi.eta.ui.components.ListEmptyState
 import io.github.mangi.eta.ui.components.SettingsTextField
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
+import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
@@ -120,7 +121,7 @@ private fun SpeechAccountVoiceSheetContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    ListEmptyState(title = error, icon = MiuixIcons.Symbol.Error2)
+                    ListEmptyState(title = error, icon = rememberSymbolVector(MiuixIcons.Symbol.Error2))
                     TextButton(
                         text = stringResource(R.string.speech_account_voices_retry),
                         colors = ButtonDefaults.textButtonColorsPrimary(),
@@ -138,7 +139,7 @@ private fun SpeechAccountVoiceSheetContent(
                 ) {
                     ListEmptyState(
                         title = stringResource(R.string.speech_account_voices_empty),
-                        icon = MiuixIcons.Symbol.Search,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Search),
                     )
                     TextButton(
                         text = stringResource(R.string.speech_account_voices_refresh),
@@ -199,7 +200,7 @@ private fun SpeechAccountVoiceSheetContent(
                     ) {
                         ListEmptyState(
                             title = stringResource(R.string.speech_account_voices_no_match),
-                            icon = MiuixIcons.Symbol.Search,
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Search),
                         )
                     }
                 } else {

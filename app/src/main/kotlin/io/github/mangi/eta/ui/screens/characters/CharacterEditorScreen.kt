@@ -55,6 +55,7 @@ import io.github.mangi.eta.ui.components.coui.CouiDropdownPreference
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import androidx.compose.runtime.collectAsState
 import io.github.mangi.eta.data.model.TtsProvider
+import io.github.mangi.eta.data.model.SpeechSettings
 import io.github.mangi.eta.data.provider.SpeechModelCatalog
 import io.github.mangi.eta.data.provider.SpeechVoiceCatalog
 import io.github.mangi.eta.data.repository.SpeechSettingsRepository
