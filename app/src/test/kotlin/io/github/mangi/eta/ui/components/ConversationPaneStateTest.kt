@@ -98,4 +98,52 @@ class ConversationPaneStateTest {
         assertEquals(0f, paneState.offset, 0.5f)
     }
 
+    private fun verifyInterruptedTransition(initialOpen: Boolean, targetOpen: Boolean) = runBlocking {
+        withTimeout(5_000) {
+            val paneState = ConversationPaneState(initialOpen = initialOpen)
+            paneState.updatePaneWidth(320f)
+            val initialAnchor = if (initialOpen) ConversationPaneAnchor.Open else ConversationPaneAnchor.Closed
+            val clock = TestFrameClock()
+
+            val animation = launch(clock, start = CoroutineStart.UNDISPATCHED) {
+                if (targetOpen) paneState.open() else paneState.close()
+            }
+            try {
+                clock.send(0L)
+                yield()
+                clock.send(50_000_000L)
+                yield()
+                flushSnapshots()
+                assertTrue(paneState.offset in 1f..319f)
+
+                paneState.dragState.anchoredDrag(dragPriority = MutatePriority.UserInput) {
+                    dragTo(paneState.dragState.anchors.positionOf(initialAnchor))
+                }
+                animation.join()
+                flushSnapshots()
+
+                assertTrue(animation.isCancelled)
+                assertEquals(initialOpen, paneState.isOpen)
+                assertEquals(initialOpen, paneState.isRevealed)
+
+                paneState.snapTo(targetOpen)
+                flushSnapshots()
+                assertEquals(targetOpen, paneState.isOpen)
+                assertEquals(targetOpen, paneState.isRevealed)
+            } finally {
+                animation.cancelAndJoin()
+            }
+        }
+    }
+
+    private suspend fun flushSnapshots() {
+        Snapshot.sendApplyNotifications()
+        yield()
+    }
+
+    private class TestFrameClock : MonotonicFrameClock {
+        private val frames = Channel<Long>(Channel.UNLIMITED)
+        fun send(time: Long) { check(frames.trySend(time).isSuccess) }
+        override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R = onFrame(frames.receive())
+    }
 }
