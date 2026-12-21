@@ -186,6 +186,8 @@ import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Contacts
 import top.yukonga.miuix.kmp.icon.symbol.Messages
+import io.github.mangi.eta.ui.screens.mcp.McpServerCallsScreen
+import io.github.mangi.eta.ui.screens.mcp.McpServerHostScreen
 
 /**
  * Agent App 根组件：持有本地导航栈，并把 Screen actions 交给 [AgentAppState]。
@@ -203,8 +205,10 @@ fun AgentAppRoot(
     onSharedContentAccepted: () -> Unit = {},
     openSpeechSettings: Boolean = false,
     openTerminal: Boolean = false,
+    openMcpServerHost: Boolean = false,
     onTerminalOpened: () -> Unit = {},
     onSpeechSettingsOpened: () -> Unit = {},
+    onMcpServerHostOpened: () -> Unit = {},
     onAssistantConversationOpened: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -215,6 +219,12 @@ fun AgentAppRoot(
         if (openSpeechSettings) {
             if (backStack.lastOrNull() != AppRoute.SpeechSettings) backStack.add(AppRoute.SpeechSettings)
             onSpeechSettingsOpened()
+        }
+    }
+    LaunchedEffect(openMcpServerHost) {
+        if (openMcpServerHost) {
+            if (backStack.lastOrNull() != AppRoute.McpServerHost) backStack.add(AppRoute.McpServerHost)
+            onMcpServerHostOpened()
         }
     }
     LaunchedEffect(openTerminal) {
@@ -1122,6 +1132,15 @@ fun AgentAppRoot(
                             onNavigate = { route -> pushRoute(route) },
                             onBack = ::popRoute,
                         )
+                    }
+                    entry<AppRoute.McpServerHost>(swipeDismiss = activeSwipeDismiss) {
+                        McpServerHostScreen(
+                            onNavigate = { route -> pushRoute(route) },
+                            onBack = ::popRoute,
+                        )
+                    }
+                    entry<AppRoute.McpServerCalls>(swipeDismiss = activeSwipeDismiss) {
+                        McpServerCallsScreen(onBack = ::popRoute)
                     }
                     entry<AppRoute.McpServerDetail>(swipeDismiss = activeSwipeDismiss) { route ->
                         McpServerDetailScreen(
