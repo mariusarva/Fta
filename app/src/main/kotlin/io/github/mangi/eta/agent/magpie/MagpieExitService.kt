@@ -96,7 +96,7 @@ internal class MagpieExitService : Service() {
         super.onDestroy()
     }
 
-    private companion object {
+    companion object {
         const val CHANNEL = "magpie_exit"
         const val NOTIFICATION_ID = 91733
 
