@@ -118,7 +118,7 @@ internal fun AgentWorkProcess(
     // 条目插入落在同一帧，不经 LaunchedEffect 晚一帧收起。语音浮层空间有限，自动模式不展开。
     val bodyVisible = manualExpanded ?: (active && !assistantOverlay)
 
-    // 展开态上报给聊天列表层的悬浮「收起步骤」胶囊，折叠后立即注销。
+    // 展开态上报给聊天列表层的悬浮「收起」胶囊，折叠后立即注销。
     DisposableEffect(collapseRegistry, id, bodyVisible) {
         if (bodyVisible) {
             collapseRegistry?.update(id) { manualExpanded = false }
@@ -549,7 +549,7 @@ private val WorkDoneIconSize: Dp = 13.5.dp
 internal val LocalOnChatItemExpand = staticCompositionLocalOf<() -> Unit> { {} }
 
 /**
- * 展开中的工作过程折叠登记表：聊天列表层据此显示悬浮「收起步骤」胶囊，
+ * 展开中的工作过程折叠登记表：聊天列表层据此显示悬浮「收起」胶囊，
  * 点击一次即可把当前展开的工作过程全部收起，无需上滑回标题行。
  */
 internal class WorkProcessCollapseRegistry {

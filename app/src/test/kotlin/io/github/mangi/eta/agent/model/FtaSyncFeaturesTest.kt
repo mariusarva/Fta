@@ -379,4 +379,102 @@ class FtaSyncFeaturesTest {
         assertEquals(0.3996f, control(translucent.copy(cardAlpha = 0.3996f)), 0f)
         assertEquals(1f, control(translucent.copy(cardAlpha = 1f)), 0f)
     }
+
+    @Test
+    fun modelFailureClassifiesTransientPermanentAndContextOverflow() {
+        // 临时错误（过载/断流/服务不可用）可重试
+        assertTrue(AgentModelFailure.stream(JSONObject().put("type", "service_unavailable_error"), "不可用").retryable)
+        assertTrue(AgentModelFailure.stream(JSONObject().put("code", "SERVICE_UNAVAILABLE"), "不可用").retryable)
+        assertTrue(
+            AgentModelFailure.stream(
+                JSONObject().put("message", "stream disconnected before completion"),
+                "断流",
+            ).retryable,
+        )
+        // 永久错误（套餐/额度）不重试
+        assertFalse(
+            AgentModelFailure.stream(
+                JSONObject().put("type", "FreeUsageLimitError").put("message", "The service is temporarily unavailable"),
+                "套餐限额",
+            ).retryable,
+        )
+        // 上下文超限归类为 CONTEXT_OVERFLOW 且不重试
+        val overflow = AgentModelFailure.http(413, "")
+        assertEquals("CONTEXT_OVERFLOW", overflow.code)
+        assertFalse(overflow.retryable)
+        assertEquals(
+            "CONTEXT_OVERFLOW",
+            AgentModelFailure.http(400, """{"error":{"message":"decoded body exceeds 50331648 bytes"}}""").code,
+        )
+        // 限流文案含 "Too many tokens" 不得误判为上下文超限
+        val throttled = AgentModelFailure.http(
+            429,
+            """{"error":{"message":"ThrottlingException: Too many tokens, please wait before trying again."}}""",
+        )
+        assertEquals("HTTP_429", throttled.code)
+        assertTrue(throttled.retryable)
+    }
+
+    @Test
+    fun imageCopyReadLimitUsesLongWithoutSigned32BitWrap() {
+        // 2^31 字节在 mksh 32 位下回绕为负数；Kotlin Long 运算保持正数并 +1 作为截断上限
+        assertEquals(2_147_483_649L, io.github.mangi.eta.agent.tool.AgentImageTools.imageCopyReadLimit(2_147_483_648L))
+        assertEquals(200_000_000_001L, io.github.mangi.eta.agent.tool.AgentImageTools.imageCopyReadLimit(200_000_000_000L))
+        assertEquals(Long.MAX_VALUE, io.github.mangi.eta.agent.tool.AgentImageTools.imageCopyReadLimit(Long.MAX_VALUE))
+    }
+
+    @Test
+    fun openAiToolSchemaProjectsShorthandBranchesAsCompleteObjects() {
+        val source = JSONObject(
+            """{"type":"object","properties":{"url":{"type":"string"},"document_id":{"type":"string"}},
+            "required":["url"],"oneOf":[{"required":["url"]},{"required":["document_id"]}],"additionalProperties":false}""",
+        )
+        val projected = OpenAiToolSchema.normalize(source)
+        val branches = projected.getJSONArray("oneOf")
+        assertEquals(2, branches.length())
+        for (index in 0 until branches.length()) {
+            val branch = branches.getJSONObject(index)
+            assertEquals("object", branch.getString("type"))
+            assertFalse(branch.getBoolean("additionalProperties"))
+            assertTrue(branch.getJSONObject("properties").has("url"))
+            assertTrue(branch.getJSONObject("properties").has("document_id"))
+            assertEquals(
+                if (index == 0) """["url"]""" else """["url","document_id"]""",
+                branch.getJSONArray("required").toString(),
+            )
+        }
+        // 入参不被改写
+        assertFalse(source.getJSONArray("oneOf").getJSONObject(0).has("type"))
+        // 工具数组投影只改 function.parameters
+        val tools = JSONArray().put(
+            JSONObject().put("type", "function").put(
+                "function",
+                JSONObject().put("name", "mcp_fetch").put("parameters", source),
+            ),
+        )
+        val normalizedTools = OpenAiToolSchema.normalizeTools(tools)
+        val sentParams = normalizedTools.getJSONObject(0).getJSONObject("function").getJSONObject("parameters")
+        assertEquals("object", sentParams.getJSONArray("oneOf").getJSONObject(0).getString("type"))
+    }
+
+    @Test
+    fun chatControlSurfaceAlphaFollowsChatBackgroundRole() {
+        val base = androidx.compose.ui.graphics.Color(0xFF202124.toInt())
+        val translucent = io.github.mangi.eta.data.model.ChatBackgroundSettings(
+            type = io.github.mangi.eta.data.model.ChatBackgroundType.CUSTOM_IMAGE,
+            surfaceStyle = io.github.mangi.eta.data.model.ChatMessageSurfaceStyle.TRANSLUCENT_CARD,
+            cardAlpha = 0.5f,
+        )
+        val alpha = io.github.mangi.eta.ui.components.chat.shell.resolveChatControlSurfaceColor(
+            base,
+            translucent,
+        ).alpha
+        assertEquals(0.5f, alpha, 0.001f)
+        // 无背景保持原实色
+        val solid = io.github.mangi.eta.ui.components.chat.shell.resolveChatControlSurfaceColor(
+            base,
+            io.github.mangi.eta.data.model.ChatBackgroundSettings(),
+        )
+        assertEquals(1f, solid.alpha, 0f)
+    }
 }

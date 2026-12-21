@@ -495,7 +495,7 @@
     <item quantity="other">%d failed</item>
   </plurals>
   <string name="work_collapse">Collapse work details</string>
-  <string name="work_collapse_steps">Collapse steps</string>
+  <string name="work_collapse_steps">Collapse</string>
   <string name="work_expand">Expand work details</string>
   <string name="markdown_code_block">Code</string>
   <string name="markdown_alert_note">Note</string>

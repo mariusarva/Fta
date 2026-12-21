@@ -486,7 +486,7 @@
     <item quantity="other">%d 个失败</item>
   </plurals>
   <string name="work_collapse">收起工作过程</string>
-  <string name="work_collapse_steps">收起步骤</string>
+  <string name="work_collapse_steps">收起</string>
   <string name="work_expand">展开工作过程</string>
   <string name="markdown_code_block">代码</string>
   <string name="markdown_alert_note">说明</string>

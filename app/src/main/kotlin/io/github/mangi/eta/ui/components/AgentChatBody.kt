@@ -101,6 +101,8 @@ import io.github.mangi.eta.data.model.EmptyStateSuggestionMode
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.ChatBackgroundType
 import io.github.mangi.eta.ui.components.chat.shell.ChatBackgroundLayer
+import io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatControlSurfaceColor
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.repository.ConversationBranchBoundary
 import io.github.mangi.eta.ui.app.AgentConversationRevisionReducer
@@ -1359,6 +1361,11 @@ internal fun AgentConversationMessages(
                 exit = fadeOut(tween(100)) + scaleOut(tween(120), targetScale = 0.9f),
             ) {
                 val collapseAll: () -> Unit = { workCollapseRegistry.collapseAll() }
+                val capsuleSurface = resolveChatControlSurfaceColor(
+                    base = MiuixTheme.colorScheme.surface,
+                    settings = LocalAppearanceSettings.current.chatBackground,
+                    role = ChatSurfaceRole.CONTROL,
+                )
                 Row(
                     modifier = Modifier
                         .dropShadow(
@@ -1370,7 +1377,7 @@ internal fun AgentConversationMessages(
                             ),
                         )
                         .clip(RoundedCornerShape(50))
-                        .background(MiuixTheme.colorScheme.surface)
+                        .background(capsuleSurface)
                         .border(
                             width = 0.5.dp,
                             color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f),
@@ -1430,7 +1437,11 @@ internal fun AgentConversationMessages(
                                 shape = CircleShape,
                             ),
                         onClick = scrollToBottom,
-                        backgroundColor = CouiTheme.colorScheme.surface,
+                        backgroundColor = resolveChatControlSurfaceColor(
+                            base = CouiTheme.colorScheme.surface,
+                            settings = LocalAppearanceSettings.current.chatBackground,
+                            role = ChatSurfaceRole.CONTROL,
+                        ),
                         material = false,
                         minWidth = 36.dp,
                         minHeight = 36.dp,

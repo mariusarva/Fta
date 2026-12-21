@@ -182,7 +182,7 @@ internal class AgentImageTools internal constructor(
         ImageSourceKind.File ->
             "cp -- ${shellQuote(source)} ${shellQuote(destination.absolutePath)} || exit $EXIT_STAGE_FAILED"
         ImageSourceKind.ContentUri -> if (maxCopyBytes != null) {
-            val readLimit = maxCopyBytes.coerceAtMost(Long.MAX_VALUE - 1L) + 1L
+            val readLimit = imageCopyReadLimit(maxCopyBytes)
             // pipefail 防止 content read 失败被 head -c 的 0 退出码吞掉；超限时即使上游因 SIGPIPE 退出，
             // Kotlin 侧仍优先按暂存文件长度识别为空间不足。
             "set -o pipefail 2>/dev/null; " +
@@ -232,6 +232,10 @@ internal class AgentImageTools internal constructor(
     }
 
     internal companion object {
+        /** content URI 流式复制读取上限：全 Long 运算，避免 mksh 32 位回绕。 */
+        internal fun imageCopyReadLimit(maxCopyBytes: Long): Long =
+            maxCopyBytes.coerceAtMost(Long.MAX_VALUE - 1L) + 1L
+
         const val READ_TIMEOUT_MS = 15_000L
         const val ROOT_COMMAND_MAX_OUTPUT_BYTES = 8 * 1024
         const val EXIT_SOURCE_UNAVAILABLE = 21

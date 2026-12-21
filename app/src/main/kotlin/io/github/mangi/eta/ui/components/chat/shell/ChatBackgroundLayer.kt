@@ -160,6 +160,19 @@ internal fun resolveChatPopoverCardAlpha(settings: ChatBackgroundSettings): Floa
 internal fun resolveChatPopoverControlAlpha(settings: ChatBackgroundSettings): Float =
     resolveChatPopoverCardAlpha(settings)
 
+/**
+ * 悬浮控件（回底键、收起胶囊等）与输入栏控件同源：按 [ChatSurfaceRole.CONTROL] 取背景不透明度。
+ * 自定义背景 + 轻透明底板时跟随 cardAlpha（含角色可读性下限），其他模式保持原实色。
+ */
+internal fun resolveChatControlSurfaceColor(
+    base: Color,
+    settings: ChatBackgroundSettings,
+    role: ChatSurfaceRole = ChatSurfaceRole.CONTROL,
+): Color {
+    val alpha = resolveChatSurfaceAlpha(settings, role)
+    return if (alpha >= 0.999f) base else base.copy(alpha = alpha)
+}
+
 /** 内容卡片底色：自定义背景 + 半透明卡片时按角色下限透出壁纸，否则原样返回。 */
 @Composable
 internal fun resolveChatContentColor(
