@@ -74,6 +74,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -179,7 +180,6 @@ import io.github.suqi8.coui.kmp.squircle.SquircleShape as CouiShape
 import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ArrowDown
-import top.yukonga.miuix.kmp.icon.symbol.CollapseList
 import top.yukonga.miuix.kmp.icon.symbol.ExpandLess
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 
@@ -1415,7 +1415,8 @@ internal fun AgentConversationMessages(
                                 }
                             },
                             contentDescription = stringResource(R.string.ui_back_to_top_7c3a1f),
-                            icon = MiuixIcons.Symbol.ExpandLess,
+                            icon = MiuixIcons.Symbol.ArrowDown,
+                            rotationZ = 180f,
                             isCoui = isCoui,
                             backdrop = messagesBackdrop,
                         )
@@ -1429,7 +1430,7 @@ internal fun AgentConversationMessages(
                         FloatingChatCircleButton(
                             onClick = { workCollapseRegistry.collapseAll() },
                             contentDescription = stringResource(R.string.work_collapse_steps),
-                            icon = MiuixIcons.Symbol.CollapseList,
+                            icon = MiuixIcons.Symbol.ExpandLess,
                             isCoui = isCoui,
                             backdrop = messagesBackdrop,
                         )
@@ -1481,6 +1482,7 @@ private fun FloatingChatCircleButton(
     icon: top.yukonga.miuix.kmp.symbol.VariableSymbol,
     isCoui: Boolean,
     backdrop: Backdrop?,
+    rotationZ: Float = 0f,
 ) {
     if (isCoui) {
         val couiDark = CouiTheme.isDark
@@ -1512,7 +1514,7 @@ private fun FloatingChatCircleButton(
             Icon(
                 imageVector = rememberSymbolVector(icon),
                 contentDescription = contentDescription,
-                modifier = Modifier.size(FloatingChatCircleIconSize),
+                modifier = Modifier.size(FloatingChatCircleIconSize).rotate(rotationZ),
                 tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.78f),
             )
         }
@@ -1525,7 +1527,7 @@ private fun FloatingChatCircleButton(
             Icon(
                 imageVector = rememberSymbolVector(icon),
                 contentDescription = contentDescription,
-                modifier = Modifier.size(FloatingChatCircleIconSize),
+                modifier = Modifier.size(FloatingChatCircleIconSize).rotate(rotationZ),
                 tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.85f),
             )
         }
