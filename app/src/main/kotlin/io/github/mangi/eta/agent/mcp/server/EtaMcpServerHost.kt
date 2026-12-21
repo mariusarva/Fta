@@ -11,6 +11,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.runtime.GuiControlStatus
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
+import io.github.mangi.eta.ui.icon.AppIconManager
 import java.net.BindException
 import java.net.Inet4Address
 import java.net.InetAddress
@@ -202,7 +203,7 @@ internal object EtaMcpServerHost {
         manager.notify(
             GUI_NOTIFICATION_ID,
             Notification.Builder(context, STATUS_CHANNEL)
-                .setSmallIcon(R.drawable.ic_notification)
+                .setSmallIcon(AppIconManager.circularNotificationSmallIcon(context))
                 .setContentTitle(context.getString(R.string.mcp_host_gui_active_title))
                 .setContentText(context.getString(R.string.mcp_host_gui_active_text))
                 .setOngoing(true)
@@ -218,7 +219,7 @@ internal object EtaMcpServerHost {
         manager.notify(
             PORT_NOTIFICATION_ID,
             Notification.Builder(context, STATUS_CHANNEL)
-                .setSmallIcon(R.drawable.ic_notification)
+                .setSmallIcon(AppIconManager.circularNotificationSmallIcon(context))
                 .setContentTitle(context.getString(R.string.mcp_host_port_changed_title))
                 .setContentText(context.getString(R.string.mcp_host_port_changed_text, previous, current))
                 .setAutoCancel(true)

@@ -3,7 +3,10 @@ package io.github.mangi.eta.ui.icon
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.drawable.Icon
+import androidx.core.content.ContextCompat
 import io.github.mangi.eta.R
 
 /**
@@ -39,9 +42,26 @@ internal object AppIconManager {
         return if (b != null) Icon.createWithBitmap(b) else Icon.createWithResource(context, p.mipmapRes)
     }
 
-    /** 固定圆形白：思考中(agent run) 与 Magpie 网关守护专用。 */
-    fun circularNotificationSmallIcon(context: Context): Icon =
-        Icon.createWithResource(context, R.drawable.ic_notification)
+    /**
+     * 固定圆形白：思考中(agent run) 与 Magpie 网关守护专用。
+     *
+     * 必须用位图：`ic_notification` 是纯白 vector，走 `Icon.createWithResource` 时
+     * HyperOS 会把通知小图标按单色重绘进自己的深色圆角容器（≈#323336），
+     * 在通知中心看起来就是一个「黑曜石」方块。改成 144×144 位图后系统按位图渲染，
+     * 保留圆形白本身，不再套深色容器。
+     */
+    fun circularNotificationSmallIcon(context: Context): Icon {
+        val bitmap = runCatching {
+            val drawable = ContextCompat.getDrawable(context, R.drawable.ic_notification) ?: return@runCatching null
+            val sizePx = 144
+            val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            drawable.setBounds(0, 0, sizePx, sizePx)
+            drawable.draw(canvas)
+            bmp
+        }.getOrNull()
+        return if (bitmap != null) Icon.createWithBitmap(bitmap) else Icon.createWithResource(context, R.drawable.ic_notification)
+    }
 
     /**
      * 先启用目标 alias，再禁用其余 alias，始终附带 `DONT_KILL_APP`，
