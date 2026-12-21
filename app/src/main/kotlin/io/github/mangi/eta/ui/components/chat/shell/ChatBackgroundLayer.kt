@@ -134,6 +134,23 @@ internal fun resolveChatSurfaceAlpha(
     return settings.cardAlpha.coerceIn(0f, 1f).coerceAtLeast(role.minAlpha)
 }
 
+/**
+ * 浮层卡片（Token 用量 / 上下文统计 / 能力与占用等）的底板不透明度。
+ *
+ * 与消息卡片（[resolveChatMessageCardSurface]）同一数据源：自定义背景 + 轻透明底板时
+ * 直接取 `cardAlpha`，0..1 全量跟随「消息底板不透明度」滑块；不走 [ChatSurfaceRole]
+ * 的最低可读性下限（否则滑块低于 25% 时浮层不再变化，看起来像没接入透明度调节）。
+ * 其他背景模式保持不透明。
+ */
+internal fun resolveChatPopoverCardAlpha(settings: ChatBackgroundSettings): Float {
+    if (settings.type == ChatBackgroundType.NONE ||
+        settings.surfaceStyle != ChatMessageSurfaceStyle.TRANSLUCENT_CARD
+    ) {
+        return 1f
+    }
+    return settings.cardAlpha.coerceIn(0f, 1f)
+}
+
 /** 内容卡片底色：自定义背景 + 半透明卡片时按角色下限透出壁纸，否则原样返回。 */
 @Composable
 internal fun resolveChatContentColor(

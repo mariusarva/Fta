@@ -49,7 +49,7 @@ internal fun AgentHomeScreen(
     onPageChanged: (Int) -> Unit = {},
     /** 打开侧边工作台：文件浏览页左滑时用。 */
     onOpenConversationPane: () -> Unit = {},
-    onOpenPerformanceMonitor: () -> Unit = {},
+    onOpenTokenUsage: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // key 内保持完整分支，避免提前返回遗留无法转换为 DEX 的编译器标记。
@@ -95,7 +95,7 @@ internal fun AgentHomeScreen(
                     messageEdit = state.messageEdit,
                     onReasoningEffortChange = { onAction(AgentHomeAction.ReasoningEffortChanged(it)) },
                     onCompactContext = { onAction(AgentHomeAction.CompactContext) },
-                    onOpenPerformanceMonitor = onOpenPerformanceMonitor,
+                    onOpenTokenUsage = onOpenTokenUsage,
                     canCompactContext = state.canCompactContext,
                     onModelSelected = { onAction(AgentHomeAction.ModelSelected(it)) },
                     onSubmit = { text -> onAction(AgentHomeAction.SubmitMessage(text)) },

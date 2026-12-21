@@ -64,7 +64,6 @@ import io.github.mangi.eta.ui.components.StatusWarning
 import io.github.mangi.eta.ui.components.formatStatDuration
 import io.github.mangi.eta.ui.components.formatTokensPerSecond
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
-import io.github.mangi.eta.ui.components.coui.CouiTopAppBarTextButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -163,27 +162,7 @@ internal fun TokenUsageScreen(
     ScaffoldPage(
         title = stringResource(R.string.token_usage_title),
         onBack = onBack,
-        actions = {
-            CouiTopAppBarTextButton(
-                text = stringResource(R.string.token_perf_top_action),
-                onClick = onOpenPerformanceMonitor,
-            )
-        },
     ) {
-        item(key = "token_perf_entry_top") {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-            ) {
-                ArrowPreference(
-                    title = stringResource(R.string.token_usage_view_performance_monitor),
-                    onClick = onOpenPerformanceMonitor,
-                )
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-        }
-
         item {
             Spacer(modifier = Modifier.height(6.dp))
             RangeSelectorRow(

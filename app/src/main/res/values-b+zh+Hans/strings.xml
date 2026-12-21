@@ -2195,7 +2195,6 @@
   <string name="token_usage_title">Token 与性能监控</string>
   <string name="token_usage_view_performance_monitor">查看 Token 与性能监控</string>
   <string name="token_performance_monitor_title">Token 与性能监控</string>
-  <string name="token_perf_top_action">监控</string>
   <string name="token_perf_section_usage">Token 用量概览</string>
   <string name="token_perf_section_performance">性能指标</string>
   <string name="token_perf_row_today">今日用量</string>

@@ -328,4 +328,33 @@ class FtaSyncFeaturesTest {
             outcomes[1] is io.github.mangi.eta.agent.runtime.AgentRuntimeClient.RunOutcome.Completed,
         )
     }
+
+    @Test
+    fun chatPopoverCardAlphaFollowsCardAlphaAcrossFullRange() {
+        fun alpha(settings: io.github.mangi.eta.data.model.ChatBackgroundSettings): Float =
+            io.github.mangi.eta.ui.components.chat.shell.resolveChatPopoverCardAlpha(settings)
+        val translucent = io.github.mangi.eta.data.model.ChatBackgroundSettings(
+            type = io.github.mangi.eta.data.model.ChatBackgroundType.CUSTOM_IMAGE,
+            surfaceStyle = io.github.mangi.eta.data.model.ChatMessageSurfaceStyle.TRANSLUCENT_CARD,
+        )
+        // 无背景 / 非轻透明底板：浮层保持不透明
+        assertEquals(1f, alpha(io.github.mangi.eta.data.model.ChatBackgroundSettings()), 0f)
+        assertEquals(
+            1f,
+            alpha(translucent.copy(surfaceStyle = io.github.mangi.eta.data.model.ChatMessageSurfaceStyle.SOLID_CARD)),
+            0f,
+        )
+        assertEquals(
+            1f,
+            alpha(translucent.copy(surfaceStyle = io.github.mangi.eta.data.model.ChatMessageSurfaceStyle.TRANSPARENT)),
+            0f,
+        )
+        // 轻透明底板：0..1 全量跟随 cardAlpha（低于旧 NOTICE 下限 0.25 也要跟着变）
+        assertEquals(0f, alpha(translucent.copy(cardAlpha = 0f)), 0f)
+        assertEquals(0.1f, alpha(translucent.copy(cardAlpha = 0.1f)), 0f)
+        assertEquals(0.3996f, alpha(translucent.copy(cardAlpha = 0.3996f)), 0f)
+        assertEquals(1f, alpha(translucent.copy(cardAlpha = 1f)), 0f)
+        assertEquals(0f, alpha(translucent.copy(cardAlpha = -0.2f)), 0f)
+        assertEquals(1f, alpha(translucent.copy(cardAlpha = 1.4f)), 0f)
+    }
 }

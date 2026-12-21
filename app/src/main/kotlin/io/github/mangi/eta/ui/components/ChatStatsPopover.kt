@@ -60,8 +60,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
-import io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole
-import io.github.mangi.eta.ui.components.chat.shell.resolveChatSurfaceAlpha
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatPopoverCardAlpha
 import io.github.mangi.eta.R
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.data.model.AppearanceUiStyle
@@ -220,7 +219,7 @@ internal fun ContextUsageStatsPopoverPopup(
     detailText: String,
     canCompact: Boolean,
     onCompact: () -> Unit,
-    onOpenPerformanceMonitor: () -> Unit = {},
+    onOpenTokenUsage: () -> Unit = {},
     onDismissRequest: () -> Unit,
     /** 控件下方被输入栏占用的高度；0 表示贴近可用区底部。 */
     bottomInsetPx: Int = 0,
@@ -413,7 +412,7 @@ internal fun ContextUsageStatsPopoverPopup(
                 text = performanceMonitorLabel,
                 onClick = {
                     onDismissRequest()
-                    onOpenPerformanceMonitor()
+                    onOpenTokenUsage()
                 },
                 role = CouiButtonRole.Secondary,
                 minHeight = 34.dp,
@@ -425,7 +424,7 @@ internal fun ContextUsageStatsPopoverPopup(
                 text = performanceMonitorLabel,
                 onClick = {
                     onDismissRequest()
-                    onOpenPerformanceMonitor()
+                    onOpenTokenUsage()
                 },
                 minWidth = 0.dp,
                 minHeight = 34.dp,
@@ -518,9 +517,9 @@ internal fun ChatStatsPopoverPopup(
     }
     val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     val couiDark = CouiTheme.isDark
-    val popoverAlpha = resolveChatSurfaceAlpha(
+    // 与消息卡片同源：直接取 chatBackground.cardAlpha（0..1），不再被 NOTICE 下限 0.25 钳制。
+    val popoverAlpha = resolveChatPopoverCardAlpha(
         LocalAppearanceSettings.current.chatBackground,
-        ChatSurfaceRole.NOTICE,
     )
     val popoverBg = if (popoverAlpha >= 0.999f) {
         opaqueThemedSurface(MiuixTheme.colorScheme.surfaceContainer)

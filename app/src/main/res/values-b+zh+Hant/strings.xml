@@ -1607,7 +1607,6 @@
     <string name="tool_app_inspect">应用运行时透视</string>
   <string name="token_usage_view_performance_monitor">檢視 Token 與效能監控</string>
   <string name="token_performance_monitor_title">Token 與效能監控</string>
-  <string name="token_perf_top_action">監控</string>
   <string name="token_perf_section_usage">Token 用量概覽</string>
   <string name="token_perf_section_performance">效能指標</string>
   <string name="token_perf_row_today">今日用量</string>
