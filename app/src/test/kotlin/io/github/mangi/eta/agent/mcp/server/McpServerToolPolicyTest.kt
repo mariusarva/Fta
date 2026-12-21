@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.mcp.server
 
 import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.AgentPhoneToolCatalog
 import io.github.mangi.eta.agent.tool.AgentToolRequirements
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -29,6 +30,28 @@ class McpServerToolPolicyTest {
         val unclassified = AgentToolRequirements.toolNames - McpServerToolPolicy.classifiedToolNames - excluded
         assertEquals(emptySet<String>(), unclassified)
         excluded.forEach { assertNull(it, McpServerToolPolicy.tierOf(it)) }
+    }
+
+    /**
+     * 回归 1.6.2 崩溃：McpServerToolPolicy 的 <clinit> 里 check(put(name, tier) == null)
+     * 对重复登记抛 IllegalStateException: Duplicate MCP exposure tier: get_flashlight。
+     * get_flashlight / get_display_state / get_sound_state 只由 AgentPhoneToolCatalog
+     * 的 direct && !write 这一条路径登记，显式清单不得再写一遍。
+     */
+    @Test
+    fun exposureTiersInitializeWithoutDuplicateNames() {
+        val names = McpServerToolPolicy.classifiedToolNames
+        assertTrue(names.isNotEmpty())
+        assertEquals(McpExposureTier.BASIC, McpServerToolPolicy.tierOf("get_flashlight"))
+        val catalogReadOnly = AgentPhoneToolCatalog.entries.filter { it.direct && !it.write }
+        val expectedNames = catalogReadOnly.map { it.name }.sorted()
+        assertEquals(
+            listOf("get_device_state", "get_display_state", "get_flashlight", "get_hotspot", "get_sound_state"),
+            expectedNames,
+        )
+        catalogReadOnly.forEach { entry ->
+            assertEquals(McpExposureTier.BASIC, McpServerToolPolicy.tierOf(entry.name))
+        }
     }
 
     @Test

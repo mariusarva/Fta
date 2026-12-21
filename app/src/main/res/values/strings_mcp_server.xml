@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="mcp_host_title">Eta MCP server</string>
-    <string name="mcp_host_entry_summary_stopped">Off · Let other AI agents use this phone through Eta</string>
-    <string name="mcp_host_enable">Enable Eta MCP server</string>
+    <string name="mcp_host_title">Fta MCP server</string>
+    <string name="mcp_host_entry_summary_stopped">Off · Let other AI agents use this phone through Fta</string>
+    <string name="mcp_host_enable">Enable Fta MCP server</string>
     <string name="mcp_host_status_running">Running · port %1$d</string>
-    <string name="mcp_host_status_foreground_rejected">Could not start: Android rejected the foreground service. Retry with Eta in the foreground.</string>
+    <string name="mcp_host_status_foreground_rejected">Could not start: Android rejected the foreground service. Retry with Fta in the foreground.</string>
     <string name="mcp_host_status_bind_failed">Could not start: unable to listen on a port</string>
     <string name="mcp_host_group_connection">Connection</string>
     <string name="mcp_host_token">Access token</string>

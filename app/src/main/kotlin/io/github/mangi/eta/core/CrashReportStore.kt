@@ -1,5 +1,6 @@
 package io.github.mangi.eta.core
 
+import io.github.mangi.eta.ui.icon.AppIconManager
 import android.app.ActivityManager
 import android.app.Application
 import android.app.ApplicationExitInfo
@@ -400,7 +401,7 @@ internal object CrashReportStore {
                 displayPath,
             )
             val notification = Notification.Builder(appContext, CRASH_CHANNEL_ID)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(AppIconManager.currentNotificationSmallIcon(appContext))
                 .setContentTitle(title)
                 .setContentText(headline)
                 .setStyle(Notification.BigTextStyle().bigText(body))

@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import io.github.mangi.eta.core.AndroidAgentLogger
+import io.github.mangi.eta.ui.icon.AppIconManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,6 +24,9 @@ import kotlinx.coroutines.launch
  * - 不能在 onTaskRemoved 里 `scope.launch{}` 之后立刻 stopSelf + onDestroy 里 scope.cancel()，
  *   那样停止命令没跑完就被掐断，策略等于没生效；
  * - 因此 onDestroy 不再 cancel，改由协程跑完后自己 [stopSelf]。
+ *
+ * 通知小图标跟随「桌面图标样式」当前启用的 activity-alias 图标（[AppIconCatalog]），
+ * 切换桌面图标后由 [onAppIconChanged] 立即刷新常驻通知。
  */
 internal class MagpieExitService : Service() {
 
@@ -30,15 +34,12 @@ internal class MagpieExitService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         val manager = getSystemService(NotificationManager::class.java)
         manager?.createNotificationChannel(
             NotificationChannel(CHANNEL, "Magpie 退出守护", NotificationManager.IMPORTANCE_LOW),
         )
-        val notification: Notification = Notification.Builder(this, CHANNEL)
-            .setContentTitle("Magpie 网关守护")
-            .setContentText("Fta 退出时会自动停止网关")
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .build()
+        val notification: Notification = buildNotification()
         runCatching {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         }.onFailure { error ->
@@ -47,6 +48,22 @@ internal class MagpieExitService : Service() {
             runCatching { startForeground(NOTIFICATION_ID, notification) }
                 .onFailure { stopSelf() }
         }
+    }
+
+    private fun buildNotification(): Notification {
+        return Notification.Builder(this, CHANNEL)
+            .setContentTitle("Magpie 网关守护")
+            .setContentText("Fta 退出时会自动停止网关")
+            .setSmallIcon(AppIconManager.circularNotificationSmallIcon(this))
+            .setColor(0xFFFFFFFF.toInt())
+            .build()
+    }
+
+    private fun refreshNotification() {
+        getSystemService(NotificationManager::class.java)?.notify(
+            NOTIFICATION_ID,
+            buildNotification(),
+        )
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY
@@ -75,11 +92,19 @@ internal class MagpieExitService : Service() {
     override fun onDestroy() {
         // 故意不 cancel：协程还在跑停止命令时被取消，策略就白做了。
         // 进程被回收时 scope 随进程一起结束，不会泄漏。
+        if (instance === this) instance = null
         super.onDestroy()
     }
 
-    private companion object {
+    companion object {
         const val CHANNEL = "magpie_exit"
         const val NOTIFICATION_ID = 91733
+
+        @Volatile
+        private var instance: MagpieExitService? = null
+
+        fun onAppIconChanged() {
+            instance?.refreshNotification()
+        }
     }
 }

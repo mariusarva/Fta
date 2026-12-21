@@ -3,6 +3,8 @@ package io.github.mangi.eta.ui.icon
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
+import io.github.mangi.eta.R
 
 /**
  * 桌面图标切换：8 个 activity-alias 各带 LAUNCHER，靠
@@ -25,6 +27,20 @@ internal object AppIconManager {
         }
         return AppIconCatalog.findById(fallbackId).id
     }
+
+    /**
+     * 通知小图标：跟随当前「桌面图标样式」选中的 activity-alias 图标，
+     * 保证常驻/一次性通知的小图标与桌面实际图标一致（未切过图标回退 default）。
+     */
+    fun currentNotificationSmallIcon(context: Context): Icon {
+        val p = AppIconCatalog.findById(currentActiveId(context, AppIconCatalog.DEFAULT_ID))
+        val b = AppIconCatalog.renderPreviewBitmap(context, p, sizePx = 144)
+        return if (b != null) Icon.createWithBitmap(b) else Icon.createWithResource(context, p.mipmapRes)
+    }
+
+    /** 固定圆形白：思考中(agent run) 与 Magpie 网关守护专用。 */
+    fun circularNotificationSmallIcon(context: Context): Icon =
+        Icon.createWithResource(context, R.drawable.ic_notification)
 
     /**
      * 先启用目标 alias，再禁用其余 alias，始终附带 `DONT_KILL_APP`，

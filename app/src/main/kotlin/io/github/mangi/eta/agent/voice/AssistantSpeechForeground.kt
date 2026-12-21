@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.voice
 
+import io.github.mangi.eta.ui.icon.AppIconManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -33,7 +34,7 @@ internal class AssistantSpeechForeground(private val service: Service) {
             Intent(service, EtaAssistantOverlayService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = Notification.Builder(service, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(AppIconManager.currentNotificationSmallIcon(service))
             .setColor(0xFFFFFFFF.toInt())
             .setContentTitle(title)
             .setContentText(AppStrings.get(R.string.voice_i18n_fg_content_text, "仅在助手浮窗可见时运行"))

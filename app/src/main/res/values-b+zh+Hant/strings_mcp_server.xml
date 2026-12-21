@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="mcp_host_title">Eta MCP 服務</string>
-    <string name="mcp_host_entry_summary_stopped">未開啟 · 讓其他 AI Agent 透過 Eta 使用這台手機</string>
-    <string name="mcp_host_enable">啟用 Eta MCP 服務</string>
+    <string name="mcp_host_title">Fta MCP 服務</string>
+    <string name="mcp_host_entry_summary_stopped">未開啟 · 讓其他 AI Agent 透過 Fta 使用這台手機</string>
+    <string name="mcp_host_enable">啟用 Fta MCP 服務</string>
     <string name="mcp_host_status_running">執行中 · 連接埠 %1$d</string>
-    <string name="mcp_host_status_foreground_rejected">啟動失敗：系統拒絕了前景服務，請在 Eta 前景重試</string>
+    <string name="mcp_host_status_foreground_rejected">啟動失敗：系統拒絕了前景服務，請在 Fta 前景重試</string>
     <string name="mcp_host_status_bind_failed">啟動失敗：無法監聽連接埠</string>
     <string name="mcp_host_group_connection">連線</string>
     <string name="mcp_host_token">存取權杖</string>

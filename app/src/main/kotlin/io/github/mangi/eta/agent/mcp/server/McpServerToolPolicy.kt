@@ -37,7 +37,7 @@ internal object McpServerToolPolicy {
             listOf(
                 "get_current_context", "search_apps", "device_status", "inspect_app", "network_info",
                 "top_memory_apps", "top_storage_apps", "list_alarms", "list_active_timers",
-                "device_info", "get_flashlight", "get_display_state", "get_sound_state",
+                "device_info",
             ) + AgentPhoneToolCatalog.entries.filter { it.direct && !it.write }.map { it.name },
         )
         assign(
