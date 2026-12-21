@@ -3,7 +3,10 @@ package io.github.mangi.eta.ui.icon
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.drawable.Icon
+import androidx.core.content.ContextCompat
 import io.github.mangi.eta.R
 
 /**
@@ -41,6 +44,20 @@ internal object AppIconManager {
     /** 固定圆形白：思考中(agent run) 与 Magpie 网关守护专用。 */
     fun circularNotificationSmallIcon(context: Context): Icon =
         Icon.createWithResource(context, R.drawable.ic_notification)
+
+    /** 通知大图标（HyperOS 通知卡片左侧）：固定圆形白，与桌面图标样式解耦。 */
+    fun circularNotificationLargeIcon(context: Context): Icon {
+        val drawable = ContextCompat.getDrawable(context, R.drawable.ic_notification)
+        if (drawable != null) {
+            val sizePx = 192
+            val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            drawable.setBounds(0, 0, sizePx, sizePx)
+            drawable.draw(canvas)
+            return Icon.createWithBitmap(bitmap)
+        }
+        return Icon.createWithResource(context, R.drawable.ic_notification)
+    }
 
     /**
      * 先启用目标 alias，再禁用其余 alias，始终附带 `DONT_KILL_APP`，
