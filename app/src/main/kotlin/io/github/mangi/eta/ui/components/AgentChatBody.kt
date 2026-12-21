@@ -1405,11 +1405,7 @@ internal fun AgentConversationMessages(
                     modifier = Modifier.size(FloatingChatCircleSize),
                     contentAlignment = Alignment.Center,
                 ) {
-                    AnimatedVisibility(
-                        visible = canScrollBackward,
-                        enter = fadeIn(tween(160)) + scaleIn(tween(180), initialScale = 0.86f),
-                        exit = fadeOut(tween(100)) + scaleOut(tween(120), targetScale = 0.9f),
-                    ) {
+                    if (canScrollBackward) {
                         FloatingChatCircleButton(
                             onClick = {
                                 suppressAutoReanchor = false
@@ -1429,11 +1425,7 @@ internal fun AgentConversationMessages(
                     modifier = Modifier.size(FloatingChatCircleSize),
                     contentAlignment = Alignment.Center,
                 ) {
-                    AnimatedVisibility(
-                        visible = showFloatingCollapse,
-                        enter = fadeIn(tween(160)) + scaleIn(tween(180), initialScale = 0.86f),
-                        exit = fadeOut(tween(100)) + scaleOut(tween(120), targetScale = 0.9f),
-                    ) {
+                    if (showFloatingCollapse) {
                         FloatingChatCircleButton(
                             onClick = { workCollapseRegistry.collapseAll() },
                             contentDescription = stringResource(R.string.work_collapse_steps),
@@ -1447,11 +1439,7 @@ internal fun AgentConversationMessages(
                     modifier = Modifier.size(FloatingChatCircleSize),
                     contentAlignment = Alignment.Center,
                 ) {
-                    AnimatedVisibility(
-                        visible = canScrollForward,
-                        enter = fadeIn(tween(160)) + scaleIn(tween(180), initialScale = 0.82f),
-                        exit = fadeOut(tween(100)) + scaleOut(tween(120), targetScale = 0.86f),
-                    ) {
+                    if (canScrollForward) {
                         FloatingChatCircleButton(
                             onClick = {
                                 suppressAutoReanchor = false
