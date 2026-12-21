@@ -58,30 +58,42 @@ internal object MagpieInstaller {
         return MIRRORS.map { it + url } + url
     }
     private const val UPDATE_JSON = "https://raw.githubusercontent.com/mariusarva/magpie/main/update.json"
-    /** CNB Release 页（匿名可读）内嵌 JSON，release 里带 update.json 与模块 ZIP。 */
+    /** CNB Release 页（匿名可读）内嵌 JSON，release 里带模块 ZIP；update.json 资产可选。 */
     private const val CNB_RELEASES_URL = "https://cnb.cool/fta-fork/magpie/-/releases"
     private const val CNB_REPO_URL = "https://cnb.cool/fta-fork/magpie"
-    private const val FALLBACK_ZIP = "https://github.com/mariusarva/magpie/releases/download/v2.5/magpie-v2.5.zip"
+    internal const val FALLBACK_ZIP = "https://github.com/mariusarva/magpie/releases/download/v2.5/magpie-v2.5.zip"
 
     /**
      * 模块包更新渠道：CNB 优先，GitHub 原通道兜底。
      *
-     * CNB 的 update.json 作为 release 资产发布，随 tag 变化；先从 Release 页内嵌 JSON
-     * 取最新 tag 与资产名，再拼直链。CNB 拿不到就退回 GitHub raw + 镜像。
+     * CNB Release 只要带 .zip 资产就算有效发布；update.json 是可空资产
+     * （v2.6.3 发布时只有 zip，资产后补），缺失时仍用 CNB 的 tag 与 zip 直链。
      */
-    private data class CnbRelease(val tag: String, val updateJsonUrl: String, val zipUrl: String)
+    internal data class CnbRelease(val tag: String, val updateJsonUrl: String?, val zipUrl: String)
 
-    private fun cnbRelease(): CnbRelease? {
-        val html = fetchText(CNB_RELEASES_URL) ?: return null
+    /** 纯函数：CNB zip 直链 > update.json 的 zipUrl > 兜底包。 */
+    internal fun chooseZipUrl(cnbZipUrl: String?, updateJsonZipUrl: String?, fallbackZip: String = FALLBACK_ZIP): String {
+        cnbZipUrl?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+        updateJsonZipUrl?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+        return fallbackZip
+    }
+
+    /**
+     * 纯函数：从 CNB Release 页 HTML 的 `script#__NEXT_DATA__` 抽 releases 列表。
+     *
+     * 不要求 update.json 资产：有 .zip 就收，updateJsonUrl 可为空。草稿/预发布跳过。
+     */
+    internal fun parseCnbReleases(html: String): List<CnbRelease> {
         val raw = runCatching {
             Jsoup.parse(html).selectFirst("script#__NEXT_DATA__")?.data()
-        }.getOrNull() ?: return null
+        }.getOrNull() ?: return emptyList()
         val list = runCatching {
             JSONObject(raw).optJSONObject("props")?.optJSONObject("pageProps")
                 ?.optJSONObject("initialState")?.optJSONObject("slug")?.optJSONObject("repo")
                 ?.optJSONObject("releases")?.optJSONObject("list")?.optJSONObject("data")
                 ?.optJSONArray("releases")
-        }.getOrNull() ?: return null
+        }.getOrNull() ?: return emptyList()
+        val out = ArrayList<CnbRelease>()
         for (index in 0 until list.length()) {
             val obj = list.optJSONObject(index) ?: continue
             if (obj.optBoolean("is_draft") || obj.optBoolean("is_prerelease")) continue
@@ -98,24 +110,38 @@ internal object MagpieInstaller {
                     else if (name.endsWith(".zip")) zipName = name
                 }
             }
-            if (updateName == null || zipName == null) continue
-            return CnbRelease(
+            if (zipName == null) continue
+            out += CnbRelease(
                 tag = tag,
-                updateJsonUrl = "$CNB_REPO_URL/-/releases/download/$tag/$updateName",
+                updateJsonUrl = updateName?.let { "$CNB_REPO_URL/-/releases/download/$tag/$it" },
                 zipUrl = "$CNB_REPO_URL/-/releases/download/$tag/$zipName",
             )
         }
-        return null
+        return out
+    }
+
+    private fun cnbRelease(): CnbRelease? {
+        val html = fetchText(CNB_RELEASES_URL)
+        if (html.isNullOrBlank()) {
+            AndroidAgentLogger.info("magpie cnb release: 页面拉取失败，走 GitHub 兜底")
+            return null
+        }
+        val releases = parseCnbReleases(html)
+        if (releases.isEmpty()) {
+            AndroidAgentLogger.info("magpie cnb release: 页面无可用 release（__NEXT_DATA__ 结构变化或只有草稿）")
+            return null
+        }
+        return releases.first()
     }
 
     /**
-     * 依次读 CNB release 的 update.json、GitHub raw（含镜像）；返回文本与来源。
+     * 依次读 CNB release 的 update.json（仅当资产存在）、GitHub raw（含镜像）；返回文本与来源。
      *
      * [release] 由调用方传进来：CNB Release 页的 HTML 解析很贵，同一次调用里只解析一次。
      */
     private suspend fun fetchUpdateJsonWithSource(release: CnbRelease?): Pair<String, String>? {
-        release?.let { found ->
-            fetchText(found.updateJsonUrl)?.let { return it to "cnb:${found.tag}" }
+        release?.updateJsonUrl?.let { url ->
+            fetchText(url)?.let { return it to "cnb:${release.tag}" }
         }
         fetchTextAny(UPDATE_JSON)?.let { return it to "github" }
         return null
@@ -200,9 +226,11 @@ internal object MagpieInstaller {
             .orEmpty()
     }
 
-    /** 读远端 update.json；直连失败再走镜像。 */
+    /** 读远端版本：CNB Release tag 优先，拿不到再读 update.json（直连失败再走镜像）。 */
     suspend fun latestVersion(): String? = withContext(Dispatchers.IO) {
-        val text = fetchUpdateJsonAny() ?: return@withContext null
+        val release = cnbRelease()
+        if (release != null) return@withContext release.tag.ifBlank { null }
+        val text = fetchUpdateJsonWithSource(null) ?: return@withContext null
         runCatching { JSONObject(text).optString("version", "") }.getOrNull()?.ifBlank { null }
     }
 
@@ -221,12 +249,18 @@ internal object MagpieInstaller {
      * Content-Length。界面上的「约 XX MB」必须用这个真实值，不能拍脑袋写死。
      */
     suspend fun latestZipSize(): Long = withContext(Dispatchers.IO) {
-        val text = fetchUpdateJsonAny()
+        val release = cnbRelease()
+        val text = fetchUpdateJsonWithSource(release)
         val declared = text?.let {
             runCatching { JSONObject(it).optLong("zipSize", 0L) }.getOrNull() ?: 0L
         } ?: 0L
         if (declared > 0L) return@withContext declared
-        val url = latestZipUrl() ?: return@withContext 0L
+        if (release != null) {
+            val len = headContentLength(release.zipUrl)
+            if (len > 0L) return@withContext len
+        }
+        val updateZip = text?.let { runCatching { JSONObject(it).optString("zipUrl", "") }.getOrNull() }
+        val url = chooseZipUrl(release?.zipUrl, updateZip, FALLBACK_ZIP)
         for (candidate in mirrorUrls(url)) {
             val len = headContentLength(candidate)
             if (len > 0L) return@withContext len
@@ -248,12 +282,16 @@ internal object MagpieInstaller {
     }.getOrDefault(0L)
 
     private suspend fun latestZipUrl(): String? = withContext(Dispatchers.IO) {
-        // release 只解析一次：之前 fallback 和 update.json 各拉一遍 CNB Release 页
+        // CNB 优先：Release 页只解析一次，拿到直接走 CNB 直链（mirrorUrls 对非 GitHub URL 只返回自身）
         val release = cnbRelease()
-        val fallback = release?.zipUrl ?: FALLBACK_ZIP
-        val (text, source) = fetchUpdateJsonWithSource(release) ?: return@withContext fallback
-        val url = runCatching { JSONObject(text).optString("zipUrl", "") }.getOrNull()?.ifBlank { fallback }
-            ?: fallback
+        if (release != null) {
+            val url = chooseZipUrl(release.zipUrl, null, FALLBACK_ZIP)
+            AndroidAgentLogger.info("magpie module update source=cnb:${release.tag} zipHost=cnb.cool")
+            return@withContext url
+        }
+        val (text, source) = fetchUpdateJsonWithSource(null) ?: return@withContext FALLBACK_ZIP
+        val updateZip = runCatching { JSONObject(text).optString("zipUrl", "") }.getOrNull()
+        val url = chooseZipUrl(null, updateZip, FALLBACK_ZIP)
         AndroidAgentLogger.info("magpie module update source=$source zipHost=${url.substringAfter("://").substringBefore("/").take(40)}")
         url
     }

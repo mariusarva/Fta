@@ -818,7 +818,8 @@ private fun updateEntrySummary(
             m?.let { "模块包 ${it.local}→${it.remote}" },
             g?.let { "网关 ${it.local}→${it.remote}" },
             b?.let { "BUN ${it.bunLocal}→${it.bunRemote}（随模块包）" },
-        ).joinToString(" · ") + "，点一下分别更新"
+        ).joinToString(" · ") + "，点一下分别更新" +
+            (module?.error?.let { " · 模块包：$it" } ?: "")
         module != null && gateway != null -> buildString {
             append("模块包已最新（").append(module.local).append("）· 网关已最新（").append(gateway.local).append("）")
             if (module.bunLocal.isNotBlank()) {
