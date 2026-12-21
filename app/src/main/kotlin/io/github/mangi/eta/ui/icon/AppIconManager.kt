@@ -3,10 +3,7 @@ package io.github.mangi.eta.ui.icon
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.drawable.Icon
-import androidx.core.content.ContextCompat
 import io.github.mangi.eta.R
 
 /**
@@ -29,11 +26,14 @@ internal object AppIconManager {
         return fallback.id
     }
 
+    /** 兼容入口：旧调用点（非运行态通知）统一走方形预设图标。 */
+    fun currentNotificationSmallIcon(context: Context): Icon = squareNotificationSmallIcon(context)
+
     /**
-     * 通知小图标：跟随当前「桌面图标样式」选中的 activity-alias 图标，
-     * 保证常驻/一次性通知的小图标与桌面实际图标一致（未切过图标回退 default）。
+     * 非运行态通知小图标：当前所选图标预设的彩色方形位图（144×144），
+     * 与桌面/设置选中的图标一致；不采用固定黑曜石。
      */
-    fun currentNotificationSmallIcon(context: Context): Icon {
+    fun squareNotificationSmallIcon(context: Context): Icon {
         val p = AppIconCatalog.findById(currentActiveId(context, AppIconCatalog.DEFAULT_ID))
         val b = AppIconCatalog.renderPreviewBitmap(context, p, sizePx = 144)
         return if (b != null) Icon.createWithBitmap(b) else Icon.createWithResource(context, p.mipmapRes)
@@ -42,20 +42,6 @@ internal object AppIconManager {
     /** 固定圆形白：思考中(agent run) 与 Magpie 网关守护专用。 */
     fun circularNotificationSmallIcon(context: Context): Icon =
         Icon.createWithResource(context, R.drawable.ic_notification)
-
-    /** 通知大图标（HyperOS 通知卡片左侧）：固定圆形白，与桌面图标样式解耦。 */
-    fun circularNotificationLargeIcon(context: Context): Icon {
-        val drawable = ContextCompat.getDrawable(context, R.drawable.ic_notification)
-        if (drawable != null) {
-            val sizePx = 192
-            val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            drawable.setBounds(0, 0, sizePx, sizePx)
-            drawable.draw(canvas)
-            return Icon.createWithBitmap(bitmap)
-        }
-        return Icon.createWithResource(context, R.drawable.ic_notification)
-    }
 
     /**
      * 先启用目标 alias，再禁用其余 alias，始终附带 `DONT_KILL_APP`，
