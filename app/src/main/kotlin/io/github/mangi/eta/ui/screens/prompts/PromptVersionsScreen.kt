@@ -3,11 +3,6 @@ package io.github.mangi.eta.ui.screens.prompts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Restore
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +28,12 @@ import io.github.mangi.eta.ui.components.EtaPreferenceIcon
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Backup
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Recent
+import top.yukonga.miuix.kmp.icon.symbol.Tune
 
 /**
  * 版本历史页：点行只展开详情，恢复与删除都是显式按钮。
@@ -109,7 +110,7 @@ expanded = expanded == record.version,
                         title = stringResource(R.string.prompt_studio_history_item, record.version, record.summary),
                         summary = stringResource(R.string.prompt_studio_history_time, formatPromptTime(record.updatedAt)),
                         startAction = {
-                            EtaPreferenceIcon(icon = Icons.Rounded.History, tint = EtaPreferenceColors.Green)
+                            EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Recent), tint = EtaPreferenceColors.Green)
                         },
                         onClick = { expanded = if (expanded == record.version) null else record.version },
                     )
@@ -143,7 +144,7 @@ expanded = expanded == record.version,
                                 null
                             },
                             startAction = {
-                                EtaPreferenceIcon(icon = Icons.Rounded.Restore, tint = EtaPreferenceColors.Blue)
+                                EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Backup), tint = EtaPreferenceColors.Blue)
                             },
                             onClick = {
                                 if (profile.matches(record)) {
@@ -176,7 +177,7 @@ tone = EtaActionTone.Danger,
                     EtaActionPreference(
                         title = stringResource(R.string.prompt_studio_history_hidden_empty, hiddenCount),
                         startAction = {
-                            EtaPreferenceIcon(icon = Icons.Rounded.Tune, tint = EtaPreferenceColors.Orange)
+                            EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Tune), tint = EtaPreferenceColors.Orange)
                         },
                         onClick = {
                             persist(
@@ -200,7 +201,7 @@ tone = EtaActionTone.Danger,
                         ),
                         summary = stringResource(R.string.prompt_studio_history_clear_hint),
                         startAction = {
-                            EtaPreferenceIcon(icon = Icons.Rounded.DeleteSweep, tint = EtaPreferenceColors.Orange)
+                            EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Delete), tint = EtaPreferenceColors.Orange)
                         },
                         onClick = {
                             if (!confirmClear) {

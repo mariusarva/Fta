@@ -8,9 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,11 +55,13 @@ import io.github.mangi.eta.ui.components.coui.CouiDropdownPreference
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import androidx.compose.runtime.collectAsState
 import io.github.mangi.eta.data.model.TtsProvider
+import io.github.mangi.eta.data.provider.SpeechModelCatalog
+import io.github.mangi.eta.data.provider.SpeechVoiceCatalog
 import io.github.mangi.eta.data.repository.SpeechSettingsRepository
-import io.github.mangi.eta.ui.voice.SpeechVoicePresets
 import io.github.mangi.eta.ui.voice.label
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.symbol.Close1
 
 @Composable
 internal fun CharacterEditorScreen(
@@ -118,7 +117,7 @@ internal fun CharacterEditorScreen(
                         minHeight = 36.dp,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
+                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
                             contentDescription = stringResource(R.string.character_greeting_remove),
                             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
@@ -232,7 +231,7 @@ internal fun CharacterEditorScreen(
                 onBack = onBack,
                 actions = {
                     CouiTopAppBarIconButton(
-                        icon = Icons.Rounded.Check,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Ok),
                         contentDescription = saveActionDesc,
                         enabled = canSave,
                         onClick = { store.saveEditor(onSaved) },
@@ -376,7 +375,9 @@ internal fun CharacterVoiceField(store: CharacterLibraryStore) {
     val presetIds: List<Pair<String, String>> = when (provider) {
         null, TtsProvider.NONE -> emptyList()
         TtsProvider.SYSTEM -> systemVoices.map { it.name to it.label }
-        else -> SpeechVoicePresets.forProvider(provider).map { it.id to stringResource(it.name) }
+        else -> SpeechVoiceCatalog.presetsForGroup(
+            SpeechModelCatalog.resolveTts(SpeechSettings(tts = provider)).voiceGroup,
+        ).map { it.id to stringResource(it.name) }
     }
     when {
         provider == null || provider == TtsProvider.NONE -> CharacterPageMessage(

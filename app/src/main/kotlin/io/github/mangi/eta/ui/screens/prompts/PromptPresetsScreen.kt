@@ -3,13 +3,6 @@ package io.github.mangi.eta.ui.screens.prompts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.FileOpen
-import androidx.compose.material.icons.rounded.Inventory2
-import androidx.compose.material.icons.rounded.IosShare
-import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,6 +35,14 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Bookmark
+import top.yukonga.miuix.kmp.icon.symbol.File
+import top.yukonga.miuix.kmp.icon.symbol.Reset
+import top.yukonga.miuix.kmp.icon.symbol.Share
+import top.yukonga.miuix.kmp.icon.symbol.Store
 
 /**
  * 预设页：内置预设一键套用、导入 zip/JSON 包、导出当前或某一份预设、一键恢复系统默认。
@@ -127,7 +128,7 @@ internal fun PromptPresetsScreen(
                     title = stringResource(R.string.prompt_preset_import),
                     summary = stringResource(R.string.prompt_preset_import_hint),
                     startAction = {
-                        EtaPreferenceIcon(icon = Icons.Rounded.FileOpen, tint = EtaPreferenceColors.Blue)
+                        EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.File), tint = EtaPreferenceColors.Blue)
                     },
                     onClick = { importLauncher.launch(arrayOf("application/zip", "application/json", "*/*")) },
                 )
@@ -136,7 +137,7 @@ internal fun PromptPresetsScreen(
                     title = stringResource(R.string.prompt_preset_new),
                     summary = stringResource(R.string.prompt_preset_new_summary),
                     startAction = {
-                        EtaPreferenceIcon(icon = Icons.Rounded.Add, tint = EtaPreferenceColors.Green)
+                        EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Add), tint = EtaPreferenceColors.Green)
                     },
                     onClick = { onEditPreset(null) },
                 )
@@ -150,7 +151,7 @@ internal fun PromptPresetsScreen(
                         stringResource(R.string.prompt_studio_version_current, profile.version, profile.revision),
                     ),
                     startAction = {
-                        EtaPreferenceIcon(icon = Icons.Rounded.IosShare, tint = EtaPreferenceColors.Green)
+                        EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Share), tint = EtaPreferenceColors.Green)
                     },
                     onClick = {
                         export(
@@ -169,7 +170,7 @@ internal fun PromptPresetsScreen(
                         else R.string.prompt_preset_reset,
                     ),
                     startAction = {
-                        EtaPreferenceIcon(icon = Icons.Rounded.RestartAlt, tint = EtaPreferenceColors.Orange)
+                        EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Reset), tint = EtaPreferenceColors.Orange)
                     },
                     onClick = {
                         if (!confirmReset) {
@@ -270,7 +271,7 @@ expanded = expanded,
         },
         startAction = {
             EtaPreferenceIcon(
-                icon = if (preset.builtin) Icons.Rounded.Inventory2 else Icons.Rounded.Bookmark,
+                icon = if (preset.builtin) rememberSymbolVector(MiuixIcons.Symbol.Store) else rememberSymbolVector(MiuixIcons.Symbol.Bookmark),
                 tint = if (preset.builtin) EtaPreferenceColors.Blue else EtaPreferenceColors.Yellow,
             )
         },

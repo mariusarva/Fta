@@ -9,9 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Dns
-import androidx.compose.material.icons.rounded.Language
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +33,10 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
+import top.yukonga.miuix.kmp.icon.symbol.Router
 
 @Composable
 internal fun ProviderSection(
@@ -136,8 +137,8 @@ internal fun ProviderIcon(
     }
 
     val icon = when (provider) {
-        is CustomProviderSetting -> Icons.Rounded.Dns
-        else -> Icons.Rounded.Language
+        is CustomProviderSetting -> rememberSymbolVector(MiuixIcons.Symbol.Router)
+        else -> rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn)
     }
     when (LocalUiStyle.current) {
         AppearanceUiStyle.COUI -> {

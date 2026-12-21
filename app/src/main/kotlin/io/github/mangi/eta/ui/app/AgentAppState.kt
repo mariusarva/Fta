@@ -858,11 +858,13 @@ internal class AgentAppState(
         refreshConversationSummaries()
         val observationJob = scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
             val client = AgentRuntimeClient(appContext, AndroidAgentLogger)
-            val outcome = client.attachRun(
-                runId = runId,
-                onReplay = { events -> restoreRunEvents(runId, events, replayEpochMs = System.currentTimeMillis()) },
-                onEvent = { event -> enqueueRunEvent(runId, event) },
-            )
+            val outcome = runInterruptible {
+                client.attachRun(
+                    runId = runId,
+                    onReplay = { events -> restoreRunEvents(runId, events, replayEpochMs = System.currentTimeMillis()) },
+                    onEvent = { event -> enqueueRunEvent(runId, event) },
+                )
+            }
             when (outcome) {
                 is AgentRuntimeClient.AttachOutcome.Completed -> {
                     withContext(Dispatchers.Main) {
@@ -2694,17 +2696,19 @@ internal class AgentAppState(
         if (homeState.isStreaming || homeState.messageEdit != null || isBranchingCurrentConversation) return
         val conversationId = selectedConversationId ?: return
         if (homeState.roleplay != null) {
-            val target = homeState.messages.filterIsInstance<AgentMessageUi>().firstOrNull { it.id == messageId } ?: return
-            val prefix = RoleplayConversationReducer.rewriteHistory(homeState, messageId) ?: return
-            val runId = "run-${UUID.randomUUID()}"
-            launchConversationRun(
-                conversationId, runId, target.content, emptyList(), prefix, null, homeState.messages,
-                homeState.copy(roleplayMessages = homeState.roleplayMessages.copy(
-                    pendingRewrites = homeState.roleplayMessages.pendingRewrites + (runId to messageId),
-                )), homeState.reasoningEffort, operation = AgentRuntimeWire.OP_REWRITE_REPLY,
-                rewriteTargetMessageId = messageId,
-            )
-            return
+            val target = homeState.messages.filterIsInstance<AgentMessageUi>().firstOrNull { it.id == messageId }
+            if (target != null) {
+                val prefix = RoleplayConversationReducer.rewriteHistory(homeState, messageId) ?: return
+                val runId = "run-${UUID.randomUUID()}"
+                launchConversationRun(
+                    conversationId, runId, target.content, emptyList(), prefix, null, homeState.messages,
+                    homeState.copy(roleplayMessages = homeState.roleplayMessages.copy(
+                        pendingRewrites = homeState.roleplayMessages.pendingRewrites + (runId to messageId),
+                    )), homeState.reasoningEffort, operation = AgentRuntimeWire.OP_REWRITE_REPLY,
+                    rewriteTargetMessageId = messageId,
+                )
+                return
+            }
         }
         val boundary = revisionBoundary(messageId) ?: return
         val images = boundary.userMessage.images.mapIndexed { index, dataUrl ->
@@ -2719,8 +2723,18 @@ internal class AgentAppState(
         val userHistoryMessage = AgentModelClient.buildUserHistoryMessage(
             text = boundary.userMessage.content,
             images = images.toHistoryImages(),
-        )
+        ).copy(messageId = boundary.userMessage.id)
         if (boundary.contextWasCompacted) showCompactedRevisionNotice()
+        val keptMessages = homeState.messages.take(boundary.userMessageIndex + 1)
+        val trimmedRoleplay = if (homeState.roleplay == null) {
+            homeState.roleplayMessages
+        } else {
+            val keptIds = keptMessages.mapTo(HashSet()) { it.id }
+            homeState.roleplayMessages.copy(
+                links = homeState.roleplayMessages.links.filterKeys { it in keptIds },
+                revisions = homeState.roleplayMessages.revisions.filterKeys { it in keptIds },
+            )
+        }
         launchConversationRun(
             conversationId = conversationId,
             runId = runId,
@@ -2728,10 +2742,11 @@ internal class AgentAppState(
             images = images,
             history = boundary.historyPrefix,
             userHistoryMessage = userHistoryMessage,
-            messages = homeState.messages.take(boundary.userMessageIndex + 1),
+            messages = keptMessages,
             state = homeState.copy(
                 history = boundary.historyPrefix,
                 journal = boundary.journalPrefix,
+                roleplayMessages = trimmedRoleplay,
             ),
             reasoningEffort = homeState.reasoningEffort,
         )
@@ -2871,7 +2886,7 @@ internal class AgentAppState(
                 }
                 return@launch
             }
-            val result = runInterruptible {
+            val outcome = runInterruptible {
                 AgentRuntimeClient(appContext, AndroidAgentLogger).run(
                     request = AgentRuntimeWire.RunRequest(
                         operation = operation,
@@ -2891,8 +2906,10 @@ internal class AgentAppState(
                     onEvent = { event -> enqueueRunEvent(runId, event) },
                 )
             }
-            withContext(Dispatchers.Main) {
-                applyRunResult(runId, result, acknowledgeRuntimeResult = true)
+            if (outcome is AgentRuntimeClient.RunOutcome.Completed) {
+                withContext(Dispatchers.Main) {
+                    applyRunResult(runId, outcome.result, acknowledgeRuntimeResult = true)
+                }
             }
         }
         runStore.observe(runId, preparationJob)

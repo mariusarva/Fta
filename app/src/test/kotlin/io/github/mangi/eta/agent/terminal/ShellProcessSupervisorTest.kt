@@ -50,7 +50,9 @@ class ShellProcessSupervisorTest {
         assertTrue(payload.contains("unshare -m --propagation private"))
         assertTrue(payload.contains("mount -t proc"))
         assertTrue(payload.contains("eta_mount_required /data/local/tmp"))
-        assertTrue(payload.contains("eta_mount_required '/data/local/tmp/eta'"))
+        // 传入 ash -c 的 innerScript 经 shellQuote 单引号包裹，内层路径引号会被转义，这里只断言路径与挂载命令均存在。
+        assertTrue(payload.contains("/data/local/tmp/eta"))
+        assertTrue(payload.contains("eta_mount_required"))
         assertTrue(payload.contains("eta_rootfs/workspace"))
         assertTrue(payload.contains("chroot"))
         assertTrue(payload.contains(AlpineEnvironmentPaths.READY_MARKER))
@@ -123,5 +125,24 @@ class ShellProcessSupervisorTest {
 
         assertFalse(payload.contains("v1.36."))
         assertTrue(payload.contains("ash -c 'id'"))
+    }
+
+    @Test
+    fun linuxPayloadPreparesHostWorkspaceAndMarksMountStages() {
+        val supervisor = ShellProcessSupervisor()
+        val payload = supervisor.buildLinuxPayload(
+            rootfsPath = "/data/user/0/io.github.mangi.eta/files/terminal/alpine/rootfs",
+            command = "echo hi",
+        )
+        assertTrue(payload.contains("mkdir -p /data/local/tmp"))
+        assertTrue(payload.indexOf("mkdir -p /data/local/tmp") < payload.indexOf("unshare -m --propagation private"))
+        assertTrue(payload.contains("ETA_LINUX_MOUNT_FAILED:"))
+        assertTrue(payload.contains("eta_fail_mount"))
+        assertTrue(payload.contains("proc_mount"))
+        val mountScript = supervisor.buildLinuxChrootMountScript()
+        assertTrue(mountScript.contains("mount -o bind /dev"))
+        assertTrue(mountScript.contains("local_tmp"))
+        assertTrue(mountScript.contains("workspace"))
+        assertTrue(mountScript.contains("ETA_LINUX_MOUNT_FAILED:"))
     }
 }

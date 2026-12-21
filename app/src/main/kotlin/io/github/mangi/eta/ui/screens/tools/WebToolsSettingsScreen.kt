@@ -10,9 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +56,10 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Error2
+import top.yukonga.miuix.kmp.icon.symbol.ExpandList
 
 @Composable
 internal fun WebToolsSettingsScreen(onBack: () -> Unit) {
@@ -502,7 +503,7 @@ private fun ExpandableHeaderRow(
                 showChevron = false,
                 trailing = {
                     CouiIcon(
-                        imageVector = Icons.Rounded.ExpandMore,
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.ExpandList),
                         contentDescription = stringResource(
                             if (expanded) R.string.speech_collapse else R.string.speech_expand,
                         ),
@@ -520,7 +521,7 @@ private fun ExpandableHeaderRow(
                 title = title,
                 endActions = {
                     Icon(
-                        imageVector = Icons.Rounded.ExpandMore,
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.ExpandList),
                         contentDescription = stringResource(
                             if (expanded) R.string.speech_collapse else R.string.speech_expand,
                         ),
@@ -570,7 +571,7 @@ private fun WebToolsNote(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun WebToolsLoadingState(failure: String?) {
     if (failure != null) {
-        ListEmptyState(title = failure, icon = Icons.Rounded.ErrorOutline)
+        ListEmptyState(title = failure, icon = rememberSymbolVector(MiuixIcons.Symbol.Error2))
     } else {
         Box(
             modifier = Modifier

@@ -116,7 +116,7 @@ internal object AnthropicMessagesProvider : AgentProviderClient {
                     anthropicMessages,
                     "user",
                     convertUserContent(message.opt("content")).also { blocks ->
-                        if (message.optBoolean("_eta_observation")) {
+                        if (message.optBoolean("_eta_observation") || message.optBoolean("_eta_compaction_prompt")) {
                             for (block in 0 until blocks.length()) blocks.optJSONObject(block)?.put(TRANSIENT_BLOCK, true)
                         }
                     },
@@ -160,7 +160,13 @@ internal object AnthropicMessagesProvider : AgentProviderClient {
                     converted.optJSONObject(converted.length() - 1)?.let(::cacheBreakpoint)
                     request.put("tools", converted)
                 }
-                markConversationBreakpoint(anthropicMessages)
+                val trailingCompactionPrompt =
+                    messages.optJSONObject(messages.length() - 1)?.optBoolean("_eta_compaction_prompt") == true
+                markConversationBreakpoint(
+                    anthropicMessages,
+                    skipTrailingCompactionPrompt =
+                        purpose == ProviderRequestPurpose.COMPACTION && trailingCompactionPrompt,
+                )
                 RequestBodyMerge.mergeCustomBody(request, customBody)
                 val explicitMaxTokens = request.opt("max_tokens")
                     .takeIf { customBody.any { body -> body.key == "max_tokens" } }
@@ -176,16 +182,29 @@ internal object AnthropicMessagesProvider : AgentProviderClient {
     private fun cacheBreakpoint(block: JSONObject): JSONObject =
         block.put("cache_control", JSONObject().put("type", "ephemeral"))
 
-    private fun markConversationBreakpoint(messages: JSONArray) {
-        val content = messages.optJSONObject(messages.length() - 1)?.optJSONArray("content") ?: return
-        val blocks = (0 until content.length()).mapNotNull(content::optJSONObject)
-        // 观察截图只活一轮，断点落在它之前才能被下一轮命中；思考块不可标记，空文本标记会被拒绝。
-        val target = blocks.lastOrNull { block ->
-            !block.optBoolean(TRANSIENT_BLOCK) && when (block.optString("type")) {
-                "text" -> block.optString("text").isNotEmpty()
-                "image", "tool_result", "tool_use", "document" -> true
-                else -> false
+    private fun markConversationBreakpoint(
+        messages: JSONArray,
+        skipTrailingCompactionPrompt: Boolean = false,
+    ) {
+        // 观察截图与一次性压缩指令只活本轮，断点回落到它们之前的最后一个稳定历史块上，
+        // 既命中热缓存又避免为一次性指令支付 cache write 费用；思考块不可标记，空文本标记会被拒绝。
+        val startIndex = if (skipTrailingCompactionPrompt && messages.length() > 1) {
+            messages.length() - 2
+        } else {
+            messages.length() - 1
+        }
+        var target: JSONObject? = null
+        for (index in startIndex downTo 0) {
+            val content = messages.optJSONObject(index)?.optJSONArray("content") ?: continue
+            val blocks = (0 until content.length()).mapNotNull(content::optJSONObject)
+            target = blocks.lastOrNull { block ->
+                !block.optBoolean(TRANSIENT_BLOCK) && when (block.optString("type")) {
+                    "text" -> block.optString("text").isNotEmpty()
+                    "image", "tool_result", "tool_use", "document" -> true
+                    else -> false
+                }
             }
+            if (target != null) break
         }
         target?.let(::cacheBreakpoint)
         // 标记只服务于选断点，发送前从所有消息中清除。

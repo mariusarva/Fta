@@ -24,9 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Checklist
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -64,6 +61,10 @@ import io.github.mangi.eta.ui.components.chat.shell.rememberFlatChatPalette
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.CollapseList
+import top.yukonga.miuix.kmp.icon.symbol.MultiSelect
 
 /**
  * 底部固定的实时任务进度条。
@@ -119,7 +120,7 @@ internal fun LiveTaskProgressBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Checklist,
+                imageVector = rememberSymbolVector(MiuixIcons.Symbol.MultiSelect),
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
                 tint = progressColor,
@@ -144,7 +145,7 @@ internal fun LiveTaskProgressBar(
             Spacer(modifier = Modifier.width(6.dp))
 
             Icon(
-                imageVector = Icons.Rounded.KeyboardArrowUp,
+                imageVector = rememberSymbolVector(MiuixIcons.Symbol.CollapseList),
                 contentDescription = stringResource(
                     if (expanded) R.string.task_list_collapse else R.string.task_list_expand,
                 ),

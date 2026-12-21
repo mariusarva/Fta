@@ -152,6 +152,9 @@ sealed interface AppRoute : NavKey {
     data object TokenUsage : AppRoute
 
     @Serializable
+    data object TokenPerformanceMonitor : AppRoute
+
+    @Serializable
     data object AppearanceSettings : AppRoute
 
     @Serializable
@@ -201,6 +204,12 @@ sealed interface AppRoute : NavKey {
 
     @Serializable
     data class McpServerDetail(val serverId: String) : AppRoute
+
+    @Serializable
+    data object McpServerHost : AppRoute
+
+    @Serializable
+    data object McpServerCalls : AppRoute
 
     @Serializable
     data class ModelProviderDetail(val providerId: String) : AppRoute

@@ -10,10 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,6 +64,8 @@ import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.symbol.ErrorCorrection
+import top.yukonga.miuix.kmp.icon.symbol.NoNetwork1
 
 @Composable
 internal fun CommunityCatalogScreen(
@@ -97,7 +95,7 @@ internal fun CommunityCatalogScreen(
                 search = CouiPageSearch(query, { query = it }, stringResource(R.string.catalog_i18n_search_providers)),
                 actions = {
                     CouiTopAppBarIconButton(
-                        icon = Icons.Rounded.Refresh,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Refresh),
                         contentDescription = stringResource(R.string.catalog_i18n_refresh),
                         enabled = !store.loading && !store.refreshing,
                         onClick = store::refresh,
@@ -167,7 +165,7 @@ internal fun CommunityCatalogScreen(
                             summary = stringResource(
                                 if (catalog == null) R.string.catalog_i18n_empty_no_catalog_summary else R.string.catalog_i18n_empty_no_match_summary,
                             ),
-                            icon = if (catalog == null) Icons.Rounded.CloudOff else Icons.Rounded.SearchOff,
+                            icon = if (catalog == null) rememberSymbolVector(MiuixIcons.Symbol.NoNetwork1) else rememberSymbolVector(MiuixIcons.Symbol.ErrorCorrection),
                         )
                     }
                 } else {
@@ -271,7 +269,7 @@ internal fun CommunityCatalogScreen(
                             summary = stringResource(
                                 if (catalog == null) R.string.catalog_i18n_empty_no_catalog_summary else R.string.catalog_i18n_empty_no_match_summary,
                             ),
-                            icon = if (catalog == null) Icons.Rounded.CloudOff else Icons.Rounded.SearchOff,
+                            icon = if (catalog == null) rememberSymbolVector(MiuixIcons.Symbol.NoNetwork1) else rememberSymbolVector(MiuixIcons.Symbol.ErrorCorrection),
                         )
                     }
                 } else {

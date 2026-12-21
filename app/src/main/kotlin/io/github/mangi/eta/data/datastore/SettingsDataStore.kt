@@ -18,8 +18,10 @@ import io.github.mangi.eta.data.model.AutoBackupSettings
 import io.github.mangi.eta.data.model.AppearancePaletteStyle
 import io.github.mangi.eta.data.model.AppearanceSettings
 import io.github.mangi.eta.data.model.ChatBackgroundSettings
+import io.github.mangi.eta.data.model.normalizeAppearanceDensityScale
 import io.github.mangi.eta.data.model.DEFAULT_INTERFACE_SCALE
 import io.github.mangi.eta.data.model.AppearanceThemeMode
+import io.github.mangi.eta.data.model.DEFAULT_APPEARANCE_DENSITY_SCALE
 import io.github.mangi.eta.data.model.AppearanceTopBarBlurStyle
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.AssistantOverlaySettings
@@ -270,6 +272,8 @@ internal object SettingsDataStore {
         booleanPreferencesKey("appearance_enter_to_send_enabled")
     private val APPEARANCE_INTERFACE_SCALE =
         floatPreferencesKey("appearance_interface_scale")
+    private val APPEARANCE_DENSITY_SCALE =
+        floatPreferencesKey("appearance_density_scale")
     private val APPEARANCE_HIDE_EMPTY_GREETING =
         booleanPreferencesKey("appearance_hide_empty_greeting")
     private val APPEARANCE_DAILY_TOKEN_BUDGET =
@@ -517,6 +521,9 @@ internal object SettingsDataStore {
                 .orEmpty(),
             enterToSendEnabled = this[APPEARANCE_ENTER_TO_SEND_ENABLED] ?: false,
             interfaceScale = this[APPEARANCE_INTERFACE_SCALE] ?: DEFAULT_INTERFACE_SCALE,
+            densityScale = normalizeAppearanceDensityScale(
+                this[APPEARANCE_DENSITY_SCALE] ?: DEFAULT_APPEARANCE_DENSITY_SCALE,
+            ),
             hideEmptyStateGreeting = this[APPEARANCE_HIDE_EMPTY_GREETING] ?: false,
             dailyTokenBudget = (this[APPEARANCE_DAILY_TOKEN_BUDGET] ?: 0L).coerceAtLeast(0L),
             chatBackground = this[APPEARANCE_CHAT_BACKGROUND_JSON]?.let { raw ->
@@ -547,6 +554,7 @@ internal object SettingsDataStore {
             speechJson.encodeToString(settings.customQuickPrompts)
         this[APPEARANCE_ENTER_TO_SEND_ENABLED] = settings.enterToSendEnabled
         this[APPEARANCE_INTERFACE_SCALE] = settings.interfaceScale
+        this[APPEARANCE_DENSITY_SCALE] = normalizeAppearanceDensityScale(settings.densityScale)
         this[APPEARANCE_HIDE_EMPTY_GREETING] = settings.hideEmptyStateGreeting
         this[APPEARANCE_DAILY_TOKEN_BUDGET] = settings.dailyTokenBudget.coerceAtLeast(0L)
         this[APPEARANCE_CHAT_BACKGROUND_JSON] = speechJson.encodeToString(settings.chatBackground)

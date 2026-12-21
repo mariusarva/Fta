@@ -6,10 +6,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.IosShare
-import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +33,11 @@ import org.json.JSONObject
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.io.File
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Computer
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Share
 
 /**
  * 当前生效提示词：直接展示最近一份「主对话」请求快照。
@@ -142,7 +143,7 @@ internal fun PromptEffectiveScreen(
                 EtaArrowPreference(
                     title = stringResource(R.string.prompt_effective_tools_entry, pv.tools.length()),
                     summary = stringResource(R.string.prompt_effective_tools_chars, pv.toolsChars),
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Terminal, tint = EtaPreferenceColors.Orange) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Computer), tint = EtaPreferenceColors.Orange) },
                     onClick = { onOpenSegment(-1) },
                 )
             }
@@ -153,7 +154,7 @@ internal fun PromptEffectiveScreen(
                 EtaActionPreference(
                     title = stringResource(R.string.prompt_studio_preview_copy),
                     summary = stringResource(R.string.prompt_studio_preview_count, pv.system.length()),
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.ContentCopy, tint = EtaPreferenceColors.Blue) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Copy), tint = EtaPreferenceColors.Blue) },
                     onClick = { copyPromptText(context, systemTextOf(pv.system)) },
                 )
                 EtaPreferenceDivider(hasLeading = true)
@@ -184,7 +185,7 @@ private fun ExportRow(snapshot: EffectiveSnapshot) {
     EtaActionPreference(
         title = stringResource(R.string.prompt_effective_export),
         summary = snapshot.file.name,
-        startAction = { EtaPreferenceIcon(icon = Icons.Rounded.IosShare, tint = EtaPreferenceColors.Green) },
+        startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Share), tint = EtaPreferenceColors.Green) },
         onClick = {
             pending = snapshot.file
             launcher.launch(snapshot.file.name)
@@ -250,7 +251,7 @@ internal fun PromptEffectiveItemScreen(
                 EtaActionPreference(
                     title = stringResource(R.string.prompt_effective_copy_segment),
                     summary = stringResource(R.string.prompt_effective_chars, content.length),
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.ContentCopy, tint = EtaPreferenceColors.Blue) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Copy), tint = EtaPreferenceColors.Blue) },
                     onClick = { copyPromptText(context, content) },
                 )
             }

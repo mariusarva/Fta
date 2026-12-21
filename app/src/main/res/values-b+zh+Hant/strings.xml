@@ -344,6 +344,7 @@
   <string name="ui_enable_web_browsing_tools_8b6b03">啟用網頁搜尋、讀取與瀏覽器</string>
   <string name="ui_enable_memory_4b69b7">啟用記憶</string>
   <string name="ui_enable_device_direct_tools_e2d595">啟用裝置直達工具</string>
+    <string name="ui_back_to_top_7c3a1f">回到頂部</string>
   <string name="ui_back_to_bottom_32282e">回到底部</string>
   <string name="ui_copy_4edd1d">複製</string>
   <string name="ui_install_087db6">安裝</string>
@@ -474,6 +475,7 @@
     <item quantity="other">%d 個失敗</item>
   </plurals>
   <string name="work_collapse">收合工作過程</string>
+  <string name="work_collapse_steps">收起</string>
   <string name="work_expand">展開工作過程</string>
   <string name="markdown_code_block">程式碼</string>
   <string name="markdown_alert_note">說明</string>
@@ -1080,6 +1082,9 @@
   <string name="context_compaction">上下文壓縮</string>
   <string name="context_compact_action">壓縮上下文</string>
   <string name="settings_auto_compaction">自動壓縮上下文</string>
+  <string name="settings_startup_conversation">啟動時進入</string>
+  <string name="settings_startup_conversation_new">新建對話</string>
+  <string name="settings_startup_conversation_resume">上次對話</string>
   <string name="context_usage_description">內容用量：%1$s</string>
   <string name="memory_budget_summary">每輪最多注入 %1$s 個字元，詳細內容由模型視需要讀取</string>
   <string name="memory_over_limit">已超過 1 MiB 上限，請刪減內容</string>
@@ -1197,11 +1202,11 @@
   <string name="speech_auto_speak">自動播報回答</string>
   <string name="speech_auto_speak_summary">僅在助手浮窗可見時播報語音提問的最終回答</string>
   <string name="speech_overview_note">聊天中輕點麥克風可轉成可編輯文字，按住說話放開直接傳送。回答可手動朗讀，開始錄音會停止播放。</string>
-  <string name="speech_service_and_model">服務與模型</string>
+  <string name="speech_service_and_model">辨識服務</string>
   <string name="speech_asr_qwen_realtime">千問 · 即時識別</string>
   <string name="speech_asr_qwen_flash">千問 · 短音訊識別</string>
   <string name="speech_asr_qwen_file">千問 · 檔案轉寫</string>
-  <string name="speech_asr_doubao">豆包 · 串流識別 2.0</string>
+  <string name="speech_asr_doubao">豆包 · 串流識別</string>
   <string name="speech_tts_none">關閉</string>
   <string name="speech_tts_qwen">千問</string>
   <string name="speech_tts_doubao">豆包</string>
@@ -1605,4 +1610,38 @@
   <string name="photo_picker_fallback_summary">讀取系統相簿選區裡的圖片失敗，改用檔案選擇器選圖？</string>
   <string name="photo_picker_fallback_action">改用檔案選擇</string>
     <string name="tool_app_inspect">应用运行时透视</string>
+  <string name="token_usage_view_performance_monitor">檢視 Token 與效能監控</string>
+  <string name="token_performance_monitor_title">Token 與效能監控</string>
+  <string name="token_perf_section_usage">Token 用量概覽</string>
+  <string name="token_perf_section_performance">效能指標</string>
+  <string name="token_perf_row_today">今日用量</string>
+  <string name="token_perf_row_range_total">近 7 天總量</string>
+  <string name="token_perf_row_requests">請求數</string>
+  <string name="token_perf_row_steps">總步數</string>
+  <string name="token_perf_row_cache">快取命中</string>
+  <string name="token_perf_row_cost">費用估算</string>
+  <string name="token_perf_row_ttft">平均首字延遲</string>
+  <string name="token_perf_row_speed">平均輸出速度</string>
+  <string name="token_perf_row_llm_time">模型總用時</string>
+  <string name="token_perf_row_tool_time">工具總用時</string>
+  <string name="token_perf_empty">暫無用量與效能資料</string>
+  <string name="appearance_density_scale">顯示密度</string>
+  <string name="appearance_density_scale_summary" formatted="false">離散密度檔位（80%/90%/100%/110%），與介面縮放相乘生效</string>
+  <string name="round_budget_title">執行輪數預算</string>
+  <string name="round_budget_dialog_summary">調整工具呼叫與編排派發上限，軟提醒按約 65% 自動推導</string>
+  <string name="round_budget_preset_off">關閉（不限總輪數）</string>
+  <string name="round_budget_preset_off_detail">不按總輪數硬熔斷，死循環熔斷仍然生效</string>
+  <string name="round_budget_preset_light">輕量（省流）</string>
+  <string name="round_budget_preset_standard">標準（預設）</string>
+  <string name="round_budget_preset_heavy">重度工程</string>
+  <string name="round_budget_preset_custom">自訂</string>
+  <string name="round_budget_summary_format">%1$s · 普通 %2$d 輪 / 編排 %3$d 輪×%4$d 次</string>
+  <string name="round_budget_preset_detail_format">普通 %1$d 輪 · 編排執行 %2$d 輪 × %3$d 次</string>
+  <string name="round_budget_custom_subtitle">手動指定各項輪數與派發上限</string>
+  <string name="round_budget_field_normal">普通對話 / 子代理單輪上限（%1$d–%2$d 輪）</string>
+  <string name="round_budget_field_executor">雙階段編排 · 執行層單次上限（%1$d–%2$d 輪）</string>
+  <string name="round_budget_field_cycles">雙階段編排 · 單輪最多派發次數（%1$d–%2$d 次）</string>
+  <string name="round_budget_soft_remind_hint">約第 %1$d 輪自動觸發收尾提醒</string>
+  <string name="round_budget_error_range">請輸入 %1$d–%2$d 之間的整數</string>
+  <string name="round_budget_safety_note">無論設定多高，連續 3 輪失敗、連續 2 輪逾時或重複相同失敗 2 次仍會強制暫停，避免死循環消耗額度。</string>
 </resources>

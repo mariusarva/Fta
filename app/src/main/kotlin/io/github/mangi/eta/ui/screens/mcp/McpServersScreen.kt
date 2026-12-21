@@ -82,6 +82,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.MoreConnections
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.agent.mcp.server.EtaMcpServerHost
 
 @Composable
 internal fun McpServersScreen(
@@ -458,6 +459,22 @@ internal fun McpServersScreen(
             }
         },
     ) {
+        item(key = "host") {
+            val hostStatus by EtaMcpServerHost.status.collectAsStateWithLifecycle()
+            Card(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+            ) {
+                ArrowPreference(
+                    title = stringResource(R.string.mcp_host_title),
+                    summary = hostStatus.port?.takeIf { hostStatus.running }
+                        ?.let { stringResource(R.string.mcp_host_status_running, it) }
+                        ?: stringResource(R.string.mcp_host_entry_summary_stopped),
+                    onClick = { onNavigate(AppRoute.McpServerHost) },
+                )
+            }
+        }
         item(key = "servers") {
             Row(
                 modifier = Modifier

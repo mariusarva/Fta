@@ -124,7 +124,7 @@ class AgentContextRecoveryTest {
 
     @Test
     fun invalidSummaryDoesNotRetryAndKeepsOriginalHistory() {
-        for ((content, stop) in listOf("" to "stop", "半截" to "length", "长".repeat(12_001) to "stop")) {
+        for ((content, stop) in listOf("" to "stop", "半截" to "length", "长".repeat(32_001) to "stop")) {
             val messages = messages()
             val original = messages.toString()
             var requests = 0
@@ -186,6 +186,68 @@ class AgentContextRecoveryTest {
         assertThrows(Exception::class.java) { session.compact(force = true) }
         assertEquals(original, messages.toString())
         assertNull(session.snapshot())
+    }
+
+    @Test
+    fun overflowTriggersSingleForcedCompactionAndRetriesRound() {
+        var chatRequests = 0
+        var summaries = 0
+        val loop = AgentLoop(
+            config, messages(), JSONArray(), provider { request, _ ->
+                if (request.purpose == ProviderRequestPurpose.COMPACTION) {
+                    summaries++
+                    response("交接摘要")
+                } else {
+                    chatRequests++
+                    if (chatRequests == 1) throw AgentModelFailure("CONTEXT_OVERFLOW", false, "超窗")
+                    response("完成")
+                }
+            }, AgentModelClient.ToolExecutor { error("不应执行工具") }, AgentRunController(), AgentTraceFormatter(), {},
+            modelRetry = AgentModelRetry(waitBeforeRetry = { _, _ -> }), systemCount = 1,
+        )
+        assertEquals("完成", loop.run().content)
+        assertEquals(2, chatRequests)
+        assertEquals(1, summaries)
+        assertNotNull(loop.contextSnapshot())
+    }
+
+    @Test
+    fun persistentOverflowPropagatesAfterSingleRecovery() {
+        var chatRequests = 0
+        var summaries = 0
+        val loop = AgentLoop(
+            config, messages(), JSONArray(), provider { request, _ ->
+                if (request.purpose == ProviderRequestPurpose.COMPACTION) {
+                    summaries++
+                    response("交接摘要")
+                } else {
+                    chatRequests++
+                    throw AgentModelFailure("CONTEXT_OVERFLOW", false, "超窗")
+                }
+            }, AgentModelClient.ToolExecutor { error("不应执行工具") }, AgentRunController(), AgentTraceFormatter(), {},
+            modelRetry = AgentModelRetry(waitBeforeRetry = { _, _ -> }), systemCount = 1,
+        )
+        val failure = assertThrows(AgentModelFailure::class.java) { loop.run() }
+        assertEquals("CONTEXT_OVERFLOW", failure.code)
+        assertEquals(2, chatRequests)
+        assertEquals(1, summaries)
+    }
+
+    @Test
+    fun summaryRequestUsesSectionedHandoffTemplateWithIsolatedTools() {
+        var captured: String? = null
+        var toolCount = -1
+        val session = AgentContextSession(config, messages(), 1, "operation", provider { request, _ ->
+            captured = request.messages.toString()
+            toolCount = request.tools.length()
+            response("交接摘要")
+        }, AgentRunController(), { emptySet() }, {}, {})
+        session.compact(force = true)
+        val payload = captured.orEmpty()
+        assertTrue(payload.contains("### 当前目标"))
+        assertTrue(payload.contains("### 已完成进展与真实结果"))
+        assertTrue(payload.contains("### 关键实体与线索"))
+        assertEquals(0, toolCount)
     }
 
     @Test

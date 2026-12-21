@@ -48,10 +48,6 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -149,22 +145,24 @@ import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.draw.scale
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Reply
 import io.github.suqi8.coui.kmp.blur.LayerBackdrop as CouiLayerBackdrop
 import io.github.suqi8.coui.kmp.squircle.SquircleShape as CouiShape
 import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.symbol.Pause
+import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.icon.symbol.Prohibit
+import top.yukonga.miuix.kmp.icon.symbol.Send
 
 private val SendButtonVisualSize = ChatInputControlVisualSize
 private val SendIconSize = ChatInputControlGlyphSize
 /**
- * 停止方块图标：与暂停/继续图标同尺寸（[ChatInputControlGlyphSize]）。
- * 方块是实心块，同尺寸下视觉比线性图标更重一点，但数值一致才不会有「一大一小」的观感。
+ * 停止键放大：外框在原统一 26dp 基础上 +4dp（30dp），图标在 15dp 基础上 +2dp（17dp），
+ * 命中区仍为 [ChatInputControlHitSize]（34dp）不缩小；发送/暂停等其余键保持原尺寸。
  */
-private val StopIconSize = ChatInputControlGlyphSize
+private val StopVisualSize = ChatInputControlVisualSize + 4.dp
+private val StopIconSize = ChatInputControlGlyphSize + 2.dp
 /**
  * 暂停 / 插入按钮的视觉圆直径。
  *
@@ -235,6 +233,7 @@ internal fun AgentChatInputBar(
     preserveFollowingMessages: Boolean,
     onReasoningEffortChange: (ReasoningEffort) -> Unit,
     onCompactContext: () -> Unit,
+    onOpenTokenUsage: () -> Unit = {},
     canCompactContext: Boolean,
     onSubmit: (String) -> Unit,
     onInterruptAndSubmit: (String) -> Unit = onSubmit,
@@ -553,6 +552,7 @@ internal fun AgentChatInputBar(
                             usage = contextUsage,
                             inputContainerTopPx = inputContainerTopPx,
                             onCompact = onCompactContext,
+                            onOpenTokenUsage = onOpenTokenUsage,
                             canCompact = canCompactContext && !isStreaming,
                             compact = true,
                         )
@@ -669,7 +669,7 @@ internal fun AgentChatInputBar(
                                 minHeight = ChatInputControlHitSize,
                             ) {
                                 Icon(
-                                    imageVector = if (isCoui) Icons.Rounded.Close else rememberSymbolVector(MiuixIcons.Symbol.Close1),
+                                    imageVector = if (isCoui) rememberSymbolVector(MiuixIcons.Symbol.Close1) else rememberSymbolVector(MiuixIcons.Symbol.Close1),
                                     contentDescription = stringResource(R.string.ui_cancel_edit_c698df),
                                     modifier = Modifier.size(ChatInputControlGlyphSize),
                                     tint = MiuixTheme.colorScheme.onSurface,
@@ -713,7 +713,7 @@ internal fun AgentChatInputBar(
                                 border = actionBorder,
                             ) {
                                 Icon(
-                                    imageVector = if (isRunPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                                    imageVector = if (isRunPaused) rememberSymbolVector(MiuixIcons.Symbol.Play) else rememberSymbolVector(MiuixIcons.Symbol.Pause),
                                     contentDescription = null,
                                     modifier = Modifier.size(ActionIconSize),
                                     tint = actionTint,
@@ -757,16 +757,16 @@ internal fun AgentChatInputBar(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(RunActionVisualSize)
+                                        .size(StopVisualSize)
                                         .glassCapsule(
-                                            shape = GlassShape(RunActionVisualSize / 2),
+                                            shape = GlassShape(StopVisualSize / 2),
                                             fallbackColor = actionBg,
                                             borderColor = actionBorder,
                                         ),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Stop,
+                                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Prohibit),
                                         contentDescription = stringResource(R.string.chat_stop),
                                         modifier = Modifier.size(StopIconSize),
                                         tint = actionTint,
@@ -776,7 +776,7 @@ internal fun AgentChatInputBar(
                         }
 
                         val showPrimaryStop = isStreaming && !showStreamingSend
-                        val sendCircleSize = ChatInputControlVisualSize
+                        val sendCircleSize = if (showPrimaryStop) StopVisualSize else ChatInputControlVisualSize
                         val ink = MiuixTheme.colorScheme.onSurface.copy(alpha = 1f)
                         // 发送/停止按钮与其他操作键统一主色底，不再用实心 onSurface/primary
                         val sendButtonColor = actionBg
@@ -827,9 +827,9 @@ internal fun AgentChatInputBar(
                                 ) { stopIcon ->
                                     Icon(
                                         imageVector = if (stopIcon) {
-                                            Icons.Rounded.Stop
+                                            rememberSymbolVector(MiuixIcons.Symbol.Prohibit)
                                         } else {
-                                            Icons.Rounded.ArrowUpward
+                                            rememberSymbolVector(MiuixIcons.Symbol.Send)
                                         },
                                         contentDescription = when {
                                             stopIcon -> stringResource(R.string.chat_stop)
@@ -1164,7 +1164,7 @@ private fun PendingImageStrip(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
+                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
                             contentDescription = stringResource(R.string.ui_remove_image_089db3),
                             modifier = Modifier.size(11.dp),
                             tint = Color.White,

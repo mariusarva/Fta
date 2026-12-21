@@ -8,11 +8,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Checklist
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -31,6 +26,12 @@ import io.github.mangi.eta.ui.components.EtaPreferenceIcon
 import io.github.mangi.eta.ui.components.EtaSwitchPreference
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.MultiSelect
+import top.yukonga.miuix.kmp.icon.symbol.Tune
+import top.yukonga.miuix.kmp.icon.symbol.Unlock
 
 /** 一种分组方式的结果：分类顺序 + 每类包含的工具。 */
 internal data class ToolGrouping(
@@ -108,7 +109,7 @@ internal fun ToolModeGroup(state: ToolSelectorState, onChange: (ToolSelectorStat
         EtaActionPreference(
             title = stringResource(R.string.prompt_studio_tool_all),
             summary = stringResource(R.string.prompt_studio_tool_all_hint),
-            startAction = { EtaPreferenceIcon(icon = Icons.Rounded.LockOpen, tint = EtaPreferenceColors.Blue) },
+            startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Unlock), tint = EtaPreferenceColors.Blue) },
             endActions = { if (state.mode == ToolPolicyMode.ALLOW_ALL) SelectedMark() },
             onClick = { onChange(state.copy(mode = ToolPolicyMode.ALLOW_ALL, pickerCategory = null)) },
         )
@@ -116,7 +117,7 @@ internal fun ToolModeGroup(state: ToolSelectorState, onChange: (ToolSelectorStat
         EtaActionPreference(
             title = stringResource(R.string.prompt_studio_tool_whitelist),
             summary = stringResource(R.string.prompt_tool_whitelist_summary, state.allowed.size),
-            startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Checklist, tint = EtaPreferenceColors.Orange) },
+            startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.MultiSelect), tint = EtaPreferenceColors.Orange) },
             endActions = { if (state.mode == ToolPolicyMode.ALLOW_LIST) SelectedMark() },
             onClick = { onChange(state.copy(mode = ToolPolicyMode.ALLOW_LIST)) },
         )
@@ -261,13 +262,13 @@ internal fun LazyListScope.toolSelectionItems(
         EtaPreferenceGroup(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             EtaActionPreference(
                 title = stringResource(R.string.prompt_tool_selected_summary, state.allowed.size, allTools.size),
-                startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Tune, tint = EtaPreferenceColors.Blue) },
+                startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Tune), tint = EtaPreferenceColors.Blue) },
                 onClick = { onChange(state.copy(allowed = allTools.toSet())) },
             )
             EtaPreferenceDivider(hasLeading = true)
             EtaActionPreference(
                 title = stringResource(R.string.prompt_tool_clear_all_visible),
-                startAction = { EtaPreferenceIcon(icon = Icons.Rounded.DeleteSweep, tint = EtaPreferenceColors.Orange) },
+                startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Delete), tint = EtaPreferenceColors.Orange) },
                 onClick = { onChange(state.copy(allowed = emptySet())) },
             )
         }
@@ -279,7 +280,7 @@ internal fun LazyListScope.toolSelectionItems(
             EtaArrowPreference(
                 title = stringResource(R.string.prompt_groups_entry_title),
                 summary = stringResource(R.string.prompt_groups_entry_summary, state.customGroups.size),
-                startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Checklist, tint = EtaPreferenceColors.Green) },
+                startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.MultiSelect), tint = EtaPreferenceColors.Green) },
                 onClick = onManageGroups,
             )
         }

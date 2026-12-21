@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.terminal
 
 import android.content.Context
+import io.github.mangi.eta.agent.terminal.linux.LinuxLaunchDiagnostics
 import io.github.mangi.eta.core.AndroidAgentLogger
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -181,6 +182,12 @@ internal class LinuxPackageProfileInstaller(
                 linuxRootfsPath = rootfs.absolutePath,
             )
             if (installResult.exitCode != 0) {
+                val launchFailure = LinuxLaunchDiagnostics.extractFailureTag(installResult.exitCode, installResult.output)
+                AndroidAgentLogger.info(
+                    "Package profile action=install_packages distribution=${distribution.wireName} profile=${profile.id} " +
+                        "outcome=failed exitCode=${installResult.exitCode} outputChars=${installResult.output.length}" +
+                        (launchFailure?.let { " failure=$it" }.orEmpty()),
+                )
                 return@withContext PackageProfileInstallResult.Failed(
                     PackageProfileInstallStage.INSTALLING,
                 )
@@ -201,10 +208,12 @@ internal class LinuxPackageProfileInstaller(
             environment = distribution.terminalEnvironment,
             linuxRootfsPath = rootfs.absolutePath,
         )
+        val launchFailure = LinuxLaunchDiagnostics.extractFailureTag(result.exitCode, result.output)
         AndroidAgentLogger.info(
             "Package profile action=activate distribution=${distribution.wireName} profile=${profile.id} " +
                 "outcome=${if (result.exitCode == 0) "succeeded" else "failed"} " +
-                "exitCode=${result.exitCode} outputChars=${result.output.length}",
+                "exitCode=${result.exitCode} outputChars=${result.output.length}" +
+                (launchFailure?.let { " failure=$it" }.orEmpty()),
         )
         if (result.exitCode != 0) {
             return@withContext PackageProfileInstallResult.Failed(PackageProfileInstallStage.INSTALLING)

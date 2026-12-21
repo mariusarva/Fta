@@ -40,8 +40,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidPath
@@ -53,10 +51,8 @@ import io.github.suqi8.coui.kmp.squircle.SquircleShape as CouiShape
 import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import top.yukonga.miuix.kmp.squircle.addSquircleRect
 import top.yukonga.miuix.kmp.basic.IconButton
-import androidx.compose.material.icons.rounded.ContentCopy
 import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.AnnotatedString
@@ -109,6 +105,11 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.components.opaqueThemedSurface
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 
 // Miuix 未提供语义 success 色，沿用项目既有值；失败色走主题 error
 private val SuccessColor = Color(0xFF34C759)
@@ -461,7 +462,7 @@ internal fun AgentResultCard(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = if (isFailed) Icons.Rounded.Close else Icons.Rounded.Check,
+                            imageVector = if (isFailed) rememberSymbolVector(MiuixIcons.Symbol.Close1) else rememberSymbolVector(MiuixIcons.Symbol.Ok),
                             contentDescription = null,
                             modifier = Modifier.size(13.dp),
                             tint = accent,
@@ -557,7 +558,7 @@ private fun ResultCardActions(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                    imageVector = if (copied) rememberSymbolVector(MiuixIcons.Symbol.Ok) else rememberSymbolVector(MiuixIcons.Symbol.Copy),
                     contentDescription = stringResource(if (copied) R.string.copy_copied else R.string.ui_copy_4edd1d),
                     modifier = Modifier.size(18.dp),
                     tint = if (copied) CouiTheme.colorScheme.primary else CouiTheme.colorScheme.labelPrimary,
@@ -575,7 +576,7 @@ private fun ResultCardActions(
                 cornerRadius = 22.dp,
             ) {
                 Icon(
-                    imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                    imageVector = if (copied) rememberSymbolVector(MiuixIcons.Symbol.Ok) else rememberSymbolVector(MiuixIcons.Symbol.Copy),
                     contentDescription = stringResource(if (copied) R.string.copy_copied else R.string.ui_copy_4edd1d),
                     modifier = Modifier.size(18.dp),
                     tint = MiuixTheme.colorScheme.onSurfaceVariantActions,

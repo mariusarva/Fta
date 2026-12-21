@@ -7,18 +7,6 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.CallSplit
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.FormatQuote
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.RocketLaunch
-import androidx.compose.material.icons.rounded.SelectAll
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -31,6 +19,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import io.github.mangi.eta.ui.components.AnswerActionButton
 import top.yukonga.miuix.kmp.basic.TooltipBox
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.Merge
+import top.yukonga.miuix.kmp.icon.symbol.QuotationMarks
+import top.yukonga.miuix.kmp.icon.symbol.Ram
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Rocket
+import top.yukonga.miuix.kmp.icon.symbol.SelectAll
+import top.yukonga.miuix.kmp.icon.symbol.Share
+import top.yukonga.miuix.kmp.icon.symbol.VolumeUp
 
 /** Both roles share one builder, one native Compose Dialog, and the same compact row metrics. */
 @Suppress("DEPRECATION")
@@ -163,15 +164,15 @@ internal fun CustomMessageActionsHost(
     )
     val toolbar: @Composable () -> Unit = {
         TooltipBox(text = if (savePending) "请先完成保存审核" else "保存记忆") {
-            AnswerActionButton(Icons.Rounded.Memory, "保存记忆", { save(false) },
+            AnswerActionButton(rememberSymbolVector(MiuixIcons.Symbol.Ram), "保存记忆", { save(false) },
                 enabled = writeEnabled && !savePending && actionText.isNotBlank())
         }
         TooltipBox(text = if (savePending) "请先完成保存审核" else "保存技能") {
-            AnswerActionButton(Icons.Rounded.RocketLaunch, "保存技能", { save(true) },
+            AnswerActionButton(rememberSymbolVector(MiuixIcons.Symbol.Rocket), "保存技能", { save(true) },
                 enabled = writeEnabled && !savePending && actionText.isNotBlank())
         }
         TooltipBox(text = "引用追问") {
-            AnswerActionButton(Icons.Rounded.FormatQuote, "引用追问", {
+            AnswerActionButton(rememberSymbolVector(MiuixIcons.Symbol.QuotationMarks), "引用追问", {
                 when {
                     !enabled -> notice("消息处理中，暂不可用")
                     composer == null -> notice("当前没有可引用的输入框")
@@ -181,10 +182,10 @@ internal fun CustomMessageActionsHost(
             })
         }
         TooltipBox(text = "在新对话中继续") {
-            AnswerActionButton(Icons.AutoMirrored.Rounded.CallSplit, "在新对话中继续", { continueMessage() })
+            AnswerActionButton(rememberSymbolVector(MiuixIcons.Symbol.Merge), "在新对话中继续", { continueMessage() })
         }
         TooltipBox(text = "分享") {
-            AnswerActionButton(Icons.Rounded.Share, "分享", {
+            AnswerActionButton(rememberSymbolVector(MiuixIcons.Symbol.Share), "分享", {
                 if (enabled && actionText.isNotBlank()) share(actionText) else notice("没有可分享的文字")
             })
         }
@@ -213,23 +214,23 @@ internal fun CustomMessageActionsHost(
         else -> null
     }
     val actions = listOf(
-        MessageMenuAction("复制", Icons.Rounded.ContentCopy, emptyReason) { clipboard.setText(AnnotatedString(actionText)) },
-        MessageMenuAction("选取文字", Icons.Rounded.SelectAll, if (text.isBlank()) "没有可选取的文字" else null) { beginSelection() },
-        MessageMenuAction("朗读", Icons.AutoMirrored.Rounded.VolumeUp, emptyReason) { speak(actionText) },
-        MessageMenuAction("分享", Icons.Rounded.Share, emptyReason) { share(actionText) },
-        MessageMenuAction("删除", Icons.Rounded.Delete,
+        MessageMenuAction("复制", rememberSymbolVector(MiuixIcons.Symbol.Copy), emptyReason) { clipboard.setText(AnnotatedString(actionText)) },
+        MessageMenuAction("选取文字", rememberSymbolVector(MiuixIcons.Symbol.SelectAll), if (text.isBlank()) "没有可选取的文字" else null) { beginSelection() },
+        MessageMenuAction("朗读", rememberSymbolVector(MiuixIcons.Symbol.VolumeUp), emptyReason) { speak(actionText) },
+        MessageMenuAction("分享", rememberSymbolVector(MiuixIcons.Symbol.Share), emptyReason) { share(actionText) },
+        MessageMenuAction("删除", rememberSymbolVector(MiuixIcons.Symbol.Delete),
             when {
                 !writeEnabled -> "对话处理中，暂不可用"
                 onDelete == null -> "当前消息不能删除"
                 else -> null
             }) { onDelete?.invoke() },
-        MessageMenuAction("引用追问", Icons.Rounded.FormatQuote,
+        MessageMenuAction("引用追问", rememberSymbolVector(MiuixIcons.Symbol.QuotationMarks),
             if (composer == null) "当前没有可引用的输入框" else if (text.isBlank()) "没有可选取的文字" else null) { beginSelection() },
-        MessageMenuAction("保存记忆", Icons.Rounded.Memory,
+        MessageMenuAction("保存记忆", rememberSymbolVector(MiuixIcons.Symbol.Ram),
             if (!writeEnabled) "对话处理中，暂不可用" else saveReason) { save(false, actionText) },
-        MessageMenuAction("保存技能", Icons.Rounded.RocketLaunch,
+        MessageMenuAction("保存技能", rememberSymbolVector(MiuixIcons.Symbol.Rocket),
             if (!writeEnabled) "对话处理中，暂不可用" else saveReason) { save(true, actionText) },
-        MessageMenuAction("在新对话中继续", Icons.AutoMirrored.Rounded.CallSplit,
+        MessageMenuAction("在新对话中继续", rememberSymbolVector(MiuixIcons.Symbol.Merge),
             when {
                 continueHandler == null -> "当前无法继续对话"
                 continuePending -> "请先完成当前操作"
@@ -238,7 +239,7 @@ internal fun CustomMessageActionsHost(
                 else -> null
             }) { continueMessage(actionText) },
         MessageMenuAction(if (onRegenerate != null) "重新生成" else "编辑",
-            if (onRegenerate != null) Icons.Rounded.Refresh else Icons.Rounded.Edit,
+            if (onRegenerate != null) rememberSymbolVector(MiuixIcons.Symbol.Refresh) else rememberSymbolVector(MiuixIcons.Symbol.Edit),
             when {
                 !writeEnabled -> "对话处理中，暂不可用"
                 onRegenerate == null && onEdit == null -> "当前消息不能编辑"

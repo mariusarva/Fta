@@ -5,12 +5,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Compare
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.IosShare
-import androidx.compose.material.icons.rounded.Terminal
-import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +31,13 @@ import io.github.mangi.eta.ui.components.MiuixScaffoldPage
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.io.File
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Computer
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.ListView
+import top.yukonga.miuix.kmp.icon.symbol.Share
+import top.yukonga.miuix.kmp.icon.symbol.SimilarFilter
 
 /**
  * 快照详情：概览 → 与基准的差异 → system 分段 → 工具清单。
@@ -139,7 +140,7 @@ internal fun PromptSnapshotDetailScreen(
                         stringResource(R.string.prompt_snapshot_base_set)
                     },
                     summary = if (baseName == fileName) null else stringResource(R.string.prompt_snapshot_base_hint),
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Compare, tint = EtaPreferenceColors.Green) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.SimilarFilter), tint = EtaPreferenceColors.Green) },
                     onClick = {
                         val next = if (baseName == fileName) null else fileName
                         AgentRequestSnapshot.setBase(next)
@@ -150,7 +151,7 @@ internal fun PromptSnapshotDetailScreen(
                 EtaActionPreference(
                     title = stringResource(R.string.prompt_snapshot_copy_all),
                     summary = stringResource(R.string.prompt_snapshot_copy_all_hint),
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.ContentCopy, tint = EtaPreferenceColors.Blue) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Copy), tint = EtaPreferenceColors.Blue) },
                     onClick = {
                         copyPromptText(context, systemText(system))
                     },
@@ -159,7 +160,7 @@ internal fun PromptSnapshotDetailScreen(
                 EtaActionPreference(
                     title = stringResource(R.string.prompt_snapshot_export),
                     summary = file?.name.orEmpty(),
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.IosShare, tint = EtaPreferenceColors.Orange) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Share), tint = EtaPreferenceColors.Orange) },
                     onClick = {
                         val target = file ?: return@EtaActionPreference
                         pendingExport = target
@@ -306,7 +307,7 @@ expanded = expanded,
                         message.optInt("chars"),
                     ),
                     summary = text.replace('\n', ' ').take(48),
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.ViewAgenda, tint = EtaPreferenceColors.Blue) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.ListView), tint = EtaPreferenceColors.Blue) },
                     onClick = { expandedSegment = if (expanded) null else index },
                 )
                 if (expanded) {
@@ -336,7 +337,7 @@ expanded = showTools,
                         tools?.length() ?: 0,
                         counts?.optInt("tools_chars") ?: 0,
                     ),
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Terminal, tint = EtaPreferenceColors.Orange) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Computer), tint = EtaPreferenceColors.Orange) },
                     onClick = { showTools = !showTools },
                 )
             }

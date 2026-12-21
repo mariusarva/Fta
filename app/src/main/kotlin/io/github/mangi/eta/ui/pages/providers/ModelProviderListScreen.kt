@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -67,6 +65,9 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
 
 @Composable
 internal fun ModelProviderListScreen(
@@ -143,7 +144,7 @@ internal fun ModelProviderListScreen(
                                 summary = stringResource(R.string.catalog_i18n_entry_summary),
                                 icon = {
                                     CouiSettingsIcon(
-                                        icon = Icons.Rounded.TravelExplore,
+                                        icon = rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn),
                                         tint = colors.accent,
                                     )
                                 },
@@ -256,7 +257,7 @@ internal fun ModelProviderListScreen(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.TravelExplore,
+                                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn),
                                         contentDescription = null,
                                         modifier = Modifier.size(22.dp),
                                         tint = MiuixTheme.colorScheme.primary,

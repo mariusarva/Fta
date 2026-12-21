@@ -102,7 +102,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
     private val serviceMessenger = Messenger(IncomingHandler())
 
     private val runs = RuntimeRunRegistry()
-    private val guiControl = GuiControlCoordinator()
+    private val guiControl = GuiControlCoordinator.shared
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     @Volatile private var destroyed = false
     @Volatile private var lastGuiOwnerRunId: String? = null
@@ -231,7 +231,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         resultIo.shutdownNow()
         mainHandler.removeCallbacksAndMessages(null)
         AgentOverlayClearance.detach(clearanceHost)
-        VirtualDisplayController.release(this)
+        if (!guiOwnedOutsideRuntime()) VirtualDisplayController.release(this)
         unregisterResultCardBack()
         resultCardView?.let { view -> runCatching { windowManager?.removeView(view) } }
         capsuleView?.let { view -> runCatching { windowManager?.removeView(view) } }
@@ -475,7 +475,10 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                         if (!destroyed) {
                             publishExecutionState()
                             updateKeepScreenOn()
-                            if (runs.all().isEmpty() && displayedRun == null && !guiControl.state.value.userPaused) stopSelf()
+                            if (runs.all().isEmpty() && displayedRun == null && !guiControl.state.value.userPaused) {
+                                if (!guiOwnedOutsideRuntime()) VirtualDisplayController.release(this)
+                                stopSelf()
+                            }
                         }
                     }
                 },
@@ -1861,6 +1864,10 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             stopSelf()
         }
     }
+
+    /** 手机操作权在本服务之外的运行手中（本地 MCP 服务的外部会话）时，虚拟屏归它使用，不能随本服务回收。 */
+    private fun guiOwnedOutsideRuntime(): Boolean =
+        guiControl.state.value.ownerRunId?.let { runs.get(it) == null } == true
 
     private fun removeOverlayWindows() {
         mainHandler.removeCallbacksAndMessages(hideToken)

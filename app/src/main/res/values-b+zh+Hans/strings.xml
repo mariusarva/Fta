@@ -356,6 +356,7 @@
   <string name="ui_enable_web_browsing_tools_8b6b03">启用网页搜索、读取与浏览器</string>
   <string name="ui_enable_memory_4b69b7">启用记忆</string>
   <string name="ui_enable_device_direct_tools_e2d595">启用设备直达工具</string>
+    <string name="ui_back_to_top_7c3a1f">回到顶部</string>
   <string name="ui_back_to_bottom_32282e">回到底部</string>
   <string name="ui_copy_4edd1d">复制</string>
   <string name="ui_install_087db6">安装</string>
@@ -486,6 +487,7 @@
     <item quantity="other">%d 个失败</item>
   </plurals>
   <string name="work_collapse">收起工作过程</string>
+  <string name="work_collapse_steps">收起</string>
   <string name="work_expand">展开工作过程</string>
   <string name="markdown_code_block">代码</string>
   <string name="markdown_alert_note">说明</string>
@@ -1092,6 +1094,9 @@
   <string name="context_compaction">上下文压缩</string>
   <string name="context_compact_action">压缩上下文</string>
   <string name="settings_auto_compaction">自动压缩上下文</string>
+  <string name="settings_startup_conversation">启动时进入</string>
+  <string name="settings_startup_conversation_new">新建对话</string>
+  <string name="settings_startup_conversation_resume">上次对话</string>
   <string name="context_usage_description">上下文用量：%1$s</string>
   <string name="memory_budget_summary">每轮最多注入 %1$s 字符，详细内容由模型按需读取</string>
   <string name="memory_over_limit">已超过 1 MiB 上限，请删减</string>
@@ -1209,11 +1214,11 @@
   <string name="speech_auto_speak">自动播报回答</string>
   <string name="speech_auto_speak_summary">仅在助手浮窗可见时播报语音提问的最终回答</string>
   <string name="speech_overview_note">聊天中轻点麦克风可转成可编辑文字，按住说话松手直接发送。回答可手动朗读，开始录音会停止播放。</string>
-  <string name="speech_service_and_model">服务与模型</string>
+  <string name="speech_service_and_model">识别服务</string>
   <string name="speech_asr_qwen_realtime">千问 · 实时识别</string>
   <string name="speech_asr_qwen_flash">千问 · 短音频识别</string>
   <string name="speech_asr_qwen_file">千问 · 文件转写</string>
-  <string name="speech_asr_doubao">豆包 · 流式识别 2.0</string>
+  <string name="speech_asr_doubao">豆包 · 流式识别</string>
   <string name="speech_tts_none">关闭</string>
   <string name="speech_tts_qwen">千问</string>
   <string name="speech_tts_doubao">豆包</string>
@@ -2101,7 +2106,9 @@
   <string name="appearance_enter_to_send">回车发送</string>
   <string name="appearance_enter_to_send_summary">按回车立即发送消息（硬件键盘 Shift+回车 换行）</string>
   <string name="appearance_interface_scale">界面缩放</string>
-  <string name="appearance_interface_scale_summary">调整全局显示比例（75%–120%），松手生效</string>
+  <string name="appearance_density_scale">显示密度</string>
+  <string name="appearance_density_scale_summary" formatted="false">离散密度档位（80%/90%/100%/110%），与界面缩放相乘生效</string>
+  <string name="appearance_interface_scale_summary" formatted="false">调整全局显示比例（75%–120%），松手生效</string>
   <string name="appearance_interface_scale_reset">重置</string>
   <string name="appearance_hide_greeting">隐藏欢迎语</string>
   <string name="appearance_hide_greeting_summary">建议来源为隐藏时，同时隐藏空会话欢迎语</string>
@@ -2193,6 +2200,21 @@
   <string name="token_usage_tab_models">按模型</string>
   <string name="token_usage_tab_providers">按供应商</string>
   <string name="token_usage_title">Token 与性能监控</string>
+  <string name="token_usage_view_performance_monitor">查看 Token 与性能监控</string>
+  <string name="token_performance_monitor_title">Token 与性能监控</string>
+  <string name="token_perf_section_usage">Token 用量概览</string>
+  <string name="token_perf_section_performance">性能指标</string>
+  <string name="token_perf_row_today">今日用量</string>
+  <string name="token_perf_row_range_total">近 7 天总量</string>
+  <string name="token_perf_row_requests">请求数</string>
+  <string name="token_perf_row_steps">总步数</string>
+  <string name="token_perf_row_cache">缓存命中</string>
+  <string name="token_perf_row_cost">费用估算</string>
+  <string name="token_perf_row_ttft">平均首字延迟</string>
+  <string name="token_perf_row_speed">平均输出速度</string>
+  <string name="token_perf_row_llm_time">模型总用时</string>
+  <string name="token_perf_row_tool_time">工具总用时</string>
+  <string name="token_perf_empty">暂无用量与性能数据</string>
   <string name="token_usage_today_budget_title">今日消耗与日预算</string>
   <string name="token_usage_today_only_text">今日累计：%1$s tok（未设日预算上限）</string>
   <string name="token_usage_top_conversations">高消耗会话排行</string>
@@ -2238,4 +2260,21 @@
   <string name="photo_picker_fallback_summary">读取系统相册选区里的图片失败，改用文件选择器选图？</string>
   <string name="photo_picker_fallback_action">改用文件选择</string>
     <string name="tool_app_inspect">应用运行时透视</string>
+  <string name="round_budget_title">执行轮数预算</string>
+  <string name="round_budget_dialog_summary">调整工具调用与编排派发上限，软提醒按约 65% 自动推导</string>
+  <string name="round_budget_preset_off">关闭（不限总轮数）</string>
+  <string name="round_budget_preset_off_detail">不按总轮数硬熔断，死循环熔断仍然生效</string>
+  <string name="round_budget_preset_light">轻量（省流）</string>
+  <string name="round_budget_preset_standard">标准（默认）</string>
+  <string name="round_budget_preset_heavy">重度工程</string>
+  <string name="round_budget_preset_custom">自定义</string>
+  <string name="round_budget_summary_format">%1$s · 普通 %2$d 轮 / 编排 %3$d 轮×%4$d 次</string>
+  <string name="round_budget_preset_detail_format">普通 %1$d 轮 · 编排执行 %2$d 轮 × %3$d 次</string>
+  <string name="round_budget_custom_subtitle">手动指定各项轮数与派发上限</string>
+  <string name="round_budget_field_normal">普通对话 / 子代理单轮上限（%1$d–%2$d 轮）</string>
+  <string name="round_budget_field_executor">双阶段编排 · 执行层单次上限（%1$d–%2$d 轮）</string>
+  <string name="round_budget_field_cycles">双阶段编排 · 单轮最多派发次数（%1$d–%2$d 次）</string>
+  <string name="round_budget_soft_remind_hint">约第 %1$d 轮自动触发收尾提醒</string>
+  <string name="round_budget_error_range">请输入 %1$d–%2$d 之间的整数</string>
+  <string name="round_budget_safety_note">无论设置多高，连续 3 轮失败、连续 2 轮超时或重复相同失败 2 次仍会强制暂停，避免死循环消耗额度。</string>
 </resources>

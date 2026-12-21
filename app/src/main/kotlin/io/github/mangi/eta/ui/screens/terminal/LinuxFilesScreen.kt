@@ -10,12 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -55,6 +49,12 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Computer
+import top.yukonga.miuix.kmp.icon.symbol.Error2
+import top.yukonga.miuix.kmp.icon.symbol.File
+import top.yukonga.miuix.kmp.icon.symbol.Folder
 
 @Composable
 internal fun LinuxFilesScreen(
@@ -127,12 +127,12 @@ internal fun LinuxFilesScreen(
         when {
             linuxDistribution == null -> {
                 item(key = "invalid-distribution") {
-                    StateMessage(stringResource(R.string.linux_files_invalid_distribution), Icons.Rounded.ErrorOutline)
+                    StateMessage(stringResource(R.string.linux_files_invalid_distribution), rememberSymbolVector(MiuixIcons.Symbol.Error2))
                 }
             }
             !installed -> {
                 item(key = "not-installed") {
-                    StateMessage(stringResource(R.string.linux_files_not_installed), Icons.Rounded.Terminal)
+                    StateMessage(stringResource(R.string.linux_files_not_installed), rememberSymbolVector(MiuixIcons.Symbol.Computer))
                 }
             }
             openFilePath != null -> {
@@ -180,19 +180,19 @@ internal fun LinuxFilesScreen(
                     }
                     LinuxFileExplorer.ReadResult.Binary -> {
                         item(key = "viewer-binary") {
-                            StateMessage(stringResource(R.string.linux_files_binary_hint), Icons.AutoMirrored.Rounded.InsertDriveFile)
+                            StateMessage(stringResource(R.string.linux_files_binary_hint), rememberSymbolVector(MiuixIcons.Symbol.File))
                         }
                     }
                     LinuxFileExplorer.ReadResult.NotFile -> {
                         item(key = "viewer-not-file") {
-                            StateMessage(stringResource(R.string.linux_files_error_not_file), Icons.Rounded.ErrorOutline)
+                            StateMessage(stringResource(R.string.linux_files_error_not_file), rememberSymbolVector(MiuixIcons.Symbol.Error2))
                         }
                     }
                     LinuxFileExplorer.ReadResult.Unreadable,
                     LinuxFileExplorer.ReadResult.CommandFailed,
                     LinuxFileExplorer.ReadResult.NotInstalled -> {
                         item(key = "viewer-error") {
-                            StateMessage(stringResource(R.string.linux_files_error_unreadable), Icons.Rounded.ErrorOutline)
+                            StateMessage(stringResource(R.string.linux_files_error_unreadable), rememberSymbolVector(MiuixIcons.Symbol.Error2))
                         }
                     }
                     null -> item(key = "viewer-loading") { LoadingRow() }
@@ -223,7 +223,7 @@ internal fun LinuxFilesScreen(
                 when {
                     listError != null -> {
                         item(key = "list-error") {
-                            StateMessage(stringResource(listError ?: R.string.linux_files_error_unreadable), Icons.Rounded.ErrorOutline)
+                            StateMessage(stringResource(listError ?: R.string.linux_files_error_unreadable), rememberSymbolVector(MiuixIcons.Symbol.Error2))
                         }
                     }
                     currentEntries == null -> {
@@ -231,7 +231,7 @@ internal fun LinuxFilesScreen(
                     }
                     currentEntries.isEmpty() -> {
                         item(key = "list-empty") {
-                            StateMessage(stringResource(R.string.linux_files_empty), Icons.Rounded.FolderOpen)
+                            StateMessage(stringResource(R.string.linux_files_empty), rememberSymbolVector(MiuixIcons.Symbol.Folder))
                         }
                     }
                     else -> {
@@ -328,7 +328,7 @@ private fun FileRow(
     isLast: Boolean,
     onClick: () -> Unit,
 ) {
-    val icon = if (isDir) Icons.Rounded.Folder else Icons.AutoMirrored.Rounded.InsertDriveFile
+    val icon = if (isDir) rememberSymbolVector(MiuixIcons.Symbol.Folder) else rememberSymbolVector(MiuixIcons.Symbol.File)
     EtaPreferenceGroupItem(isFirst = isFirst, isLast = isLast, hasLeadingIcon = true) {
         when (LocalUiStyle.current) {
             AppearanceUiStyle.COUI -> {

@@ -3,11 +3,6 @@ package io.github.mangi.eta.ui.screens.prompts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.GppGood
-import androidx.compose.material.icons.rounded.GppMaybe
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,6 +27,11 @@ import io.github.mangi.eta.ui.components.EtaPreferenceIcon
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Security1
+import top.yukonga.miuix.kmp.icon.symbol.Security2
 
 /**
  * 提示词完整性自检（只读）。
@@ -76,9 +76,9 @@ internal fun PromptIntegrityScreen(onBack: () -> Unit) {
                     startAction = {
                         EtaPreferenceIcon(
                             icon = if (current?.worst == IntegrityLevel.OK) {
-                                Icons.Rounded.GppGood
+                                rememberSymbolVector(MiuixIcons.Symbol.Security1)
                             } else {
-                                Icons.Rounded.GppMaybe
+                                rememberSymbolVector(MiuixIcons.Symbol.Security2)
                             },
                             tint = when (current?.worst) {
                                 IntegrityLevel.CRITICAL -> EtaPreferenceColors.Orange
@@ -96,7 +96,7 @@ internal fun PromptIntegrityScreen(onBack: () -> Unit) {
                 EtaPreferenceDivider(hasLeading = true)
                 EtaActionPreference(
                     title = stringResource(R.string.prompt_integrity_rescan),
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Refresh, tint = EtaPreferenceColors.Blue) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Refresh), tint = EtaPreferenceColors.Blue) },
                     onClick = {
                         scanning = true
                         report = PromptIntegrityGuard.scan(context)
@@ -107,7 +107,7 @@ internal fun PromptIntegrityScreen(onBack: () -> Unit) {
                 EtaActionPreference(
                     title = stringResource(R.string.prompt_integrity_copy),
                     summary = stringResource(R.string.prompt_integrity_copy_hint),
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Shield, tint = EtaPreferenceColors.Blue) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Security1), tint = EtaPreferenceColors.Blue) },
                     onClick = {
                         val text = buildString {
                             val snapshot = report ?: return@EtaActionPreference

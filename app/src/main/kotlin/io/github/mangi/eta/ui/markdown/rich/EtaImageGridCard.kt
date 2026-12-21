@@ -23,9 +23,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BrokenImage
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -64,6 +61,10 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Image
+import top.yukonga.miuix.kmp.icon.symbol.Search
 
 /**
  * 富格式图卡与搜图画廊组件：
@@ -220,7 +221,7 @@ private fun StackedSearchGalleryCard(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Icon(
-                imageVector = Icons.Rounded.Search,
+                imageVector = rememberSymbolVector(MiuixIcons.Symbol.Search),
                 contentDescription = null,
                 tint = MiuixTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp),
@@ -607,7 +608,7 @@ private fun ImageTileFrame(
                     modifier = Modifier.padding(10.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.BrokenImage,
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Image),
                         contentDescription = null,
                         tint = style.secondaryColor,
                         modifier = Modifier.size(20.dp),

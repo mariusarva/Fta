@@ -8,6 +8,7 @@ import io.github.mangi.eta.agent.model.AgentFileToolCatalog
 import io.github.mangi.eta.agent.model.AgentPhoneToolCatalog
 import io.github.mangi.eta.agent.model.AgentTerminalToolCatalog
 import io.github.mangi.eta.data.model.ReasoningEffort
+import io.github.mangi.eta.data.model.StartupConversationMode
 import org.json.JSONArray
 
 /**
@@ -61,8 +62,10 @@ internal object Prefs {
         /** 悬浮胶囊的窗口坐标；-1 表示尚未拖动过，使用默认居中。 */
         const val AGENT_CAPSULE_X = "agent_capsule_x"
         const val AGENT_CAPSULE_Y = "agent_capsule_y"
-        /** 启动时进入新建对话（true）还是恢复上次会话（false）。 */
+        /** 启动时进入新建对话（true）还是恢复上次会话（false）。旧键，保留兼容读取。 */
         const val AGENT_START_IN_NEW_CHAT = "agent_start_in_new_chat"
+        /** 冷启动会话策略持久化值（new_conversation / resume_last）；缺省时回退 AGENT_START_IN_NEW_CHAT。 */
+        const val STARTUP_CONVERSATION_MODE = "startup_conversation_mode"
         /** 设置页里被折叠的分组 id 集合（StringSet）。 */
         const val AGENT_SETTINGS_COLLAPSED_GROUPS = "agent_settings_collapsed_groups"
         /** 侧栏控制台被隐藏的入口 id 集合（StringSet）。 */
@@ -195,6 +198,31 @@ internal object Prefs {
 
     fun getString(key: String): String {
         return remote?.getString(key, "") ?: ""
+    }
+
+    /** 读取冷启动会话策略：优先新键，缺省兼容旧布尔开关（true→NEW_CONVERSATION，false→RESUME_LAST）。 */
+    fun startupConversationMode(
+        preferences: SharedPreferences? = localAgent ?: remote,
+    ): StartupConversationMode {
+        StartupConversationMode.fromStoredValue(
+            preferences?.getString(Keys.STARTUP_CONVERSATION_MODE, null),
+        )?.let { return it }
+        val legacyStartInNewChat = runCatching { isEnabled(Keys.AGENT_START_IN_NEW_CHAT) }
+            .getOrDefault(false)
+        return if (legacyStartInNewChat) {
+            StartupConversationMode.NEW_CONVERSATION
+        } else {
+            StartupConversationMode.RESUME_LAST
+        }
+    }
+
+    /** 写入冷启动会话策略，并同步旧布尔开关，保证回退版本读取一致。 */
+    fun setStartupConversationMode(mode: StartupConversationMode) {
+        val preferences = localAgent ?: return
+        preferences.edit()
+            .putString(Keys.STARTUP_CONVERSATION_MODE, mode.persistedValue)
+            .putBoolean(Keys.AGENT_START_IN_NEW_CHAT, mode == StartupConversationMode.NEW_CONVERSATION)
+            .apply()
     }
 
     fun defaultReasoningEffort(

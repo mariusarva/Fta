@@ -13,9 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +33,10 @@ import io.github.mangi.eta.ui.components.coui.CouiTextKind
 import io.github.mangi.eta.ui.components.coui.couiTextStyle
 import io.github.mangi.eta.ui.components.rememberDraftTextFieldState
 import io.github.suqi8.coui.kmp.theme.COUITheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Search
 
 /**
  * COUI 样式下的设置搜索框。
@@ -72,7 +73,7 @@ internal fun CouiSettingsSearchField(
     ) {
         Spacer(Modifier.width(12.dp))
         CouiIcon(
-            painter = rememberVectorPainter(Icons.Rounded.Search),
+            painter = rememberVectorPainter(rememberSymbolVector(MiuixIcons.Symbol.Search)),
             contentDescription = null,
             modifier = Modifier.size(20.dp),
             tint = colors.summary,
@@ -112,7 +113,7 @@ internal fun CouiSettingsSearchField(
                 contentAlignment = Alignment.Center,
             ) {
                 CouiIcon(
-                    painter = rememberVectorPainter(Icons.Rounded.Close),
+                    painter = rememberVectorPainter(rememberSymbolVector(MiuixIcons.Symbol.Close1)),
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                     tint = colors.summary,

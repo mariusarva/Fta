@@ -41,17 +41,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Fullscreen
-import androidx.compose.material.icons.rounded.FullscreenExit
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -112,6 +101,18 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.FitToScreen
+import top.yukonga.miuix.kmp.icon.symbol.Forward
+import top.yukonga.miuix.kmp.icon.symbol.FullScreen
+import top.yukonga.miuix.kmp.icon.symbol.Pause
+import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Video
+import top.yukonga.miuix.kmp.icon.symbol.VolumeOff
+import top.yukonga.miuix.kmp.icon.symbol.VolumeUp
 
 /** 全局内嵌视频播放互斥协调器：保证同一时刻只有一个视频卡片占用解码器播放。 */
 private object ActiveVideoPlaybackCoordinator {
@@ -411,7 +412,7 @@ internal fun EtaVideoCard(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Videocam,
+                                imageVector = rememberSymbolVector(MiuixIcons.Symbol.Video),
                                 contentDescription = null,
                                 modifier = Modifier.size(36.dp),
                                 tint = Color.White.copy(alpha = 0.22f),
@@ -455,7 +456,7 @@ internal fun EtaVideoCard(
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             VideoPillAction(
-                                icon = Icons.Rounded.Refresh,
+                                icon = rememberSymbolVector(MiuixIcons.Symbol.Refresh),
                                 label = stringResource(R.string.rich_video_retry),
                                 onClick = {
                                     errorMessage = null
@@ -466,7 +467,7 @@ internal fun EtaVideoCard(
                                 },
                             )
                             VideoPillAction(
-                                icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                                icon = rememberSymbolVector(MiuixIcons.Symbol.Forward),
                                 label = stringResource(R.string.rich_video_open_external),
                                 onClick = openExternalUrl,
                             )
@@ -484,9 +485,9 @@ internal fun EtaVideoCard(
                     ) {
                         Icon(
                             imageVector = if (directPlayable) {
-                                Icons.Rounded.PlayArrow
+                                rememberSymbolVector(MiuixIcons.Symbol.Play)
                             } else {
-                                Icons.AutoMirrored.Rounded.OpenInNew
+                                rememberSymbolVector(MiuixIcons.Symbol.Forward)
                             },
                             contentDescription = stringResource(
                                 if (directPlayable) R.string.rich_video_play else R.string.rich_video_open_external,
@@ -527,7 +528,7 @@ internal fun EtaVideoCard(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Fullscreen,
+                                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.FullScreen),
                                     contentDescription = stringResource(R.string.rich_video_fullscreen),
                                     modifier = Modifier.size(18.dp),
                                     tint = Color.White,
@@ -584,7 +585,7 @@ internal fun EtaVideoCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Forward),
                         contentDescription = stringResource(R.string.rich_video_open_external),
                         modifier = Modifier.size(17.dp),
                         tint = style.secondaryColor,
@@ -651,7 +652,7 @@ private fun InlineVideoControlsOverlay(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                imageVector = if (isPlaying) rememberSymbolVector(MiuixIcons.Symbol.Pause) else rememberSymbolVector(MiuixIcons.Symbol.Play),
                 contentDescription = stringResource(
                     if (isPlaying) R.string.rich_video_pause else R.string.rich_video_play,
                 ),
@@ -691,9 +692,9 @@ private fun InlineVideoControlsOverlay(
                 ) {
                     Icon(
                         imageVector = if (isMuted) {
-                            Icons.AutoMirrored.Rounded.VolumeOff
+                            rememberSymbolVector(MiuixIcons.Symbol.VolumeOff)
                         } else {
-                            Icons.AutoMirrored.Rounded.VolumeUp
+                            rememberSymbolVector(MiuixIcons.Symbol.VolumeUp)
                         },
                         contentDescription = stringResource(
                             if (isMuted) R.string.rich_video_unmute else R.string.rich_video_mute,
@@ -711,7 +712,7 @@ private fun InlineVideoControlsOverlay(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Fullscreen,
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.FullScreen),
                         contentDescription = stringResource(R.string.rich_video_fullscreen),
                         modifier = Modifier.size(18.dp),
                         tint = Color.White,
@@ -828,7 +829,7 @@ private fun EtaVideoFullscreenDialog(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         VideoPillAction(
-                            icon = Icons.Rounded.Refresh,
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Refresh),
                             label = stringResource(R.string.rich_video_retry),
                             onClick = {
                                 errorMessage = null
@@ -837,7 +838,7 @@ private fun EtaVideoFullscreenDialog(
                             },
                         )
                         VideoPillAction(
-                            icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Forward),
                             label = stringResource(R.string.rich_video_open_external),
                             onClick = onOpenExternal,
                         )
@@ -876,7 +877,7 @@ private fun EtaVideoFullscreenDialog(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Close,
+                                imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
                                 contentDescription = stringResource(R.string.action_close),
                                 modifier = Modifier.size(20.dp),
                                 tint = Color.White,
@@ -899,7 +900,7 @@ private fun EtaVideoFullscreenDialog(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                imageVector = rememberSymbolVector(MiuixIcons.Symbol.Forward),
                                 contentDescription = stringResource(R.string.rich_video_open_external),
                                 modifier = Modifier.size(18.dp),
                                 tint = Color.White,
@@ -922,7 +923,7 @@ private fun EtaVideoFullscreenDialog(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                imageVector = if (isPlaying) rememberSymbolVector(MiuixIcons.Symbol.Pause) else rememberSymbolVector(MiuixIcons.Symbol.Play),
                                 contentDescription = stringResource(
                                     if (isPlaying) R.string.rich_video_pause else R.string.rich_video_play,
                                 ),
@@ -993,9 +994,9 @@ private fun EtaVideoFullscreenDialog(
                             ) {
                                 Icon(
                                     imageVector = if (isMuted) {
-                                        Icons.AutoMirrored.Rounded.VolumeOff
+                                        rememberSymbolVector(MiuixIcons.Symbol.VolumeOff)
                                     } else {
-                                        Icons.AutoMirrored.Rounded.VolumeUp
+                                        rememberSymbolVector(MiuixIcons.Symbol.VolumeUp)
                                     },
                                     contentDescription = stringResource(
                                         if (isMuted) R.string.rich_video_unmute else R.string.rich_video_mute,
@@ -1014,7 +1015,7 @@ private fun EtaVideoFullscreenDialog(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.FullscreenExit,
+                                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.FitToScreen),
                                     contentDescription = stringResource(R.string.action_close),
                                     modifier = Modifier.size(18.dp),
                                     tint = Color.White,

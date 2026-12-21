@@ -134,6 +134,45 @@ internal fun resolveChatSurfaceAlpha(
     return settings.cardAlpha.coerceIn(0f, 1f).coerceAtLeast(role.minAlpha)
 }
 
+/**
+ * 浮层卡片（Token 用量 / 上下文统计 / 能力与占用等）的底板不透明度。
+ *
+ * 与消息卡片（[resolveChatMessageCardSurface]）同一数据源：自定义背景 + 轻透明底板时
+ * 直接取 `cardAlpha`，0..1 全量跟随「消息底板不透明度」滑块；不走 [ChatSurfaceRole]
+ * 的最低可读性下限（否则滑块低于 25% 时浮层不再变化，看起来像没接入透明度调节）。
+ * 其他背景模式保持不透明。
+ */
+internal fun resolveChatPopoverCardAlpha(settings: ChatBackgroundSettings): Float {
+    if (settings.type == ChatBackgroundType.NONE ||
+        settings.surfaceStyle != ChatMessageSurfaceStyle.TRANSLUCENT_CARD
+    ) {
+        return 1f
+    }
+    return settings.cardAlpha.coerceIn(0f, 1f)
+}
+
+/**
+ * 浮层内控件（如「查看 Token 与性能监控」按钮）的底色不透明度。
+ *
+ * 与浮层卡片 [resolveChatPopoverCardAlpha] 同源同值：自定义背景 + 轻透明底板时
+ * 直接取 `cardAlpha`（0..1 全量跟随），其他背景模式返回 1（保持原实色）。
+ */
+internal fun resolveChatPopoverControlAlpha(settings: ChatBackgroundSettings): Float =
+    resolveChatPopoverCardAlpha(settings)
+
+/**
+ * 悬浮控件（回底键、收起胶囊等）与输入栏控件同源：按 [ChatSurfaceRole.CONTROL] 取背景不透明度。
+ * 自定义背景 + 轻透明底板时跟随 cardAlpha（含角色可读性下限），其他模式保持原实色。
+ */
+internal fun resolveChatControlSurfaceColor(
+    base: Color,
+    settings: ChatBackgroundSettings,
+    role: ChatSurfaceRole = ChatSurfaceRole.CONTROL,
+): Color {
+    val alpha = resolveChatSurfaceAlpha(settings, role)
+    return if (alpha >= 0.999f) base else base.copy(alpha = alpha)
+}
+
 /** 内容卡片底色：自定义背景 + 半透明卡片时按角色下限透出壁纸，否则原样返回。 */
 @Composable
 internal fun resolveChatContentColor(

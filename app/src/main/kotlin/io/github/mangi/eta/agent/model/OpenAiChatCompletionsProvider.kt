@@ -116,6 +116,7 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
             baseUrl = config.baseUrl,
             providerType = config.providerType,
         )
+        val wireTools = OpenAiToolSchema.normalizeTools(tools)
         if (purpose == ProviderRequestPurpose.COMPACTION) {
             return JSONObject().also { request ->
                 mergeExtraBody(request, config.extraBodyJson)
@@ -125,7 +126,7 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
                 request.put("stream", true)
                 request.put("messages", OpenAiRequestMessages.forChatCompletions(messages, mistralToolIds = sourceType == ProviderSourceTypes.MISTRAL))
                 if (tools.length() > 0) {
-                    request.put("tools", tools)
+                    request.put("tools", wireTools)
                     request.put("tool_choice", "none")
                 } else {
                     request.remove("tools")
@@ -141,7 +142,7 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
             .put("model", config.model)
             .put("stream", true)
             .put("messages", OpenAiRequestMessages.forChatCompletions(messages, mistralToolIds = sourceType == ProviderSourceTypes.MISTRAL))
-            .put("tools", tools)
+            .put("tools", wireTools)
             .put("tool_choice", "auto")
             .also { request ->
                 if (sourceType != ProviderSourceTypes.OPENROUTER && sourceType != ProviderSourceTypes.MISTRAL) {

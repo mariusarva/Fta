@@ -359,6 +359,7 @@
   <string name="ui_enable_web_browsing_tools_8b6b03">Enable web search, reading and browser</string>
   <string name="ui_enable_memory_4b69b7">Enable memory</string>
   <string name="ui_enable_device_direct_tools_e2d595">Enable device direct tools</string>
+    <string name="ui_back_to_top_7c3a1f">back to top</string>
   <string name="ui_back_to_bottom_32282e">back to bottom</string>
   <string name="ui_copy_4edd1d">copy</string>
   <string name="ui_install_087db6">Install</string>
@@ -495,6 +496,7 @@
     <item quantity="other">%d failed</item>
   </plurals>
   <string name="work_collapse">Collapse work details</string>
+  <string name="work_collapse_steps">Collapse</string>
   <string name="work_expand">Expand work details</string>
   <string name="markdown_code_block">Code</string>
   <string name="markdown_alert_note">Note</string>
@@ -1217,6 +1219,9 @@
   <string name="context_compaction">Context compaction</string>
   <string name="context_compact_action">Compact context</string>
   <string name="settings_auto_compaction">Automatic context compaction</string>
+  <string name="settings_startup_conversation">On app launch</string>
+  <string name="settings_startup_conversation_new">New conversation</string>
+  <string name="settings_startup_conversation_resume">Last conversation</string>
   <string name="voice_audio_permission">请在 Fta 应用权限中允许麦克风，然后重新唤醒；点击麦克风可打开设置</string>
   <string name="voice_use_keyboard">切换键盘输入</string>
   <string name="voice_finish_speech">结束录音并发送</string>
@@ -1235,11 +1240,11 @@
   <string name="speech_auto_speak">Speak answers automatically</string>
   <string name="speech_auto_speak_summary">Only speaks final answers to voice questions while the assistant overlay is visible</string>
   <string name="speech_overview_note">Tap the mic in chat to insert editable text, or hold to speak and release to send. Answers can be read aloud manually; recording stops playback.</string>
-  <string name="speech_service_and_model">Service &amp; model</string>
+  <string name="speech_service_and_model">Recognition service</string>
   <string name="speech_asr_qwen_realtime">Qwen · Realtime</string>
   <string name="speech_asr_qwen_flash">Qwen · Short audio</string>
   <string name="speech_asr_qwen_file">Qwen · File transcription</string>
-  <string name="speech_asr_doubao">Doubao · Streaming 2.0</string>
+  <string name="speech_asr_doubao">Doubao · Streaming</string>
   <string name="speech_tts_none">Off</string>
   <string name="speech_tts_qwen">Qwen</string>
   <string name="speech_tts_doubao">Doubao</string>
@@ -1836,7 +1841,9 @@
   <string name="appearance_enter_to_send">Enter to send</string>
   <string name="appearance_enter_to_send_summary">Press Enter to send immediately (hardware keyboard uses Shift+Enter for newline)</string>
   <string name="appearance_interface_scale">Interface scale</string>
-  <string name="appearance_interface_scale_summary">Adjust global display scale (75%–120%), applied on release</string>
+  <string name="appearance_density_scale">Display density</string>
+  <string name="appearance_density_scale_summary" formatted="false">Discrete density steps (80%/90%/100%/110%), multiplies with interface scale</string>
+  <string name="appearance_interface_scale_summary" formatted="false">Adjust global display scale (75%–120%), applied on release</string>
   <string name="appearance_interface_scale_reset">Reset</string>
   <string name="appearance_hide_greeting">Hide greeting</string>
   <string name="appearance_hide_greeting_summary">Hide the welcome greeting when suggestions are hidden</string>
@@ -1929,6 +1936,21 @@
   <string name="token_usage_tab_models">By Model</string>
   <string name="token_usage_tab_providers">By Provider</string>
   <string name="token_usage_title">Token &amp; Performance Monitor</string>
+  <string name="token_usage_view_performance_monitor">View Token &amp; Performance Monitor</string>
+  <string name="token_performance_monitor_title">Token &amp; Performance Monitor</string>
+  <string name="token_perf_section_usage">Token Usage Overview</string>
+  <string name="token_perf_section_performance">Performance Metrics</string>
+  <string name="token_perf_row_today">Today</string>
+  <string name="token_perf_row_range_total">7-Day Total</string>
+  <string name="token_perf_row_requests">Requests</string>
+  <string name="token_perf_row_steps">Total Steps</string>
+  <string name="token_perf_row_cache">Cache Hit</string>
+  <string name="token_perf_row_cost">Estimated Cost</string>
+  <string name="token_perf_row_ttft">Avg TTFT</string>
+  <string name="token_perf_row_speed">Avg Output Speed</string>
+  <string name="token_perf_row_llm_time">Total LLM Time</string>
+  <string name="token_perf_row_tool_time">Total Tool Time</string>
+  <string name="token_perf_empty">No usage or performance data yet</string>
   <string name="token_usage_today_budget_title">Today\'s Token Usage &amp; Budget</string>
   <string name="token_usage_today_only_text">Used today: %1$s tok (No daily limit)</string>
   <string name="token_usage_top_conversations">Top Conversations</string>
@@ -1976,4 +1998,21 @@
   <string name="photo_picker_fallback_summary">The selected image could not be read from the system Photo Picker. Switch to the file picker instead?</string>
   <string name="photo_picker_fallback_action">Use file picker</string>
     <string name="tool_app_inspect">Application runtime inspector</string>
+  <string name="round_budget_title">Tool round budget</string>
+  <string name="round_budget_dialog_summary">Adjust tool-call and orchestrator handoff limits; soft reminders are derived automatically at ~65%.</string>
+  <string name="round_budget_preset_off">Off (Unlimited)</string>
+  <string name="round_budget_preset_off_detail">No total round cap; hard loop guards still apply</string>
+  <string name="round_budget_preset_light">Light (Save tokens)</string>
+  <string name="round_budget_preset_standard">Standard (Default)</string>
+  <string name="round_budget_preset_heavy">Heavy engineering</string>
+  <string name="round_budget_preset_custom">Custom</string>
+  <string name="round_budget_summary_format">%1$s · Normal %2$d / Exec %3$d×%4$d</string>
+  <string name="round_budget_preset_detail_format">Normal %1$d rounds · Executor %2$d rounds × %3$d handoffs</string>
+  <string name="round_budget_custom_subtitle">Manually configure each round and handoff limit</string>
+  <string name="round_budget_field_normal">Chat / subagent limit (%1$d–%2$d rounds)</string>
+  <string name="round_budget_field_executor">Orchestrator executor limit (%1$d–%2$d rounds)</string>
+  <string name="round_budget_field_cycles">Orchestrator max handoffs per turn (%1$d–%2$d)</string>
+  <string name="round_budget_soft_remind_hint">Soft wrap-up reminder at ~round %1$d</string>
+  <string name="round_budget_error_range">Enter an integer between %1$d and %2$d</string>
+  <string name="round_budget_safety_note">Regardless of the limit, 3 consecutive failures, 2 consecutive timeouts, or 2 identical repeated failures will still pause execution to prevent runaway token usage.</string>
 </resources>

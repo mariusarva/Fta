@@ -20,6 +20,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,15 +33,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Build
-import androidx.compose.material.icons.rounded.Checklist
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -84,6 +82,11 @@ import io.github.mangi.eta.ui.model.ToolSummaryMessageUi
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Maintenance
+import top.yukonga.miuix.kmp.icon.symbol.MemoryFunction
+import top.yukonga.miuix.kmp.icon.symbol.MultiSelect
 
 /**
  * 把连续的思考与工具调用收束为一条可展开的工作过程：折叠时只是一行摘要，展开后是
@@ -99,20 +102,39 @@ internal fun AgentWorkProcess(
     retainedStreamingStates: Map<String, StreamingMarkdownState>,
     modifier: Modifier = Modifier,
     active: Boolean = false,
+    sessionRunning: Boolean = false,
+    isTrailingWorkProcess: Boolean = false,
 ) {
     val running = messages.any { message ->
         (message is ThinkingMessageUi && message.isStreaming) ||
             (message is ToolActivityMessageUi && message.status == ToolActivityStatusUi.Running)
     }
+    val working = isWorkProcessWorking(
+        sessionRunning = sessionRunning,
+        isTrailingWorkProcess = isTrailingWorkProcess,
+        active = active,
+        hasRunningStep = running,
+    )
     val steps = remember(messages) { messages.toWorkSteps() }
     // null 表示自动模式；用户点过之后只认手动选择。
     var manualExpanded by rememberSaveable(id) { mutableStateOf<Boolean?>(null) }
     val onExpandItem = LocalOnChatItemExpand.current
+    val collapseRegistry = LocalWorkProcessCollapseRegistry.current
 
     // 以“是否仍是本轮末尾的工作过程”判定收起，而不是 running：思考结束到工具开始之间
     // running 会短暂为 false，按它收起会造成反复开合。展开态在组合期同步推导，与正文
     // 条目插入落在同一帧，不经 LaunchedEffect 晚一帧收起。语音浮层空间有限，自动模式不展开。
     val bodyVisible = manualExpanded ?: (active && !assistantOverlay)
+
+    // 展开态上报给聊天列表层的悬浮「收起」胶囊，折叠后立即注销。
+    DisposableEffect(collapseRegistry, id, bodyVisible) {
+        if (bodyVisible) {
+            collapseRegistry?.update(id) { manualExpanded = false }
+        }
+        onDispose {
+            collapseRegistry?.update(id, null)
+        }
+    }
 
     val chatBg = LocalAppearanceSettings.current.chatBackground
     val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
@@ -138,7 +160,7 @@ internal fun AgentWorkProcess(
     ) {
         AgentWorkHeader(
             messages = messages,
-            working = active || running,
+            working = working,
             expanded = bodyVisible,
             onClick = {
                 val nextExpanded = !bodyVisible
@@ -163,6 +185,7 @@ internal fun AgentWorkProcess(
                         )
                     }
                 }
+                WorkCollapseFooter(onClick = { manualExpanded = false })
             }
         }
     }
@@ -211,9 +234,9 @@ private fun AgentWorkHeader(
         Box(modifier = Modifier.width(WorkGutterWidth), contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = when {
-                    runningTool != null -> iconForTool(runningTool.toolName)
-                    working -> Icons.Rounded.Lightbulb
-                    else -> Icons.Rounded.Checklist
+                    runningTool != null -> rememberSymbolVector(iconForTool(runningTool.toolName))
+                    working -> rememberSymbolVector(MiuixIcons.Symbol.MemoryFunction)
+                    else -> rememberSymbolVector(MiuixIcons.Symbol.MultiSelect)
                 },
                 contentDescription = null,
                 modifier = Modifier.size(14.5.dp),
@@ -264,7 +287,7 @@ private fun AgentWorkStepNode(
 ) {
     when (step) {
         is AgentWorkStep.ToolGroup -> WorkTimelineNode(
-            icon = iconForTool(step.toolName),
+            icon = rememberSymbolVector(iconForTool(step.toolName)),
             tone = when {
                 step.running -> WorkNodeTone.Running
                 step.failedCount > 0 -> WorkNodeTone.Failed
@@ -277,7 +300,7 @@ private fun AgentWorkStepNode(
 
         is AgentWorkStep.Single -> when (val message = step.message) {
             is ToolActivityMessageUi -> WorkTimelineNode(
-                icon = iconForTool(message.toolName),
+                icon = rememberSymbolVector(iconForTool(message.toolName)),
                 tone = message.status.nodeTone(),
                 isLast = isLast,
             ) {
@@ -289,7 +312,7 @@ private fun AgentWorkStepNode(
             }
 
             is ThinkingMessageUi -> WorkTimelineNode(
-                icon = Icons.Rounded.Lightbulb,
+                icon = rememberSymbolVector(MiuixIcons.Symbol.MemoryFunction),
                 tone = if (message.isStreaming) WorkNodeTone.Running else WorkNodeTone.Done,
                 isLast = isLast,
             ) {
@@ -301,7 +324,7 @@ private fun AgentWorkStepNode(
             }
 
             is ToolSummaryMessageUi -> WorkTimelineNode(
-                icon = Icons.Rounded.Build,
+                icon = rememberSymbolVector(MiuixIcons.Symbol.Maintenance),
                 tone = WorkNodeTone.Done,
                 isLast = isLast,
             ) {
@@ -511,7 +534,7 @@ internal fun ExpandChevron(
         label = "expand_chevron",
     )
     Icon(
-        imageVector = Icons.Rounded.ChevronRight,
+        imageVector = rememberSymbolVector(MiuixIcons.Symbol.ChevronForward),
         contentDescription = contentDescription,
         modifier = modifier
             .size(13.dp)
@@ -532,6 +555,91 @@ private val WorkDoneIconSize: Dp = 13.5.dp
  * 让聊天列表立即释放底部自动跟底，避免展开块被拉到底部而向上顶飞。
  */
 internal val LocalOnChatItemExpand = staticCompositionLocalOf<() -> Unit> { {} }
+
+/**
+ * 展开中的工作过程折叠登记表：聊天列表层据此显示悬浮「收起」胶囊，
+ * 点击一次即可把当前展开的工作过程全部收起，无需上滑回标题行。
+ */
+internal class WorkProcessCollapseRegistry {
+    private val collapses = mutableStateMapOf<String, () -> Unit>()
+
+    val hasExpanded: Boolean
+        get() = collapses.isNotEmpty()
+
+    /** 当前展开中的工作过程条目 key（与聊天 LazyColumn item key 一致）。 */
+    val expandedIds: Set<String>
+        get() = collapses.keys.toSet()
+
+    fun update(id: String, collapse: (() -> Unit)?) {
+        if (collapse == null) collapses.remove(id) else collapses[id] = collapse
+    }
+
+    fun collapseAll() {
+        collapses.values.toList().forEach { it() }
+    }
+}
+
+internal val LocalWorkProcessCollapseRegistry =
+    staticCompositionLocalOf<WorkProcessCollapseRegistry?> { null }
+
+/** 末尾「收起步骤」行判定为在视口内时允许的像素容差。 */
+internal const val WorkCollapseFooterVisibleSlopPx = 24
+
+/**
+ * 悬浮「收起」胶囊显示判定：有展开中的工作过程，且展开末尾的「收起步骤」行不在视口内时才显示，
+ * 保证末尾收起行与悬浮胶囊互斥，同屏只出现一个。
+ */
+internal fun shouldShowFloatingCollapse(expandedCount: Int, footerVisible: Boolean): Boolean =
+    expandedCount > 0 && !footerVisible
+
+/**
+ * 工作过程是否按「进行中」渲染。
+ *
+ * 会话仍在运行（输入栏停止键在场）时，本轮末尾的工作过程一律视为进行中：长任务里
+ * 思考与工具步骤之间存在 running 瞬断，末尾条目也可能是流式正文或提问卡而不是工作过程，
+ * 只按 active/running 判定会让标题在运行中途落回完成摘要（「已处理 N 步」）。
+ * 只有会话真正结束且该条目不是运行中的步骤时才显示完成摘要；历史工作过程不受影响。
+ */
+internal fun isWorkProcessWorking(
+    sessionRunning: Boolean,
+    isTrailingWorkProcess: Boolean,
+    active: Boolean,
+    hasRunningStep: Boolean,
+): Boolean = hasRunningStep || active || (sessionRunning && isTrailingWorkProcess)
+
+/**
+ * 判定展开中的工作过程条目末尾「收起步骤」行是否落在视口内。
+ * [visibleItemKeysAndEnds] 为 LazyList 可见条目 (item key, 条目底边偏移)。
+ */
+internal fun isCollapseFooterVisible(
+    visibleItemKeysAndEnds: List<Pair<Any?, Int>>,
+    expandedIds: Set<String>,
+    viewportEndOffset: Int,
+    slopPx: Int = WorkCollapseFooterVisibleSlopPx,
+): Boolean = visibleItemKeysAndEnds.any { (key, endOffset) ->
+    key is String && key in expandedIds && endOffset <= viewportEndOffset + slopPx
+}
+
+@Composable
+private fun WorkCollapseFooter(onClick: () -> Unit) {
+    val muted = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.62f)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.work_collapse_steps),
+            style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp),
+            color = muted,
+        )
+    }
+}
 
 internal val ExpandDownEnter: EnterTransition = fadeIn(tween(160)) + expandVertically(
     animationSpec = spring(

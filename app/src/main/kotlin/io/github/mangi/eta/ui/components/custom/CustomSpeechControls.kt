@@ -17,12 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FormatListNumbered
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -62,6 +56,13 @@ import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ListView
+import top.yukonga.miuix.kmp.icon.symbol.Pause
+import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.icon.symbol.Prohibit
+import top.yukonga.miuix.kmp.icon.symbol.VolumeUp
 
 /** Each message disposes its own lazy engine; only the active weak owner can play. */
 @Composable
@@ -131,7 +132,7 @@ internal fun CustomSpeechControls(controller: CustomSpeechController, messageId:
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Rounded.VolumeUp, contentDescription = null, modifier = Modifier.size(16.dp), tint = MiuixTheme.colorScheme.onSurface)
+                Icon(rememberSymbolVector(MiuixIcons.Symbol.VolumeUp), contentDescription = null, modifier = Modifier.size(16.dp), tint = MiuixTheme.colorScheme.onSurface)
                 Text(
                     state.error ?: when (state.phase) {
                         CustomSpeechPhase.PREPARING -> "系统离线朗读 · 正在准备"
@@ -151,13 +152,13 @@ internal fun CustomSpeechControls(controller: CustomSpeechController, messageId:
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 if (state.error == null) {
                     if (state.phase == CustomSpeechPhase.PAUSED) {
-                        SpeechButton("继续", Icons.Rounded.PlayArrow, controller::resume)
+                        SpeechButton("继续", rememberSymbolVector(MiuixIcons.Symbol.Play), controller::resume)
                     } else {
-                        SpeechButton("暂停", Icons.Rounded.Pause, controller::pause)
+                        SpeechButton("暂停", rememberSymbolVector(MiuixIcons.Symbol.Pause), controller::pause)
                     }
-                    SpeechButton("文字定位", Icons.Rounded.FormatListNumbered, { locating = true }, state.sentences.isNotEmpty())
+                    SpeechButton("文字定位", rememberSymbolVector(MiuixIcons.Symbol.ListView), { locating = true }, state.sentences.isNotEmpty())
                 }
-                SpeechButton("停止", Icons.Rounded.Stop, controller::stop)
+                SpeechButton("停止", rememberSymbolVector(MiuixIcons.Symbol.Prohibit), controller::stop)
             }
         }
     }

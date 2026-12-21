@@ -129,7 +129,7 @@ internal object AgentModelClient {
         config.validate()
         // 工具白名单是正式配置：每次 run 开始读一次，避免轮内改动让请求前缀反复失效。
         val toolPolicy = AgentToolPolicyStore.load()
-        val orchestratorEnabled = !rewriteReply && !compactOnly && roleplayContext == null && !sessionChatOnly &&
+        val orchestratorEnabled = !rewriteReply && !compactOnly && !sessionChatOnly &&
             runCatching {
                 Prefs.localAgentPreferences()?.getBoolean(AgentOrchestrator.PREF_KEY, false) == true
             }.getOrDefault(false)

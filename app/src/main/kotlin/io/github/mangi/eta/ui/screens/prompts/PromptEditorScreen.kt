@@ -4,12 +4,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.Compare
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,6 +36,13 @@ import io.github.mangi.eta.ui.components.MiuixScaffoldPage
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Bookmark
+import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.icon.symbol.Save
+import top.yukonga.miuix.kmp.icon.symbol.SimilarFilter
+import top.yukonga.miuix.kmp.icon.symbol.Tune
 
 /**
  * 提示词编辑器：一份 UI 同时服务两种目标。
@@ -224,7 +225,7 @@ internal fun PromptEditorScreen(
                     } else {
                         stringResource(R.string.prompt_studio_save_hint)
                     },
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Save, tint = EtaPreferenceColors.Blue) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Save), tint = EtaPreferenceColors.Blue) },
                     onClick = {
                         if (blocking) return@EtaActionPreference
                         if (presetMode) savePreset() else saveCurrent()
@@ -235,7 +236,7 @@ internal fun PromptEditorScreen(
                     EtaActionPreference(
                         title = stringResource(R.string.prompt_preset_apply_here),
                         summary = stringResource(R.string.prompt_preset_apply_here_hint),
-                        startAction = { EtaPreferenceIcon(icon = Icons.Rounded.PlayArrow, tint = EtaPreferenceColors.Green) },
+                        startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Play), tint = EtaPreferenceColors.Green) },
                         onClick = { applyToCurrent() },
                     )
                 }
@@ -244,7 +245,7 @@ internal fun PromptEditorScreen(
                     EtaArrowPreference(
                         title = stringResource(R.string.prompt_preset_save_as),
                         summary = stringResource(R.string.prompt_preset_save_as_hint),
-                        startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Bookmark, tint = EtaPreferenceColors.Yellow) },
+                        startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Bookmark), tint = EtaPreferenceColors.Yellow) },
                         onClick = onOpenNewPreset,
                     )
                 }
@@ -298,7 +299,7 @@ internal fun PromptEditorScreen(
                 EtaActionPreference(
                     title = stringResource(R.string.prompt_studio_mode_append),
                     summary = stringResource(R.string.prompt_studio_mode_append_hint),
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Tune, tint = EtaPreferenceColors.Blue) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Tune), tint = EtaPreferenceColors.Blue) },
                     endActions = { if (mode == PromptCustomizationMode.APPEND) Selected() },
                     onClick = { mode = PromptCustomizationMode.APPEND },
                 )
@@ -306,7 +307,7 @@ internal fun PromptEditorScreen(
                 EtaActionPreference(
                     title = stringResource(R.string.prompt_studio_mode_replace),
                     summary = stringResource(R.string.prompt_studio_mode_replace_hint),
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Tune, tint = EtaPreferenceColors.Orange) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Tune), tint = EtaPreferenceColors.Orange) },
                     endActions = { if (mode == PromptCustomizationMode.REPLACE) Selected() },
                     onClick = { mode = PromptCustomizationMode.REPLACE },
                 )
@@ -390,7 +391,7 @@ expanded = showEditDiff,
                     ),
                     summary = stringResource(R.string.prompt_edit_diff_hint),
                     startAction = {
-                        EtaPreferenceIcon(icon = Icons.Rounded.Compare, tint = EtaPreferenceColors.Green)
+                        EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.SimilarFilter), tint = EtaPreferenceColors.Green)
                     },
                     onClick = { showEditDiff = !showEditDiff },
                 )

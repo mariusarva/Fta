@@ -30,9 +30,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Notes
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -93,6 +90,7 @@ import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.symbol.Notes
 
 private enum class MemoryViewMode { Preview, Edit }
 
@@ -129,7 +127,7 @@ internal fun AgentMemoryScreen(
                 compactTitle = true,
                 actions = {
                     CouiTopAppBarIconButton(
-                        icon = Icons.Rounded.DeleteOutline,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
                         contentDescription = stringResource(R.string.ui_clear_all_memory_a43bd3),
                         enabled = canClear,
                         onClick = { showClearDialog = true },
@@ -362,7 +360,7 @@ private fun MemoryDocumentCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.Notes,
+                imageVector = rememberSymbolVector(MiuixIcons.Symbol.Notes),
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
                 tint = colors.primary,

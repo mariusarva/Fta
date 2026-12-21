@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private var launchRequests by mutableStateOf(MainActivityLaunchRequests())
     private var appliedPredictiveBackEnabled = true
+    private var latestResolvedDarkMode: Boolean? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -108,12 +109,17 @@ class MainActivity : ComponentActivity() {
                         },
                         openSpeechSettings = launchRequests.speechSettings,
                         openTerminal = launchRequests.terminal,
+                        openMcpServerHost = launchRequests.mcpServerHost,
                         onTerminalOpened = {
                             launchRequests = launchRequests.copy(terminal = false)
                             intent?.action = null
                         },
                         onSpeechSettingsOpened = {
                             launchRequests = launchRequests.copy(speechSettings = false)
+                            intent?.action = null
+                        },
+                        onMcpServerHostOpened = {
+                            launchRequests = launchRequests.copy(mcpServerHost = false)
                             intent?.action = null
                         },
                         onAssistantConversationOpened = { opened ->
@@ -167,6 +173,14 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            // 切回前台时系统栏亮暗可能被其它窗口改写，按最近一次解析结果重新同步。
+            latestResolvedDarkMode?.let(::updateSystemBars)
+        }
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         launchRequests.saveTo(outState)
         super.onSaveInstanceState(outState)
@@ -183,6 +197,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun updateSystemBars(isDark: Boolean) {
+        latestResolvedDarkMode = isDark
         val style = if (isDark) {
             SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         } else {
@@ -219,6 +234,7 @@ class MainActivity : ComponentActivity() {
             private set
 
         const val ACTION_OPEN_TERMINAL = "io.github.mangi.eta.action.OPEN_TERMINAL"
+        const val ACTION_OPEN_MCP_SERVER_HOST = "io.github.mangi.eta.action.OPEN_MCP_SERVER_HOST"
         /** 运行浮层的结果卡片回到本体：App 发起的 run 带会话 ID，直接打开该会话。 */
         const val ACTION_OPEN_CONVERSATION_ID = "io.github.mangi.eta.action.OPEN_CONVERSATION_ID"
         const val EXTRA_CONVERSATION_ID = "io.github.mangi.eta.extra.CONVERSATION_ID"

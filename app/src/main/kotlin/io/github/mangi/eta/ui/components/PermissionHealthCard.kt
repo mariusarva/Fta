@@ -8,10 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +22,10 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Error2
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 
 @Composable
 fun PermissionHealthCard(
@@ -99,20 +99,20 @@ private fun PermissionStatusIcon(status: PermissionStatusUi) {
     }
     when (status) {
         PermissionStatusUi.Available -> Icon(
-            imageVector = Icons.Rounded.Check,
+            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Ok),
             contentDescription = null,
             modifier = Modifier.size(16.dp),
             tint = tint,
         )
         PermissionStatusUi.Warning -> Icon(
-            imageVector = Icons.Rounded.Warning,
+            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Error2),
             contentDescription = null,
             modifier = Modifier.size(16.dp),
             tint = tint,
         )
         PermissionStatusUi.Missing,
         PermissionStatusUi.Disabled -> Icon(
-            imageVector = Icons.Rounded.Close,
+            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
             contentDescription = null,
             modifier = Modifier.size(16.dp),
             tint = tint,

@@ -25,17 +25,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ShortText
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.BrightnessHigh
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.Forum
-import androidx.compose.material.icons.rounded.MapsUgc
-import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -139,6 +128,10 @@ import top.yukonga.miuix.kmp.icon.symbol.Tune
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.symbol.VolumeOff
 import top.yukonga.miuix.kmp.icon.symbol.VolumeUp
+import top.yukonga.miuix.kmp.icon.symbol.Location
+import top.yukonga.miuix.kmp.icon.symbol.Messages
+import top.yukonga.miuix.kmp.icon.symbol.Notes
+import io.github.mangi.eta.ui.components.rememberConversationPaneState
 
 /**
  * Agent App 统一壳层。
@@ -209,6 +202,8 @@ internal fun AgentAppShell(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val uiStyle = LocalUiStyle.current
+    // 侧栏抽屉的单一状态源：由 AppShell 持有并交给 Scaffold，避免外部布尔值与内部拖拽状态互相打架。
+    val conversationPaneDrawerState = rememberConversationPaneState(initialOpen = isConversationPaneOpen)
     val pageContent: @Composable () -> Unit = {
         when (uiStyle) {
             AppearanceUiStyle.COUI -> {
@@ -238,7 +233,7 @@ internal fun AgentAppShell(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     CouiTopAppBarIconButton(
-                                        icon = Icons.AutoMirrored.Outlined.ShortText,
+                                        icon = rememberSymbolVector(MiuixIcons.Symbol.Notes),
                                         contentDescription = stringResource(R.string.action_conversation_history),
                                         onClick = onOpenConversationPane,
                                     )
@@ -361,6 +356,7 @@ internal fun AgentAppShell(
             ConversationSidePaneScaffold(
                 state = conversationPaneState,
                 visible = isConversationPaneOpen,
+                paneState = conversationPaneDrawerState,
                 swipeToOpen = homePageIndex == 0,
                 backHandlerEnabled = isCurrentRoute,
                 onOpen = onOpenConversationPane,
@@ -446,9 +442,9 @@ private fun CouiTopBarOverflowMenu(
         },
     )
     val themeModeIcon = when (appearance.themeMode) {
-        AppearanceThemeMode.SYSTEM -> Icons.Rounded.BrightnessHigh
-        AppearanceThemeMode.LIGHT -> Icons.Rounded.LightMode
-        AppearanceThemeMode.DARK -> Icons.Rounded.DarkMode
+        AppearanceThemeMode.SYSTEM -> rememberSymbolVector(MiuixIcons.Symbol.DisplayBrightness)
+        AppearanceThemeMode.LIGHT -> rememberSymbolVector(MiuixIcons.Symbol.DisplayBrightness)
+        AppearanceThemeMode.DARK -> rememberSymbolVector(MiuixIcons.Symbol.Theme)
     }
 
     val newConversationText = stringResource(R.string.action_new_conversation)
@@ -458,6 +454,15 @@ private fun CouiTopBarOverflowMenu(
     val autoReadText = stringResource(
         if (autoReadEnabled) R.string.speech_disable_auto_read else R.string.speech_enable_auto_read,
     )
+    val newChatIcon = rememberSymbolVector(MiuixIcons.Symbol.Location)
+    val chatOnlyIcon = rememberSymbolVector(MiuixIcons.Symbol.Messages)
+    val openTerminalIcon = rememberSymbolVector(MiuixIcons.Symbol.Computer)
+    val autoReadIcon = if (autoReadEnabled) {
+        rememberSymbolVector(MiuixIcons.Symbol.VolumeUp)
+    } else {
+        rememberSymbolVector(MiuixIcons.Symbol.VolumeOff)
+    }
+    val openBrowserIcon = rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn)
     val menuItems = remember(
         newConversationText,
         chatOnlyText,
@@ -468,24 +473,29 @@ private fun CouiTopBarOverflowMenu(
         themeModeIcon,
         hasSpeechPlayback,
         autoReadEnabled,
+        newChatIcon,
+        chatOnlyIcon,
+        openTerminalIcon,
+        autoReadIcon,
+        openBrowserIcon,
     ) {
         buildList {
-            add(CouiMenuItem(value = 0, text = newConversationText, icon = Icons.Rounded.MapsUgc))
+            add(CouiMenuItem(value = 0, text = newConversationText, icon = newChatIcon))
             // 纯聊天对话：新建一个不带任何工具的会话。
-            add(CouiMenuItem(value = 4, text = chatOnlyText, icon = Icons.Rounded.Forum))
-            add(CouiMenuItem(value = 1, text = openTerminalText, icon = Icons.Rounded.Terminal))
+            add(CouiMenuItem(value = 4, text = chatOnlyText, icon = chatOnlyIcon))
+            add(CouiMenuItem(value = 1, text = openTerminalText, icon = openTerminalIcon))
             if (hasSpeechPlayback) {
                 add(
                     CouiMenuItem(
                         value = 3,
                         text = autoReadText,
-                        icon = if (autoReadEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
+                        icon = autoReadIcon,
                     ),
                 )
             }
             add(CouiMenuItem(value = 5, text = themeModeText, icon = themeModeIcon))
             // 打开浏览器放最下方。
-            add(CouiMenuItem(value = 2, text = openBrowserText, icon = Icons.Rounded.Language))
+            add(CouiMenuItem(value = 2, text = openBrowserText, icon = openBrowserIcon))
         }
     }
 
@@ -786,9 +796,9 @@ private fun TopBarOverflowMenu(
         },
     )
     val themeModeIcon = when (appearance.themeMode) {
-        AppearanceThemeMode.SYSTEM -> Icons.Rounded.BrightnessHigh
-        AppearanceThemeMode.LIGHT -> Icons.Rounded.LightMode
-        AppearanceThemeMode.DARK -> Icons.Rounded.DarkMode
+        AppearanceThemeMode.SYSTEM -> rememberSymbolVector(MiuixIcons.Symbol.DisplayBrightness)
+        AppearanceThemeMode.LIGHT -> rememberSymbolVector(MiuixIcons.Symbol.DisplayBrightness)
+        AppearanceThemeMode.DARK -> rememberSymbolVector(MiuixIcons.Symbol.Theme)
     }
     val chatOnlyText = stringResource(R.string.action_chat_only_conversation)
     val newConversationText = stringResource(R.string.action_new_conversation)
@@ -989,6 +999,8 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.SpeechOss -> stringResource(R.string.speech_oss_title)
     is AppRoute.AppearanceSettings -> stringResource(R.string.appearance_title)
     is AppRoute.TokenUsage -> stringResource(R.string.token_usage_title)
+
+    is AppRoute.TokenPerformanceMonitor -> stringResource(R.string.token_performance_monitor_title)
     is AppRoute.AppIconSettings -> stringResource(R.string.app_icon_settings_title)
     is AppRoute.DataBackup -> stringResource(R.string.data_backup_title)
     is AppRoute.Memory -> stringResource(R.string.route_memory)
@@ -1001,6 +1013,8 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.CommunityCatalogProvider -> stringResource(R.string.catalog_i18n_select_models)
     is AppRoute.McpServers -> stringResource(R.string.route_mcp_servers)
     is AppRoute.McpServerDetail -> stringResource(R.string.route_mcp_server_detail)
+    is AppRoute.McpServerHost -> stringResource(R.string.mcp_host_title)
+    is AppRoute.McpServerCalls -> stringResource(R.string.mcp_host_calls)
     is AppRoute.ModelProviderDetail -> stringResource(R.string.route_provider_details)
     is AppRoute.ModelProviderNew -> stringResource(R.string.route_new_provider)
     null -> stringResource(R.string.app_name)

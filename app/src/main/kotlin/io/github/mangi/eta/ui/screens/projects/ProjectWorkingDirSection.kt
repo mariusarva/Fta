@@ -23,11 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.CreateNewFolder
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -70,6 +65,12 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.AddFolder
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Folder
+import top.yukonga.miuix.kmp.icon.symbol.Remove1
 
 internal enum class WorkingDirChoice {
     None,
@@ -137,7 +138,7 @@ internal fun ProjectWorkingDirSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Rounded.CreateNewFolder,
+                imageVector = rememberSymbolVector(MiuixIcons.Symbol.AddFolder),
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
                 tint = colors.onSurfaceVariantSummary,
@@ -150,7 +151,7 @@ internal fun ProjectWorkingDirSection(
                 modifier = Modifier.weight(1f),
             )
             Icon(
-                imageVector = Icons.Rounded.ChevronRight,
+                imageVector = rememberSymbolVector(MiuixIcons.Symbol.ChevronForward),
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
                 tint = colors.onSurfaceVariantSummary.copy(alpha = 0.6f),
@@ -289,7 +290,7 @@ internal fun ProjectWorkingDirSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Rounded.RemoveCircleOutline,
+                imageVector = rememberSymbolVector(MiuixIcons.Symbol.Remove1),
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
                 tint = colors.onSurfaceVariantSummary,
@@ -415,7 +416,7 @@ private fun PathField(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Folder,
+                imageVector = rememberSymbolVector(MiuixIcons.Symbol.Folder),
                 contentDescription = browseDescription,
                 modifier = Modifier.size(20.dp),
                 tint = colors.primary,

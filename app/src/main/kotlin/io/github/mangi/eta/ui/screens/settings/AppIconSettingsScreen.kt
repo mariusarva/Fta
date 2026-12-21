@@ -27,9 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AddPhotoAlternate
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,6 +71,10 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Camera1
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 
 /** 桌面图标与自定义快捷方式设置页（移植自 eta-flat）。 */
 @Composable
@@ -249,7 +250,7 @@ private fun AppIconSettingsScreenMiuix(
                                 )
                             } else {
                                 Icon(
-                                    imageVector = Icons.Rounded.AddPhotoAlternate,
+                                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Camera1),
                                     contentDescription = null,
                                     modifier = Modifier.size(26.dp),
                                     tint = MiuixTheme.colorScheme.primary,
@@ -474,7 +475,7 @@ private fun AppIconSettingsScreenCoui(
                                     )
                                 } else {
                                     Icon(
-                                        imageVector = Icons.Rounded.AddPhotoAlternate,
+                                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Camera1),
                                         contentDescription = null,
                                         modifier = Modifier.size(26.dp),
                                         tint = MiuixTheme.colorScheme.primary,
@@ -615,7 +616,7 @@ private fun AppIconGridTile(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Check,
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Ok),
                         contentDescription = null,
                         modifier = Modifier.size(11.dp),
                         tint = Color.White,

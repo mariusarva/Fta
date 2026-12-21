@@ -7,9 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +26,9 @@ import io.github.mangi.eta.ui.components.coui.CouiTextField
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Hide
+import top.yukonga.miuix.kmp.icon.symbol.Show
 
 @Composable
 internal fun SettingsTextField(
@@ -62,7 +62,7 @@ internal fun SettingsTextField(
                             contentAlignment = Alignment.Center,
                         ) {
                             CouiIcon(
-                                imageVector = if (visible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                                imageVector = if (visible) rememberSymbolVector(MiuixIcons.Symbol.Show) else rememberSymbolVector(MiuixIcons.Symbol.Hide),
                                 contentDescription = stringResource(
                                     if (visible) R.string.page_hide_bb0e7e else R.string.page_show_71b677,
                                 ),
@@ -88,7 +88,7 @@ internal fun SettingsTextField(
                     trailingIcon = {
                         IconButton(onClick = { visible = !visible }) {
                             Icon(
-                                imageVector = if (visible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                                imageVector = if (visible) rememberSymbolVector(MiuixIcons.Symbol.Show) else rememberSymbolVector(MiuixIcons.Symbol.Hide),
                                 contentDescription = stringResource(
                                     if (visible) R.string.page_hide_bb0e7e else R.string.page_show_71b677,
                                 ),

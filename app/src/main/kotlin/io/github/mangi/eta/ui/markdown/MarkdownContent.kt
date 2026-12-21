@@ -21,16 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.DisableSelection
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckBox
-import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Feedback
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.Report
-import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -100,6 +90,18 @@ import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Error2
+import top.yukonga.miuix.kmp.icon.symbol.Feedback2
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.MemoryFunction
+import top.yukonga.miuix.kmp.icon.symbol.MultiSelect
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Report
+import top.yukonga.miuix.kmp.icon.symbol.SelectAll
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
 
 /**
  * 绘制一份已解析的 [MarkdownDocument]。
@@ -500,7 +502,7 @@ private fun CopyButton(text: String, tint: Color) {
         minHeight = 32.dp,
     ) {
         Icon(
-            imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+            imageVector = if (copied) rememberSymbolVector(MiuixIcons.Symbol.Ok) else rememberSymbolVector(MiuixIcons.Symbol.Copy),
             contentDescription = stringResource(if (copied) R.string.copy_copied else R.string.copy_code),
             modifier = Modifier.size(14.dp),
             tint = if (copied) MiuixTheme.colorScheme.primary else tint,
@@ -576,7 +578,7 @@ private fun MarkdownAlertBlock(block: MarkdownAlert, scope: MarkdownRenderScope)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                imageVector = block.kind.icon,
+                imageVector = rememberSymbolVector(block.kind.icon),
                 contentDescription = null,
                 modifier = Modifier.size(15.dp),
                 tint = accent,
@@ -598,13 +600,13 @@ private fun MarkdownAlertBlock(block: MarkdownAlert, scope: MarkdownRenderScope)
     }
 }
 
-private val MarkdownAlertKind.icon: ImageVector
+private val MarkdownAlertKind.icon: VariableSymbol
     get() = when (this) {
-        MarkdownAlertKind.Note -> Icons.Rounded.Info
-        MarkdownAlertKind.Tip -> Icons.Rounded.Lightbulb
-        MarkdownAlertKind.Important -> Icons.Rounded.Feedback
-        MarkdownAlertKind.Warning -> Icons.Rounded.Warning
-        MarkdownAlertKind.Caution -> Icons.Rounded.Report
+        MarkdownAlertKind.Note -> MiuixIcons.Symbol.Info
+        MarkdownAlertKind.Tip -> MiuixIcons.Symbol.MemoryFunction
+        MarkdownAlertKind.Important -> MiuixIcons.Symbol.Feedback2
+        MarkdownAlertKind.Warning -> MiuixIcons.Symbol.Error2
+        MarkdownAlertKind.Caution -> MiuixIcons.Symbol.Report
     }
 
 private val MarkdownAlertKind.label: Int
@@ -735,7 +737,7 @@ private fun RowScope.ListMarker(
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Icon(
-                    imageVector = if (item.checked) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank,
+                    imageVector = if (item.checked) rememberSymbolVector(MiuixIcons.Symbol.MultiSelect) else rememberSymbolVector(MiuixIcons.Symbol.SelectAll),
                     contentDescription = null,
                     modifier = Modifier.size(17.dp),
                     tint = if (item.checked) MiuixTheme.colorScheme.primary else style.markerColor,

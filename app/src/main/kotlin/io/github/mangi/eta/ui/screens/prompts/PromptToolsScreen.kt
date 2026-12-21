@@ -13,14 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Checklist
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,6 +46,15 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.MultiSelect
+import top.yukonga.miuix.kmp.icon.symbol.Save
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.icon.symbol.Tune
 
 /**
  * 工具边界页：目录 → 分类（左右滑页）→ 单个工具。
@@ -154,7 +155,7 @@ private fun ToolDirectoryPage(
                 EtaArrowPreference(
                     title = stringResource(R.string.prompt_tools_search_entry),
                     summary = stringResource(R.string.prompt_tools_search_entry_summary),
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Search, tint = EtaPreferenceColors.Blue) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Search), tint = EtaPreferenceColors.Blue) },
                     onClick = onSearch,
                 )
             }
@@ -174,7 +175,7 @@ private fun ToolDirectoryPage(
                         } else {
                             stringResource(R.string.prompt_studio_tool_whitelist_hint, state.allowed.size)
                         },
-                        startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Save, tint = EtaPreferenceColors.Blue) },
+                        startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Save), tint = EtaPreferenceColors.Blue) },
                         onClick = onSave,
                     )
                 }
@@ -186,13 +187,13 @@ private fun ToolDirectoryPage(
                 EtaPreferenceGroup(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                     EtaActionPreference(
                         title = stringResource(R.string.prompt_tool_selected_summary, state.allowed.size, allTools.size),
-                        startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Tune, tint = EtaPreferenceColors.Blue) },
+                        startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Tune), tint = EtaPreferenceColors.Blue) },
                         onClick = { onChange(state.copy(allowed = allTools.toSet())) },
                     )
                     EtaPreferenceDivider(hasLeading = true)
                     EtaActionPreference(
                         title = stringResource(R.string.prompt_tool_clear_all_visible),
-                        startAction = { EtaPreferenceIcon(icon = Icons.Rounded.DeleteSweep, tint = EtaPreferenceColors.Orange) },
+                        startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Delete), tint = EtaPreferenceColors.Orange) },
                         onClick = { onChange(state.copy(allowed = emptySet())) },
                     )
                 }
@@ -205,7 +206,7 @@ private fun ToolDirectoryPage(
                 EtaArrowPreference(
                     title = stringResource(R.string.prompt_groups_entry_title),
                     summary = stringResource(R.string.prompt_groups_entry_summary, state.customGroups.size),
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Checklist, tint = EtaPreferenceColors.Green) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.MultiSelect), tint = EtaPreferenceColors.Green) },
                     onClick = onManageGroups,
                 )
             }
@@ -272,7 +273,7 @@ private fun ToolCategoryPager(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 SwipeArrow(
-                    icon = Icons.Rounded.ChevronLeft,
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.ChevronBackward),
                     description = stringResource(R.string.prompt_tool_swipe_prev),
                     enabled = page > 0,
                     onClick = { scope.launch { pagerState.animateScrollToPage(page - 1) } },
@@ -290,7 +291,7 @@ private fun ToolCategoryPager(
                     )
                 }
                 SwipeArrow(
-                    icon = Icons.Rounded.ChevronRight,
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.ChevronForward),
                     description = stringResource(R.string.prompt_tool_swipe_next),
                     enabled = page < categories.lastIndex,
                     onClick = { scope.launch { pagerState.animateScrollToPage(page + 1) } },
@@ -331,7 +332,7 @@ private fun ToolCategoryPager(
                                     if (selected == tools.size && tools.isNotEmpty()) R.string.prompt_tool_category_clear
                                     else R.string.prompt_tool_category_select_all,
                                 ),
-                                startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Checklist, tint = EtaPreferenceColors.Green) },
+                                startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.MultiSelect), tint = EtaPreferenceColors.Green) },
                                 onClick = {
                                     onChange(
                                         state.copy(
@@ -349,7 +350,7 @@ private fun ToolCategoryPager(
                                 EtaActionPreference(
                                     title = stringResource(R.string.prompt_studio_tool_save),
                                     summary = stringResource(R.string.prompt_studio_tool_whitelist_hint, state.allowed.size),
-                                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Save, tint = EtaPreferenceColors.Blue) },
+                                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Save), tint = EtaPreferenceColors.Blue) },
                                     onClick = onSave,
                                 )
                             }

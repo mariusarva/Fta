@@ -48,14 +48,15 @@ import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole
 import io.github.mangi.eta.ui.components.chat.shell.resolveChatSurfaceAlpha
 import io.github.mangi.eta.R
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import io.github.mangi.eta.ui.markdown.MarkdownStyle
 import top.yukonga.miuix.kmp.basic.Icon
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Forward
 
 /**
  * 表单取色统一走「不透明基底 + 高对比墨色」。
@@ -514,7 +515,7 @@ private fun LinkActionRow(
             modifier = Modifier.weight(1.4f),
         )
         Icon(
-            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Forward),
             contentDescription = null,
             tint = accent,
             modifier = Modifier.size(16.dp),

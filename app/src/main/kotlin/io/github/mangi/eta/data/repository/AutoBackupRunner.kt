@@ -15,7 +15,10 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -69,6 +72,23 @@ internal object AutoBackupRunner {
 
     /** 同一时刻只允许一次备份在跑。 */
     private val mutex = Mutex()
+
+    /** 手动备份用应用级作用域：离开备份页面不会取消，备份继续在后台跑完。 */
+    private val manualScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    fun launchManual(context: Context, onFinished: (AutoBackupResult) -> Unit) {
+        val app = context.applicationContext
+        manualScope.launch {
+            val result = try {
+                maybeRun(app, force = true)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                AutoBackupResult.Failed(error.message ?: "备份失败")
+            }
+            onFinished(result)
+        }
+    }
 
     private fun isBackupName(name: String?): Boolean =
         name != null && ((name.startsWith(FILE_PREFIX) && name.endsWith(FILE_SUFFIX)) ||
@@ -220,7 +240,7 @@ internal object AutoBackupRunner {
         val dir = defaultDirectory(context)
         if (!dir.exists() && !dir.mkdirs()) return fail(settings, now, "无法创建备份目录 " + dir.absolutePath)
         if (!dir.isDirectory || !dir.canWrite()) return fail(settings, now, "备份目录不可写 " + dir.absolutePath)
-        dir.listFiles { file: File -> file.isFile && file.name.endsWith(TEMP_SUFFIX) }
+        dir.listFiles { file: File -> file.isFile && file.name.contains(TEMP_SUFFIX) }
             ?.forEach { it.deleteQuietly() }
 
         val target = File(dir, fileName)
@@ -240,8 +260,8 @@ internal object AutoBackupRunner {
             val kept = prune(context, settings)
             succeed(settings, now, fingerprint, fileName, target.length(), conversationCount, kept)
         } catch (error: Throwable) {
-            if (error is CancellationException) throw error
             temp.deleteQuietly()
+            if (error is CancellationException) throw error
             failLogged(settings, now, error)
         }
     }
@@ -283,8 +303,8 @@ internal object AutoBackupRunner {
             val kept = prune(context, settings)
             succeed(settings, now, fingerprint, fileName, temp.length(), conversationCount, kept)
         } catch (error: Throwable) {
-            if (error is CancellationException) throw error
             runCatching { temp.delete() }
+            if (error is CancellationException) throw error
             failLogged(settings, now, error)
         }
     }

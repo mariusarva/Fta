@@ -32,6 +32,8 @@ internal object AgentOrchestrator {
         appendLine("- 简单闲聊或只读工具即可回答的问题，直接回答，不要调用 $HANDOFF_TOOL_NAME。")
         appendLine("- 需要修改/执行的任务：先用只读工具确认路径与现状，再调用 $HANDOFF_TOOL_NAME，把完整冻结方案（goal / plan / steps）交给执行层；执行层看不到规划过程，必须写清精确路径、改法、命令与约束。")
         appendLine("- 执行层完成后会调用 $REPORT_TOOL_NAME 汇报，你基于其摘要向用户给出最终结论。")
+        appendLine("- 按阶段切片派发：涉及环境/工具安装 + 改代码 + 写脚本 + 编译验错的重型任务，优先拆成聚焦的多次交接（如先改代码、再构建验证），不要把重活全塞进单次派发。")
+        appendLine("- 断点续接不返工：若执行层因轮次上限或插话暂停回交，先核对已完成步骤与工具轨迹，下一次 $HANDOFF_TOOL_NAME 只派发尚未完成的增量步骤，绝不从头重复已完成工作。")
         appendLine("</orchestrator_planner_mode>")
     }.trim()
 

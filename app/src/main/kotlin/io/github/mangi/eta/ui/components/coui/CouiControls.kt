@@ -77,9 +77,13 @@ internal fun CouiButton(
     role: CouiButtonRole = CouiButtonRole.Secondary,
     minHeight: Dp = 44.dp,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+    /** 可选：覆盖按钮底色（如半透明浮层里跟随卡片透明度）；null 时沿用角色默认底色。 */
+    backgroundColor: Color? = null,
+    /** 可选：覆盖禁用态底色；null 时沿用角色默认禁用底色。 */
+    disabledBackgroundColor: Color? = null,
 ) {
     val scheme = COUITheme.colorScheme
-    val colors = when (role) {
+    val baseColors = when (role) {
         CouiButtonRole.Primary -> ButtonDefaults.textButtonColorsPrimary()
         CouiButtonRole.Secondary -> ButtonDefaults.textButtonColors()
         CouiButtonRole.Destructive -> ButtonDefaults.textButtonColors(textColor = scheme.error)
@@ -88,6 +92,14 @@ internal fun CouiButton(
             disabledColor = scheme.errorDisabled,
             textColor = scheme.onError,
         )
+    }
+    val colors = if (backgroundColor != null || disabledBackgroundColor != null) {
+        baseColors.copy(
+            color = backgroundColor ?: baseColors.color,
+            disabledColor = disabledBackgroundColor ?: baseColors.disabledColor,
+        )
+    } else {
+        baseColors
     }
     TextButton(
         text = text, onClick = onClick, modifier = modifier, enabled = enabled,

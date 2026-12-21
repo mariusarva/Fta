@@ -6,12 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -43,6 +37,13 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Ai
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Link
+import top.yukonga.miuix.kmp.icon.symbol.Show
 
 /**
  * 提示词注入工作台（Nexo PromptInjection 精简整合）：
@@ -111,7 +112,7 @@ internal fun PromptInjectionScreen(
                 EtaArrowPreference(
                     title = "新建注入模板",
                     summary = "支持 {{model}}/{{user}}/{{date}}/{{time}}/{{device}} 宏，首次保存自动绑定 GLOBAL",
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Add, tint = EtaPreferenceColors.Blue) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Add), tint = EtaPreferenceColors.Blue) },
                     onClick = { openDialog(null, false) },
                 )
                 config.templates.forEach { template ->
@@ -119,21 +120,21 @@ internal fun PromptInjectionScreen(
                     EtaArrowPreference(
                         title = template.name.ifBlank { "未命名模板" },
                         summary = "块 ${template.blocks.size} 个 · 点击编辑首块",
-                        startAction = { EtaPreferenceIcon(icon = Icons.Rounded.AutoAwesome, tint = EtaPreferenceColors.Green) },
+                        startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Ai), tint = EtaPreferenceColors.Green) },
                         onClick = { openDialog(template, false) },
                     )
                     EtaPreferenceDivider(hasLeading = true)
                     EtaArrowPreference(
                         title = "追加块：${template.name.ifBlank { "未命名模板" }}",
                         summary = "新增一个块（位置可选）",
-                        startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Add, tint = EtaPreferenceColors.Blue) },
+                        startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Add), tint = EtaPreferenceColors.Blue) },
                         onClick = { openDialog(template, true) },
                     )
                     EtaPreferenceDivider(hasLeading = true)
                     EtaArrowPreference(
                         title = "绑定作用域：${template.name.ifBlank { "未命名模板" }}",
                         summary = PromptInjectionStore.bindingsFor(template.id).joinToString("、") { it.target.type.wireValue }.ifBlank { "未绑定" },
-                        startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Link, tint = EtaPreferenceColors.Yellow) },
+                        startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Link), tint = EtaPreferenceColors.Yellow) },
                         onClick = {
                             bindTemplateId = template.id
                             val existing = PromptInjectionStore.bindingsFor(template.id).firstOrNull()?.target
@@ -146,7 +147,7 @@ internal fun PromptInjectionScreen(
                     EtaArrowPreference(
                         title = "删除：${template.name.ifBlank { "未命名模板" }}",
                         summary = "同时移除其作用域绑定",
-                        startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Delete, tint = EtaPreferenceColors.Orange) },
+                        startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Delete), tint = EtaPreferenceColors.Orange) },
                         onClick = {
                             if (PromptInjectionStore.deleteTemplate(template.id)) {
                                 Toast.makeText(context, "已删除", Toast.LENGTH_SHORT).show()
@@ -163,14 +164,14 @@ internal fun PromptInjectionScreen(
                 EtaArrowPreference(
                     title = "当前模型生效预览",
                     summary = "模板 ${config.templates.size} 个 · 绑定 ${config.bindings.size} 个 · 校验错误 ${analysis.errors.size} / 警告 ${analysis.warnings.size}",
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Visibility, tint = EtaPreferenceColors.Blue) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Show), tint = EtaPreferenceColors.Blue) },
                     onClick = { showPreview = true },
                 )
                 EtaPreferenceDivider(hasLeading = true)
                 EtaArrowPreference(
                     title = "导出 / 导入配置 JSON",
                     summary = "打开可编辑 JSON，点导入应用（覆盖当前模板与绑定）",
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Link, tint = EtaPreferenceColors.Green) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Link), tint = EtaPreferenceColors.Green) },
                     onClick = {
                         codecState = TextFieldState(PromptInjectionStore.exportConfig())
                         showCodec = true

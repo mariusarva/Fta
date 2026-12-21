@@ -31,9 +31,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Chat
-import androidx.compose.material.icons.rounded.SportsBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -79,6 +76,7 @@ import io.github.mangi.eta.core.CrashReportSummary
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.ui.AppearanceSettingsScreen
+import io.github.mangi.eta.ui.screens.settings.TokenPerformanceMonitorScreen
 import io.github.mangi.eta.ui.screens.settings.TokenUsageScreen
 import io.github.mangi.eta.ui.screens.settings.AppIconSettingsScreen
 import io.github.mangi.eta.ui.IncomingShareRequest
@@ -96,6 +94,7 @@ import io.github.mangi.eta.ui.components.coui.CouiNoticeDialog
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.model.AgentHomeAction
 import io.github.mangi.eta.ui.model.AgentMemoryAction
+import io.github.mangi.eta.ui.model.AgentMessageUi
 import io.github.mangi.eta.ui.model.AgentSkillsAction
 import io.github.mangi.eta.ui.model.AgentSystemEnhanceAction
 import io.github.mangi.eta.ui.model.AgentToolsAction
@@ -183,6 +182,12 @@ import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
 import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Contacts
+import top.yukonga.miuix.kmp.icon.symbol.Messages
+import io.github.mangi.eta.ui.screens.mcp.McpServerCallsScreen
+import io.github.mangi.eta.ui.screens.mcp.McpServerHostScreen
 
 /**
  * Agent App 根组件：持有本地导航栈，并把 Screen actions 交给 [AgentAppState]。
@@ -200,8 +205,10 @@ fun AgentAppRoot(
     onSharedContentAccepted: () -> Unit = {},
     openSpeechSettings: Boolean = false,
     openTerminal: Boolean = false,
+    openMcpServerHost: Boolean = false,
     onTerminalOpened: () -> Unit = {},
     onSpeechSettingsOpened: () -> Unit = {},
+    onMcpServerHostOpened: () -> Unit = {},
     onAssistantConversationOpened: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -214,6 +221,12 @@ fun AgentAppRoot(
             onSpeechSettingsOpened()
         }
     }
+    LaunchedEffect(openMcpServerHost) {
+        if (openMcpServerHost) {
+            if (backStack.lastOrNull() != AppRoute.McpServerHost) backStack.add(AppRoute.McpServerHost)
+            onMcpServerHostOpened()
+        }
+    }
     LaunchedEffect(openTerminal) {
         if (openTerminal) {
             if (backStack.lastOrNull() != AppRoute.Terminal) backStack.add(AppRoute.Terminal)
@@ -222,7 +235,7 @@ fun AgentAppRoot(
     }
     val navigator = remember(backStack) { AgentNavigator(backStack) }
     var navigationResetKey by rememberSaveable { mutableIntStateOf(0) }
-    val appViewModel = viewModel<AgentAppViewModel>()
+    val appViewModel = viewModel<AgentAppViewModel>(factory = AgentAppViewModel.Factory)
     val agentState = appViewModel.state
     // 崩溃自救：上次异常退出留下的未读报告，进 App 后提示一次（复制 / 分享 / 知道了）。
     var unreadCrash by remember { mutableStateOf<CrashReportSummary?>(null) }
@@ -595,6 +608,7 @@ fun AgentAppRoot(
                                 onNewChatOnlyConversation = { agentState.createChatOnlyConversation() },
                                 onRestoreConversation = { id -> agentState.selectConversation(id) },
                                 onOpenConversationPane = { conversationPaneOpen = true },
+                                onOpenTokenUsage = { pushRoute(AppRoute.TokenUsage) },
                                 currentPage = agentState.chatPage,
                                 onPageChanged = { agentState.selectChatPage(it) },
                                 isBranching = agentState.isBranchingCurrentConversation,
@@ -634,7 +648,9 @@ fun AgentAppRoot(
                                         }
                                         is AgentHomeAction.RegenerateMessage -> {
                                             val impact = agentState.messageRevisionImpact(action.id)
-                                            if (agentState.homeState.roleplay != null || impact?.laterTurnCount == 0) {
+                                            val isRoleplayRewrite = agentState.homeState.roleplay != null &&
+                                                agentState.homeState.messages.any { it.id == action.id && it is AgentMessageUi }
+                                            if (isRoleplayRewrite || impact?.laterTurnCount == 0) {
                                                 agentState.regenerateMessage(action.id)
                                             } else if (impact != null) {
                                                 messageRegenerateTarget = MessageMutationTarget(action.id, impact.laterTurnCount)
@@ -1033,7 +1049,13 @@ fun AgentAppRoot(
                         AppearanceSettingsScreen(onBack = ::popRoute)
                     }
                     entry<AppRoute.TokenUsage>(swipeDismiss = activeSwipeDismiss) {
-                        TokenUsageScreen(onBack = ::popRoute)
+                        TokenUsageScreen(
+                            onBack = ::popRoute,
+                            onOpenPerformanceMonitor = { pushRoute(AppRoute.TokenPerformanceMonitor) },
+                        )
+                    }
+                    entry<AppRoute.TokenPerformanceMonitor>(swipeDismiss = activeSwipeDismiss) {
+                        TokenPerformanceMonitorScreen(onBack = ::popRoute)
                     }
                     entry<AppRoute.AppIconSettings>(swipeDismiss = activeSwipeDismiss) {
                         AppIconSettingsScreen(onBack = ::popRoute)
@@ -1110,6 +1132,15 @@ fun AgentAppRoot(
                             onNavigate = { route -> pushRoute(route) },
                             onBack = ::popRoute,
                         )
+                    }
+                    entry<AppRoute.McpServerHost>(swipeDismiss = activeSwipeDismiss) {
+                        McpServerHostScreen(
+                            onNavigate = { route -> pushRoute(route) },
+                            onBack = ::popRoute,
+                        )
+                    }
+                    entry<AppRoute.McpServerCalls>(swipeDismiss = activeSwipeDismiss) {
+                        McpServerCallsScreen(onBack = ::popRoute)
                     }
                     entry<AppRoute.McpServerDetail>(swipeDismiss = activeSwipeDismiss) { route ->
                         McpServerDetailScreen(
@@ -1709,7 +1740,7 @@ fun AgentAppRoot(
                     } else {
                         "从角色库里挑一个"
                     },
-                    icon = Icons.Rounded.SportsBar,
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.Contacts),
                     accent = MiuixTheme.colorScheme.primary,
                     onClick = { createConversationWithCharacter() },
                 )
@@ -1717,7 +1748,7 @@ fun AgentAppRoot(
                 NewChatChoiceRow(
                     title = "不带角色",
                     subtitle = "普通对话，不套角色卡",
-                    icon = Icons.AutoMirrored.Rounded.Chat,
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.Messages),
                     accent = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     onClick = { createConversationWithoutCharacter() },
                 )

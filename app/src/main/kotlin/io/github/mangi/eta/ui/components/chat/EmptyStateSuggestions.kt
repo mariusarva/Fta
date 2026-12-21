@@ -1,29 +1,29 @@
 package io.github.mangi.eta.ui.components.chat
 
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.CompareArrows
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.DocumentScanner
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Extension
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.Terminal
-import androidx.compose.material.icons.rounded.Translate
-import androidx.compose.material.icons.rounded.Tune
 import io.github.mangi.eta.data.model.AppearanceSettings
 import io.github.mangi.eta.data.model.EmptyStateSuggestionMode
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Ai
+import top.yukonga.miuix.kmp.icon.symbol.Computer
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
+import top.yukonga.miuix.kmp.icon.symbol.HtmlViewer
+import top.yukonga.miuix.kmp.icon.symbol.Image
+import top.yukonga.miuix.kmp.icon.symbol.Ram
+import top.yukonga.miuix.kmp.icon.symbol.Report
+import top.yukonga.miuix.kmp.icon.symbol.Scan
+import top.yukonga.miuix.kmp.icon.symbol.SwapSmallWindows
+import top.yukonga.miuix.kmp.icon.symbol.Translate
+import top.yukonga.miuix.kmp.icon.symbol.Tune
+import top.yukonga.miuix.kmp.icon.symbol.Widget
 
 @Immutable
 internal data class EmptySuggestionEntry(
     val id: String,
     val title: String,
-    val icon: ImageVector,
+    val icon: VariableSymbol,
     val prompt: String,
     val sendImmediately: Boolean,
     val requiresScreenAccess: Boolean = false,
@@ -48,7 +48,7 @@ internal object EmptyStateSuggestionCatalog {
                     EmptySuggestionEntry(
                         id = "custom-${custom.id}",
                         title = custom.title,
-                        icon = Icons.Rounded.AutoAwesome,
+                        icon = MiuixIcons.Symbol.Ai,
                         prompt = custom.prompt,
                         sendImmediately = custom.sendImmediately,
                     )
@@ -64,7 +64,7 @@ internal object EmptyStateSuggestionCatalog {
                     result += EmptySuggestionEntry(
                         id = "fresh_crash_doctor",
                         title = if (zhUi) "诊断上次异常崩溃原因" else "Diagnose recent crash",
-                        icon = Icons.Rounded.BugReport,
+                        icon = MiuixIcons.Symbol.Report,
                         prompt = if (zhUi) {
                             "请使用 \$eta-doctor 检查我最近的崩溃日志并给出排查建议。"
                         } else {
@@ -93,77 +93,77 @@ internal object EmptyStateSuggestionCatalog {
             EmptySuggestionEntry(
                 id = "self_doctor",
                 title = "一键自检 Eta 环境与配置",
-                icon = Icons.Rounded.Tune,
+                icon = MiuixIcons.Symbol.Tune,
                 prompt = "请使用 \$eta-doctor 只读检查我的 Eta 当前环境、权限与配置状态，并给出精简排查建议。",
                 sendImmediately = true,
             ),
             EmptySuggestionEntry(
                 id = "image_search_template",
                 title = "联网搜图并整理画廊：",
-                icon = Icons.Rounded.Image,
+                icon = MiuixIcons.Symbol.Image,
                 prompt = "帮我联网搜索高清图片并用 eta-gallery 整理展示：",
                 sendImmediately = false,
             ),
             EmptySuggestionEntry(
                 id = "web_summary_template",
                 title = "总结网页或长文要点：",
-                icon = Icons.Rounded.Language,
+                icon = MiuixIcons.Symbol.GlobalVpn,
                 prompt = "请帮我打开并提炼这篇网页的核心内容与结论：",
                 sendImmediately = false,
             ),
             EmptySuggestionEntry(
                 id = "code_helper_template",
                 title = "写一段脚本或修 Bug：",
-                icon = Icons.Rounded.Code,
+                icon = MiuixIcons.Symbol.HtmlViewer,
                 prompt = "帮我编写或排查下面这段代码/脚本：",
                 sendImmediately = false,
             ),
             EmptySuggestionEntry(
                 id = "device_health",
                 title = "查看设备存储与内存占用",
-                icon = Icons.Rounded.Memory,
+                icon = MiuixIcons.Symbol.Ram,
                 prompt = "请检查当前设备的内存占用、可用存储空间及后台负载，给出简明结论。",
                 sendImmediately = true,
             ),
             EmptySuggestionEntry(
                 id = "plugin_builder_template",
                 title = "制作或修复 Eta 插件：",
-                icon = Icons.Rounded.Extension,
+                icon = MiuixIcons.Symbol.Widget,
                 prompt = "使用 \$plugin-builder 帮我创建或移植一个 .etaplugin 插件：",
                 sendImmediately = false,
             ),
             EmptySuggestionEntry(
                 id = "polish_copy_template",
                 title = "润色或改写这段文案：",
-                icon = Icons.Rounded.Edit,
+                icon = MiuixIcons.Symbol.Edit,
                 prompt = "请按清晰、自然、不油腻的风格帮我润色这段内容：",
                 sendImmediately = false,
             ),
             EmptySuggestionEntry(
                 id = "translate_template",
                 title = "中英对照地道翻译：",
-                icon = Icons.Rounded.Translate,
+                icon = MiuixIcons.Symbol.Translate,
                 prompt = "请将以下内容地道翻译（保留专业术语）：",
                 sendImmediately = false,
             ),
             EmptySuggestionEntry(
                 id = "compare_options_template",
                 title = "对比多个方案帮我选：",
-                icon = Icons.AutoMirrored.Rounded.CompareArrows,
+                icon = MiuixIcons.Symbol.SwapSmallWindows,
                 prompt = "我想在几个方案之间做选择，先了解我的需求并给出对比选项：",
                 sendImmediately = false,
             ),
             EmptySuggestionEntry(
                 id = "shell_cmd_template",
                 title = "生成一条终端/ADB 命令：",
-                icon = Icons.Rounded.Terminal,
+                icon = MiuixIcons.Symbol.Computer,
                 prompt = "帮我写一条可直接执行的命令并说明注意事项：",
                 sendImmediately = false,
             ),
             EmptySuggestionEntry(
                 id = "analyze_screen",
                 title = "分析当前屏幕内容",
-                icon = Icons.Rounded.DocumentScanner,
+                icon = MiuixIcons.Symbol.Scan,
                 prompt = "观察当前屏幕正在显示的内容，帮我提炼重点或给出下一步建议。",
                 sendImmediately = true,
                 requiresScreenAccess = true,
@@ -171,7 +171,7 @@ internal object EmptyStateSuggestionCatalog {
             EmptySuggestionEntry(
                 id = "today_brief",
                 title = "查一下今天科技圈热点",
-                icon = Icons.Rounded.AutoAwesome,
+                icon = MiuixIcons.Symbol.Ai,
                 prompt = "帮我联网检索今天值得关注的 5 条科技与 AI 动态，附简短点评。",
                 sendImmediately = true,
             ),
@@ -181,77 +181,77 @@ internal object EmptyStateSuggestionCatalog {
             EmptySuggestionEntry(
                 id = "self_doctor",
                 title = "Run Eta environment diagnostics",
-                icon = Icons.Rounded.Tune,
+                icon = MiuixIcons.Symbol.Tune,
                 prompt = "Please run \$eta-doctor to inspect my Eta setup, permissions, and configs (read-only).",
                 sendImmediately = true,
             ),
             EmptySuggestionEntry(
                 id = "image_search_template",
                 title = "Search images into gallery: ",
-                icon = Icons.Rounded.Image,
+                icon = MiuixIcons.Symbol.Image,
                 prompt = "Search the web for high-res images and present them with eta-gallery: ",
                 sendImmediately = false,
             ),
             EmptySuggestionEntry(
                 id = "web_summary_template",
                 title = "Summarize a webpage: ",
-                icon = Icons.Rounded.Language,
+                icon = MiuixIcons.Symbol.GlobalVpn,
                 prompt = "Open and summarize the key takeaways from: ",
                 sendImmediately = false,
             ),
             EmptySuggestionEntry(
                 id = "code_helper_template",
                 title = "Write a script or fix a bug: ",
-                icon = Icons.Rounded.Code,
+                icon = MiuixIcons.Symbol.HtmlViewer,
                 prompt = "Help me write or debug this code/script: ",
                 sendImmediately = false,
             ),
             EmptySuggestionEntry(
                 id = "device_health",
                 title = "Check memory and storage usage",
-                icon = Icons.Rounded.Memory,
+                icon = MiuixIcons.Symbol.Ram,
                 prompt = "Check current device memory pressure and available storage and summarize concisely.",
                 sendImmediately = true,
             ),
             EmptySuggestionEntry(
                 id = "plugin_builder_template",
                 title = "Build or port an Eta plugin: ",
-                icon = Icons.Rounded.Extension,
+                icon = MiuixIcons.Symbol.Widget,
                 prompt = "Use \$plugin-builder to create or port an .etaplugin package for: ",
                 sendImmediately = false,
             ),
             EmptySuggestionEntry(
                 id = "polish_copy_template",
                 title = "Polish or rewrite text: ",
-                icon = Icons.Rounded.Edit,
+                icon = MiuixIcons.Symbol.Edit,
                 prompt = "Rewrite the following text to be clear and natural: ",
                 sendImmediately = false,
             ),
             EmptySuggestionEntry(
                 id = "translate_template",
                 title = "Translate naturally: ",
-                icon = Icons.Rounded.Translate,
+                icon = MiuixIcons.Symbol.Translate,
                 prompt = "Translate the following content naturally while keeping technical terms accurate: ",
                 sendImmediately = false,
             ),
             EmptySuggestionEntry(
                 id = "compare_options_template",
                 title = "Compare options & help me decide: ",
-                icon = Icons.AutoMirrored.Rounded.CompareArrows,
+                icon = MiuixIcons.Symbol.SwapSmallWindows,
                 prompt = "Help me compare options and choose the best approach for: ",
                 sendImmediately = false,
             ),
             EmptySuggestionEntry(
                 id = "shell_cmd_template",
                 title = "Craft a shell / ADB command: ",
-                icon = Icons.Rounded.Terminal,
+                icon = MiuixIcons.Symbol.Computer,
                 prompt = "Write a safe shell/ADB command and briefly explain what it does: ",
                 sendImmediately = false,
             ),
             EmptySuggestionEntry(
                 id = "analyze_screen",
                 title = "Analyze current screen",
-                icon = Icons.Rounded.DocumentScanner,
+                icon = MiuixIcons.Symbol.Scan,
                 prompt = "Inspect the current screen content and summarize key points or next actions.",
                 sendImmediately = true,
                 requiresScreenAccess = true,
@@ -259,7 +259,7 @@ internal object EmptyStateSuggestionCatalog {
             EmptySuggestionEntry(
                 id = "today_brief",
                 title = "Today's tech & AI highlights",
-                icon = Icons.Rounded.AutoAwesome,
+                icon = MiuixIcons.Symbol.Ai,
                 prompt = "Search the web for 5 notable tech and AI updates today with concise takeaways.",
                 sendImmediately = true,
             ),

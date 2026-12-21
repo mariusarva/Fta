@@ -9,10 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FileUpload
-import androidx.compose.material.icons.rounded.SearchOff
-import androidx.compose.material.icons.rounded.SportsBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +48,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.Import
 import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.symbol.Contacts
+import top.yukonga.miuix.kmp.icon.symbol.ErrorCorrection
 
 internal val CharacterCardPadding = 12.dp
 private val CharacterGridSpacing = 12.dp
@@ -97,7 +95,7 @@ internal fun CharacterLibraryScreen(
                 search = CouiPageSearch(store.query, { store.query = it }, searchHint),
                 actions = {
                     CouiTopAppBarIconButton(
-                        icon = Icons.Rounded.FileUpload,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Import),
                         contentDescription = importCardDesc,
                         enabled = !store.busy,
                         onClick = importCard,
@@ -126,7 +124,7 @@ internal fun CharacterLibraryScreen(
                             ListEmptyState(
                                 title = emptyTitle,
                                 summary = emptySummary,
-                                icon = Icons.Rounded.SportsBar,
+                                icon = rememberSymbolVector(MiuixIcons.Symbol.Contacts),
                                 action = {
                                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         CouiButton(
@@ -149,7 +147,7 @@ internal fun CharacterLibraryScreen(
                             ListEmptyState(
                                 title = noResultsTitle,
                                 summary = noResultsSummary,
-                                icon = Icons.Rounded.SearchOff,
+                                icon = rememberSymbolVector(MiuixIcons.Symbol.ErrorCorrection),
                             )
                         }
                     }
@@ -253,7 +251,7 @@ internal fun CharacterLibraryScreen(
                             ListEmptyState(
                                 title = emptyTitle,
                                 summary = emptySummary,
-                                icon = Icons.Rounded.SportsBar,
+                                icon = rememberSymbolVector(MiuixIcons.Symbol.Contacts),
                                 action = {
                                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         TextButton(
@@ -276,7 +274,7 @@ internal fun CharacterLibraryScreen(
                             ListEmptyState(
                                 title = noResultsTitle,
                                 summary = noResultsSummary,
-                                icon = Icons.Rounded.SearchOff,
+                                icon = rememberSymbolVector(MiuixIcons.Symbol.ErrorCorrection),
                             )
                         }
                     }

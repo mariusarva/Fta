@@ -19,6 +19,9 @@ import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.agent.inspect.AppInspectConfig
 import io.github.mangi.eta.agent.inspect.AppInspectTier
 import io.github.mangi.eta.config.Prefs
+import io.github.mangi.eta.ui.components.AgentRoundBudgetDialog
+import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
+import io.github.mangi.eta.agent.model.AgentRoundBudget
 import io.github.mangi.eta.agent.model.LocalToolProfile
 import io.github.mangi.eta.agent.model.LocalToolProfileStore
 import top.yukonga.miuix.kmp.basic.Card
@@ -142,6 +145,8 @@ internal fun GuardSettingsQuickCard(modifier: Modifier = Modifier) {
     var orchestrator by remember(prefs) {
         mutableStateOf(prefs?.getBoolean("agent_two_phase_orchestrator", false) == true)
     }
+    var roundBudget by remember(prefs) { mutableStateOf(AgentRoundBudget.fromPreferences()) }
+    var showBudgetDialog by remember { mutableStateOf(false) }
     fun cycle(current: Int, steps: List<Int>): Int {
         val idx = steps.indexOf(current)
         return steps[(idx + 1) % steps.size]
@@ -154,7 +159,7 @@ internal fun GuardSettingsQuickCard(modifier: Modifier = Modifier) {
                 color = MiuixTheme.colorScheme.onSurface,
             )
             Text(
-                text = "按总轮数不再暂停；只有连续失败/超时/重复调用，或连续无进展达到上限时才暂停。点击切换。",
+                text = "默认不按总轮数暂停；选轮数预算后按上限暂停。连续失败/超时/重复调用或无进展达到上限仍会暂停。点击切换。",
                 style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp),
                 color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                 modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
@@ -181,10 +186,38 @@ internal fun GuardSettingsQuickCard(modifier: Modifier = Modifier) {
                 orchestrator = next
                 prefs?.edit()?.putBoolean("agent_two_phase_orchestrator", next)?.apply()
             }
-            QuickRow(label = "恢复默认参数（20 轮 / 30 轮 / 默认文案）") {
+            val budgetName = when (roundBudget.preset) {
+                AgentRoundBudget.Preset.OFF -> "关闭（不限总轮数）"
+                AgentRoundBudget.Preset.LIGHT -> "轻量"
+                AgentRoundBudget.Preset.STANDARD -> "标准"
+                AgentRoundBudget.Preset.HEAVY -> "重度"
+                AgentRoundBudget.Preset.CUSTOM -> "自定义"
+            }
+            QuickRow(
+                label = if (roundBudget.preset == AgentRoundBudget.Preset.OFF) "轮数预算：$budgetName"
+                else "轮数预算：$budgetName（普通${roundBudget.effectiveNormalHardStop} / 执行${roundBudget.effectiveExecutorHardStop} / 派发${roundBudget.effectiveOrchestratorMaxCycles}）",
+            ) {
+                showBudgetDialog = true
+            }
+            if (showBudgetDialog) {
+                AgentRoundBudgetDialog(
+                    show = showBudgetDialog,
+                    currentBudget = roundBudget,
+                    backdrop = currentGlassOverlayBackdrop(),
+                    onDismiss = { showBudgetDialog = false },
+                    onSave = { updated ->
+                        roundBudget = updated.sanitized()
+                        AgentRoundBudget.saveToPreferences(roundBudget)
+                        showBudgetDialog = false
+                    },
+                )
+            }
+            QuickRow(label = "恢复默认参数（20 轮 / 30 轮 / 默认文案 / 预算关闭）") {
                 softInterval = 20
                 noProgress = 30
                 softText = ""
+                roundBudget = AgentRoundBudget.DEFAULT
+                AgentRoundBudget.saveToPreferences(roundBudget)
                 prefs?.edit()
                     ?.putString("agent_guard_soft_interval", "20")
                     ?.putString("agent_guard_no_progress_limit", "30")

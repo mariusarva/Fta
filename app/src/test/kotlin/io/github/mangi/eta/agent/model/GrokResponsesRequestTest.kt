@@ -82,25 +82,16 @@ class GrokResponsesRequestTest {
                 assertEquals(source.getString("description"), projected.getString("description"))
                 assertFalse(projected.getBoolean("strict"))
                 val parameters = projected.getJSONObject("parameters")
-                if (projected.getString("name") != "fetch_url") {
-                    assertJsonEquals(source.getJSONObject("parameters"), parameters)
-                }
+                assertJsonEquals(source.getJSONObject("parameters"), parameters)
                 assertObjectParameters(projected.getString("name"), parameters)
             }
             val fetch = projectedFunctions.single { it.getString("name") == "fetch_url" }
                 .getJSONObject("parameters")
-            val variants = fetch.getJSONArray("oneOf").objects()
-            assertEquals(
-                setOf("url", "document_id"),
-                variants.map { it.getJSONArray("required").getString(0) }.toSet(),
-            )
-            for (variant in variants) {
-                val required = variant.getJSONArray("required").getString(0)
-                assertTrue(variant.getJSONObject("properties").has(required))
-                assertJsonEquals(fetch.getJSONObject("properties"), variant.getJSONObject("properties"))
-                assertFalse(variant.getBoolean("additionalProperties"))
-                assertTrue(variant.getJSONObject("properties").has("offset_chars"))
-                assertTrue(variant.getJSONObject("properties").has("max_chars"))
+            assertFalse(fetch.has("oneOf"))
+            assertFalse(fetch.has("anyOf"))
+            val fetchProperties = fetch.getJSONObject("properties")
+            for (prop in listOf("url", "document_id", "offset_chars", "max_chars")) {
+                assertTrue(fetchProperties.has(prop))
             }
         }
         assertEquals(original, catalog.toString())
@@ -204,31 +195,26 @@ class GrokResponsesRequestTest {
     }
 
     @Test
-    fun grokProjectionDoesNotChangeSharedToolsOrOtherResponsesConnections() {
+    fun responsesSchemaNormalizationAppliesUniformlyWithoutMutatingSharedCatalog() {
         val catalog = fullToolCatalog()
         val original = catalog.toString()
         fun request(mode: String) = OpenAiResponsesProvider.buildHttpRequest(ProviderRequest(
             config().copy(authMode = mode, openAiEndpointMode = OpenAiEndpointMode.RESPONSES),
             userMessages(), catalog,
         )).jsonBody().getJSONArray("tools")
-        val modes = listOf(ProviderAuthModes.API_KEY, ProviderAuthModes.OPENAI_CHATGPT)
-        val before = modes.associateWith { request(it).toString() }
-
-        request(ProviderAuthModes.XAI_GROK)
+        val modes = listOf(ProviderAuthModes.API_KEY, ProviderAuthModes.OPENAI_CHATGPT, ProviderAuthModes.XAI_GROK)
+        val projectedByMode = modes.associateWith(::request)
 
         assertEquals(original, catalog.toString())
         for (mode in modes) {
-            val after = request(mode)
-            assertEquals(before.getValue(mode), after.toString())
-            for ((source, tool) in catalog.objects().zip(after.objects())) {
-                assertEquals(source.getJSONObject("function").getJSONObject("parameters").toString(),
-                    tool.getJSONObject("parameters").toString())
+            val tools = projectedByMode.getValue(mode).objects()
+            for (tool in tools) {
+                assertObjectParameters(tool.getString("name"), tool.getJSONObject("parameters"))
             }
         }
         val fetch = catalog.objects().map { it.getJSONObject("function") }
             .single { it.getString("name") == "fetch_url" }.getJSONObject("parameters")
-        assertEquals(1, fetch.getJSONArray("oneOf").getJSONObject(0).length())
-        assertFalse(fetch.getJSONArray("oneOf").getJSONObject(0).has("type"))
+        assertFalse(fetch.has("oneOf"))
     }
 
     private fun config() = AgentModelClient.ModelConfig(

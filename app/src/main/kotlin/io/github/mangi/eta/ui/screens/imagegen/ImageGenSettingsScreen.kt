@@ -14,11 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -88,6 +83,12 @@ import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Ai
+import top.yukonga.miuix.kmp.icon.symbol.Hide
+import top.yukonga.miuix.kmp.icon.symbol.Photos
+import top.yukonga.miuix.kmp.icon.symbol.Show
 
 @Composable
 internal fun ImageGenSettingsScreen(
@@ -509,7 +510,7 @@ internal fun ImageGenSettingsScreen(
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             CouiIcon(
-                                                imageVector = if (apiKeyVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                                imageVector = if (apiKeyVisible) rememberSymbolVector(MiuixIcons.Symbol.Hide) else rememberSymbolVector(MiuixIcons.Symbol.Show),
                                                 contentDescription = stringResource(R.string.imagegen_toggle_api_key_visibility),
                                                 tint = pageColors.summary,
                                             )
@@ -634,7 +635,7 @@ internal fun ImageGenSettingsScreen(
                         CouiPreference(
                             title = stringResource(R.string.imagegen_open_gallery),
                             value = gallerySummary,
-                            icon = { CouiSettingsIcon(Icons.Rounded.PhotoLibrary, pageColors.accent) },
+                            icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Photos), pageColors.accent) },
                             onClick = onOpenGallery,
                         )
                     }
@@ -891,7 +892,7 @@ internal fun ImageGenSettingsScreen(
                                     trailingIcon = {
                                         IconButton(onClick = { apiKeyVisible = !apiKeyVisible }) {
                                             Icon(
-                                                imageVector = if (apiKeyVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                                imageVector = if (apiKeyVisible) rememberSymbolVector(MiuixIcons.Symbol.Hide) else rememberSymbolVector(MiuixIcons.Symbol.Show),
                                                 contentDescription = stringResource(R.string.imagegen_toggle_api_key_visibility),
                                             )
                                         }
@@ -1097,7 +1098,7 @@ private fun ImageGenFeedbackBlock(
                         )
                     } else {
                         Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
+                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Ai),
                             contentDescription = null,
                             tint = MiuixTheme.colorScheme.primary,
                         )

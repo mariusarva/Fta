@@ -13,9 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Computer
-import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +43,10 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Computer
+import top.yukonga.miuix.kmp.icon.symbol.Folder
 
 /**
  * 项目内新建空白对话时的极简欢迎态：替代通用推荐卡片，清晰反馈当前项目与可选工作目录。
@@ -101,7 +102,7 @@ internal fun ProjectEmptyChatState(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Folder,
+                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Folder),
                     contentDescription = null,
                     modifier = Modifier.size(24.dp),
                     tint = colors.primary,
@@ -160,7 +161,7 @@ internal fun ProjectEmptyChatState(
                     ProjectEmptyActionChip(
                         icon = {
                             Icon(
-                                imageVector = Icons.Rounded.Folder,
+                                imageVector = rememberSymbolVector(MiuixIcons.Symbol.Folder),
                                 contentDescription = null,
                                 modifier = Modifier.size(15.dp),
                                 tint = colors.onSurfaceVariantSummary,
@@ -173,7 +174,7 @@ internal fun ProjectEmptyChatState(
                     ProjectEmptyActionChip(
                         icon = {
                             Icon(
-                                imageVector = Icons.Rounded.Computer,
+                                imageVector = rememberSymbolVector(MiuixIcons.Symbol.Computer),
                                 contentDescription = null,
                                 modifier = Modifier.size(15.dp),
                                 tint = colors.onSurfaceVariantSummary,

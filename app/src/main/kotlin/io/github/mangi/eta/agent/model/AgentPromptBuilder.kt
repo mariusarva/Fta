@@ -15,6 +15,16 @@ import org.json.JSONObject
 
 /** 组装每次 run 的系统约束、历史与当前用户输入。 */
 internal object AgentPromptBuilder {
+    /** GUI 工具的使用规范；同时作为本地 MCP 服务的 instructions 下发给外部 Agent。 */
+    const val GUI_OPERATION_GUIDE =
+        "需要重新看屏幕时先按默认参数调用 observe_screen，只读取 UI 树，不附截图；" +
+            "节点为空、目标无法唯一识别、界面以 Canvas、地图、图片或二维码等视觉内容为主，或任务依赖颜色、图像、空间布局时，" +
+            "再显式设置 include_screenshot=true；补截图时保持 include_ui_tree=true，让截图、节点与新的 observation_id 来自同一次观察，" +
+            "禁止把新截图与旧节点混用；树被截断但节点语义仍有效时，优先提高 max_nodes，不要仅因截断请求截图；" +
+            "点击可见控件优先用 tap_element/tap_area；坐标工具必须写明 coordinate_space：看截图定位用 normalized（0–999），坐标来自 ui_nodes 用 screen；" +
+            "同一手机的 GUI 操作阶段由 Runtime 排队独占，完成阶段后调用 release_gui 主动释放；" +
+            "成功的点击、滑动、type_text 与按键会在结果的 after 字段附带动作后的新界面，先读 after 判断是否生效，不要原样重复；" +
+            "若工具返回 ACCESSIBILITY_UNAVAILABLE，说明动作未执行，不要改用坐标或 Shell 重放 GUI 动作。"
     fun buildInitialMessages(
         config: AgentModelClient.ModelConfig,
         prompt: String,
