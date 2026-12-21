@@ -235,7 +235,7 @@ fun AgentAppRoot(
     }
     val navigator = remember(backStack) { AgentNavigator(backStack) }
     var navigationResetKey by rememberSaveable { mutableIntStateOf(0) }
-    val appViewModel = viewModel<AgentAppViewModel>()
+    val appViewModel = viewModel<AgentAppViewModel>(factory = AgentAppViewModel.Factory)
     val agentState = appViewModel.state
     // 崩溃自救：上次异常退出留下的未读报告，进 App 后提示一次（复制 / 分享 / 知道了）。
     var unreadCrash by remember { mutableStateOf<CrashReportSummary?>(null) }

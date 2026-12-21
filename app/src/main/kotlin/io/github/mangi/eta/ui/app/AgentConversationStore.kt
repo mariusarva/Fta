@@ -24,6 +24,7 @@ import io.github.mangi.eta.data.db.EtaDatabase
 import io.github.mangi.eta.data.db.openTextStream
 import io.github.mangi.eta.data.model.Project
 import io.github.mangi.eta.data.model.ReasoningEffort
+import io.github.mangi.eta.data.model.StartupConversationMode
 import io.github.mangi.eta.data.model.toDomain
 import io.github.mangi.eta.data.repository.ConversationSearchRepository
 import io.github.mangi.eta.core.AndroidAgentLogger
@@ -72,11 +73,32 @@ internal object AgentConversationStore {
         val unalignedConversationIds: Set<String> = emptySet(),
     )
 
+    /** 启动或重载会话快照时的初始选区策略。 */
+    sealed interface InitialSelection {
+        /** 恢复库中持久化的上次选中会话；无选区记录（如退出前新建了空对话）时保持空白新对话。 */
+        data object Persisted : InitialSelection
+
+        /** 直接进入空白新对话，跳过历史会话正文与上下文反序列化。 */
+        data object Blank : InitialSelection
+
+        /** 恢复指定会话（用于系统后台回收重建），不存在时回到空白新对话。 */
+        data class Specific(val conversationId: String) : InitialSelection
+    }
+
     private val saveMutex = Mutex()
 
-    fun load(context: Context): Snapshot =
+    fun load(
+        context: Context,
+        initialSelection: InitialSelection = legacyInitialSelection(),
+    ): Snapshot =
         runBlocking(Dispatchers.IO) {
-            loadSnapshot(context.applicationContext)
+            loadSnapshot(context.applicationContext, initialSelection)
+        }
+
+    private fun legacyInitialSelection(): InitialSelection =
+        when (Prefs.startupConversationMode()) {
+            StartupConversationMode.NEW_CONVERSATION -> InitialSelection.Blank
+            StartupConversationMode.RESUME_LAST -> InitialSelection.Persisted
         }
 
     suspend fun save(
@@ -207,7 +229,10 @@ internal object AgentConversationStore {
         }
     }
 
-    private suspend fun loadSnapshot(context: Context): Snapshot {
+    private suspend fun loadSnapshot(
+        context: Context,
+        initialSelection: InitialSelection,
+    ): Snapshot {
         val database = EtaDatabase.get(context)
         val dao = database.conversationDao()
         val projectsLoaded = runCatching { database.projectDao().projects().map { it.toDomain() } }
@@ -254,26 +279,21 @@ internal object AgentConversationStore {
                 ?.let { projectIds[conversation.id] = it }
         }
 
-        // 启动行为由设置决定：
-        // - AGENT_START_IN_NEW_CHAT = true：进新建对话（默认）
-        // - false：恢复上次打开的会话
-        val startInNewChat = runCatching {
-            Prefs.isEnabled(Prefs.Keys.AGENT_START_IN_NEW_CHAT)
-        }.getOrDefault(true)
-        val selected: String? = if (startInNewChat) {
-            null
-        } else {
-            // 恢复上次：无选区记录（退出前停在新建空对话）时保持空白，不再强行跳到最近会话
-            dao.state()?.selectedConversationId?.takeIf { it in states }
+        val selected: String? = when (initialSelection) {
+            InitialSelection.Blank -> null
+            InitialSelection.Persisted ->
+                dao.state()?.selectedConversationId?.takeIf { it in states }
+            is InitialSelection.Specific -> initialSelection.conversationId.takeIf { it in states }
         }
         val loaded = selected?.let { loadConversation(context, it) }
         if (loaded != null && selected != null) states[selected] = loaded
-        val unaligned: Set<String> = if (loaded != null && selected != null &&
-            dao.nextMessageIndex(selected) != loaded.messageStartIndex + loaded.messages.size
-        ) setOf(selected) else emptySet()
+        val effectiveSelected = selected.takeIf { loaded != null }
+        val unaligned: Set<String> = if (loaded != null && effectiveSelected != null &&
+            dao.nextMessageIndex(effectiveSelected) != loaded.messageStartIndex + loaded.messages.size
+        ) setOf(effectiveSelected) else emptySet()
 
         return Snapshot(
-            selectedConversationId = selected,
+            selectedConversationId = effectiveSelected,
             conversationsById = states,
             titles = titles,
             updatedAt = updatedAt,

@@ -1218,6 +1218,9 @@
   <string name="context_compaction">Context compaction</string>
   <string name="context_compact_action">Compact context</string>
   <string name="settings_auto_compaction">Automatic context compaction</string>
+  <string name="settings_startup_conversation">On app launch</string>
+  <string name="settings_startup_conversation_new">New conversation</string>
+  <string name="settings_startup_conversation_resume">Last conversation</string>
   <string name="voice_audio_permission">请在 Fta 应用权限中允许麦克风，然后重新唤醒；点击麦克风可打开设置</string>
   <string name="voice_use_keyboard">切换键盘输入</string>
   <string name="voice_finish_speech">结束录音并发送</string>

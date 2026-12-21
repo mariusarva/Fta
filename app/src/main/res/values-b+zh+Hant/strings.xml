@@ -1081,6 +1081,9 @@
   <string name="context_compaction">上下文壓縮</string>
   <string name="context_compact_action">壓縮上下文</string>
   <string name="settings_auto_compaction">自動壓縮上下文</string>
+  <string name="settings_startup_conversation">啟動時進入</string>
+  <string name="settings_startup_conversation_new">新建對話</string>
+  <string name="settings_startup_conversation_resume">上次對話</string>
   <string name="context_usage_description">內容用量：%1$s</string>
   <string name="memory_budget_summary">每輪最多注入 %1$s 個字元，詳細內容由模型視需要讀取</string>
   <string name="memory_over_limit">已超過 1 MiB 上限，請刪減內容</string>

@@ -57,6 +57,7 @@ import io.github.mangi.eta.core.ModuleConfig
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.ImageGenSettings
 import io.github.mangi.eta.data.model.ReasoningEffort
+import io.github.mangi.eta.data.model.StartupConversationMode
 import io.github.mangi.eta.data.model.enabledModel
 import io.github.mangi.eta.data.provider.BuiltinProviders
 import io.github.mangi.eta.data.repository.ImageGenSettingsRepository
@@ -408,6 +409,9 @@ private fun SettingsPageContent(
     var savedDefaultEffort by remember(agentPrefs) {
         mutableStateOf(Prefs.defaultReasoningEffort(agentPrefs))
     }
+    var startupConversationMode by remember(agentPrefs) {
+        mutableStateOf(Prefs.startupConversationMode(agentPrefs))
+    }
     DisposableEffect(agentPrefs) {
         val targetPrefs = agentPrefs ?: return@DisposableEffect onDispose {}
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { changedPrefs, key ->
@@ -418,10 +422,26 @@ private fun SettingsPageContent(
                 Prefs.Keys.AGENT_DEFAULT_REASONING_EFFORT -> {
                     savedDefaultEffort = Prefs.defaultReasoningEffort(changedPrefs)
                 }
+                Prefs.Keys.STARTUP_CONVERSATION_MODE, Prefs.Keys.AGENT_START_IN_NEW_CHAT -> {
+                    startupConversationMode = Prefs.startupConversationMode(changedPrefs)
+                }
             }
         }
         targetPrefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { targetPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    val startupConversationModes = StartupConversationMode.entries
+    val startupConversationLabels = listOf(
+        stringResource(R.string.settings_startup_conversation_new),
+        stringResource(R.string.settings_startup_conversation_resume),
+    )
+    val startupConversationTitle = stringResource(R.string.settings_startup_conversation)
+    val onStartupConversationModeSelect: (Int) -> Unit = { index ->
+        val chosen = startupConversationModes.getOrNull(index)
+        if (chosen != null) {
+            startupConversationMode = chosen
+            Prefs.setStartupConversationMode(chosen)
+        }
     }
     val effectiveSelectedEffort = remember(effectiveCapabilities, savedDefaultEffort) {
         effectiveCapabilities?.normalize(savedDefaultEffort) ?: ReasoningEffort.DEFAULT
@@ -1157,14 +1177,19 @@ private fun SettingsPageContent(
                         )
                     }
                     item {
-                        // 启动行为：开＝新建对话，关＝恢复上次会话。
-                        SwitchPref(
-                            context = context,
-                            prefs = agentPrefs,
-                            title = stringResource(R.string.settings_start_new_chat),
-                            key = Prefs.Keys.AGENT_START_IN_NEW_CHAT,
-                            icon = rememberSymbolVector(MiuixIcons.Symbol.Messages),
-                            iconTint = SettingsIconColors.Green,
+                        // 启动行为：新建对话 / 上次对话。
+                        CouiDropdownPreference(
+                            title = startupConversationTitle,
+                            items = startupConversationLabels,
+                            selectedIndex = startupConversationModes
+                                .indexOf(startupConversationMode).coerceAtLeast(0),
+                            onSelectedIndexChange = onStartupConversationModeSelect,
+                            icon = {
+                                CouiSettingsIcon(
+                                    rememberSymbolVector(MiuixIcons.Symbol.Messages),
+                                    SettingsIconColors.Green,
+                                )
+                            },
                         )
                     }
                 }
@@ -1708,13 +1733,16 @@ private fun SettingsPageContent(
                                 icon = rememberSymbolVector(MiuixIcons.Symbol.DisplayBrightness),
                                 history = enhancementHistory,
                             )
-                            SwitchPref(
-                                context = context,
-                                prefs = agentPrefs,
-                                title = stringResource(R.string.settings_start_new_chat),
-                                key = Prefs.Keys.AGENT_START_IN_NEW_CHAT,
-                                icon = rememberSymbolVector(MiuixIcons.Symbol.Messages),
-                                history = enhancementHistory,
+                            GlassDropdownPreference(
+                                title = startupConversationTitle,
+                                items = startupConversationLabels,
+                                selectedIndex = startupConversationModes
+                                    .indexOf(startupConversationMode).coerceAtLeast(0),
+                                backdrop = currentGlassOverlayBackdrop(),
+                                onSelectedIndexChange = onStartupConversationModeSelect,
+                                startAction = {
+                                    SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Messages))
+                                },
                             )
                             }
                     }
