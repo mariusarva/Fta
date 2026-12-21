@@ -82,6 +82,7 @@ import java.util.Locale
 @Composable
 internal fun TokenUsageScreen(
     onBack: () -> Unit,
+    onOpenPerformanceMonitor: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val appearance = LocalAppearanceSettings.current
@@ -329,6 +330,10 @@ internal fun TokenUsageScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
             ) {
+                ArrowPreference(
+                    title = stringResource(R.string.token_usage_view_performance_monitor),
+                    onClick = onOpenPerformanceMonitor,
+                )
                 ArrowPreference(
                     title = if (isBackfilling) {
                         stringResource(R.string.token_usage_backfilling)

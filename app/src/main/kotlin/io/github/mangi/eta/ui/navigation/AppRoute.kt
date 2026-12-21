@@ -152,6 +152,9 @@ sealed interface AppRoute : NavKey {
     data object TokenUsage : AppRoute
 
     @Serializable
+    data object TokenPerformanceMonitor : AppRoute
+
+    @Serializable
     data object AppearanceSettings : AppRoute
 
     @Serializable

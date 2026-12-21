@@ -79,6 +79,7 @@ import io.github.mangi.eta.core.CrashReportSummary
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.ui.AppearanceSettingsScreen
+import io.github.mangi.eta.ui.screens.settings.TokenPerformanceMonitorScreen
 import io.github.mangi.eta.ui.screens.settings.TokenUsageScreen
 import io.github.mangi.eta.ui.screens.settings.AppIconSettingsScreen
 import io.github.mangi.eta.ui.IncomingShareRequest
@@ -1033,7 +1034,13 @@ fun AgentAppRoot(
                         AppearanceSettingsScreen(onBack = ::popRoute)
                     }
                     entry<AppRoute.TokenUsage>(swipeDismiss = activeSwipeDismiss) {
-                        TokenUsageScreen(onBack = ::popRoute)
+                        TokenUsageScreen(
+                            onBack = ::popRoute,
+                            onOpenPerformanceMonitor = { pushRoute(AppRoute.TokenPerformanceMonitor) },
+                        )
+                    }
+                    entry<AppRoute.TokenPerformanceMonitor>(swipeDismiss = activeSwipeDismiss) {
+                        TokenPerformanceMonitorScreen(onBack = ::popRoute)
                     }
                     entry<AppRoute.AppIconSettings>(swipeDismiss = activeSwipeDismiss) {
                         AppIconSettingsScreen(onBack = ::popRoute)

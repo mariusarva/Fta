@@ -225,7 +225,11 @@ private fun BlockList(
     )
     val autoFollow = rememberTerminalAutoFollow(
         listState = listState,
-        contentKey = blocks.size to (blocks.lastOrNull()?.output?.length ?: 0),
+        contentKey = Triple(
+            blocks.size,
+            blocks.lastOrNull()?.revision ?: 0L,
+            blocks.lastOrNull()?.output?.length ?: 0,
+        ),
     )
     val scrollButtonTransition = updateTransition(
         targetState = autoFollow.showScrollToBottom,

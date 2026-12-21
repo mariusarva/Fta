@@ -1605,4 +1605,19 @@
   <string name="photo_picker_fallback_summary">讀取系統相簿選區裡的圖片失敗，改用檔案選擇器選圖？</string>
   <string name="photo_picker_fallback_action">改用檔案選擇</string>
     <string name="tool_app_inspect">应用运行时透视</string>
+  <string name="token_usage_view_performance_monitor">檢視 Token 與效能監控</string>
+  <string name="token_performance_monitor_title">Token 與效能監控</string>
+  <string name="token_perf_section_usage">Token 用量概覽</string>
+  <string name="token_perf_section_performance">效能指標</string>
+  <string name="token_perf_row_today">今日用量</string>
+  <string name="token_perf_row_range_total">近 7 天總量</string>
+  <string name="token_perf_row_requests">請求數</string>
+  <string name="token_perf_row_steps">總步數</string>
+  <string name="token_perf_row_cache">快取命中</string>
+  <string name="token_perf_row_cost">費用估算</string>
+  <string name="token_perf_row_ttft">平均首字延遲</string>
+  <string name="token_perf_row_speed">平均輸出速度</string>
+  <string name="token_perf_row_llm_time">模型總用時</string>
+  <string name="token_perf_row_tool_time">工具總用時</string>
+  <string name="token_perf_empty">暫無用量與效能資料</string>
 </resources>
