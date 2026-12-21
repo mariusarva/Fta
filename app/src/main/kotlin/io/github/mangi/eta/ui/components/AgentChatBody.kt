@@ -691,24 +691,29 @@ private fun AgentChatScaffold(
         }
         // 翻页手势完全自管：关掉 Pager 自带手势（滑一点就翻），改成必须长距离滑动才翻。
         // 与侧栏「右滑开侧栏」用同一套判定：绝对位移、最少 5 帧、方向占比 2.2、400ms 上限。
+        val drawerOpen by rememberUpdatedState(isDrawerOpen)
         val pageSwipeModifier = Modifier.pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) {
                     val down = awaitPointerEvent(PointerEventPass.Initial)
                         .changes.firstOrNull { it.changedToDownIgnoreConsumed() }
                         ?: continue
+                    if (drawerOpen) continue
                     val downTime = android.os.SystemClock.uptimeMillis()
                     var frames = 0
                     var handled = false
                     android.util.Log.i(
                         "EtaPageSwipe",
-                        "down x=${down.position.x} page=${pagerState.currentPage} hl=${horizontalScrollLock?.active}",
+                        "down x=${down.position.x} page=${pagerState.currentPage} hl=${horizontalScrollLock?.active} drawer=$drawerOpen",
                     )
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) break
                         frames++
+                        // 侧栏展开（或本手势已被侧栏等祖先消费）时不翻页：
+                        // 祖先在 Initial pass 先跑并 consume，同一次左滑不能再把 Pager 翻到文件区。
+                        if (drawerOpen || change.isConsumed) break
                         // 每帧都查：内容正在横向滚动就立刻退出，别抢它的手势。
                         // 之前只在 down 那一刻查过一次，那时还没开始滚、lock 还是 false，
                         // 于是拖代码块会被当成翻页，同时 consume 让代码块收不到事件 -> 卡顿。
@@ -723,27 +728,37 @@ private fun AgentChatScaffold(
                         val dx = change.position.x - down.position.x
                         val dy = change.position.y - down.position.y
                         val horizontal = kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.6f
+                        val target = resolveChatPageSwipe(
+                            currentPage = pagerState.currentPage,
+                            conversationOrdinal = ChatPage.CONVERSATION.ordinal,
+                            workspaceOrdinal = ChatPage.WORKSPACE.ordinal,
+                            dx = dx,
+                            dy = dy,
+                            thresholdPx = pageSwipeThresholdPx,
+                            drawerOpen = drawerOpen,
+                            consumed = change.isConsumed,
+                        )
                         // 判定为水平意图就吃掉移动，避免翻页途中弹出长按菜单。
                         if (horizontal) change.consume()
                         if (!horizontal) continue
-                        val current = pagerState.currentPage
-                        when {
+                        when (target) {
                             // 对话页左滑 -> 文件区
-                            dx < -pageSwipeThresholdPx && current == ChatPage.CONVERSATION.ordinal -> {
+                            ChatPageSwipeTarget.WORKSPACE -> {
                                 handled = true
-                                android.util.Log.i("EtaPageSwipe", "to workspace dx=$dx")
+                                android.util.Log.i("EtaPageSwipe", "to workspace dx=$dx drawer=$drawerOpen")
                                 pagerScope.launch {
                                     pagerState.animateScrollToPage(ChatPage.WORKSPACE.ordinal)
                                 }
                             }
                             // 文件区右滑 -> 回到对话页
-                            dx > pageSwipeThresholdPx && current == ChatPage.WORKSPACE.ordinal -> {
+                            ChatPageSwipeTarget.CONVERSATION -> {
                                 handled = true
-                                android.util.Log.i("EtaPageSwipe", "to conversation dx=$dx")
+                                android.util.Log.i("EtaPageSwipe", "to conversation dx=$dx drawer=$drawerOpen")
                                 pagerScope.launch {
                                     pagerState.animateScrollToPage(ChatPage.CONVERSATION.ordinal)
                                 }
                             }
+                            ChatPageSwipeTarget.NONE -> Unit
                         }
                     }
                 }
@@ -2115,6 +2130,34 @@ private data class SuggestionItem(
 
 /** 翻页所需的最小水平位移：与侧栏手势同档，必须长距离滑动才切页。 */
 private val PAGE_SWIPE_THRESHOLD_DP = 110.dp
+
+/** Pager 横向翻页的判定目标。 */
+internal enum class ChatPageSwipeTarget { NONE, WORKSPACE, CONVERSATION }
+
+/**
+ * 解析一次横向滑动应触发的 Pager 翻页目标。
+ *
+ * 侧栏展开或手势已被祖先消费时一律不翻页：否则侧栏左滑关闭的同一次手势
+ * 会被子级 Pager 再次收到，把对话页同时翻到文件区。
+ */
+internal fun resolveChatPageSwipe(
+    currentPage: Int,
+    conversationOrdinal: Int,
+    workspaceOrdinal: Int,
+    dx: Float,
+    dy: Float,
+    thresholdPx: Float,
+    drawerOpen: Boolean,
+    consumed: Boolean,
+): ChatPageSwipeTarget {
+    if (drawerOpen || consumed) return ChatPageSwipeTarget.NONE
+    if (kotlin.math.abs(dx) <= kotlin.math.abs(dy) * 1.6f) return ChatPageSwipeTarget.NONE
+    return when {
+        currentPage == conversationOrdinal && dx < -thresholdPx -> ChatPageSwipeTarget.WORKSPACE
+        currentPage == workspaceOrdinal && dx > thresholdPx -> ChatPageSwipeTarget.CONVERSATION
+        else -> ChatPageSwipeTarget.NONE
+    }
+}
 
 /** 空状态建议里的「分析当前屏幕」只在无障碍服务真正启用时才进候选池。 */
 private fun isAgentAccessibilityEnabledForSuggestions(context: android.content.Context): Boolean {
