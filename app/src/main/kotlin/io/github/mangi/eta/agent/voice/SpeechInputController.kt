@@ -7,7 +7,6 @@ import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.data.model.AsrProvider
 import io.github.mangi.eta.data.model.SpeechCredentials
 import io.github.mangi.eta.data.model.SpeechSettings
-import io.github.mangi.eta.data.provider.SpeechModelCatalog
 import io.github.mangi.eta.data.repository.SpeechSettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -205,7 +204,7 @@ internal class SpeechInputController(
                         Unit
                     }
                     try {
-                        if (SpeechModelCatalog.asrCapabilities(config.asr).streaming) {
+                        if (config.asr == AsrProvider.QWEN_REALTIME || config.asr == AsrProvider.DOUBAO) {
                             recognizeStream(
                                 config,
                                 secrets,

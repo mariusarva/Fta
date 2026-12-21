@@ -48,7 +48,6 @@ internal fun AsrProvider.label(): String = if (this == AsrProvider.FISH) "Fish A
         AsrProvider.DOUBAO -> R.string.speech_asr_doubao
         AsrProvider.MIMO -> R.string.speech_asr_mimo
         AsrProvider.DEEPSEEK -> R.string.speech_asr_deepseek
-        AsrProvider.OPENAI_COMPATIBLE -> R.string.speech_asr_openai
         AsrProvider.FISH -> error("Fish Audio 已在分支外处理")
         AsrProvider.SYSTEM -> R.string.speech_asr_system
         AsrProvider.LOCAL, AsrProvider.SHERPA_NCNN, AsrProvider.QWEN3_LOCAL -> R.string.speech_asr_local_engine
@@ -65,7 +64,6 @@ internal fun TtsProvider.label(): String = if (this == TtsProvider.FISH) "Fish A
         TtsProvider.MINIMAX -> R.string.speech_tts_minimax
         TtsProvider.MIMO -> R.string.speech_tts_mimo
         TtsProvider.DEEPSEEK -> R.string.speech_tts_deepseek
-        TtsProvider.OPENAI_COMPATIBLE -> R.string.speech_tts_openai
         TtsProvider.FISH -> error("Fish Audio 已在分支外处理")
         TtsProvider.SYSTEM -> R.string.speech_tts_system
     },
