@@ -1734,11 +1734,12 @@ private fun EmptyConversations(isSearching: Boolean) {
                 ),
             contentAlignment = Alignment.Center,
         ) {
+            val secondaryTextColor = primaryTextColor.copy(alpha = primaryTextColor.alpha * 0.78f)
             Icon(
                 imageVector = if (isSearching) ConversationPaneIcons.Search else ConversationPaneIcons.BrandEta,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
-                tint = primaryTextColor.copy(alpha = 0.72f),
+                tint = secondaryTextColor,
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -1755,7 +1756,7 @@ private fun EmptyConversations(isSearching: Boolean) {
             Spacer(Modifier.height(4.dp))
             Text(
                 text = stringResource(R.string.conversation_empty_hint),
-                color = primaryTextColor.copy(alpha = 0.75f),
+                color = primaryTextColor.copy(alpha = primaryTextColor.alpha * 0.78f),
                 style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp),
                 textAlign = TextAlign.Center,
             )
@@ -2375,11 +2376,11 @@ private fun PaneProjectRow(
 
 @Composable
 private fun PaneProjectEmptyChatsRow(onClick: () -> Unit) {
-    val subColor = MiuixTheme.colorScheme.onBackgroundVariant
+    val emptySummaryColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
     Text(
         text = stringResource(R.string.project_empty_chats),
         style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp),
-        color = subColor,
+        color = emptySummaryColor.copy(alpha = emptySummaryColor.alpha * 0.75f),
         modifier = Modifier
             .fillMaxWidth()
             .padding(

@@ -131,13 +131,16 @@ internal fun SubagentActivityRow(
                     )
                 }
                 if (subtitle.isNotBlank()) {
+                    val subtleSummaryColor = MiuixTheme.colorScheme.onSurfaceVariantSummary.let {
+                        it.copy(alpha = it.alpha * 0.85f)
+                    }
                     Text(
                         text = subtitle,
                         style = MiuixTheme.textStyles.footnote2,
                         color = if (failed && !running) {
                             StatusError
                         } else {
-                            MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.75f)
+                            subtleSummaryColor
                         },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -149,7 +152,7 @@ internal fun SubagentActivityRow(
                 Text(
                     text = stringResource(R.string.tool_elapsed_seconds, elapsedSeconds),
                     style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.75f),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.padding(start = 8.dp),
                 )
             }
@@ -298,14 +301,14 @@ private fun SubagentInspectorContent(
                 Text(
                     text = snapshot.subagentId,
                     style = MiuixTheme.textStyles.footnote2.copy(fontFamily = FontFamily.Monospace),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.75f),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
             if (snapshot.model.isNotBlank()) {
                 Text(
                     text = "· ${snapshot.model}",
                     style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.75f),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
