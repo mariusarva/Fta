@@ -14,8 +14,6 @@ import io.github.mangi.eta.ui.components.isRoundBudgetDraftValid
 import io.github.mangi.eta.ui.components.shouldShowFloatingCollapse
 import io.github.mangi.eta.ui.components.shouldShowFloatingScrollToTop
 import io.github.mangi.eta.ui.components.isWorkProcessWorking
-import io.github.mangi.eta.ui.components.resolveChatPageSwipe
-import io.github.mangi.eta.ui.components.ChatPageSwipeTarget
 import io.github.mangi.eta.ui.components.taskListHeaderState
 import org.json.JSONArray
 import org.json.JSONObject
@@ -827,100 +825,6 @@ class FtaSyncFeaturesTest {
         val empty = taskListHeaderState(completedCount = 0, total = 0, sessionRunning = false)
         assertFalse(empty.isDone)
         assertEquals(0f, empty.progressFraction, 0.0001f)
-    }
-
-    @Test
-    fun chatPageSwipeDisabledWhileDrawerOpen() {
-        val conversation = 0
-        val workspace = 1
-        assertEquals(
-            ChatPageSwipeTarget.NONE,
-            resolveChatPageSwipe(
-                currentPage = conversation, conversationOrdinal = conversation, workspaceOrdinal = workspace,
-                dx = -800f, dy = 0f, thresholdPx = 110f, drawerOpen = true, consumed = false,
-            ),
-        )
-        assertEquals(
-            ChatPageSwipeTarget.NONE,
-            resolveChatPageSwipe(
-                currentPage = workspace, conversationOrdinal = conversation, workspaceOrdinal = workspace,
-                dx = 800f, dy = 0f, thresholdPx = 110f, drawerOpen = true, consumed = false,
-            ),
-        )
-    }
-
-    @Test
-    fun chatPageSwipeDisabledWhenGestureConsumed() {
-        assertEquals(
-            ChatPageSwipeTarget.NONE,
-            resolveChatPageSwipe(
-                currentPage = 0, conversationOrdinal = 0, workspaceOrdinal = 1,
-                dx = -800f, dy = 0f, thresholdPx = 110f, drawerOpen = false, consumed = true,
-            ),
-        )
-    }
-
-    @Test
-    fun chatPageSwipeConversationToWorkspaceOnlyOnLongLeftSwipe() {
-        assertEquals(
-            ChatPageSwipeTarget.WORKSPACE,
-            resolveChatPageSwipe(
-                currentPage = 0, conversationOrdinal = 0, workspaceOrdinal = 1,
-                dx = -300f, dy = 10f, thresholdPx = 110f, drawerOpen = false, consumed = false,
-            ),
-        )
-        // 右滑不翻页（留给侧栏打开手势）
-        assertEquals(
-            ChatPageSwipeTarget.NONE,
-            resolveChatPageSwipe(
-                currentPage = 0, conversationOrdinal = 0, workspaceOrdinal = 1,
-                dx = 300f, dy = 10f, thresholdPx = 110f, drawerOpen = false, consumed = false,
-            ),
-        )
-        // 未超阈值不翻页
-        assertEquals(
-            ChatPageSwipeTarget.NONE,
-            resolveChatPageSwipe(
-                currentPage = 0, conversationOrdinal = 0, workspaceOrdinal = 1,
-                dx = -110f, dy = 0f, thresholdPx = 110f, drawerOpen = false, consumed = false,
-            ),
-        )
-    }
-
-    @Test
-    fun chatPageSwipeWorkspaceBackToConversationOnlyOnLongRightSwipe() {
-        assertEquals(
-            ChatPageSwipeTarget.CONVERSATION,
-            resolveChatPageSwipe(
-                currentPage = 1, conversationOrdinal = 0, workspaceOrdinal = 1,
-                dx = 300f, dy = 10f, thresholdPx = 110f, drawerOpen = false, consumed = false,
-            ),
-        )
-        assertEquals(
-            ChatPageSwipeTarget.NONE,
-            resolveChatPageSwipe(
-                currentPage = 1, conversationOrdinal = 0, workspaceOrdinal = 1,
-                dx = -300f, dy = 10f, thresholdPx = 110f, drawerOpen = false, consumed = false,
-            ),
-        )
-    }
-
-    @Test
-    fun chatPageSwipeIgnoresVerticallyDominatedGesture() {
-        assertEquals(
-            ChatPageSwipeTarget.NONE,
-            resolveChatPageSwipe(
-                currentPage = 0, conversationOrdinal = 0, workspaceOrdinal = 1,
-                dx = -200f, dy = 600f, thresholdPx = 110f, drawerOpen = false, consumed = false,
-            ),
-        )
-        assertEquals(
-            ChatPageSwipeTarget.NONE,
-            resolveChatPageSwipe(
-                currentPage = 1, conversationOrdinal = 0, workspaceOrdinal = 1,
-                dx = 200f, dy = 600f, thresholdPx = 110f, drawerOpen = false, consumed = false,
-            ),
-        )
     }
 
     @Test

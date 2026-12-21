@@ -2,7 +2,6 @@ package io.github.mangi.eta.ui.components
 
 import android.os.Handler
 import android.os.Looper
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -40,9 +39,6 @@ internal class HorizontalScrollLock {
 }
 
 internal val LocalHorizontalScrollLock = staticCompositionLocalOf<HorizontalScrollLock?> { null }
-
-/** 侧栏抽屉当前是否展开：Pager 手势据此整体让位，避免侧栏左滑关闭的同一次手势把对话页翻到文件区。 */
-internal val LocalConversationPaneOpen = compositionLocalOf { false }
 
 /**
  * 只做一件事：把横向位移的**剩余量**吃掉，不让它冒泡给 HorizontalPager 翻页。
