@@ -118,6 +118,7 @@ import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.symbol.Computer
+import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.DisplayBrightness
 import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
 import top.yukonga.miuix.kmp.icon.symbol.More
@@ -158,6 +159,8 @@ internal fun AgentAppShell(
     onNewChatOnlyConversation: () -> Unit = onNewConversation,
     onOpenTerminal: () -> Unit,
     onOpenBrowser: () -> Unit,
+    /** 删除当前正在查看的对话（溢出菜单项）。无当前会话时空操作。 */
+    onDeleteCurrentConversation: () -> Unit = {},
     onSelectConversation: (String) -> Unit,
     onConversationTogglePin: (ConversationSummaryUi) -> Unit,
     onConversationRename: (ConversationSummaryUi) -> Unit,
@@ -280,6 +283,7 @@ internal fun AgentAppShell(
                                         onNewChatOnlyConversation = onNewChatOnlyConversation,
                                         onOpenTerminal = onOpenTerminal,
                                         onOpenBrowser = onOpenBrowser,
+                                        onDeleteCurrentConversation = onDeleteCurrentConversation,
                                     )
                                 }
                             }
@@ -322,6 +326,7 @@ internal fun AgentAppShell(
                                 onNewChatOnlyConversation = onNewChatOnlyConversation,
                                 onOpenTerminal = onOpenTerminal,
                                 onOpenBrowser = onOpenBrowser,
+                                onDeleteCurrentConversation = onDeleteCurrentConversation,
                                 homeTitle = homeTitle,
                                 homeCharacter = homeCharacter,
                                 homeModelPickerState = homeModelPickerState,
@@ -426,6 +431,7 @@ private fun CouiTopBarOverflowMenu(
     onNewChatOnlyConversation: () -> Unit = onNewConversation,
     onOpenTerminal: () -> Unit,
     onOpenBrowser: () -> Unit,
+    onDeleteCurrentConversation: () -> Unit = {},
 ) {
     var showMenu by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -449,6 +455,7 @@ private fun CouiTopBarOverflowMenu(
 
     val newConversationText = stringResource(R.string.action_new_conversation)
     val chatOnlyText = stringResource(R.string.action_chat_only_conversation)
+    val deleteCurrentText = stringResource(R.string.action_delete_current_conversation)
     val openTerminalText = stringResource(R.string.action_open_terminal)
     val openBrowserText = stringResource(R.string.action_open_browser)
     val autoReadText = stringResource(
@@ -456,6 +463,7 @@ private fun CouiTopBarOverflowMenu(
     )
     val newChatIcon = rememberSymbolVector(MiuixIcons.Symbol.Location)
     val chatOnlyIcon = rememberSymbolVector(MiuixIcons.Symbol.Messages)
+    val deleteCurrentIcon = rememberSymbolVector(MiuixIcons.Symbol.Delete)
     val openTerminalIcon = rememberSymbolVector(MiuixIcons.Symbol.Computer)
     val autoReadIcon = if (autoReadEnabled) {
         rememberSymbolVector(MiuixIcons.Symbol.VolumeUp)
@@ -466,6 +474,7 @@ private fun CouiTopBarOverflowMenu(
     val menuItems = remember(
         newConversationText,
         chatOnlyText,
+        deleteCurrentText,
         openTerminalText,
         openBrowserText,
         autoReadText,
@@ -475,6 +484,7 @@ private fun CouiTopBarOverflowMenu(
         autoReadEnabled,
         newChatIcon,
         chatOnlyIcon,
+        deleteCurrentIcon,
         openTerminalIcon,
         autoReadIcon,
         openBrowserIcon,
@@ -483,6 +493,8 @@ private fun CouiTopBarOverflowMenu(
             add(CouiMenuItem(value = 0, text = newConversationText, icon = newChatIcon))
             // 纯聊天对话：新建一个不带任何工具的会话。
             add(CouiMenuItem(value = 4, text = chatOnlyText, icon = chatOnlyIcon))
+            // 删除当前对话：放在「打开终端」之前。
+            add(CouiMenuItem(value = 6, text = deleteCurrentText, icon = deleteCurrentIcon))
             add(CouiMenuItem(value = 1, text = openTerminalText, icon = openTerminalIcon))
             if (hasSpeechPlayback) {
                 add(
@@ -519,6 +531,7 @@ private fun CouiTopBarOverflowMenu(
                 when (item.value) {
                     0 -> onNewConversation()
                     4 -> onNewChatOnlyConversation()
+                    6 -> onDeleteCurrentConversation()
                     1 -> onOpenTerminal()
                     2 -> onOpenBrowser()
                     3 -> speechSettings?.let { current ->
@@ -556,6 +569,7 @@ private fun AgentTopBar(
     onNewChatOnlyConversation: () -> Unit = onNewConversation,
     onOpenTerminal: () -> Unit,
     onOpenBrowser: () -> Unit,
+    onDeleteCurrentConversation: () -> Unit = {},
     homeTitle: String?,
     homeCharacter: RoleplayChatUi?,
     homeModelPickerState: AgentModelPickerUiState?,
@@ -573,6 +587,7 @@ private fun AgentTopBar(
             onNewChatOnlyConversation = onNewChatOnlyConversation,
             onOpenTerminal = onOpenTerminal,
             onOpenBrowser = onOpenBrowser,
+            onDeleteCurrentConversation = onDeleteCurrentConversation,
         ) {
             AgentTopBarChatHeader(
                 conversationTitle = homeTitle,
@@ -606,6 +621,7 @@ private fun HomeMiuixTopBar(
     onNewChatOnlyConversation: () -> Unit = onNewConversation,
     onOpenTerminal: () -> Unit,
     onOpenBrowser: () -> Unit,
+    onDeleteCurrentConversation: () -> Unit = {},
     centerContent: @Composable () -> Unit,
 ) {
     val surfaceColor = MiuixTheme.colorScheme.surface
@@ -695,6 +711,7 @@ private fun HomeMiuixTopBar(
                 onNewChatOnlyConversation = onNewChatOnlyConversation,
                 onOpenTerminal = onOpenTerminal,
                 onOpenBrowser = onOpenBrowser,
+                onDeleteCurrentConversation = onDeleteCurrentConversation,
             )
         }
     }
@@ -708,6 +725,7 @@ private fun FlatHomeTopBar(
     onNewChatOnlyConversation: () -> Unit,
     onOpenTerminal: () -> Unit,
     onOpenBrowser: () -> Unit,
+    onDeleteCurrentConversation: () -> Unit = {},
     centerContent: @Composable () -> Unit,
 ) {
     val palette = rememberFlatChatPalette()
@@ -761,6 +779,7 @@ private fun FlatHomeTopBar(
                 onNewChatOnlyConversation = onNewChatOnlyConversation,
                 onOpenTerminal = onOpenTerminal,
                 onOpenBrowser = onOpenBrowser,
+                onDeleteCurrentConversation = onDeleteCurrentConversation,
                 flat = true,
             )
         }
@@ -776,6 +795,7 @@ private fun TopBarOverflowMenu(
     onNewChatOnlyConversation: () -> Unit = onNewConversation,
     onOpenTerminal: () -> Unit,
     onOpenBrowser: () -> Unit,
+    onDeleteCurrentConversation: () -> Unit = {},
     flat: Boolean = false,
 ) {
     var showMenu by remember { mutableStateOf(false) }
@@ -802,6 +822,7 @@ private fun TopBarOverflowMenu(
     }
     val chatOnlyText = stringResource(R.string.action_chat_only_conversation)
     val newConversationText = stringResource(R.string.action_new_conversation)
+    val deleteCurrentText = stringResource(R.string.action_delete_current_conversation)
     val openTerminalText = stringResource(R.string.action_open_terminal)
     val openBrowserText = stringResource(R.string.action_open_browser)
     val autoReadText = stringResource(
@@ -885,6 +906,14 @@ private fun TopBarOverflowMenu(
                     onClick = {
                         showMenu = false
                         onNewChatOnlyConversation()
+                    },
+                )
+                GlassPopupItem(
+                    text = deleteCurrentText,
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
+                    onClick = {
+                        showMenu = false
+                        onDeleteCurrentConversation()
                     },
                 )
                 GlassPopupItem(

@@ -188,7 +188,9 @@ internal fun ConversationSidePaneScaffold(
 
         // 把横向滚动标记提供给会话内容里的表格 / 代码块 / 公式，
         // 全屏右滑手势据此让位，不会把表格的横向拖动抢成「打开侧栏」。
-        CompositionLocalProvider(LocalHorizontalScrollLock provides horizontalScrollLock) {
+        CompositionLocalProvider(
+            LocalHorizontalScrollLock provides horizontalScrollLock,
+        ) {
         Box(
             modifier = Modifier.fillMaxSize()
                 .clipToBounds()

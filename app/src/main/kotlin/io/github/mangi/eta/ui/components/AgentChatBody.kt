@@ -73,12 +73,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
@@ -161,7 +159,6 @@ import io.github.suqi8.coui.kmp.blur.ProgressiveBlur as CouiProgressiveBlur
 import io.github.suqi8.coui.kmp.blur.progressiveTextureBlur as couiProgressiveTextureBlur
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
-import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.glassPress
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
@@ -174,7 +171,6 @@ import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.zIndex
 import kotlin.math.exp
 import kotlin.math.min
-import io.github.suqi8.coui.kmp.basic.IconButton as CouiIconButton
 import io.github.suqi8.coui.kmp.blur.LayerBackdrop as CouiLayerBackdrop
 import io.github.suqi8.coui.kmp.squircle.SquircleShape as CouiShape
 import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
@@ -557,7 +553,6 @@ private fun AgentChatScaffold(
         initialPage = currentPage,
         pageCount = { ChatPage.entries.size },
     )
-    val pagerScope = rememberCoroutineScope()
     var pagerScrollInProgress by remember { mutableStateOf(false) }
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.isScrollInProgress }.collect { pagerScrollInProgress = it }
@@ -684,71 +679,6 @@ private fun AgentChatScaffold(
                 pagerState.animateScrollToPage(currentPage)
             }
         }
-        // 横向拖动代码块/表格时禁用 Pager 翻页：否则左右拖一行长代码会把页面翻走。
-        val horizontalScrollLock = LocalHorizontalScrollLock.current
-        val pageSwipeThresholdPx = with(androidx.compose.ui.platform.LocalDensity.current) {
-            PAGE_SWIPE_THRESHOLD_DP.toPx()
-        }
-        // 翻页手势完全自管：关掉 Pager 自带手势（滑一点就翻），改成必须长距离滑动才翻。
-        // 与侧栏「右滑开侧栏」用同一套判定：绝对位移、最少 5 帧、方向占比 2.2、400ms 上限。
-        val pageSwipeModifier = Modifier.pointerInput(Unit) {
-            awaitPointerEventScope {
-                while (true) {
-                    val down = awaitPointerEvent(PointerEventPass.Initial)
-                        .changes.firstOrNull { it.changedToDownIgnoreConsumed() }
-                        ?: continue
-                    val downTime = android.os.SystemClock.uptimeMillis()
-                    var frames = 0
-                    var handled = false
-                    android.util.Log.i(
-                        "EtaPageSwipe",
-                        "down x=${down.position.x} page=${pagerState.currentPage} hl=${horizontalScrollLock?.active}",
-                    )
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) break
-                        frames++
-                        // 每帧都查：内容正在横向滚动就立刻退出，别抢它的手势。
-                        // 之前只在 down 那一刻查过一次，那时还没开始滚、lock 还是 false，
-                        // 于是拖代码块会被当成翻页，同时 consume 让代码块收不到事件 -> 卡顿。
-                        if (horizontalScrollLock?.active == true) break
-                        if (handled) {
-                            change.consume()
-                            continue
-                        }
-                        if (frames < 3) continue
-                        if (android.os.SystemClock.uptimeMillis() - downTime > 650L) break
-                        if (horizontalScrollLock?.active == true) break
-                        val dx = change.position.x - down.position.x
-                        val dy = change.position.y - down.position.y
-                        val horizontal = kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.6f
-                        // 判定为水平意图就吃掉移动，避免翻页途中弹出长按菜单。
-                        if (horizontal) change.consume()
-                        if (!horizontal) continue
-                        val current = pagerState.currentPage
-                        when {
-                            // 对话页左滑 -> 文件区
-                            dx < -pageSwipeThresholdPx && current == ChatPage.CONVERSATION.ordinal -> {
-                                handled = true
-                                android.util.Log.i("EtaPageSwipe", "to workspace dx=$dx")
-                                pagerScope.launch {
-                                    pagerState.animateScrollToPage(ChatPage.WORKSPACE.ordinal)
-                                }
-                            }
-                            // 文件区右滑 -> 回到对话页
-                            dx > pageSwipeThresholdPx && current == ChatPage.WORKSPACE.ordinal -> {
-                                handled = true
-                                android.util.Log.i("EtaPageSwipe", "to conversation dx=$dx")
-                                pagerScope.launch {
-                                    pagerState.animateScrollToPage(ChatPage.CONVERSATION.ordinal)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
         // backdrop 捕获挂在固定全屏 Box 上（Pager 外层），不随页面平移：
         // 之前挂在 Pager 页内，从文件区滑回时记录层停在半途位置，
         // 底部输入栏的渐变模糊按窗口坐标采样就会错位、露出未模糊的旧帧。
@@ -761,7 +691,7 @@ private fun AgentChatScaffold(
         ) {
         androidx.compose.foundation.pager.HorizontalPager(
             state = pagerState,
-            modifier = Modifier.fillMaxSize().then(pageSwipeModifier),
+            modifier = Modifier.fillMaxSize(),
             // 关闭越界回弹，避免最后一页继续拖动时露出空白。
             overscrollEffect = null,
             // 手势完全自管，内置手势常关。
@@ -1418,7 +1348,6 @@ internal fun AgentConversationMessages(
                             icon = MiuixIcons.Symbol.ArrowDown,
                             rotationZ = 180f,
                             isCoui = isCoui,
-                            backdrop = messagesBackdrop,
                         )
                     }
                 }
@@ -1432,7 +1361,6 @@ internal fun AgentConversationMessages(
                             contentDescription = stringResource(R.string.work_collapse_steps),
                             icon = MiuixIcons.Symbol.ExpandLess,
                             isCoui = isCoui,
-                            backdrop = messagesBackdrop,
                         )
                     }
                 }
@@ -1452,7 +1380,6 @@ internal fun AgentConversationMessages(
                             contentDescription = stringResource(R.string.ui_back_to_bottom_32282e),
                             icon = MiuixIcons.Symbol.ArrowDown,
                             isCoui = isCoui,
-                            backdrop = messagesBackdrop,
                         )
                     }
                 }
@@ -1481,56 +1408,26 @@ private fun FloatingChatCircleButton(
     contentDescription: String,
     icon: top.yukonga.miuix.kmp.symbol.VariableSymbol,
     isCoui: Boolean,
-    backdrop: Backdrop?,
     rotationZ: Float = 0f,
 ) {
-    if (isCoui) {
-        val couiDark = CouiTheme.isDark
-        CouiIconButton(
-            modifier = Modifier
-                .dropShadow(
-                    shape = CircleShape,
-                    shadow = Shadow(
-                        radius = 10.dp,
-                        color = Color.Black,
-                        alpha = if (couiDark) 0.24f else 0.08f,
-                    ),
-                )
-                .border(
-                    width = 0.5.dp,
-                    color = if (couiDark) Color(0x22FFFFFF) else Color(0x10000000),
-                    shape = CircleShape,
-                ),
-            onClick = onClick,
-            backgroundColor = resolveChatControlSurfaceColor(
-                base = CouiTheme.colorScheme.surface,
-                settings = LocalAppearanceSettings.current.chatBackground,
-                role = ChatSurfaceRole.CONTROL,
-            ),
-            material = false,
-            minWidth = FloatingChatCircleCouiSize,
-            minHeight = FloatingChatCircleCouiSize,
-        ) {
-            Icon(
-                imageVector = rememberSymbolVector(icon),
-                contentDescription = contentDescription,
-                modifier = Modifier.size(FloatingChatCircleIconSize).rotate(rotationZ),
-                tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.78f),
-            )
-        }
+    val circleSize = if (isCoui) FloatingChatCircleCouiSize else FloatingChatCircleSize
+    val iconTint = if (isCoui) {
+        MiuixTheme.colorScheme.onSurface.copy(alpha = 0.78f)
     } else {
-        GlassIconButton(
-            onClick = onClick,
-            backdrop = backdrop,
-            size = FloatingChatCircleSize,
-        ) {
-            Icon(
-                imageVector = rememberSymbolVector(icon),
-                contentDescription = contentDescription,
-                modifier = Modifier.size(FloatingChatCircleIconSize).rotate(rotationZ),
-                tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-            )
-        }
+        MiuixTheme.colorScheme.onSurface.copy(alpha = 0.85f)
+    }
+    Box(
+        modifier = Modifier
+            .size(circleSize)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = rememberSymbolVector(icon),
+            contentDescription = contentDescription,
+            modifier = Modifier.size(FloatingChatCircleIconSize).rotate(rotationZ),
+            tint = iconTint,
+        )
     }
 }
 
@@ -2112,9 +2009,6 @@ private data class SuggestionItem(
     val icon: VariableSymbol,
     val prompt: String,
 )
-
-/** 翻页所需的最小水平位移：与侧栏手势同档，必须长距离滑动才切页。 */
-private val PAGE_SWIPE_THRESHOLD_DP = 110.dp
 
 /** 空状态建议里的「分析当前屏幕」只在无障碍服务真正启用时才进候选池。 */
 private fun isAgentAccessibilityEnabledForSuggestions(context: android.content.Context): Boolean {

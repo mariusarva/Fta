@@ -489,6 +489,11 @@ fun AgentAppRoot(
             onNewChatOnlyConversation = { agentState.createChatOnlyConversation() },
             onOpenTerminal = { pushRoute(AppRoute.Terminal) },
             onOpenBrowser = { openConversationBrowser() },
+            onDeleteCurrentConversation = {
+                agentState.conversationPaneState.selectedConversationId?.let { id ->
+                    agentState.deleteConversation(id)
+                }
+            },
             onSelectConversation = { conversationId -> selectConversation(conversationId) },
             onConversationTogglePin = { conversation ->
                 agentState.toggleConversationPin(conversation.id)
