@@ -469,7 +469,8 @@ class FtaSyncFeaturesTest {
             base,
             translucent,
         ).alpha
-        assertEquals(0.5f, alpha, 0.001f)
+        // Compose Color 经 8 位分量量化，0.5 落库为 128/255≈0.50196，容差放到 0.01 仍能区分是否跟随 cardAlpha。
+        assertEquals(0.5f, alpha, 0.01f)
         // 无背景保持原实色
         val solid = io.github.mangi.eta.ui.components.chat.shell.resolveChatControlSurfaceColor(
             base,
