@@ -20,15 +20,13 @@ internal object AppIconManager {
     fun currentActiveId(context: Context, fallbackId: String): String {
         val pm = context.packageManager
         val pkg = context.packageName
-        AppIconCatalog.presets.forEach { preset ->
-            val state = runCatching {
-                pm.getComponentEnabledSetting(componentOf(pkg, preset.aliasClassName))
-            }.getOrDefault(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
-            if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
-                return preset.id
-            }
-        }
-        return AppIconCatalog.findById(fallbackId).id
+        val fallback = AppIconCatalog.findById(fallbackId)
+        val isEnabled = { preset: AppIconPreset -> runCatching {
+            pm.getComponentEnabledSetting(componentOf(pkg, preset.aliasClassName))
+        }.getOrDefault(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED }
+        if (isEnabled(fallback)) return fallback.id
+        AppIconCatalog.presets.forEach { preset -> if (isEnabled(preset)) return preset.id }
+        return fallback.id
     }
 
     /**
