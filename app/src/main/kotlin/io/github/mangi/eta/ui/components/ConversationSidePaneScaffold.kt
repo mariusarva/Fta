@@ -7,9 +7,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.gestures.AnchoredDraggableState
-import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.animateTo
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,7 +48,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.app.LocalEtaTopLayer
 import io.github.mangi.eta.ui.model.ConversationPaneUiState
 import io.github.mangi.eta.ui.model.ConversationSummaryUi
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -57,16 +56,13 @@ private object ConversationPaneMetrics {
     val PaneMaxWidth = 340.dp
     val PaneWidthFraction = 0.84f
     const val ChatScrimAlpha = 0.16f
-    const val SettleDampingRatio = 1f
-    const val SettleStiffness = 146f
-    const val SettleVisibilityThresholdPx = 0.5f
-    const val SettlePositionThresholdFraction = 0.5f
 }
 
 @Composable
 internal fun ConversationSidePaneScaffold(
     state: ConversationPaneUiState,
     visible: Boolean,
+    paneState: ConversationPaneState = rememberConversationPaneState(initialOpen = visible),
     /** 当前是否停在对话页；只有对话页右滑才打开侧栏，文件页右滑留给翻页。 */
     swipeToOpen: Boolean = true,
     backHandlerEnabled: Boolean,
@@ -123,40 +119,15 @@ internal fun ConversationSidePaneScaffold(
         val density = LocalDensity.current
         val paneWidth = minOf(maxWidth * ConversationPaneMetrics.PaneWidthFraction, ConversationPaneMetrics.PaneMaxWidth)
         val paneWidthPx = with(density) { paneWidth.toPx() }
-        val anchors = remember(paneWidthPx) {
-            DraggableAnchors {
-                ConversationPaneAnchor.Closed at 0f
-                ConversationPaneAnchor.Open at paneWidthPx
-            }
-        }
-        val paneDragState = remember {
-            AnchoredDraggableState(
-                initialValue = if (visible) ConversationPaneAnchor.Open else ConversationPaneAnchor.Closed,
-                anchors = anchors,
-            )
-        }
-        val settleAnimation = remember {
-            spring<Float>(
-                dampingRatio = ConversationPaneMetrics.SettleDampingRatio,
-                stiffness = ConversationPaneMetrics.SettleStiffness,
-                visibilityThreshold = ConversationPaneMetrics.SettleVisibilityThresholdPx,
-            )
-        }
+        val paneDragState = paneState.dragState
         val currentVisible by rememberUpdatedState(visible)
         val currentOnOpen by rememberUpdatedState(onOpen)
         val currentOnDismiss by rememberUpdatedState(onDismiss)
         val currentSwipeToOpen by rememberUpdatedState(swipeToOpen)
         // 内层横向滚动（表格 / 代码块 / 公式）方向声明：置位时这条全屏手势让位。
         val horizontalScrollLock = remember { HorizontalScrollLock() }
-        // 边缘横滑手势已移除：对话页三页 Pager 需要独占横向手势，
-        // 侧栏改由顶栏历史按钮程序化开合。这里保留 isDragging 的恒 false 语义，
-        // 让下方 conversationPaneSettledValues 仍按"已稳定"路径收敛。
-        val isDragging = false
-        val isRevealed by remember(paneDragState) {
-            derivedStateOf {
-                val offset = paneDragState.offset
-                !offset.isNaN() && offset > 0.5f
-            }
+        val isRevealed by remember(paneState) {
+            derivedStateOf { paneState.isRevealed }
         }
         val panelListState = rememberLazyListState()
         val scope = rememberCoroutineScope()
@@ -168,7 +139,7 @@ internal fun ConversationSidePaneScaffold(
             if (currentVisible) {
                 currentOnDismiss()
             } else {
-                scope.launch { paneDragState.animateTo(ConversationPaneAnchor.Closed, settleAnimation) }
+                scope.launch { paneState.close() }
             }
         }
         LaunchedEffect(isRevealed) {
@@ -179,7 +150,7 @@ internal fun ConversationSidePaneScaffold(
         }
 
         SideEffect {
-            paneDragState.updateAnchors(anchors)
+            paneState.updatePaneWidth(paneWidthPx)
         }
 
         LaunchedEffect(visible, paneWidthPx) {
@@ -187,20 +158,14 @@ internal fun ConversationSidePaneScaffold(
                 focusManager.clearFocus()
                 keyboard?.hide()
             }
-            val target = if (visible) ConversationPaneAnchor.Open else ConversationPaneAnchor.Closed
-            if (paneDragState.targetValue != target || paneDragState.settledValue != target) {
-                paneDragState.animateTo(target, settleAnimation)
-            }
+            paneState.snapTo(visible)
         }
 
-        LaunchedEffect(paneDragState) {
-            conversationPaneSettledValues(paneDragState) { isDragging }.collectLatest { settledValue ->
-                // 动画途中 settledValue 仍是旧锚点，会和刚被置位的 visible 打架，
-                // 出现「刚打开又被关回去」，表现为第一次滑没反应、要滑两次（实测）。
-                if (settledValue != paneDragState.targetValue) return@collectLatest
-                val settledOpen = settledValue == ConversationPaneAnchor.Open
-                if (settledOpen != currentVisible) {
-                    if (settledOpen) {
+        // 单一状态源：拖拽/动画收敛出的开合态回传调用方，外部 intent（visible）由上面的 effect 抢占过渡。
+        LaunchedEffect(paneState) {
+            snapshotFlow { paneState.isOpen }.distinctUntilChanged().collect { open ->
+                if (open != currentVisible) {
+                    if (open) {
                         currentOnOpen()
                     } else {
                         focusManager.clearFocus()
@@ -330,12 +295,7 @@ internal fun ConversationSidePaneScaffold(
                                             currentOnOpen()
                                             // 不依赖重组后的 LaunchedEffect：直接驱动锚点动画，
                                             // 避免打开请求与退场动画互相顶。
-                                            scope.launch {
-                                                paneDragState.animateTo(
-                                                    ConversationPaneAnchor.Open,
-                                                    settleAnimation,
-                                                )
-                                            }
+                                            scope.launch { paneState.open() }
                                         }
                                     }
                                 }

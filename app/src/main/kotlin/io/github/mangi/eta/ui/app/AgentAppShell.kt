@@ -131,6 +131,7 @@ import top.yukonga.miuix.kmp.icon.symbol.VolumeUp
 import top.yukonga.miuix.kmp.icon.symbol.Location
 import top.yukonga.miuix.kmp.icon.symbol.Messages
 import top.yukonga.miuix.kmp.icon.symbol.Notes
+import io.github.mangi.eta.ui.components.rememberConversationPaneState
 
 /**
  * Agent App 统一壳层。
@@ -201,6 +202,8 @@ internal fun AgentAppShell(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val uiStyle = LocalUiStyle.current
+    // 侧栏抽屉的单一状态源：由 AppShell 持有并交给 Scaffold，避免外部布尔值与内部拖拽状态互相打架。
+    val conversationPaneDrawerState = rememberConversationPaneState(initialOpen = isConversationPaneOpen)
     val pageContent: @Composable () -> Unit = {
         when (uiStyle) {
             AppearanceUiStyle.COUI -> {
@@ -353,6 +356,7 @@ internal fun AgentAppShell(
             ConversationSidePaneScaffold(
                 state = conversationPaneState,
                 visible = isConversationPaneOpen,
+                paneState = conversationPaneDrawerState,
                 swipeToOpen = homePageIndex == 0,
                 backHandlerEnabled = isCurrentRoute,
                 onOpen = onOpenConversationPane,
