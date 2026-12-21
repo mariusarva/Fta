@@ -54,7 +54,7 @@ internal class MagpieExitService : Service() {
         return Notification.Builder(this, CHANNEL)
             .setContentTitle("Magpie 网关守护")
             .setContentText("Fta 退出时会自动停止网关")
-            .setSmallIcon(AppIconManager.currentNotificationSmallIcon(this))
+            .setSmallIcon(AppIconManager.circularNotificationSmallIcon(this))
             .setColor(0xFFFFFFFF.toInt())
             .build()
     }

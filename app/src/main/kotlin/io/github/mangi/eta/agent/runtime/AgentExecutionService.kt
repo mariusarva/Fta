@@ -167,6 +167,7 @@ internal class AgentExecutionService : Service() {
 
     private fun notification(): Notification {
         val status = runStatus
+        val smallIcon = if (status != null) AppIconManager.circularNotificationSmallIcon(this) else AppIconManager.currentNotificationSmallIcon(this)
         val conversationIdSnapshot = currentConversationId
         val archivedSourceSnapshot = currentArchivedSource
         val archivedKeySnapshot = currentArchivedKey
@@ -215,7 +216,7 @@ internal class AgentExecutionService : Service() {
         val titleText = if (lockScreenRedacted) content.publicTitle else content.title
         val bodyText = if (lockScreenRedacted) content.publicText else content.text
         val builder = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(AppIconManager.currentNotificationSmallIcon(this))
+            .setSmallIcon(smallIcon)
             .setColor(BRAND_COLOR)
             .setContentTitle(titleText)
             // 第二行必须有内容：只有标题时系统按紧凑单行卡片排版，按钮行会压到图标与标题上
@@ -235,7 +236,7 @@ internal class AgentExecutionService : Service() {
         // 锁屏上展示的替代版本：只给「N 个任务进行中 / 状态词」，不含任务原文。
         // 没有 publicVersion 时，VISIBILITY_PRIVATE 在部分 ROM 上会退化成空白卡片。
         val publicVersion = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(AppIconManager.currentNotificationSmallIcon(this))
+            .setSmallIcon(smallIcon)
             .setColor(BRAND_COLOR)
             .setContentTitle(content.publicTitle)
             .setContentText(content.publicText.ifBlank { content.publicTitle })
