@@ -62,6 +62,34 @@ import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.CollapseList
 import top.yukonga.miuix.kmp.icon.symbol.MultiSelect
 
+/** 任务卡片标题与进度条的展示态：完成态必须同时满足「条目全完成」与「会话已停」。 */
+internal data class TaskListHeaderState(
+    val completed: Int,
+    val total: Int,
+    val progressFraction: Float,
+    val isDone: Boolean,
+    val isRunning: Boolean,
+)
+
+internal fun taskListHeaderState(
+    completedCount: Int,
+    total: Int,
+    sessionRunning: Boolean,
+): TaskListHeaderState {
+    val safeTotal = total.coerceAtLeast(0)
+    val completed = completedCount.coerceIn(0, safeTotal)
+    val hasTasks = safeTotal > 0
+    val done = !sessionRunning && hasTasks && completed == safeTotal
+    val running = sessionRunning && hasTasks
+    val fraction = when {
+        !hasTasks -> 0f
+        // 会话还在跑：即便条目全绿也不满格，避免「满绿 + 正在回复」同屏。
+        running -> minOf(completed, safeTotal - 1).toFloat() / safeTotal.toFloat()
+        else -> completed.toFloat() / safeTotal.toFloat()
+    }.coerceIn(0f, 1f)
+    return TaskListHeaderState(completed, safeTotal, fraction, done, running)
+}
+
 /**
  * 输入框上方的实时任务清单（eta-flat 同款折叠卡片）：
  * 折叠时单行「x/y · 当前步骤」+ 迷你进度条 + 旋转箭头；展开显示全部步骤（最多 220dp 滚动）。
@@ -83,10 +111,11 @@ internal fun TaskProgressBar(
     if (tasks.isEmpty()) return
     val completed = tasks.count { it.status == AgentTaskStatus.COMPLETED }
     val total = tasks.size
-    val fraction = if (total > 0) completed.toFloat() / total.toFloat() else 0f
+    val header = taskListHeaderState(completed, total, sessionRunning = isStreaming)
+    val fraction = header.progressFraction
     val current = tasks.firstOrNull { it.status == AgentTaskStatus.IN_PROGRESS }
         ?: tasks.firstOrNull { it.status == AgentTaskStatus.PENDING }
-    val allDone = total > 0 && completed == total
+    val allDone = header.isDone
     val colors = MiuixTheme.colorScheme
     var expanded by rememberSaveable(conversationId) { mutableStateOf(false) }
     // 全完成后 4 秒收成一行小胶囊：不占地方，但一点就回来
@@ -136,10 +165,17 @@ internal fun TaskProgressBar(
     val shape = RoundedCornerShape(18.dp)
     val (cardBg, cardBorderColor) = rememberTaskCardSurface()
     val cardShadowAlpha = 0.10f * (0.4f + 0.6f * cardBg.alpha.coerceIn(0f, 1f))
+    val runningLabel = stringResource(R.string.task_list_status_running, completed, total)
+    val completedLabel = stringResource(R.string.task_list_status_completed)
     val summary = buildString {
-        append("$completed/$total")
-        val title = current?.title ?: if (allDone) "已完成" else null
-        if (!title.isNullOrBlank()) append(" · ").append(title)
+        if (header.isRunning) {
+            append(runningLabel)
+            current?.title?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
+        } else {
+            append("$completed/$total")
+            val title = current?.title ?: if (allDone) completedLabel else null
+            if (!title.isNullOrBlank()) append(" · ").append(title)
+        }
     }
 
     Column(

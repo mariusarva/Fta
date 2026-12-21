@@ -80,6 +80,8 @@
     <string name="task_list_progress_running">%1$d/%2$d · 正在：%3$s</string>
     <string name="task_list_progress_completed">%1$d/%2$d · 全部完成</string>
     <string name="task_list_progress_paused">%1$d/%2$d · %3$s</string>
+    <string name="task_list_status_running">进行中 %1$d/%2$d</string>
+    <string name="task_list_status_completed">已完成</string>
     <string name="task_list_archived_summary">任务清单 · %1$d/%2$d</string>
     <string name="task_list_expand">展开任务清单</string>
     <string name="task_list_collapse">收起任务清单</string>
