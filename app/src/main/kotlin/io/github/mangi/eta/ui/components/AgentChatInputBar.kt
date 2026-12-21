@@ -158,11 +158,11 @@ import top.yukonga.miuix.kmp.icon.symbol.Send
 private val SendButtonVisualSize = ChatInputControlVisualSize
 private val SendIconSize = ChatInputControlGlyphSize
 /**
- * 停止键放大：外框在原统一 26dp 基础上 +4dp（30dp），图标在 15dp 基础上 +2dp（17dp），
+ * 停止键放大：外框在原统一 26dp 基础上 +8dp（34dp，比暂停键 26dp 大 8dp），图标在 15dp 基础上 +4dp（19dp），
  * 命中区仍为 [ChatInputControlHitSize]（34dp）不缩小；发送/暂停等其余键保持原尺寸。
  */
-private val StopVisualSize = ChatInputControlVisualSize + 4.dp
-private val StopIconSize = ChatInputControlGlyphSize + 2.dp
+private val StopVisualSize = ChatInputControlVisualSize + 8.dp
+private val StopIconSize = ChatInputControlGlyphSize + 4.dp
 /**
  * 暂停 / 插入按钮的视觉圆直径。
  *
