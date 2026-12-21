@@ -1620,4 +1620,6 @@
   <string name="token_perf_row_llm_time">模型總用時</string>
   <string name="token_perf_row_tool_time">工具總用時</string>
   <string name="token_perf_empty">暫無用量與效能資料</string>
+  <string name="appearance_density_scale">顯示密度</string>
+  <string name="appearance_density_scale_summary">離散密度檔位（80%/90%/100%/110%），與介面縮放相乘生效</string>
 </resources>

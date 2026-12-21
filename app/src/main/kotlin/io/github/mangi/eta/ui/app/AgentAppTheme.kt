@@ -21,7 +21,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
+import io.github.mangi.eta.data.model.DEFAULT_APPEARANCE_DENSITY_SCALE
 import io.github.mangi.eta.data.model.DEFAULT_INTERFACE_SCALE
+import io.github.mangi.eta.data.model.normalizeAppearanceDensityScale
 import io.github.mangi.eta.data.model.normalizeInterfaceScale
 import io.github.mangi.eta.data.model.AppearanceAccentColor
 import io.github.mangi.eta.data.model.AppearancePaletteStyle
@@ -192,10 +194,13 @@ fun AgentAppTheme(
         MiuixTheme(colors = themedMiuixColors) {
             val platformDensity = LocalDensity.current
             val interfaceScale = normalizeInterfaceScale(appearance.interfaceScale)
-            val appDensity = remember(platformDensity, interfaceScale, systemOverlay) {
-                if (!systemOverlay && interfaceScale != DEFAULT_INTERFACE_SCALE) {
+            val densityScale = normalizeAppearanceDensityScale(appearance.densityScale)
+            val appDensity = remember(platformDensity, interfaceScale, densityScale, systemOverlay) {
+                if (!systemOverlay && (interfaceScale != DEFAULT_INTERFACE_SCALE ||
+                        densityScale != DEFAULT_APPEARANCE_DENSITY_SCALE)
+                ) {
                     Density(
-                        density = platformDensity.density * interfaceScale,
+                        density = platformDensity.density * interfaceScale * densityScale,
                         fontScale = platformDensity.fontScale,
                     )
                 } else {
@@ -205,6 +210,7 @@ fun AgentAppTheme(
             CompositionLocalProvider(
                 LocalContentColor provides themedMiuixColors.onBackground,
                 LocalAppearanceSettings provides appearance,
+                LocalResolvedDarkMode provides isDark,
                 LocalUiStyle provides effectiveStyle,
                 LocalPlatformDensity provides platformDensity,
                 LocalDensity provides appDensity,
@@ -355,3 +361,49 @@ private fun AppearanceAccentColor.seedColor(): Color = when (this) {
     AppearanceAccentColor.GREEN -> Color(0xFF34A853)
     AppearanceAccentColor.TEAL -> Color(0xFF00BCD4)
 }
+
+/** 按外观设置解析当前配色（含纯黑背景），供设置页等需要在主题外读取配色的组件复用。 */
+@Composable
+internal fun rememberAppearanceThemeColors(
+    appearance: AppearanceSettings,
+    isDark: Boolean,
+): top.yukonga.miuix.kmp.theme.Colors {
+    val colorSchemeMode = when {
+        !appearance.monetEnabled && appearance.themeMode == AppearanceThemeMode.LIGHT -> ColorSchemeMode.Light
+        !appearance.monetEnabled && appearance.themeMode == AppearanceThemeMode.DARK -> ColorSchemeMode.Dark
+        !appearance.monetEnabled -> ColorSchemeMode.System
+        appearance.themeMode == AppearanceThemeMode.LIGHT -> ColorSchemeMode.MonetLight
+        appearance.themeMode == AppearanceThemeMode.DARK -> ColorSchemeMode.MonetDark
+        else -> ColorSchemeMode.MonetSystem
+    }
+    val keyColor = when {
+        !appearance.monetEnabled -> null
+        appearance.accentColor == AppearanceAccentColor.SYSTEM -> null
+        else -> appearance.accentColor.seedColor()
+    }
+    val controller = remember(appearance, colorSchemeMode, keyColor, isDark) {
+        ThemeController(
+            colorSchemeMode = colorSchemeMode,
+            keyColor = keyColor,
+            colorSpec = ThemeColorSpec.Spec2025,
+            paletteStyle = appearance.paletteStyle.toMiuixPaletteStyle(),
+            isDark = isDark,
+        )
+    }
+    val rawColors = controller.currentColors()
+    return remember(rawColors, appearance.monetEnabled, appearance.pureBlackEnabled, isDark) {
+        applyPureBlackBackground(rawColors, appearance, isDark)
+    }
+}
+
+/** 纯黑背景只替换 background/surface，其余槽位沿用当前配色。 */
+internal fun applyPureBlackBackground(
+    colors: top.yukonga.miuix.kmp.theme.Colors,
+    appearance: AppearanceSettings,
+    isDark: Boolean,
+): top.yukonga.miuix.kmp.theme.Colors =
+    if (appearance.monetEnabled && appearance.pureBlackEnabled && isDark) {
+        colors.copy(background = Color.Black, surface = Color.Black)
+    } else {
+        colors
+    }

@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private var launchRequests by mutableStateOf(MainActivityLaunchRequests())
     private var appliedPredictiveBackEnabled = true
+    private var latestResolvedDarkMode: Boolean? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -172,6 +173,14 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            // 切回前台时系统栏亮暗可能被其它窗口改写，按最近一次解析结果重新同步。
+            latestResolvedDarkMode?.let(::updateSystemBars)
+        }
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         launchRequests.saveTo(outState)
         super.onSaveInstanceState(outState)
@@ -188,6 +197,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun updateSystemBars(isDark: Boolean) {
+        latestResolvedDarkMode = isDark
         val style = if (isDark) {
             SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         } else {

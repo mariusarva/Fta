@@ -9,6 +9,7 @@ import io.github.mangi.eta.ui.components.TopLayerState
 import top.yukonga.miuix.kmp.blur.Backdrop
 
 internal val LocalAppearanceSettings = staticCompositionLocalOf { AppearanceSettings() }
+internal val LocalResolvedDarkMode = staticCompositionLocalOf { false }
 internal val LocalPlatformDensity = staticCompositionLocalOf<Density?> { null }
 internal val LocalUiStyle = staticCompositionLocalOf { AppearanceUiStyle.Default }
 internal val LocalGlassSceneBackdrop = staticCompositionLocalOf<Backdrop?> { null }

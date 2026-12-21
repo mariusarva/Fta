@@ -3,6 +3,16 @@ package io.github.mangi.eta.data.model
 import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 
+const val MIN_APPEARANCE_DENSITY_SCALE = 0.8f
+const val MAX_APPEARANCE_DENSITY_SCALE = 1.1f
+const val DEFAULT_APPEARANCE_DENSITY_SCALE = 1f
+
+fun normalizeAppearanceDensityScale(value: Float): Float {
+    if (!value.isFinite()) return DEFAULT_APPEARANCE_DENSITY_SCALE
+    val clamped = value.coerceIn(MIN_APPEARANCE_DENSITY_SCALE, MAX_APPEARANCE_DENSITY_SCALE)
+    return (clamped * 100f).roundToInt() / 100f
+}
+
 const val MIN_INTERFACE_SCALE = 0.75f
 const val MAX_INTERFACE_SCALE = 1.20f
 const val DEFAULT_INTERFACE_SCALE = 1.0f
@@ -76,6 +86,8 @@ data class AppearanceSettings(
     val enterToSendEnabled: Boolean = false,
     /** 全局界面缩放 75%–120%，松手生效。 */
     val interfaceScale: Float = DEFAULT_INTERFACE_SCALE,
+    /** 显示密度离散档位（80%/90%/100%/110%），与界面缩放相乘。 */
+    val densityScale: Float = DEFAULT_APPEARANCE_DENSITY_SCALE,
     /** 隐藏空会话欢迎语（仅在建议模式为隐藏时生效）。 */
     val hideEmptyStateGreeting: Boolean = false,
     /** 每日 Token 预算（0 表示不限额），供 Token 用量页设置。 */
@@ -85,6 +97,7 @@ data class AppearanceSettings(
 ) {
     fun normalized(): AppearanceSettings = copy(
         interfaceScale = normalizeInterfaceScale(interfaceScale),
+        densityScale = normalizeAppearanceDensityScale(densityScale),
         dailyTokenBudget = dailyTokenBudget.coerceAtLeast(0L),
     )
 }

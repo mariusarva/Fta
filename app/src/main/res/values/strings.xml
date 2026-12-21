@@ -1836,6 +1836,8 @@
   <string name="appearance_enter_to_send">Enter to send</string>
   <string name="appearance_enter_to_send_summary">Press Enter to send immediately (hardware keyboard uses Shift+Enter for newline)</string>
   <string name="appearance_interface_scale">Interface scale</string>
+  <string name="appearance_density_scale">Display density</string>
+  <string name="appearance_density_scale_summary">Discrete density steps (80%/90%/100%/110%), multiplies with interface scale</string>
   <string name="appearance_interface_scale_summary">Adjust global display scale (75%–120%), applied on release</string>
   <string name="appearance_interface_scale_reset">Reset</string>
   <string name="appearance_hide_greeting">Hide greeting</string>

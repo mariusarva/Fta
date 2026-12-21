@@ -57,7 +57,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import io.github.mangi.eta.data.model.DEFAULT_APPEARANCE_DENSITY_SCALE
 import io.github.mangi.eta.data.model.DEFAULT_INTERFACE_SCALE
+import io.github.mangi.eta.data.model.normalizeAppearanceDensityScale
 import io.github.mangi.eta.data.model.MAX_INTERFACE_SCALE
 import io.github.mangi.eta.data.model.MIN_INTERFACE_SCALE
 import io.github.mangi.eta.data.model.normalizeInterfaceScale
@@ -241,6 +243,12 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                             scale = appearance.interfaceScale,
                             onCommitScale = { scale ->
                                 update { current -> current.copy(interfaceScale = scale) }
+                            },
+                        )
+                        DensityScalePreferenceItem(
+                            scale = appearance.densityScale,
+                            onSelect = { scale ->
+                                update { current -> current.copy(densityScale = scale) }
                             },
                         )
                     }
@@ -483,6 +491,12 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                                 update { current -> current.copy(interfaceScale = scale) }
                             },
                         )
+                        DensityScalePreferenceItem(
+                            scale = appearance.densityScale,
+                            onSelect = { scale ->
+                                update { current -> current.copy(densityScale = scale) }
+                            },
+                        )
                         SwitchPreference(
                             title = stringResource(R.string.appearance_message_timestamp),
                             summary = stringResource(R.string.appearance_message_timestamp_summary),
@@ -703,6 +717,49 @@ private fun InterfaceScalePreferenceItem(
                         color = if (selected) primary else secondaryInk,
                     )
                 }
+            }
+        }
+    }
+}
+
+private val DENSITY_KEY_POINTS = listOf(0.8f, 0.9f, 1.0f, 1.1f)
+
+/** 显示密度离散档位：80% / 90% / 100% / 110%。 */
+@Composable
+private fun DensityScalePreferenceItem(
+    scale: Float,
+    onSelect: (Float) -> Unit,
+) {
+    val current = normalizeAppearanceDensityScale(scale)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.appearance_density_scale),
+            style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+            color = MiuixTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = stringResource(R.string.appearance_density_scale_summary),
+            style = MiuixTheme.textStyles.footnote2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DENSITY_KEY_POINTS.forEach { point ->
+                val selected = abs(current - point) < 0.005f
+                Text(
+                    text = "${(point * 100f).roundToInt()}%",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = if (selected) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceContainer)
+                        .clickable { onSelect(point) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
             }
         }
     }
