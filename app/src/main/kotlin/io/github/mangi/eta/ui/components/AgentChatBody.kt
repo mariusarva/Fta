@@ -180,6 +180,7 @@ import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ArrowDown
 import top.yukonga.miuix.kmp.icon.symbol.CollapseList
+import top.yukonga.miuix.kmp.icon.symbol.ExpandLess
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 
 /**
@@ -945,6 +946,19 @@ internal fun AgentConversationMessages(
     } else {
         null
     }
+    // 本轮（最后一条用户消息之后）的末尾工作过程：会话运行期间即使末尾条目已经变成流式正文
+    // 或提问卡，它仍属于进行中的本轮，标题必须保持进行态而不是落回完成摘要。
+    val trailingWorkProcessKey = remember(timelineEntries) {
+        val lastUserIndex = timelineEntries.indexOfLast { entry ->
+            entry is AgentTimelineEntry.Message && entry.message is UserMessageUi
+        }
+        val lastWorkIndex = timelineEntries.indexOfLast { it is AgentTimelineEntry.WorkProcess }
+        if (lastWorkIndex > lastUserIndex) {
+            (timelineEntries[lastWorkIndex] as AgentTimelineEntry.WorkProcess).key
+        } else {
+            null
+        }
+    }
     // 复制按钮只出现在每轮对话的最终结果上，中间步骤的过渡文本不提供复制入口。
     // 流式进行中当前这一轮尚未收尾，此时的“最后一条正文”只是中间步骤，不标记。
     val finalResultMessageIds = remember(visibleMessages, isStreaming) {
@@ -988,6 +1002,17 @@ internal fun AgentConversationMessages(
     val isUserDragging by scrollState.interactionSource.collectIsDraggedAsState()
     val isAtBottom by remember(scrollState) {
         derivedStateOf { !scrollState.canScrollForward }
+    }
+    val canScrollBackward by remember(scrollState) {
+        derivedStateOf {
+            shouldShowFloatingScrollToTop(
+                firstVisibleItemIndex = scrollState.firstVisibleItemIndex,
+                firstVisibleItemScrollOffset = scrollState.firstVisibleItemScrollOffset,
+            )
+        }
+    }
+    val canScrollForward by remember(scrollState) {
+        derivedStateOf { scrollState.canScrollForward }
     }
     val isListMeasured by remember(scrollState) {
         derivedStateOf {
@@ -1313,6 +1338,8 @@ internal fun AgentConversationMessages(
                             AgentWorkProcess(
                                 id = entry.key,
                                 active = entry.key == activeWorkProcessKey,
+                                sessionRunning = isStreaming,
+                                isTrailingWorkProcess = entry.key == trailingWorkProcessKey,
                                 messages = entry.messages,
                                 assistantOverlay = assistantOverlay,
                                 onOpenBrowser = onOpenBrowser,
@@ -1364,123 +1391,155 @@ internal fun AgentConversationMessages(
                 }
             }
 
-            AnimatedVisibility(
-                visible = showFloatingCollapse,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp)
-                    .padding(bottom = bottomInset + 56.dp),
-                enter = fadeIn(tween(160)) + scaleIn(tween(180), initialScale = 0.86f),
-                exit = fadeOut(tween(100)) + scaleOut(tween(120), targetScale = 0.9f),
-            ) {
-                val collapseAll: () -> Unit = { workCollapseRegistry.collapseAll() }
-                val capsuleSurface = resolveChatControlSurfaceColor(
-                    base = MiuixTheme.colorScheme.surface,
-                    settings = LocalAppearanceSettings.current.chatBackground,
-                    role = ChatSurfaceRole.CONTROL,
-                )
-                Row(
-                    modifier = Modifier
-                        .dropShadow(
-                            shape = RoundedCornerShape(50),
-                            shadow = Shadow(
-                                radius = 10.dp,
-                                color = Color.Black,
-                                alpha = 0.18f,
-                            ),
-                        )
-                        .clip(RoundedCornerShape(50))
-                        .background(capsuleSurface)
-                        .border(
-                            width = 0.5.dp,
-                            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-                            shape = RoundedCornerShape(50),
-                        )
-                        .clickable(onClick = collapseAll)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.work_collapse_steps),
-                        style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp),
-                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Icon(
-                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.CollapseList),
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                        tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                    )
-                }
-            }
-
-            AnimatedVisibility(
-                visible = !keepBottomAnchored && !isAtBottom,
-                // 回滚键放右下：底部中央留给轮次上拉横条，两者叠在一起时横条会被按钮整个盖住。
+            // 右下角固定三圆槽位（上=回顶部、中=收起、下=回底部）：三个槽位始终占位，
+            // 只切换各自显隐，出现/消失不会让其余圆钮跳动；图标统一 16dp，间距 8dp。
+            Column(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 16.dp)
                     .padding(bottom = bottomInset + 8.dp),
-                enter = fadeIn(tween(160)) + scaleIn(tween(180), initialScale = 0.82f),
-                exit = fadeOut(tween(100)) + scaleOut(tween(120), targetScale = 0.86f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(FloatingChatCircleSpacing),
             ) {
-                val scrollToBottom: () -> Unit = {
-                    suppressAutoReanchor = false
-                    onBottomAnchorChanged(true)
-                    coroutineScope.launch {
-                        scrollState.animateScrollToItem(bottomItemIndex)
-                    }
-                }
-                if (isCoui) {
-                    val couiDark = CouiTheme.isDark
-                    CouiIconButton(
-                        modifier = Modifier
-                            .dropShadow(
-                                shape = CircleShape,
-                                shadow = Shadow(
-                                    radius = 10.dp,
-                                    color = Color.Black,
-                                    alpha = if (couiDark) 0.24f else 0.08f,
-                                ),
-                            )
-                            .border(
-                                width = 0.5.dp,
-                                color = if (couiDark) Color(0x22FFFFFF) else Color(0x10000000),
-                                shape = CircleShape,
-                            ),
-                        onClick = scrollToBottom,
-                        backgroundColor = resolveChatControlSurfaceColor(
-                            base = CouiTheme.colorScheme.surface,
-                            settings = LocalAppearanceSettings.current.chatBackground,
-                            role = ChatSurfaceRole.CONTROL,
-                        ),
-                        material = false,
-                        minWidth = 36.dp,
-                        minHeight = 36.dp,
+                Box(
+                    modifier = Modifier.size(FloatingChatCircleSize),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AnimatedVisibility(
+                        visible = canScrollBackward,
+                        enter = fadeIn(tween(160)) + scaleIn(tween(180), initialScale = 0.86f),
+                        exit = fadeOut(tween(100)) + scaleOut(tween(120), targetScale = 0.9f),
                     ) {
-                        Icon(
-                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.ArrowDown),
-                            contentDescription = stringResource(R.string.ui_back_to_bottom_32282e),
-                            modifier = Modifier.size(16.dp),
-                            tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.78f),
+                        FloatingChatCircleButton(
+                            onClick = {
+                                suppressAutoReanchor = false
+                                onBottomAnchorChanged(false)
+                                coroutineScope.launch {
+                                    scrollState.animateScrollToItem(0)
+                                }
+                            },
+                            contentDescription = stringResource(R.string.ui_back_to_top_7c3a1f),
+                            icon = MiuixIcons.Symbol.ExpandLess,
+                            isCoui = isCoui,
+                            backdrop = messagesBackdrop,
                         )
                     }
-                } else {
-                    GlassIconButton(
-                        onClick = scrollToBottom,
-                        backdrop = messagesBackdrop,
-                        size = 40.dp,
+                }
+                Box(
+                    modifier = Modifier.size(FloatingChatCircleSize),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AnimatedVisibility(
+                        visible = showFloatingCollapse,
+                        enter = fadeIn(tween(160)) + scaleIn(tween(180), initialScale = 0.86f),
+                        exit = fadeOut(tween(100)) + scaleOut(tween(120), targetScale = 0.9f),
                     ) {
-                        Icon(
-                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.ArrowDown),
+                        FloatingChatCircleButton(
+                            onClick = { workCollapseRegistry.collapseAll() },
+                            contentDescription = stringResource(R.string.work_collapse_steps),
+                            icon = MiuixIcons.Symbol.CollapseList,
+                            isCoui = isCoui,
+                            backdrop = messagesBackdrop,
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier.size(FloatingChatCircleSize),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AnimatedVisibility(
+                        visible = canScrollForward,
+                        enter = fadeIn(tween(160)) + scaleIn(tween(180), initialScale = 0.82f),
+                        exit = fadeOut(tween(100)) + scaleOut(tween(120), targetScale = 0.86f),
+                    ) {
+                        FloatingChatCircleButton(
+                            onClick = {
+                                suppressAutoReanchor = false
+                                onBottomAnchorChanged(true)
+                                coroutineScope.launch {
+                                    scrollState.animateScrollToItem(bottomItemIndex)
+                                }
+                            },
                             contentDescription = stringResource(R.string.ui_back_to_bottom_32282e),
-                            modifier = Modifier.size(18.dp),
-                            tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                            icon = MiuixIcons.Symbol.ArrowDown,
+                            isCoui = isCoui,
+                            backdrop = messagesBackdrop,
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+/** 悬浮三圆统一几何：圆直径 36dp（原 40dp 减 4dp）、图标 16dp、间距 8dp。 */
+private val FloatingChatCircleSize = 36.dp
+private val FloatingChatCircleCouiSize = 32.dp
+private val FloatingChatCircleIconSize = 16.dp
+private val FloatingChatCircleSpacing = 8.dp
+
+/**
+ * 悬浮「回到顶部」显示判定：列表已离开顶部（首项索引 > 0 或首项已有偏移）时才显示。
+ */
+internal fun shouldShowFloatingScrollToTop(
+    firstVisibleItemIndex: Int,
+    firstVisibleItemScrollOffset: Int,
+): Boolean = firstVisibleItemIndex > 0 || firstVisibleItemScrollOffset > 0
+
+@Composable
+private fun FloatingChatCircleButton(
+    onClick: () -> Unit,
+    contentDescription: String,
+    icon: top.yukonga.miuix.kmp.symbol.VariableSymbol,
+    isCoui: Boolean,
+    backdrop: Backdrop?,
+) {
+    if (isCoui) {
+        val couiDark = CouiTheme.isDark
+        CouiIconButton(
+            modifier = Modifier
+                .dropShadow(
+                    shape = CircleShape,
+                    shadow = Shadow(
+                        radius = 10.dp,
+                        color = Color.Black,
+                        alpha = if (couiDark) 0.24f else 0.08f,
+                    ),
+                )
+                .border(
+                    width = 0.5.dp,
+                    color = if (couiDark) Color(0x22FFFFFF) else Color(0x10000000),
+                    shape = CircleShape,
+                ),
+            onClick = onClick,
+            backgroundColor = resolveChatControlSurfaceColor(
+                base = CouiTheme.colorScheme.surface,
+                settings = LocalAppearanceSettings.current.chatBackground,
+                role = ChatSurfaceRole.CONTROL,
+            ),
+            material = false,
+            minWidth = FloatingChatCircleCouiSize,
+            minHeight = FloatingChatCircleCouiSize,
+        ) {
+            Icon(
+                imageVector = rememberSymbolVector(icon),
+                contentDescription = contentDescription,
+                modifier = Modifier.size(FloatingChatCircleIconSize),
+                tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.78f),
+            )
+        }
+    } else {
+        GlassIconButton(
+            onClick = onClick,
+            backdrop = backdrop,
+            size = FloatingChatCircleSize,
+        ) {
+            Icon(
+                imageVector = rememberSymbolVector(icon),
+                contentDescription = contentDescription,
+                modifier = Modifier.size(FloatingChatCircleIconSize),
+                tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+            )
         }
     }
 }

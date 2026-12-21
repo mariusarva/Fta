@@ -55,8 +55,9 @@ import io.github.mangi.eta.ui.components.coui.CouiDropdownPreference
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import androidx.compose.runtime.collectAsState
 import io.github.mangi.eta.data.model.TtsProvider
+import io.github.mangi.eta.data.provider.SpeechModelCatalog
+import io.github.mangi.eta.data.provider.SpeechVoiceCatalog
 import io.github.mangi.eta.data.repository.SpeechSettingsRepository
-import io.github.mangi.eta.ui.voice.SpeechVoicePresets
 import io.github.mangi.eta.ui.voice.label
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import io.github.mangi.eta.ui.components.rememberSymbolVector
@@ -374,7 +375,9 @@ internal fun CharacterVoiceField(store: CharacterLibraryStore) {
     val presetIds: List<Pair<String, String>> = when (provider) {
         null, TtsProvider.NONE -> emptyList()
         TtsProvider.SYSTEM -> systemVoices.map { it.name to it.label }
-        else -> SpeechVoicePresets.forProvider(provider).map { it.id to stringResource(it.name) }
+        else -> SpeechVoiceCatalog.presetsForGroup(
+            SpeechModelCatalog.resolveTts(SpeechSettings(tts = provider)).voiceGroup,
+        ).map { it.id to stringResource(it.name) }
     }
     when {
         provider == null || provider == TtsProvider.NONE -> CharacterPageMessage(

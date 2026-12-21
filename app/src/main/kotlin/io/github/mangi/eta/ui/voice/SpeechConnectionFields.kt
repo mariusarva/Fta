@@ -47,6 +47,7 @@ internal fun SpeechConnectionSection(store: SpeechSettingsStore, synthesis: Bool
             AsrProvider.LOCAL, AsrProvider.SHERPA_NCNN, AsrProvider.QWEN3_LOCAL -> LocalSpeechConnectionSection(store)
             AsrProvider.MIMO -> MimoAsrConnectionSection(store)
             AsrProvider.DEEPSEEK -> DeepSeekAsrConnectionSection(store)
+            AsrProvider.OPENAI_COMPATIBLE -> OpenAiAsrConnectionSection(store)
             AsrProvider.FISH -> FishAsrConnectionSection(store)
             AsrProvider.QWEN_REALTIME, AsrProvider.QWEN_FLASH, AsrProvider.QWEN_FILE, AsrProvider.DOUBAO ->
                 QwenDoubaoConnectionSection(store, synthesis = false)
@@ -60,6 +61,7 @@ internal fun SpeechConnectionSection(store: SpeechSettingsStore, synthesis: Bool
         TtsProvider.MINIMAX -> MiniMaxConnectionSection(store)
         TtsProvider.MIMO -> MimoTtsConnectionSection(store)
         TtsProvider.DEEPSEEK -> DeepSeekTtsConnectionSection(store)
+        TtsProvider.OPENAI_COMPATIBLE -> OpenAiTtsConnectionSection(store)
         TtsProvider.FISH -> FishTtsConnectionSection(store)
         TtsProvider.SYSTEM -> Unit // 离线系统 TTS 无连接字段
     }
@@ -256,16 +258,6 @@ private fun QwenDoubaoConnectionSection(store: SpeechSettingsStore, synthesis: B
                                     )
                                 },
                             )
-                            SettingsTextField(
-                                label = stringResource(R.string.speech_resource_id_hint),
-                                value = config.resourceId,
-                                onChange = { value ->
-                                    store.edit(
-                                        if (synthesis) settings.copy(doubaoTts = config.copy(resourceId = value.trim()))
-                                        else settings.copy(doubaoAsr = config.copy(resourceId = value.trim())),
-                                    )
-                                },
-                            )
                         }
                     }
                 }
@@ -274,11 +266,7 @@ private fun QwenDoubaoConnectionSection(store: SpeechSettingsStore, synthesis: B
         if (advanced) {
             SpeechNote(
                 stringResource(
-                    when {
-                        qwen -> R.string.speech_qwen_base_url_note
-                        synthesis -> R.string.speech_doubao_tts_note
-                        else -> R.string.speech_doubao_asr_note
-                    },
+                    if (qwen) R.string.speech_qwen_base_url_note else R.string.speech_doubao_connection_advanced_note,
                 ),
             )
         }

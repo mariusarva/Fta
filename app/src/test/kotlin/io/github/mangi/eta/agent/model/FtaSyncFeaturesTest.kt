@@ -12,6 +12,8 @@ import io.github.mangi.eta.ui.components.chat.shell.resolveChatPopoverControlAlp
 import io.github.mangi.eta.ui.components.isCollapseFooterVisible
 import io.github.mangi.eta.ui.components.isRoundBudgetDraftValid
 import io.github.mangi.eta.ui.components.shouldShowFloatingCollapse
+import io.github.mangi.eta.ui.components.shouldShowFloatingScrollToTop
+import io.github.mangi.eta.ui.components.isWorkProcessWorking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -760,5 +762,53 @@ class FtaSyncFeaturesTest {
         assertEquals(150, AgentRoundBudget.MAX_EXECUTOR_ROUNDS)
         assertEquals(1, AgentRoundBudget.MIN_ORCHESTRATOR_CYCLES)
         assertEquals(20, AgentRoundBudget.MAX_ORCHESTRATOR_CYCLES)
+    }
+
+    @Test
+    fun workProcessStaysWorkingWhileSessionRunsOnTrailingEntry() {
+        // 会话运行中，本轮末尾工作过程即使没有 running step（步骤间隙或末尾已是流式正文）也按进行态渲染
+        assertTrue(
+            isWorkProcessWorking(
+                sessionRunning = true,
+                isTrailingWorkProcess = true,
+                active = false,
+                hasRunningStep = false,
+            )
+        )
+        // 会话运行中，历史（非本轮末尾）工作过程不受影响
+        assertFalse(
+            isWorkProcessWorking(
+                sessionRunning = true,
+                isTrailingWorkProcess = false,
+                active = false,
+                hasRunningStep = false,
+            )
+        )
+        // 会话已结束，末尾工作过程落回完成摘要
+        assertFalse(
+            isWorkProcessWorking(
+                sessionRunning = false,
+                isTrailingWorkProcess = true,
+                active = false,
+                hasRunningStep = false,
+            )
+        )
+        // 有 running step 时始终进行态
+        assertTrue(
+            isWorkProcessWorking(
+                sessionRunning = false,
+                isTrailingWorkProcess = false,
+                active = false,
+                hasRunningStep = true,
+            )
+        )
+    }
+
+    @Test
+    fun floatingScrollToTopOnlyShowsWhenListLeftTop() {
+        assertFalse(shouldShowFloatingScrollToTop(firstVisibleItemIndex = 0, firstVisibleItemScrollOffset = 0))
+        assertFalse(shouldShowFloatingScrollToTop(firstVisibleItemIndex = 0, firstVisibleItemScrollOffset = 0))
+        assertTrue(shouldShowFloatingScrollToTop(firstVisibleItemIndex = 1, firstVisibleItemScrollOffset = 0))
+        assertTrue(shouldShowFloatingScrollToTop(firstVisibleItemIndex = 0, firstVisibleItemScrollOffset = 12))
     }
 }

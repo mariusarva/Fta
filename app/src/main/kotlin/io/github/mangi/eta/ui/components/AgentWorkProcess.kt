@@ -102,11 +102,19 @@ internal fun AgentWorkProcess(
     retainedStreamingStates: Map<String, StreamingMarkdownState>,
     modifier: Modifier = Modifier,
     active: Boolean = false,
+    sessionRunning: Boolean = false,
+    isTrailingWorkProcess: Boolean = false,
 ) {
     val running = messages.any { message ->
         (message is ThinkingMessageUi && message.isStreaming) ||
             (message is ToolActivityMessageUi && message.status == ToolActivityStatusUi.Running)
     }
+    val working = isWorkProcessWorking(
+        sessionRunning = sessionRunning,
+        isTrailingWorkProcess = isTrailingWorkProcess,
+        active = active,
+        hasRunningStep = running,
+    )
     val steps = remember(messages) { messages.toWorkSteps() }
     // null 表示自动模式；用户点过之后只认手动选择。
     var manualExpanded by rememberSaveable(id) { mutableStateOf<Boolean?>(null) }
@@ -152,7 +160,7 @@ internal fun AgentWorkProcess(
     ) {
         AgentWorkHeader(
             messages = messages,
-            working = active || running,
+            working = working,
             expanded = bodyVisible,
             onClick = {
                 val nextExpanded = !bodyVisible
@@ -583,6 +591,21 @@ internal const val WorkCollapseFooterVisibleSlopPx = 24
  */
 internal fun shouldShowFloatingCollapse(expandedCount: Int, footerVisible: Boolean): Boolean =
     expandedCount > 0 && !footerVisible
+
+/**
+ * 工作过程是否按「进行中」渲染。
+ *
+ * 会话仍在运行（输入栏停止键在场）时，本轮末尾的工作过程一律视为进行中：长任务里
+ * 思考与工具步骤之间存在 running 瞬断，末尾条目也可能是流式正文或提问卡而不是工作过程，
+ * 只按 active/running 判定会让标题在运行中途落回完成摘要（「已处理 N 步」）。
+ * 只有会话真正结束且该条目不是运行中的步骤时才显示完成摘要；历史工作过程不受影响。
+ */
+internal fun isWorkProcessWorking(
+    sessionRunning: Boolean,
+    isTrailingWorkProcess: Boolean,
+    active: Boolean,
+    hasRunningStep: Boolean,
+): Boolean = hasRunningStep || active || (sessionRunning && isTrailingWorkProcess)
 
 /**
  * 判定展开中的工作过程条目末尾「收起步骤」行是否落在视口内。

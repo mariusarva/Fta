@@ -344,6 +344,7 @@
   <string name="ui_enable_web_browsing_tools_8b6b03">啟用網頁搜尋、讀取與瀏覽器</string>
   <string name="ui_enable_memory_4b69b7">啟用記憶</string>
   <string name="ui_enable_device_direct_tools_e2d595">啟用裝置直達工具</string>
+    <string name="ui_back_to_top_7c3a1f">回到頂部</string>
   <string name="ui_back_to_bottom_32282e">回到底部</string>
   <string name="ui_copy_4edd1d">複製</string>
   <string name="ui_install_087db6">安裝</string>
@@ -1201,11 +1202,11 @@
   <string name="speech_auto_speak">自動播報回答</string>
   <string name="speech_auto_speak_summary">僅在助手浮窗可見時播報語音提問的最終回答</string>
   <string name="speech_overview_note">聊天中輕點麥克風可轉成可編輯文字，按住說話放開直接傳送。回答可手動朗讀，開始錄音會停止播放。</string>
-  <string name="speech_service_and_model">服務與模型</string>
+  <string name="speech_service_and_model">辨識服務</string>
   <string name="speech_asr_qwen_realtime">千問 · 即時識別</string>
   <string name="speech_asr_qwen_flash">千問 · 短音訊識別</string>
   <string name="speech_asr_qwen_file">千問 · 檔案轉寫</string>
-  <string name="speech_asr_doubao">豆包 · 串流識別 2.0</string>
+  <string name="speech_asr_doubao">豆包 · 串流識別</string>
   <string name="speech_tts_none">關閉</string>
   <string name="speech_tts_qwen">千問</string>
   <string name="speech_tts_doubao">豆包</string>

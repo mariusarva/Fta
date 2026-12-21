@@ -158,10 +158,11 @@ import top.yukonga.miuix.kmp.icon.symbol.Send
 private val SendButtonVisualSize = ChatInputControlVisualSize
 private val SendIconSize = ChatInputControlGlyphSize
 /**
- * 停止方块图标：与暂停/继续图标同尺寸（[ChatInputControlGlyphSize]）。
- * 方块是实心块，同尺寸下视觉比线性图标更重一点，但数值一致才不会有「一大一小」的观感。
+ * 停止键放大：外框在原统一 26dp 基础上 +4dp（30dp），图标在 15dp 基础上 +2dp（17dp），
+ * 命中区仍为 [ChatInputControlHitSize]（34dp）不缩小；发送/暂停等其余键保持原尺寸。
  */
-private val StopIconSize = ChatInputControlGlyphSize
+private val StopVisualSize = ChatInputControlVisualSize + 4.dp
+private val StopIconSize = ChatInputControlGlyphSize + 2.dp
 /**
  * 暂停 / 插入按钮的视觉圆直径。
  *
@@ -756,9 +757,9 @@ internal fun AgentChatInputBar(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(RunActionVisualSize)
+                                        .size(StopVisualSize)
                                         .glassCapsule(
-                                            shape = GlassShape(RunActionVisualSize / 2),
+                                            shape = GlassShape(StopVisualSize / 2),
                                             fallbackColor = actionBg,
                                             borderColor = actionBorder,
                                         ),
@@ -775,7 +776,7 @@ internal fun AgentChatInputBar(
                         }
 
                         val showPrimaryStop = isStreaming && !showStreamingSend
-                        val sendCircleSize = ChatInputControlVisualSize
+                        val sendCircleSize = if (showPrimaryStop) StopVisualSize else ChatInputControlVisualSize
                         val ink = MiuixTheme.colorScheme.onSurface.copy(alpha = 1f)
                         // 发送/停止按钮与其他操作键统一主色底，不再用实心 onSurface/primary
                         val sendButtonColor = actionBg

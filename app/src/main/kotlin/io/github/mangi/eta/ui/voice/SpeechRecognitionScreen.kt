@@ -18,6 +18,7 @@ import io.github.mangi.eta.agent.voice.validateSpeechSettings
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.AsrProvider
 import io.github.mangi.eta.data.model.SpeechSettings
+import io.github.mangi.eta.data.provider.SpeechModelCatalog
 import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
 import io.github.mangi.eta.ui.components.SettingsTextField
@@ -46,6 +47,7 @@ internal fun SpeechRecognitionScreen(onBack: () -> Unit, onOpenOss: () -> Unit) 
     val store = remember { SpeechSettingsStore(context, scope) }
     SpeechLifecycle { store.stop() }
     val settings = store.settings
+    val capabilities = SpeechModelCatalog.asrCapabilities(settings.asr)
     // 输入栏麦克风显示开关（与语音识别能力分开）
     val (micVisible, onMicToggle) = rememberInputMicToggle()
     // SHERPA_NCNN / QWEN3_LOCAL 是历史枚举值，仍可反序列化旧设置，但不再单独作为可选项展示。
@@ -58,13 +60,9 @@ internal fun SpeechRecognitionScreen(onBack: () -> Unit, onOpenOss: () -> Unit) 
         AsrProvider.QWEN_FILE -> R.string.speech_asr_note_file
         AsrProvider.MIMO -> R.string.speech_asr_note_mimo
         AsrProvider.DEEPSEEK -> R.string.speech_asr_note_deepseek
+        AsrProvider.OPENAI_COMPATIBLE -> R.string.speech_asr_note_openai
         AsrProvider.FISH -> null
         AsrProvider.SYSTEM -> null
-    }
-    val showQwenLanguage = when (settings.asr) {
-        AsrProvider.LOCAL, AsrProvider.SHERPA_NCNN, AsrProvider.QWEN3_LOCAL -> false
-        AsrProvider.QWEN_REALTIME, AsrProvider.QWEN_FLASH, AsrProvider.QWEN_FILE -> true
-        AsrProvider.DOUBAO, AsrProvider.MIMO, AsrProvider.DEEPSEEK, AsrProvider.FISH, AsrProvider.SYSTEM -> false
     }
 
     when (LocalUiStyle.current) {
@@ -103,7 +101,7 @@ internal fun SpeechRecognitionScreen(onBack: () -> Unit, onOpenOss: () -> Unit) 
                     }
                     asrNoteRes?.let { SpeechNote(stringResource(it)) }
                     SpeechConnectionSection(store, synthesis = false)
-                    if (showQwenLanguage) {
+                    if (capabilities.supportsQwenLanguage) {
                         SpeechGroupCard {
                             SpeechFieldColumn {
                                 SettingsTextField(
@@ -114,8 +112,21 @@ internal fun SpeechRecognitionScreen(onBack: () -> Unit, onOpenOss: () -> Unit) 
                             }
                         }
                     }
-                    SpeechResultSection(store)
-                    if (settings.asr == AsrProvider.QWEN_FILE) {
+                    if (capabilities.supportsOpenAiLanguage) {
+                        SpeechGroupCard {
+                            SpeechFieldColumn {
+                                SettingsTextField(
+                                    label = stringResource(R.string.speech_language_hint),
+                                    value = settings.openaiAsr.language,
+                                    onChange = {
+                                        store.edit(settings.copy(openaiAsr = settings.openaiAsr.copy(language = it.trim())))
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    SpeechResultSection(store, streaming = capabilities.streaming)
+                    if (capabilities.requiresOss) {
                         SpeechGroupCard {
                             CouiPreference(
                                 title = stringResource(R.string.speech_oss_title),
@@ -177,6 +188,7 @@ internal fun SpeechRecognitionScreen(onBack: () -> Unit, onOpenOss: () -> Unit) 
                                         asrOptions.getOrNull(index)?.let { store.edit(settings.copy(asr = it)) }
                                     },
                                 )
+                                SpeechAsrModelRow(store)
                             }
                             asrNoteRes?.let { SpeechNote(stringResource(it)) }
                         }
@@ -184,7 +196,7 @@ internal fun SpeechRecognitionScreen(onBack: () -> Unit, onOpenOss: () -> Unit) 
                     item(key = "connection") {
                         SpeechConnectionSection(store, synthesis = false)
                     }
-                    if (showQwenLanguage) {
+                    if (capabilities.supportsQwenLanguage) {
                         item(key = "language") {
                             SpeechGroupCard {
                                 SpeechFieldColumn {
@@ -197,10 +209,27 @@ internal fun SpeechRecognitionScreen(onBack: () -> Unit, onOpenOss: () -> Unit) 
                             }
                         }
                     }
-                    item(key = "result") {
-                        SpeechResultSection(store)
+                    if (capabilities.supportsOpenAiLanguage) {
+                        item(key = "openai_language") {
+                            SpeechGroupCard {
+                                SpeechFieldColumn {
+                                    SettingsTextField(
+                                        label = stringResource(R.string.speech_language_hint),
+                                        value = settings.openaiAsr.language,
+                                        onChange = {
+                                            store.edit(
+                                                settings.copy(openaiAsr = settings.openaiAsr.copy(language = it.trim())),
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
                     }
-                    if (settings.asr == AsrProvider.QWEN_FILE) {
+                    item(key = "result") {
+                        SpeechResultSection(store, streaming = capabilities.streaming)
+                    }
+                    if (capabilities.requiresOss) {
                         item(key = "oss") {
                             SpeechGroupCard {
                                 ArrowPreference(
@@ -221,7 +250,12 @@ internal fun SpeechRecognitionScreen(onBack: () -> Unit, onOpenOss: () -> Unit) 
                 }
                 item(key = "save") {
                     SpeechSaveBlock(store) {
-                        validateSpeechSettings(store.settings, store.credentials, synthesis = false)
+                        validateSpeechSettings(
+                            store.settings,
+                            store.credentials,
+                            synthesis = false,
+                            hasProviderDeepSeekKey = store.hasProviderDeepSeekKey,
+                        )
                     }
                 }
             }
@@ -230,9 +264,8 @@ internal fun SpeechRecognitionScreen(onBack: () -> Unit, onOpenOss: () -> Unit) 
 }
 
 @Composable
-private fun SpeechResultSection(store: SpeechSettingsStore) {
+private fun SpeechResultSection(store: SpeechSettingsStore, streaming: Boolean) {
     val settings = store.settings
-    val streaming = settings.asr == AsrProvider.QWEN_REALTIME || settings.asr == AsrProvider.DOUBAO
     val options = SpeechSettings.AUTO_SEND_SILENCE_OPTIONS
     val optionLabels = options.map { millis ->
         if (millis == 0) {
