@@ -30,8 +30,8 @@ class TerminalBlockOutputTest {
 
     @Test
     fun appendAlignsToNewlineBoundaryWhenClose() {
-        val head = "x".repeat(50) + "\n" + "y".repeat(50)
-        val next = appendTerminalBlockOutput(block(head), "", maxChars = 95)
+        val head = "x".repeat(50) + "\n" + "y".repeat(45)
+        val next = appendTerminalBlockOutput(block(head), "y".repeat(5), maxChars = 95)
         assertEquals("y".repeat(50), next.output)
         assertTrue(next.truncated)
     }
