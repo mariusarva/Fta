@@ -250,6 +250,60 @@ class AgentContextCompactionTest {
     }
 
     @Test
+    fun contextLimitHttp400FromGatewayIsClassifiedAsOverflow() {
+        val body = """{"error":{"message":"Input exceeds the context limit (1048568 tokens). Please shorten the input. Request id: fixture","type":"InvalidParameter","code":"InvalidParameter"}}"""
+        val failure = AgentModelFailure.http(400, body)
+        assertEquals("CONTEXT_OVERFLOW", failure.code)
+        assertFalse(failure.retryable)
+        assertTrue(AgentModelFailure.isContextOverflow(null, 400, "Input exceeds the context limit (1 tokens). Please shorten the input."))
+        assertFalse(AgentModelFailure.isContextOverflow(null, 400, "invalid tool parameter"))
+        assertEquals("HTTP_400", AgentModelFailure.http(400,
+            """{"error":{"message":"rate limit exceeded but invalid parameter"}}""").code)
+    }
+
+    @Test
+    fun compactionFailureAndCancellationKeepOriginalContextAndEmitTerminalFailure() {
+        for (cancel in listOf(false, true)) {
+            val original = jsonHistory()
+            val before = original.toString()
+            val events = mutableListOf<AgentEvent>()
+            val controller = AgentRunController()
+            val session = AgentContextSession(config, original, 1, "operation", provider { _, _ ->
+                if (cancel) controller.cancel()
+                throw AgentModelFailure("HTTP_400", false, "fixture failure")
+            }, controller, { emptySet() }, events::add, { fail("不应提交快照") })
+            assertThrows(Exception::class.java) { session.compact(force = true) }
+            assertEquals(before, original.toString())
+            assertNull(session.snapshot())
+            val failed = events.filterIsInstance<AgentEvent.ContextCompaction>()
+                .single { it.phase == AgentEvent.ContextCompaction.PHASE_FAILED }
+            assertEquals(if (cancel) "CONTEXT_CANCELLED" else "HTTP_400", failed.reasonCode)
+            assertTrue(events.none { it is AgentEvent.ContextCompaction && it.phase == AgentEvent.ContextCompaction.PHASE_COMPLETED })
+        }
+    }
+
+    @Test
+    fun compactionCanBeRetriedAfterFailureAndCommitsOnSuccess() {
+        val original = jsonHistory()
+        val before = original.toString()
+        val events = mutableListOf<AgentEvent>()
+        val failing = AgentContextSession(config, original, 1, "operation", provider { _, _ ->
+            throw AgentModelFailure("CONTEXT_SUMMARY_INVALID", false, "fixture failure")
+        }, AgentRunController(), { emptySet() }, events::add, { fail("不应提交快照") })
+        assertThrows(AgentModelFailure::class.java) { failing.compact(force = true) }
+        assertEquals(before, original.toString())
+
+        val retryEvents = mutableListOf<AgentEvent>()
+        val retry = AgentContextSession(config, original, 1, "operation", provider { _, _ ->
+            response("之前的工作已经完成，后续继续当前任务。")
+        }, AgentRunController(), { emptySet() }, retryEvents::add, {})
+        retry.compact(force = true)
+        assertTrue(original.toString().contains("之前的工作已经完成"))
+        assertFalse(original.toString().contains("问题 1"))
+        assertTrue(retryEvents.any { it is AgentEvent.ContextCompaction && it.phase == AgentEvent.ContextCompaction.PHASE_COMPLETED })
+    }
+
+    @Test
     fun explicitOverflowFailsWithoutCompactionOrReplay() {
         var normalRequests = 0
         var summaryRequests = 0

@@ -269,7 +269,14 @@ internal class AgentLoop(
                 roundTools.optJSONObject(index)?.optJSONObject("function")?.optString("name")
             }
             publishTranscript()
-            if (purpose.allowsTools && orchestratorMode != "executor") context.compact()
+            if (purpose.allowsTools && orchestratorMode != "executor") {
+                // 主动压缩失败不终止本轮：会话已发失败事件且保留原上下文，后续请求可重试或走溢出自救。
+                try {
+                    context.compact()
+                } catch (failure: AgentModelFailure) {
+                    runController.throwIfCancelled()
+                }
+            }
             var requestMessages = AssistantScreenContextProjection.project(
                 roleplayContext?.projectMessages(messages) ?: messages,
             )
