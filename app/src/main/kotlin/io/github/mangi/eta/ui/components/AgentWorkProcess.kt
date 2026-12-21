@@ -558,6 +558,10 @@ internal class WorkProcessCollapseRegistry {
     val hasExpanded: Boolean
         get() = collapses.isNotEmpty()
 
+    /** 当前展开中的工作过程条目 key（与聊天 LazyColumn item key 一致）。 */
+    val expandedIds: Set<String>
+        get() = collapses.keys.toSet()
+
     fun update(id: String, collapse: (() -> Unit)?) {
         if (collapse == null) collapses.remove(id) else collapses[id] = collapse
     }
@@ -569,6 +573,29 @@ internal class WorkProcessCollapseRegistry {
 
 internal val LocalWorkProcessCollapseRegistry =
     staticCompositionLocalOf<WorkProcessCollapseRegistry?> { null }
+
+/** 末尾「收起步骤」行判定为在视口内时允许的像素容差。 */
+internal const val WorkCollapseFooterVisibleSlopPx = 24
+
+/**
+ * 悬浮「收起」胶囊显示判定：有展开中的工作过程，且展开末尾的「收起步骤」行不在视口内时才显示，
+ * 保证末尾收起行与悬浮胶囊互斥，同屏只出现一个。
+ */
+internal fun shouldShowFloatingCollapse(expandedCount: Int, footerVisible: Boolean): Boolean =
+    expandedCount > 0 && !footerVisible
+
+/**
+ * 判定展开中的工作过程条目末尾「收起步骤」行是否落在视口内。
+ * [visibleItemKeysAndEnds] 为 LazyList 可见条目 (item key, 条目底边偏移)。
+ */
+internal fun isCollapseFooterVisible(
+    visibleItemKeysAndEnds: List<Pair<Any?, Int>>,
+    expandedIds: Set<String>,
+    viewportEndOffset: Int,
+    slopPx: Int = WorkCollapseFooterVisibleSlopPx,
+): Boolean = visibleItemKeysAndEnds.any { (key, endOffset) ->
+    key is String && key in expandedIds && endOffset <= viewportEndOffset + slopPx
+}
 
 @Composable
 private fun WorkCollapseFooter(onClick: () -> Unit) {

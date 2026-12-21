@@ -1014,6 +1014,19 @@ internal fun AgentConversationMessages(
         }
     }
     val workCollapseRegistry = remember { WorkProcessCollapseRegistry() }
+    // 悬浮「收起」胶囊与展开末尾「收起步骤」行互斥：末尾行在视口内时隐藏胶囊，滚出视口后胶囊出现。
+    val showFloatingCollapse by remember(workCollapseRegistry, scrollState) {
+        derivedStateOf {
+            val expandedIds = workCollapseRegistry.expandedIds
+            val layoutInfo = scrollState.layoutInfo
+            val footerVisible = isCollapseFooterVisible(
+                visibleItemKeysAndEnds = layoutInfo.visibleItemsInfo.map { it.key to (it.offset + it.size) },
+                expandedIds = expandedIds,
+                viewportEndOffset = layoutInfo.viewportEndOffset,
+            )
+            shouldShowFloatingCollapse(expandedIds.size, footerVisible)
+        }
+    }
 
     LaunchedEffect(
         isListMeasured,
@@ -1352,7 +1365,7 @@ internal fun AgentConversationMessages(
             }
 
             AnimatedVisibility(
-                visible = workCollapseRegistry.hasExpanded,
+                visible = showFloatingCollapse,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 16.dp)

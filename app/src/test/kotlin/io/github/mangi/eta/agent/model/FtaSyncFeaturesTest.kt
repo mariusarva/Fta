@@ -5,6 +5,8 @@ import io.github.mangi.eta.agent.tool.AgentToolCapabilities
 import io.github.mangi.eta.agent.tool.AgentToolRequirements
 import io.github.mangi.eta.agent.tool.RootRequirement
 import io.github.mangi.eta.data.model.AsrProvider
+import io.github.mangi.eta.ui.components.isCollapseFooterVisible
+import io.github.mangi.eta.ui.components.shouldShowFloatingCollapse
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -477,5 +479,67 @@ class FtaSyncFeaturesTest {
             io.github.mangi.eta.data.model.ChatBackgroundSettings(),
         )
         assertEquals(1f, solid.alpha, 0f)
+    }
+
+    @Test
+    fun floatingCollapseCapsuleIsMutuallyExclusiveWithFooterRow() {
+        assertFalse(shouldShowFloatingCollapse(expandedCount = 0, footerVisible = false))
+        assertFalse(shouldShowFloatingCollapse(expandedCount = 0, footerVisible = true))
+        assertFalse(shouldShowFloatingCollapse(expandedCount = 1, footerVisible = true))
+        assertTrue(shouldShowFloatingCollapse(expandedCount = 1, footerVisible = false))
+        assertTrue(shouldShowFloatingCollapse(expandedCount = 2, footerVisible = false))
+        assertFalse(shouldShowFloatingCollapse(expandedCount = 2, footerVisible = true))
+    }
+
+    @Test
+    fun collapseFooterVisibleDetectsExpandedItemBottomInViewport() {
+        val expanded = setOf("work-a", "work-b")
+        // 展开项底边在视口内 → 末尾收起行可见，胶囊隐藏
+        assertTrue(
+            isCollapseFooterVisible(
+                visibleItemKeysAndEnds = listOf("msg-1" to 900, "work-a" to 1000),
+                expandedIds = expanded,
+                viewportEndOffset = 1000,
+            )
+        )
+        // 展开项底边超出视口 → 末尾收起行不可见，胶囊出现
+        assertFalse(
+            isCollapseFooterVisible(
+                visibleItemKeysAndEnds = listOf("msg-1" to 900, "work-a" to 1400),
+                expandedIds = expanded,
+                viewportEndOffset = 1000,
+            )
+        )
+        // 未展开条目不算
+        assertFalse(
+            isCollapseFooterVisible(
+                visibleItemKeysAndEnds = listOf("msg-1" to 500),
+                expandedIds = expanded,
+                viewportEndOffset = 1000,
+            )
+        )
+        // 展开项滚出视口（不在可见列表）→ 不可见
+        assertFalse(
+            isCollapseFooterVisible(
+                visibleItemKeysAndEnds = listOf("msg-2" to 300),
+                expandedIds = expanded,
+                viewportEndOffset = 1000,
+            )
+        )
+        // 24px 容差边界
+        assertTrue(
+            isCollapseFooterVisible(
+                visibleItemKeysAndEnds = listOf("work-b" to 1024),
+                expandedIds = expanded,
+                viewportEndOffset = 1000,
+            )
+        )
+        assertFalse(
+            isCollapseFooterVisible(
+                visibleItemKeysAndEnds = listOf("work-b" to 1025),
+                expandedIds = expanded,
+                viewportEndOffset = 1000,
+            )
+        )
     }
 }
