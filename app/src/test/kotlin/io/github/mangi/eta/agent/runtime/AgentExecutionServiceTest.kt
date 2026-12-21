@@ -126,4 +126,12 @@ class AgentExecutionServiceTest {
             controller.destroy()
         }
     }
+
+    @Test
+    fun modelLabelPrefersDisplayNameAndStripsProviderPrefix() {
+        assertEquals("Hy4 Flash", executionModelLabel("Hy4 Flash", "google/hy4-flash"))
+        assertEquals("gemini-2.5-flash", executionModelLabel("  ", "models/gemini-2.5-flash"))
+        assertEquals("", executionModelLabel("", "  "))
+    }
+
 }
