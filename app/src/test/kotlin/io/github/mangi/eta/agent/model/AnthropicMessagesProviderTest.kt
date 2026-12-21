@@ -702,6 +702,35 @@ class AnthropicMessagesProviderTest {
         }
     }
 
+    @Test
+    fun compactionPromptDoesNotTakeTrailingCacheBreakpoint() {
+        val body = event("message_stop", JSONObject())
+        val requestBody = AtomicReference<String>()
+        withAnthropicServer(body, onRequest = requestBody::set) { baseUrl ->
+            val base = providerRequest(baseUrl)
+            val messages = JSONArray()
+                .put(JSONObject().put("role", "user").put("content", "旧问题"))
+                .put(JSONObject().put("role", "assistant").put("content", "旧回答"))
+                .put(
+                    AgentConversationCodec.userTextMessage("压缩指令")
+                        .put("_eta_compaction_prompt", true),
+                )
+            AnthropicMessagesProvider.complete(
+                base.copy(messages = messages, purpose = ProviderRequestPurpose.COMPACTION),
+                AgentRunController(),
+            )
+        }
+        val wire = JSONObject(requestBody.get()).getJSONArray("messages")
+        val lastTurn = wire.getJSONObject(wire.length() - 1)
+        val lastBlocks = lastTurn.getJSONArray("content")
+        assertFalse(lastBlocks.getJSONObject(lastBlocks.length() - 1).has("cache_control"))
+        var earlierHasBreakpoint = false
+        for (index in 0 until wire.length() - 1) {
+            if (wire.getJSONObject(index).toString().contains("cache_control")) earlierHasBreakpoint = true
+        }
+        assertTrue(earlierHasBreakpoint)
+    }
+
     private fun providerRequest(baseUrl: String) = ProviderRequest(
         config = AgentModelClient.ModelConfig(
             providerType = ProviderTypes.ANTHROPIC,

@@ -203,8 +203,6 @@ internal class AgentLoop(
 
     fun run(): Result {
         var round = 1
-        // CONTEXT_OVERFLOW 只做一次全量自救（压缩后重发本轮请求），避免无限重试。
-        var overflowRescued = false
         val fallbackProgress = OrderedModelFallback.Progress()
 
         while (true) {
@@ -283,9 +281,15 @@ internal class AgentLoop(
             var lastTextBlockIndex: Int? = null
             var lastTextBlockChars = 0
             val reasoningLengthBeforeRound = accumulatedReasoning.length
+            // CONTEXT_OVERFLOW 每轮只做一次全量自救（压缩后重发本轮请求），避免无限重试。
+            var overflowRecoveredThisRound = false
+            var hostedToolStartedInAttempt = false
+            var emittedBlockInAttempt = false
             fallbackProgress.roundStarted(round)
             val completedRound = run retryLoop@{
                 while (true) {
+                    hostedToolStartedInAttempt = false
+                    emittedBlockInAttempt = false
                     try {
                         val primaryChoice = config to provider
                         var alternates: List<Pair<AgentModelClient.ModelConfig, AgentProviderClient>> = emptyList()
@@ -332,6 +336,14 @@ internal class AgentLoop(
                                 // 流式期间也要能暂停：每个 provider 事件到达时先检查，
                                 // 暂停后新的 token 不再被消费，直到恢复或取消。
                                 runController.awaitIfPaused()
+                                if (providerEvent is ProviderEvent.HostedToolStarted) {
+                                    hostedToolStartedInAttempt = true
+                                }
+                                if (providerEvent is ProviderEvent.BlockStart ||
+                                    (providerEvent is ProviderEvent.BlockDelta && providerEvent.delta.isNotEmpty())
+                                ) {
+                                    emittedBlockInAttempt = true
+                                }
                                 if (providerEvent is ProviderEvent.BlockDelta && providerEvent.delta.isNotEmpty()) {
                                     fallbackProgress.observeContent(providerEvent.delta.length)
                                 }
@@ -398,19 +410,27 @@ internal class AgentLoop(
                             },
                         )
                     } catch (failure: AgentModelFailure) {
-                        if (failure.code == "CONTEXT_OVERFLOW" &&
-                            !overflowRescued &&
-                            purpose == ProviderRequestPurpose.CHAT
-                        ) {
-                            overflowRescued = true
-                            runController.throwIfCancelled()
+                        val canRecoverOverflow = failure.code == "CONTEXT_OVERFLOW" &&
+                            purpose.allowsTools &&
+                            config.autoCompactionEnabled &&
+                            !overflowRecoveredThisRound &&
+                            !hostedToolStartedInAttempt &&
+                            !emittedBlockInAttempt &&
+                            !SignedToolContext.hasPendingResponse(messages)
+                        if (!canRecoverOverflow) throw failure
+                        overflowRecoveredThisRound = true
+                        accumulatedReasoning.setLength(reasoningLengthBeforeRound)
+                        // 上下文溢出前尚未产生任何可见输出或远端托管工具副作用：允许做一次全力压缩自救，失败时透传原始溢出错误。
+                        try {
                             context.compact(force = true, retainRecentTail = false)
-                            requestMessages = AssistantScreenContextProjection.project(
-                                roleplayContext?.projectMessages(messages) ?: messages,
-                            )
-                            continue
+                        } catch (_: Exception) {
+                            runController.throwIfCancelled()
+                            throw failure
                         }
-                        throw failure
+                        requestMessages = AssistantScreenContextProjection.project(
+                            roleplayContext?.projectMessages(messages) ?: messages,
+                        )
+                        continue
                     } finally {
                         // 同一回合的重试仍需原始观察；整个回合结束后才移除截图。
                         clearPendingToolImages()
