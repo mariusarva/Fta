@@ -11,7 +11,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.AsrProvider
 import io.github.mangi.eta.data.model.TtsProvider
 import io.github.mangi.eta.data.provider.SpeechModelCatalog
-import io.github.mangi.eta.ui.components.GlassSpinnerPreference
+import io.github.mangi.eta.ui.components.EtaGlassSpinnerPreference
 import io.github.mangi.eta.ui.components.SettingsTextField
 import top.yukonga.miuix.kmp.basic.DropdownItem
 
@@ -48,7 +48,7 @@ internal fun SpeechAsrModelRow(store: SpeechSettingsStore) {
         summary = stringResource(R.string.speech_model_custom_summary),
     )
 
-    GlassSpinnerPreference(
+    EtaGlassSpinnerPreference(
         title = stringResource(R.string.speech_asr_model),
         items = items,
         selectedIndex = if (custom) presets.size else presetIndex,
@@ -124,7 +124,7 @@ internal fun SpeechTtsModelRow(store: SpeechSettingsStore) {
         summary = stringResource(R.string.speech_model_custom_summary),
     )
 
-    GlassSpinnerPreference(
+    EtaGlassSpinnerPreference(
         title = stringResource(R.string.speech_tts_model),
         items = items,
         selectedIndex = if (custom) presets.size else presetIndex,
