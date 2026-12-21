@@ -124,6 +124,18 @@ enum class SystemNoticeCode(val wireValue: String) {
     }
 }
 
+/** 上下文压缩的持久化终态；与运行期 [SystemNoticeMessageUi.running] 正交。 */
+enum class CompactionOutcome(val wireValue: String) {
+    Succeeded("succeeded"),
+    Failed("failed");
+
+    companion object {
+        fun fromWireValue(value: String?): CompactionOutcome? = entries.firstOrNull {
+            it.wireValue == value
+        }
+    }
+}
+
 /** Fta 自己生成的消息只保存稳定状态码，展示时再按当前语言解析。 */
 @Immutable
 data class SystemNoticeMessageUi(
@@ -140,6 +152,7 @@ data class SystemNoticeMessageUi(
     val summaryText: String? = null,
     /** 被该次压缩覆盖的用户轮数。 */
     val coveredUserTurns: Int? = null,
+    val compactionOutcome: CompactionOutcome? = null,
 ) : AgentChatMessageUi
 
 @Immutable

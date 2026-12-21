@@ -235,6 +235,7 @@ internal fun AgentChatInputBar(
     preserveFollowingMessages: Boolean,
     onReasoningEffortChange: (ReasoningEffort) -> Unit,
     onCompactContext: () -> Unit,
+    onOpenPerformanceMonitor: () -> Unit = {},
     canCompactContext: Boolean,
     onSubmit: (String) -> Unit,
     onInterruptAndSubmit: (String) -> Unit = onSubmit,
@@ -553,6 +554,7 @@ internal fun AgentChatInputBar(
                             usage = contextUsage,
                             inputContainerTopPx = inputContainerTopPx,
                             onCompact = onCompactContext,
+                            onOpenPerformanceMonitor = onOpenPerformanceMonitor,
                             canCompact = canCompactContext && !isStreaming,
                             compact = true,
                         )

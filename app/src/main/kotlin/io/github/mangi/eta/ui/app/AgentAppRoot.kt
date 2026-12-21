@@ -597,6 +597,7 @@ fun AgentAppRoot(
                                 onNewChatOnlyConversation = { agentState.createChatOnlyConversation() },
                                 onRestoreConversation = { id -> agentState.selectConversation(id) },
                                 onOpenConversationPane = { conversationPaneOpen = true },
+                                onOpenPerformanceMonitor = { pushRoute(AppRoute.TokenPerformanceMonitor) },
                                 currentPage = agentState.chatPage,
                                 onPageChanged = { agentState.selectChatPage(it) },
                                 isBranching = agentState.isBranchingCurrentConversation,

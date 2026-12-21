@@ -220,6 +220,7 @@ internal fun ContextUsageStatsPopoverPopup(
     detailText: String,
     canCompact: Boolean,
     onCompact: () -> Unit,
+    onOpenPerformanceMonitor: () -> Unit = {},
     onDismissRequest: () -> Unit,
     /** 控件下方被输入栏占用的高度；0 表示贴近可用区底部。 */
     bottomInsetPx: Int = 0,
@@ -405,6 +406,35 @@ internal fun ContextUsageStatsPopoverPopup(
             }
         }
 
+        Spacer(Modifier.height(12.dp))
+        val performanceMonitorLabel = stringResource(R.string.token_usage_view_performance_monitor)
+        if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
+            CouiButton(
+                text = performanceMonitorLabel,
+                onClick = {
+                    onDismissRequest()
+                    onOpenPerformanceMonitor()
+                },
+                role = CouiButtonRole.Secondary,
+                minHeight = 34.dp,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            TextButton(
+                text = performanceMonitorLabel,
+                onClick = {
+                    onDismissRequest()
+                    onOpenPerformanceMonitor()
+                },
+                minWidth = 0.dp,
+                minHeight = 34.dp,
+                cornerRadius = 17.dp,
+                colors = ButtonDefaults.textButtonColors(),
+                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         if (canCompact) {
             Spacer(Modifier.height(12.dp))
             val compactLabel = stringResource(R.string.context_compact_action)
