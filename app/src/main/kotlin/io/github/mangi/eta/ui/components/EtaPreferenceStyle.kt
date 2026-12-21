@@ -5,10 +5,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.Extension
-import androidx.compose.material.icons.rounded.TheaterComedy
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +19,10 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Book
+import top.yukonga.miuix.kmp.icon.symbol.Smile
+import top.yukonga.miuix.kmp.icon.symbol.Widget
 
 internal object EtaPreferenceColors {
     val Blue = Color(0xFF0080FF)
@@ -82,7 +82,7 @@ internal fun EtaPreferenceIcon(
 ) {
     // 满幅轮廓稍作光学校正，但所有图标都占相同宽度，保证正文和分割线对齐。
     val glyphSize = when (icon) {
-        Icons.Rounded.Extension, Icons.Rounded.TheaterComedy, Icons.AutoMirrored.Rounded.MenuBook -> 22.dp
+        rememberSymbolVector(MiuixIcons.Symbol.Widget), rememberSymbolVector(MiuixIcons.Symbol.Smile), rememberSymbolVector(MiuixIcons.Symbol.Book) -> 22.dp
         else -> EtaPreferenceDefaults.IconSize
     }
     Box(modifier.size(EtaPreferenceDefaults.IconSize), contentAlignment = Alignment.Center) {

@@ -21,10 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Language
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +50,10 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Forward
+import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
 
 /**
  * 回答底部的来源胶囊：正文保持干净不插角标，点这里呼出抽屉看完整来源。
@@ -93,7 +93,7 @@ internal fun MessageSourcesPill(
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Icon(
-            imageVector = Icons.Rounded.Language,
+            imageVector = rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn),
             contentDescription = null,
             modifier = Modifier.size(13.dp),
             tint = contentTint.copy(alpha = 0.78f),
@@ -109,7 +109,7 @@ internal fun MessageSourcesPill(
             maxLines = 1,
         )
         Icon(
-            imageVector = Icons.Rounded.ChevronRight,
+            imageVector = rememberSymbolVector(MiuixIcons.Symbol.ChevronForward),
             contentDescription = null,
             modifier = Modifier.size(14.dp),
             tint = contentTint.copy(alpha = 0.52f),
@@ -212,7 +212,7 @@ private fun MessageSourcesSheetContent(
                 }
                 Spacer(Modifier.width(8.dp))
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Forward),
                     contentDescription = stringResource(R.string.chat_sources_open_desc),
                     modifier = Modifier.size(15.dp),
                     tint = secondary.copy(alpha = 0.6f),

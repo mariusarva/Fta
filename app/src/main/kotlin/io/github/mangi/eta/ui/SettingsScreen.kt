@@ -1,7 +1,5 @@
 package io.github.mangi.eta.ui
 
-import androidx.compose.material.icons.rounded.HealthAndSafety
-import androidx.compose.material.icons.rounded.CheckCircle
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -22,49 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.AccessibilityNew
-import androidx.compose.material.icons.rounded.PersonAdd
-import androidx.compose.material.icons.rounded.AccountTree
-import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.TextFields
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.BrightnessHigh
-import androidx.compose.material.icons.rounded.ChatBubbleOutline
-import androidx.compose.material.icons.rounded.Forum
-import androidx.compose.material.icons.rounded.ChatBubble
-import androidx.compose.material.icons.rounded.Cloud
-import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.ImportContacts
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Inventory2
-import androidx.compose.material.icons.rounded.JoinLeft
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.PowerSettingsNew
-import androidx.compose.material.icons.rounded.Psychology
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.SportsBar
-import androidx.compose.material.icons.rounded.SupportAgent
-import androidx.compose.material.icons.rounded.SwipeUp
-import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.TouchApp
-import androidx.compose.material.icons.rounded.TravelExplore
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.VerifiedUser
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -150,6 +105,39 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.saveable.rememberSaveable
 import io.github.mangi.eta.ui.components.ListEmptyState
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Ai
+import top.yukonga.miuix.kmp.icon.symbol.Book
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.CloudFill
+import top.yukonga.miuix.kmp.icon.symbol.Contacts
+import top.yukonga.miuix.kmp.icon.symbol.DigitalStatistics
+import top.yukonga.miuix.kmp.icon.symbol.DisplayBrightness
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.ExpandList
+import top.yukonga.miuix.kmp.icon.symbol.Favorites
+import top.yukonga.miuix.kmp.icon.symbol.File
+import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
+import top.yukonga.miuix.kmp.icon.symbol.HtmlViewer
+import top.yukonga.miuix.kmp.icon.symbol.Image
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Layers
+import top.yukonga.miuix.kmp.icon.symbol.Messages
+import top.yukonga.miuix.kmp.icon.symbol.Mic
+import top.yukonga.miuix.kmp.icon.symbol.MindMap
+import top.yukonga.miuix.kmp.icon.symbol.Notifications
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Profile
+import top.yukonga.miuix.kmp.icon.symbol.Schedule
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.icon.symbol.Security1
+import top.yukonga.miuix.kmp.icon.symbol.SharedMembers
+import top.yukonga.miuix.kmp.icon.symbol.Store
+import top.yukonga.miuix.kmp.icon.symbol.SystemUpdate
+import top.yukonga.miuix.kmp.icon.symbol.Talkback
+import top.yukonga.miuix.kmp.icon.symbol.Theme
+import top.yukonga.miuix.kmp.icon.symbol.Tune
 
 private object SettingsIconColors {
     val Blue = Color(0xFF4285F4)
@@ -197,7 +185,7 @@ private fun SettingsGroupHeaderMiuix(
             color = MiuixTheme.colorScheme.onSurface,
         )
         Icon(
-            imageVector = if (collapsed) Icons.Rounded.KeyboardArrowRight else Icons.Rounded.KeyboardArrowDown,
+            imageVector = if (collapsed) rememberSymbolVector(MiuixIcons.Symbol.ChevronForward) else rememberSymbolVector(MiuixIcons.Symbol.ExpandList),
             contentDescription = if (collapsed) "展开" else "收起",
             modifier = Modifier.size(20.dp),
             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -766,7 +754,7 @@ private fun SettingsPageContent(
                                     CouiPreference(
                                         title = context.getString(entry.titleRes),
                                         summary = context.getString(entry.groupRes),
-                                        icon = { CouiSettingsIcon(Icons.Rounded.Search, SettingsIconColors.Blue) },
+                                        icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Search), SettingsIconColors.Blue) },
                                         onClick = {
                                             settingsQuery = ""
                                             when (val target = entry.route) {
@@ -792,7 +780,7 @@ private fun SettingsPageContent(
                         CouiPreference(
                             title = stringResource(R.string.ui_model_provider_e8c7f5),
                             summary = providerSummary,
-                            icon = { CouiSettingsIcon(Icons.Rounded.Cloud, SettingsIconColors.Blue) },
+                            icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.CloudFill), SettingsIconColors.Blue) },
                             onClick = { onNavigate(AppRoute.ModelProviders) },
                         )
                     }
@@ -802,7 +790,7 @@ private fun SettingsPageContent(
                             prefs = agentPrefs,
                             title = stringResource(R.string.ui_deep_thinking_enabled_by_default_c032d6),
                             key = Prefs.Keys.AGENT_THINKING_ENABLED,
-                            icon = Icons.Rounded.Psychology,
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Ai),
                             iconTint = SettingsIconColors.Blue,
                         )
                     }
@@ -815,7 +803,7 @@ private fun SettingsPageContent(
                                 onSelectedIndexChange = onDefaultEffortSelect,
                                 icon = {
                                     CouiSettingsIcon(
-                                        icon = Icons.Rounded.Tune,
+                                        icon = rememberSymbolVector(MiuixIcons.Symbol.Tune),
                                         tint = SettingsIconColors.Blue,
                                         enabled = defaultEffortEnabled,
                                     )
@@ -830,7 +818,7 @@ private fun SettingsPageContent(
                                 summary = defaultEffortUnsupported,
                                 icon = {
                                     CouiSettingsIcon(
-                                        icon = Icons.Rounded.Tune,
+                                        icon = rememberSymbolVector(MiuixIcons.Symbol.Tune),
                                         tint = SettingsIconColors.Blue,
                                         enabled = false,
                                     )
@@ -846,21 +834,21 @@ private fun SettingsPageContent(
                             prefs = agentPrefs,
                             title = stringResource(R.string.settings_auto_compaction),
                             key = Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED,
-                            icon = Icons.Rounded.Layers,
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Layers),
                             iconTint = SettingsIconColors.Blue,
                         )
                     }
                     item {
                         CouiPreference(
                             title = stringResource(R.string.conversation_title_settings_title),
-                            icon = { CouiSettingsIcon(Icons.Rounded.AutoAwesome, SettingsIconColors.Blue) },
+                            icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Ai), SettingsIconColors.Blue) },
                             onClick = { onNavigate(AppRoute.ConversationTitleSettings) },
                         )
                     }
                     item {
                         CouiPreference(
                             title = "提示词与工具边界",
-                            icon = { CouiSettingsIcon(Icons.Rounded.TextFields, SettingsIconColors.Yellow) },
+                            icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Edit), SettingsIconColors.Yellow) },
                             onClick = { onNavigate(AppRoute.PromptStudio) },
                         )
                     }
@@ -877,7 +865,7 @@ private fun SettingsPageContent(
                             title = stringResource(R.string.route_skills),
                             icon = {
                                 CouiSettingsIcon(
-                                    Icons.Rounded.ImportContacts,
+                                    rememberSymbolVector(MiuixIcons.Symbol.Contacts),
                                     SettingsIconColors.Green,
                                 )
                             },
@@ -889,7 +877,7 @@ private fun SettingsPageContent(
                             title = "知识库",
                             icon = {
                                 CouiSettingsIcon(
-                                    Icons.AutoMirrored.Rounded.MenuBook,
+                                    rememberSymbolVector(MiuixIcons.Symbol.Book),
                                     SettingsIconColors.Green,
                                 )
                             },
@@ -901,7 +889,7 @@ private fun SettingsPageContent(
                             title = "主动助手",
                             icon = {
                                 CouiSettingsIcon(
-                                    Icons.Rounded.NotificationsActive,
+                                    rememberSymbolVector(MiuixIcons.Symbol.Notifications),
                                     SettingsIconColors.Blue,
                                 )
                             },
@@ -913,7 +901,7 @@ private fun SettingsPageContent(
                             title = stringResource(R.string.route_mcp_servers),
                             icon = {
                                 CouiSettingsIcon(
-                                    Icons.Rounded.AccountTree,
+                                    rememberSymbolVector(MiuixIcons.Symbol.MindMap),
                                     SettingsIconColors.Blue,
                                 )
                             },
@@ -923,7 +911,7 @@ private fun SettingsPageContent(
                     item {
                         CouiPreference(
                             title = stringResource(R.string.ui_misc_route_subagents),
-                            icon = { CouiSettingsIcon(Icons.Rounded.JoinLeft, SettingsIconColors.Blue) },
+                            icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.SharedMembers), SettingsIconColors.Blue) },
                             onClick = { onNavigate(AppRoute.Subagents) },
                         )
                     }
@@ -932,7 +920,7 @@ private fun SettingsPageContent(
                             title = stringResource(R.string.route_scheduled_tasks),
                             icon = {
                                 CouiSettingsIcon(
-                                    Icons.Rounded.Schedule,
+                                    rememberSymbolVector(MiuixIcons.Symbol.Schedule),
                                     SettingsIconColors.Blue,
                                 )
                             },
@@ -944,7 +932,7 @@ private fun SettingsPageContent(
                             title = stringResource(R.string.ui_memory_b55ff5),
                             icon = {
                                 CouiSettingsIcon(
-                                    Icons.AutoMirrored.Rounded.MenuBook,
+                                    rememberSymbolVector(MiuixIcons.Symbol.Book),
                                     SettingsIconColors.Orange,
                                 )
                             },
@@ -956,7 +944,7 @@ private fun SettingsPageContent(
                             title = stringResource(R.string.conversation_dock_characters),
                             icon = {
                                 CouiSettingsIcon(
-                                    Icons.Rounded.SportsBar,
+                                    rememberSymbolVector(MiuixIcons.Symbol.Contacts),
                                     SettingsIconColors.Orange,
                                 )
                             },
@@ -974,7 +962,7 @@ private fun SettingsPageContent(
                     item {
                         CouiPreference(
                             title = stringResource(R.string.settings_tools_list),
-                            icon = { CouiSettingsIcon(Icons.Rounded.Dashboard, SettingsIconColors.Green) },
+                            icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.DigitalStatistics), SettingsIconColors.Green) },
                             onClick = { onNavigate(AppRoute.Tools) },
                         )
                     }
@@ -983,7 +971,7 @@ private fun SettingsPageContent(
                             title = stringResource(R.string.web_tools_settings_title),
                             icon = {
                                 CouiSettingsIcon(
-                                    Icons.Rounded.TravelExplore,
+                                    rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn),
                                     SettingsIconColors.Blue,
                                 )
                             },
@@ -995,7 +983,7 @@ private fun SettingsPageContent(
                             title = stringResource(R.string.connector_center_title),
                             icon = {
                                 CouiSettingsIcon(
-                                    Icons.Rounded.Language,
+                                    rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn),
                                     SettingsIconColors.Blue,
                                 )
                             },
@@ -1010,7 +998,7 @@ private fun SettingsPageContent(
                             value = if (imageGenSettings.enabled) imageGenSettings.backend.shortName() else stringResource(R.string.ui_misc_not_enabled),
                             icon = {
                                 CouiSettingsIcon(
-                                    Icons.Rounded.Image,
+                                    rememberSymbolVector(MiuixIcons.Symbol.Image),
                                     SettingsIconColors.Orange,
                                 )
                             },
@@ -1023,7 +1011,7 @@ private fun SettingsPageContent(
                             prefs = agentPrefs,
                             title = stringResource(R.string.settings_virtual_display_title),
                             key = Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED,
-                            icon = Icons.Rounded.Layers,
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Layers),
                             iconTint = SettingsIconColors.Blue,
                         )
                     }
@@ -1032,7 +1020,7 @@ private fun SettingsPageContent(
                             title = stringResource(R.string.ui_linux_tool_environment_314d22),
                             icon = {
                                 CouiSettingsIcon(
-                                    Icons.Rounded.Inventory2,
+                                    rememberSymbolVector(MiuixIcons.Symbol.Store),
                                     SettingsIconColors.Orange,
                                 )
                             },
@@ -1042,7 +1030,7 @@ private fun SettingsPageContent(
                     item {
                         CouiPreference(
                             title = stringResource(R.string.capability_enhancements),
-                            icon = { CouiSettingsIcon(Icons.Rounded.Security, SettingsIconColors.Blue) },
+                            icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Security1), SettingsIconColors.Blue) },
                             onClick = { onNavigate(AppRoute.SystemEnhance) },
                         )
                     }
@@ -1061,7 +1049,7 @@ private fun SettingsPageContent(
                                 if (overlayGranted) R.string.status_authorized else R.string.status_unauthorized,
                             ),
                             valueColor = if (overlayGranted) pageColors.summary else CouiTheme.colorScheme.error,
-                            icon = { CouiSettingsIcon(Icons.Rounded.Layers, SettingsIconColors.Blue) },
+                            icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Layers), SettingsIconColors.Blue) },
                             onClick = {
                                 if (!overlayGranted) {
                                     runCatching {
@@ -1086,7 +1074,7 @@ private fun SettingsPageContent(
                             valueColor = if (accEnabled) pageColors.summary else pageColors.accent,
                             icon = {
                                 CouiSettingsIcon(
-                                    Icons.Rounded.AccessibilityNew,
+                                    rememberSymbolVector(MiuixIcons.Symbol.Talkback),
                                     SettingsIconColors.Blue,
                                 )
                             },
@@ -1105,7 +1093,7 @@ private fun SettingsPageContent(
                                 onCheckedChange = onAccessibilityProtectionToggle,
                                 icon = {
                                     CouiSettingsIcon(
-                                        icon = Icons.Rounded.VerifiedUser,
+                                        icon = rememberSymbolVector(MiuixIcons.Symbol.Security1),
                                         tint = SettingsIconColors.Blue,
                                         enabled = prefs != null && !accessibilityProtectionPending,
                                     )
@@ -1125,28 +1113,28 @@ private fun SettingsPageContent(
                     item {
                         CouiPreference(
                             title = stringResource(R.string.appearance_title),
-                            icon = { CouiSettingsIcon(Icons.Rounded.Palette, SettingsIconColors.Orange) },
+                            icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Theme), SettingsIconColors.Orange) },
                             onClick = { onNavigate(AppRoute.AppearanceSettings) },
                         )
                     }
                     item {
                         CouiPreference(
                             title = stringResource(R.string.token_usage_title),
-                            icon = { CouiSettingsIcon(Icons.Rounded.Dashboard, SettingsIconColors.Purple) },
+                            icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.DigitalStatistics), SettingsIconColors.Purple) },
                             onClick = { onNavigate(AppRoute.TokenUsage) },
                         )
                     }
                     item {
                         CouiPreference(
                             title = stringResource(R.string.app_icon_settings_title),
-                            icon = { CouiSettingsIcon(Icons.Rounded.Star, SettingsIconColors.Yellow) },
+                            icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Favorites), SettingsIconColors.Yellow) },
                             onClick = { onNavigate(AppRoute.AppIconSettings) },
                         )
                     }
                     item {
                         CouiPreference(
                             title = stringResource(R.string.speech_settings_title),
-                            icon = { CouiSettingsIcon(Icons.Rounded.Mic, SettingsIconColors.Blue) },
+                            icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Mic), SettingsIconColors.Blue) },
                             onClick = { onNavigate(AppRoute.SpeechSettings) },
                         )
                     }
@@ -1154,7 +1142,7 @@ private fun SettingsPageContent(
                         LanguagePreference(
                             iconTint = SettingsIconColors.Blue,
                             startAction = {
-                                CouiSettingsIcon(Icons.Rounded.Language, SettingsIconColors.Blue)
+                                CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn), SettingsIconColors.Blue)
                             },
                         )
                     }
@@ -1164,7 +1152,7 @@ private fun SettingsPageContent(
                             prefs = agentPrefs,
                             title = stringResource(R.string.settings_keep_screen_on),
                             key = Prefs.Keys.AGENT_KEEP_SCREEN_ON_ENABLED,
-                            icon = Icons.Rounded.BrightnessHigh,
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.DisplayBrightness),
                             iconTint = SettingsIconColors.Orange,
                         )
                     }
@@ -1175,7 +1163,7 @@ private fun SettingsPageContent(
                             prefs = agentPrefs,
                             title = stringResource(R.string.settings_start_new_chat),
                             key = Prefs.Keys.AGENT_START_IN_NEW_CHAT,
-                            icon = Icons.Rounded.ChatBubbleOutline,
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Messages),
                             iconTint = SettingsIconColors.Green,
                         )
                     }
@@ -1190,7 +1178,7 @@ private fun SettingsPageContent(
                     item {
                         CouiPreference(
                             title = "GitHub 账号",
-                            icon = { CouiSettingsIcon(Icons.Rounded.AccountCircle, SettingsIconColors.Blue) },
+                            icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Profile), SettingsIconColors.Blue) },
                             onClick = { onNavigate(AppRoute.GitHubAccount) },
                         )
                     }
@@ -1199,7 +1187,7 @@ private fun SettingsPageContent(
                             title = stringResource(R.string.data_backup_title),
                             icon = {
                                 CouiSettingsIcon(
-                                    Icons.Rounded.Description,
+                                    rememberSymbolVector(MiuixIcons.Symbol.File),
                                     SettingsIconColors.Blue,
                                 )
                             },
@@ -1218,7 +1206,7 @@ private fun SettingsPageContent(
                         CouiPreference(
                             title = "功能自检",
                             summary = "逐项检查权限、Root、存储、数据库与日志",
-                            icon = { CouiSettingsIcon(Icons.Rounded.CheckCircle, SettingsIconColors.Blue) },
+                            icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Ok), SettingsIconColors.Blue) },
                             onClick = { onNavigate(AppRoute.SelfCheck) },
                         )
                     }
@@ -1226,7 +1214,7 @@ private fun SettingsPageContent(
                         CouiPreference(
                             title = "极致自动排查",
                             summary = "定时巡检，异常才提醒",
-                            icon = { CouiSettingsIcon(Icons.Rounded.HealthAndSafety, SettingsIconColors.Orange) },
+                            icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Security1), SettingsIconColors.Orange) },
                             onClick = { onNavigate(AppRoute.DiagnosticsPatrol) },
                         )
                     }
@@ -1242,7 +1230,7 @@ private fun SettingsPageContent(
                         CouiPreference(
                             title = stringResource(R.string.ui_about_version_title),
                             summary = appVersionSummary,
-                            icon = { CouiSettingsIcon(Icons.Rounded.Info, SettingsIconColors.Blue) },
+                            icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Info), SettingsIconColors.Blue) },
                             showChevron = false,
                         )
                     }
@@ -1252,7 +1240,7 @@ private fun SettingsPageContent(
                             summary = "启动时检查新版本（CNB 通道，不限次数）",
                             checked = autoUpdateEnabled,
                             onCheckedChange = onAutoUpdateToggle,
-                            icon = { CouiSettingsIcon(Icons.Rounded.SystemUpdate, SettingsIconColors.Blue) },
+                            icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.SystemUpdate), SettingsIconColors.Blue) },
                         )
                     }
                     item {
@@ -1265,7 +1253,7 @@ private fun SettingsPageContent(
                             },
                             icon = {
                                 CouiSettingsIcon(
-                                    icon = Icons.Rounded.SystemUpdate,
+                                    icon = rememberSymbolVector(MiuixIcons.Symbol.SystemUpdate),
                                     tint = SettingsIconColors.Green,
                                     enabled = !checkingUpdate,
                                 )
@@ -1278,7 +1266,7 @@ private fun SettingsPageContent(
                         CouiPreference(
                             title = stringResource(R.string.ui_about_github_star_title),
                             summary = stringResource(R.string.ui_about_github_star_hint),
-                            icon = { CouiSettingsIcon(Icons.Rounded.Code, SettingsIconColors.Blue) },
+                            icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.HtmlViewer), SettingsIconColors.Blue) },
                             onClick = { openUrl("https://github.com/mariusarva/Fta") },
                         )
                     }
@@ -1394,7 +1382,7 @@ private fun SettingsPageContent(
                                     ArrowPreference(
                                         title = context.getString(entry.titleRes),
                                         summary = context.getString(entry.groupRes),
-                                        startAction = { SettingsIcon(Icons.Rounded.Search) },
+                                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Search)) },
                                         onClick = {
                                             settingsQuery = ""
                                             when (val target = entry.route) {
@@ -1423,7 +1411,7 @@ private fun SettingsPageContent(
                             ArrowPreference(
                                 title = stringResource(R.string.ui_model_provider_e8c7f5),
                                 summary = providerSummary,
-                                startAction = { SettingsIcon(Icons.Rounded.Cloud) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.CloudFill)) },
                                 onClick = { onNavigate(AppRoute.ModelProviders) },
                             )
                             SwitchPref(
@@ -1431,7 +1419,7 @@ private fun SettingsPageContent(
                                 prefs = agentPrefs,
                                 title = stringResource(R.string.ui_deep_thinking_enabled_by_default_c032d6),
                                 key = Prefs.Keys.AGENT_THINKING_ENABLED,
-                                icon = Icons.Rounded.Psychology,
+                                icon = rememberSymbolVector(MiuixIcons.Symbol.Ai),
                                 history = enhancementHistory,
                             )
                             if (effortOptions.size > 1) {
@@ -1444,7 +1432,7 @@ private fun SettingsPageContent(
                                     onSelectedIndexChange = onDefaultEffortSelect,
                                     startAction = {
                                         SettingsIcon(
-                                            icon = Icons.Rounded.Tune,
+                                            icon = rememberSymbolVector(MiuixIcons.Symbol.Tune),
                                             enabled = defaultEffortEnabled,
                                         )
                                     },
@@ -1455,7 +1443,7 @@ private fun SettingsPageContent(
                                     summary = defaultEffortUnsupported,
                                     startAction = {
                                         SettingsIcon(
-                                            icon = Icons.Rounded.Tune,
+                                            icon = rememberSymbolVector(MiuixIcons.Symbol.Tune),
                                             enabled = false,
                                         )
                                     },
@@ -1467,17 +1455,17 @@ private fun SettingsPageContent(
                                 prefs = agentPrefs,
                                 title = stringResource(R.string.settings_auto_compaction),
                                 key = Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED,
-                                icon = Icons.Rounded.Layers,
+                                icon = rememberSymbolVector(MiuixIcons.Symbol.Layers),
                                 history = enhancementHistory,
                             )
                             ArrowPreference(
                                 title = stringResource(R.string.conversation_title_settings_title),
-                                startAction = { SettingsIcon(Icons.Rounded.AutoAwesome) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Ai)) },
                                 onClick = { onNavigate(AppRoute.ConversationTitleSettings) },
                             )
                             ArrowPreference(
                                 title = "提示词与工具边界",
-                                startAction = { SettingsIcon(Icons.Rounded.TextFields) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Edit)) },
                                 onClick = { onNavigate(AppRoute.PromptStudio) },
                             )
                             }
@@ -1496,42 +1484,42 @@ private fun SettingsPageContent(
                             SettingsGroupCard {
                             ArrowPreference(
                                 title = stringResource(R.string.route_skills),
-                                startAction = { SettingsIcon(Icons.Rounded.ImportContacts) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Contacts)) },
                                 onClick = { onNavigate(AppRoute.Skills) },
                             )
                             ArrowPreference(
                                 title = "知识库",
-                                startAction = { SettingsIcon(Icons.AutoMirrored.Rounded.MenuBook) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Book)) },
                                 onClick = { onNavigate(AppRoute.Knowledge) },
                             )
                             ArrowPreference(
                                 title = "主动助手",
-                                startAction = { SettingsIcon(Icons.Rounded.NotificationsActive) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Notifications)) },
                                 onClick = { onNavigate(AppRoute.ProactiveAssistant) },
                             )
                             ArrowPreference(
                                 title = stringResource(R.string.route_mcp_servers),
-                                startAction = { SettingsIcon(Icons.Rounded.AccountTree) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.MindMap)) },
                                 onClick = { onNavigate(AppRoute.McpServers) },
                             )
                             ArrowPreference(
                                 title = stringResource(R.string.ui_misc_route_subagents),
-                                startAction = { SettingsIcon(Icons.Rounded.JoinLeft) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.SharedMembers)) },
                                 onClick = { onNavigate(AppRoute.Subagents) },
                             )
                             ArrowPreference(
                                 title = stringResource(R.string.route_scheduled_tasks),
-                                startAction = { SettingsIcon(Icons.Rounded.Schedule) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Schedule)) },
                                 onClick = { onNavigate(AppRoute.ScheduledTasks) },
                             )
                             ArrowPreference(
                                 title = stringResource(R.string.ui_memory_b55ff5),
-                                startAction = { SettingsIcon(Icons.AutoMirrored.Rounded.MenuBook) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Book)) },
                                 onClick = { onNavigate(AppRoute.Memory) },
                             )
                             ArrowPreference(
                                 title = stringResource(R.string.conversation_dock_characters),
-                                startAction = { SettingsIcon(Icons.Rounded.SportsBar) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Contacts)) },
                                 onClick = { onNavigate(AppRoute.Characters) },
                             )
                             }
@@ -1550,17 +1538,17 @@ private fun SettingsPageContent(
                             SettingsGroupCard {
                             ArrowPreference(
                                 title = stringResource(R.string.settings_tools_list),
-                                startAction = { SettingsIcon(Icons.Rounded.Dashboard) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.DigitalStatistics)) },
                                 onClick = { onNavigate(AppRoute.Tools) },
                             )
                             ArrowPreference(
                                 title = stringResource(R.string.web_tools_settings_title),
-                                startAction = { SettingsIcon(Icons.Rounded.TravelExplore) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn)) },
                                 onClick = { onNavigate(AppRoute.WebToolsSettings) },
                             )
                             ArrowPreference(
                                 title = stringResource(R.string.connector_center_title),
-                                startAction = { SettingsIcon(Icons.Rounded.Language) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn)) },
                                 onClick = { onNavigate(AppRoute.ConnectorCenter) },
                             )
                             val imageGenSettings by remember { ImageGenSettingsRepository.settingsFlow() }
@@ -1572,7 +1560,7 @@ private fun SettingsPageContent(
                                 } else {
                                     stringResource(R.string.ui_misc_not_enabled)
                                 },
-                                startAction = { SettingsIcon(Icons.Rounded.Image) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Image)) },
                                 onClick = { onNavigate(AppRoute.ImageGenSettings) },
                             )
                             SwitchPref(
@@ -1580,17 +1568,17 @@ private fun SettingsPageContent(
                                 prefs = agentPrefs,
                                 title = stringResource(R.string.settings_virtual_display_title),
                                 key = Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED,
-                                icon = Icons.Rounded.Layers,
+                                icon = rememberSymbolVector(MiuixIcons.Symbol.Layers),
                                 history = enhancementHistory,
                             )
                             ArrowPreference(
                                 title = stringResource(R.string.ui_linux_tool_environment_314d22),
-                                startAction = { SettingsIcon(Icons.Rounded.Inventory2) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Store)) },
                                 onClick = { onNavigate(AppRoute.LinuxEnvironment) },
                             )
                             ArrowPreference(
                                 title = stringResource(R.string.capability_enhancements),
-                                startAction = { SettingsIcon(Icons.Rounded.Security) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Security1)) },
                                 onClick = { onNavigate(AppRoute.SystemEnhance) },
                             )
                             }
@@ -1609,7 +1597,7 @@ private fun SettingsPageContent(
                             SettingsGroupCard {
                             ArrowPreference(
                                 title = stringResource(R.string.ui_floating_window_permissions_076b77),
-                                startAction = { SettingsIcon(Icons.Rounded.Layers) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Layers)) },
                                 endActions = {
                                     Text(
                                         text = stringResource(
@@ -1638,7 +1626,7 @@ private fun SettingsPageContent(
                             )
                             ArrowPreference(
                                 title = stringResource(R.string.ui_accessibility_enhancement_tools_8fd257),
-                                startAction = { SettingsIcon(Icons.Rounded.AccessibilityNew) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Talkback)) },
                                 endActions = {
                                     val enabled = accessibilityGranted || AgentAccessibilityService.isAvailable()
                                     Text(
@@ -1668,7 +1656,7 @@ private fun SettingsPageContent(
                                     onCheckedChange = onAccessibilityProtectionToggle,
                                     startAction = {
                                         SettingsIcon(
-                                            icon = Icons.Rounded.VerifiedUser,
+                                            icon = rememberSymbolVector(MiuixIcons.Symbol.Security1),
                                             enabled = prefs != null && !accessibilityProtectionPending,
                                         )
                                     },
@@ -1691,33 +1679,33 @@ private fun SettingsPageContent(
                             SettingsGroupCard {
                             ArrowPreference(
                                 title = stringResource(R.string.appearance_title),
-                                startAction = { SettingsIcon(Icons.Rounded.Palette) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Theme)) },
                                 onClick = { onNavigate(AppRoute.AppearanceSettings) },
                             )
                             ArrowPreference(
                                 title = stringResource(R.string.token_usage_title),
-                                startAction = { SettingsIcon(Icons.Rounded.Dashboard) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.DigitalStatistics)) },
                                 onClick = { onNavigate(AppRoute.TokenUsage) },
                             )
                             ArrowPreference(
                                 title = stringResource(R.string.app_icon_settings_title),
-                                startAction = { SettingsIcon(Icons.Rounded.Star) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Favorites)) },
                                 onClick = { onNavigate(AppRoute.AppIconSettings) },
                             )
                             ArrowPreference(
                                 title = stringResource(R.string.speech_settings_title),
-                                startAction = { SettingsIcon(Icons.Rounded.Mic) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Mic)) },
                                 onClick = { onNavigate(AppRoute.SpeechSettings) },
                             )
                             LanguagePreference(
-                                startAction = { SettingsIcon(Icons.Rounded.Language) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn)) },
                             )
                             SwitchPref(
                                 context = context,
                                 prefs = agentPrefs,
                                 title = stringResource(R.string.settings_keep_screen_on),
                                 key = Prefs.Keys.AGENT_KEEP_SCREEN_ON_ENABLED,
-                                icon = Icons.Rounded.BrightnessHigh,
+                                icon = rememberSymbolVector(MiuixIcons.Symbol.DisplayBrightness),
                                 history = enhancementHistory,
                             )
                             SwitchPref(
@@ -1725,7 +1713,7 @@ private fun SettingsPageContent(
                                 prefs = agentPrefs,
                                 title = stringResource(R.string.settings_start_new_chat),
                                 key = Prefs.Keys.AGENT_START_IN_NEW_CHAT,
-                                icon = Icons.Rounded.ChatBubbleOutline,
+                                icon = rememberSymbolVector(MiuixIcons.Symbol.Messages),
                                 history = enhancementHistory,
                             )
                             }
@@ -1744,12 +1732,12 @@ private fun SettingsPageContent(
                             SettingsGroupCard {
                             ArrowPreference(
                                 title = "GitHub 账号",
-                                startAction = { SettingsIcon(Icons.Rounded.AccountCircle) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Profile)) },
                                 onClick = { onNavigate(AppRoute.GitHubAccount) },
                             )
                             ArrowPreference(
                                 title = stringResource(R.string.data_backup_title),
-                                startAction = { SettingsIcon(Icons.Rounded.Description) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.File)) },
                                 onClick = { onNavigate(AppRoute.DataBackup) },
                             )
                             }
@@ -1769,13 +1757,13 @@ private fun SettingsPageContent(
                             ArrowPreference(
                                 title = "功能自检",
                                 summary = "逐项检查权限、Root、存储、数据库与日志",
-                                startAction = { SettingsIcon(Icons.Rounded.CheckCircle) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Ok)) },
                                 onClick = { onNavigate(AppRoute.SelfCheck) },
                             )
                             ArrowPreference(
                                 title = "极致自动排查",
                                 summary = "定时巡检，异常才提醒",
-                                startAction = { SettingsIcon(Icons.Rounded.HealthAndSafety) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Security1)) },
                                 onClick = { onNavigate(AppRoute.DiagnosticsPatrol) },
                             )
                             }
@@ -1795,14 +1783,14 @@ private fun SettingsPageContent(
                             BasicComponent(
                                 title = stringResource(R.string.ui_about_version_title),
                                 summary = appVersionSummary,
-                                startAction = { SettingsIcon(Icons.Rounded.Info) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Info)) },
                             )
                             SwitchPreference(
                                 title = "自动检测更新",
                                 summary = "启动时检查新版本（CNB 通道，不限次数）",
                                 checked = autoUpdateEnabled,
                                 onCheckedChange = onAutoUpdateToggle,
-                                startAction = { SettingsIcon(Icons.Rounded.SystemUpdate) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.SystemUpdate)) },
                             )
                             ArrowPreference(
                                 title = stringResource(R.string.ui_about_update_title),
@@ -1813,7 +1801,7 @@ private fun SettingsPageContent(
                                 },
                                 startAction = {
                                     SettingsIcon(
-                                        icon = Icons.Rounded.SystemUpdate,
+                                        icon = rememberSymbolVector(MiuixIcons.Symbol.SystemUpdate),
                                         enabled = !checkingUpdate,
                                     )
                                 },
@@ -1823,7 +1811,7 @@ private fun SettingsPageContent(
                             ArrowPreference(
                                 title = stringResource(R.string.ui_about_github_star_title),
                                 summary = stringResource(R.string.ui_about_github_star_hint),
-                                startAction = { SettingsIcon(Icons.Rounded.Code) },
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.HtmlViewer)) },
                                 onClick = { openUrl("https://github.com/mariusarva/Fta") },
                             )
                             }

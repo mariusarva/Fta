@@ -18,12 +18,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,6 +49,13 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Book
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.File
+import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
 
 /** 知识库管理与阅读器（Nexo KB v2 精简版：文档列表、导入、章节/微表阅读）。 */
 @Composable
@@ -120,7 +121,7 @@ internal fun KnowledgeScreen(
                     EtaArrowPreference(
                         title = "返回文档列表",
                         summary = "共 ${sections.size} 个章节 · ${tables.size} 张表",
-                        startAction = { EtaPreferenceIcon(icon = Icons.AutoMirrored.Rounded.MenuBook, tint = EtaPreferenceColors.Blue) },
+                        startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Book), tint = EtaPreferenceColors.Blue) },
                         onClick = { selectedDocId = null },
                     )
                 }
@@ -150,7 +151,7 @@ internal fun KnowledgeScreen(
                             EtaArrowPreference(
                                 title = heading.ifBlank { "章节 $index" },
                                 summary = "$chars 字",
-                                startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Description, tint = EtaPreferenceColors.Green) },
+                                startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.File), tint = EtaPreferenceColors.Green) },
                                 onClick = {
                                     val sec = KnowledgeBase.readSection(context, selectedDocId!!, index.toString())
                                     detailTitle = sec.optString("heading").ifBlank { "章节 $index" }
@@ -170,7 +171,7 @@ internal fun KnowledgeScreen(
                             EtaArrowPreference(
                                 title = title,
                                 summary = "$rows 行 · 点击查看",
-                                startAction = { EtaPreferenceIcon(icon = Icons.AutoMirrored.Rounded.MenuBook, tint = EtaPreferenceColors.Orange) },
+                                startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Book), tint = EtaPreferenceColors.Orange) },
                                 onClick = {
                                     val res = KnowledgeBase.tableQuery(context, selectedDocId!!, index.toString(), "", 100)
                                     val headers = res.optJSONArray("headers") ?: org.json.JSONArray()
@@ -207,21 +208,21 @@ internal fun KnowledgeScreen(
                 EtaArrowPreference(
                     title = "粘贴文本 / Markdown",
                     summary = "把一段资料收进本地知识库，支持 # 标题与 Markdown 表格",
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Add, tint = EtaPreferenceColors.Blue) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Add), tint = EtaPreferenceColors.Blue) },
                     onClick = { showTextDialog = true },
                 )
                 EtaPreferenceDivider(hasLeading = true)
                 EtaArrowPreference(
                     title = "导入文件",
                     summary = "支持 TXT / Markdown / HTML / DOCX；PDF 需文本提取运行时不支持",
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Description, tint = EtaPreferenceColors.Green) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.File), tint = EtaPreferenceColors.Green) },
                     onClick = { filePicker.launch(arrayOf("*/*")) },
                 )
                 EtaPreferenceDivider(hasLeading = true)
                 EtaArrowPreference(
                     title = "导入网页",
                     summary = "抓取 http(s) 页面并抽取标题/正文/表格",
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Language, tint = EtaPreferenceColors.Yellow) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn), tint = EtaPreferenceColors.Yellow) },
                     onClick = { showUrlDialog = true },
                 )
             }
@@ -244,7 +245,7 @@ internal fun KnowledgeScreen(
                         EtaArrowPreference(
                             title = title.ifBlank { id },
                             summary = "点击阅读 · 右侧删除",
-                            startAction = { EtaPreferenceIcon(icon = Icons.AutoMirrored.Rounded.MenuBook, tint = EtaPreferenceColors.Blue) },
+                            startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Book), tint = EtaPreferenceColors.Blue) },
                             endActions = {
                                 Box(
                                     modifier = Modifier
@@ -255,7 +256,7 @@ internal fun KnowledgeScreen(
                                         },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    EtaPreferenceIcon(icon = Icons.Rounded.Delete, tint = EtaPreferenceColors.Orange)
+                                    EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Delete), tint = EtaPreferenceColors.Orange)
                                 }
                             },
                             onClick = { openDoc(id, title) },

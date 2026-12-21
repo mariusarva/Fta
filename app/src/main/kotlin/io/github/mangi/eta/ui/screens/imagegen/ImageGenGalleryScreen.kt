@@ -16,9 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -76,6 +73,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.symbol.Photos
 
 @Composable
 internal fun ImageGenGalleryScreen(
@@ -202,7 +200,7 @@ internal fun ImageGenGalleryScreen(
                 if (records.isEmpty()) {
                     item(key = "empty") {
                         ListEmptyState(
-                            icon = Icons.Rounded.PhotoLibrary,
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Photos),
                             title = stringResource(R.string.imagegen_gallery_empty_title),
                             summary = stringResource(R.string.imagegen_gallery_empty_summary),
                         )
@@ -311,7 +309,7 @@ internal fun ImageGenGalleryScreen(
                 if (records.isEmpty()) {
                     item(key = "empty") {
                         ListEmptyState(
-                            icon = Icons.Rounded.PhotoLibrary,
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Photos),
                             title = stringResource(R.string.imagegen_gallery_empty_title),
                             summary = stringResource(R.string.imagegen_gallery_empty_summary),
                         )
@@ -428,14 +426,14 @@ private fun GalleryImageTile(
                 val deleteImageDesc = stringResource(R.string.imagegen_gallery_delete_image_desc)
                 if (isCoui) {
                     CouiIcon(
-                        imageVector = Icons.Rounded.DeleteOutline,
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Delete),
                         contentDescription = deleteImageDesc,
                         tint = Color.White,
                         modifier = Modifier.size(15.dp),
                     )
                 } else {
                     Icon(
-                        imageVector = Icons.Rounded.DeleteOutline,
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Delete),
                         contentDescription = deleteImageDesc,
                         tint = Color.White,
                         modifier = Modifier.size(15.dp),

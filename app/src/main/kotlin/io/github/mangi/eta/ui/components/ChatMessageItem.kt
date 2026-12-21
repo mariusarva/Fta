@@ -43,17 +43,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.automirrored.rounded.CallSplit
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Compress
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.TextFields
-import androidx.compose.material.icons.rounded.BookmarkAdd
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.runtime.rememberCoroutineScope
 import io.github.mangi.eta.data.repository.AgentMemoryRepository
 import kotlinx.coroutines.launch
@@ -61,10 +50,6 @@ import io.github.mangi.eta.ui.components.custom.CustomMessageActionsHost
 import io.github.mangi.eta.ui.components.custom.CustomMessageSelection
 import io.github.mangi.eta.ui.voice.LocalSpeechPlayback
 import io.github.mangi.eta.ui.voice.LocalSpeechPlaybackEnabled
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -162,6 +147,15 @@ import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardSurfac
 import io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole
 import io.github.mangi.eta.ui.components.chat.shell.resolveChatSurfaceAlpha
 import androidx.compose.ui.semantics.Role
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Ai
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.MemoryFunction
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 
 private val chatImageBitmapCache = object : LruCache<String, ImageBitmap>(48 * 1024 * 1024) {
     override fun sizeOf(key: String, value: ImageBitmap): Int =
@@ -601,7 +595,7 @@ private fun UserMessageBubble(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Delete,
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Delete),
                         contentDescription = "删除这一轮",
                         modifier = Modifier.size(15.dp),
                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -642,14 +636,14 @@ private fun UserMessageBubble(
             val menuItems = remember(canCopy, copyText, editText, deleteText, destructiveColor) {
                 buildList {
                     if (canCopy) {
-                        add(CouiMenuItem(value = 0, text = copyText, icon = Icons.Rounded.ContentCopy))
+                        add(CouiMenuItem(value = 0, text = copyText, icon = rememberSymbolVector(MiuixIcons.Symbol.Copy)))
                     }
-                    add(CouiMenuItem(value = 1, text = editText, icon = Icons.Rounded.Edit))
+                    add(CouiMenuItem(value = 1, text = editText, icon = rememberSymbolVector(MiuixIcons.Symbol.Edit)))
                     add(
                         CouiMenuItem(
                             value = 2,
                             text = deleteText,
-                            icon = Icons.Rounded.Delete,
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
                             iconTint = destructiveColor,
                             dividerBefore = true,
                         ),
@@ -753,7 +747,7 @@ private fun UserMessageBubble(
                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             if (canCopy) {
                                 MessageTooltipAction(
-                                    icon = Icons.Rounded.ContentCopy,
+                                    icon = rememberSymbolVector(MiuixIcons.Symbol.Copy),
                                     label = stringResource(R.string.ui_copy_4edd1d),
                                     onClick = {
                                         @Suppress("DEPRECATION")
@@ -764,7 +758,7 @@ private fun UserMessageBubble(
                                 )
                             }
                             MessageTooltipAction(
-                                icon = Icons.Rounded.Edit,
+                                icon = rememberSymbolVector(MiuixIcons.Symbol.Edit),
                                 label = stringResource(R.string.ui_edit_a7f814),
                                 onClick = {
                                     tooltipState.dismiss()
@@ -772,7 +766,7 @@ private fun UserMessageBubble(
                                 },
                             )
                             MessageTooltipAction(
-                                icon = Icons.Rounded.Delete,
+                                icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
                                 label = stringResource(R.string.ui_delete_3755f5),
                                 onClick = {
                                     tooltipState.dismiss()
@@ -1368,7 +1362,7 @@ private fun AgentMessageBlock(
                     minHeight = 30.dp,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.TextFields,
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Edit),
                         contentDescription = stringResource(R.string.selection_copy_entry),
                         modifier = Modifier.size(15.dp),
                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.75f),
@@ -1530,7 +1524,7 @@ private fun CandidateSwitcher(
             .padding(horizontal = 2.dp),
     ) {
         AnswerActionButton(
-            icon = Icons.Rounded.ChevronLeft,
+            icon = rememberSymbolVector(MiuixIcons.Symbol.ChevronBackward),
             contentDescription = stringResource(R.string.chat_previous_candidate),
             onClick = { onSelect(selected - 1) },
             enabled = enabled && selected > 0,
@@ -1546,7 +1540,7 @@ private fun CandidateSwitcher(
             modifier = Modifier.widthIn(min = 28.dp),
         )
         AnswerActionButton(
-            icon = Icons.Rounded.ChevronRight,
+            icon = rememberSymbolVector(MiuixIcons.Symbol.ChevronForward),
             contentDescription = stringResource(R.string.chat_next_candidate),
             onClick = { onSelect(selected + 1) },
             enabled = enabled && selected < count - 1,
@@ -1628,7 +1622,7 @@ internal fun ThinkingRow(
         ) {
             if (!compact) {
                 Icon(
-                    imageVector = Icons.Rounded.Lightbulb,
+                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.MemoryFunction),
                     contentDescription = null,
                     modifier = Modifier
                         .size(15.dp)
@@ -1791,7 +1785,7 @@ private fun RunTraceRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Rounded.Check,
+            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Ok),
             contentDescription = null,
             modifier = Modifier.size(15.dp),
             tint = MiuixTheme.colorScheme.primary,
@@ -1804,7 +1798,7 @@ private fun RunTraceRow(
             modifier = Modifier.weight(1f),
         )
         Icon(
-            imageVector = Icons.Rounded.ChevronRight,
+            imageVector = rememberSymbolVector(MiuixIcons.Symbol.ChevronForward),
             contentDescription = null,
             modifier = Modifier.size(14.dp),
             tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
@@ -1842,7 +1836,7 @@ private fun ToolSummaryInline(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = iconForTool(tool),
+                    imageVector = rememberSymbolVector(iconForTool(tool)),
                     contentDescription = null,
                     modifier = Modifier.size(12.dp),
                     tint = MiuixTheme.colorScheme.primary
@@ -1889,7 +1883,7 @@ private fun SuggestionChipsRow(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.AutoAwesome,
+                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Ai),
                     contentDescription = null,
                     modifier = Modifier.size(12.dp),
                     tint = MiuixTheme.colorScheme.primary

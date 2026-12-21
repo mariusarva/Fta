@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -53,6 +51,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.animation.core.updateTransition
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Computer
 
 /** 终端入口：PTY 可用时默认进入交互式控制台，块式终端作为“跑一条命令看结果”的简洁模式。 */
 @Composable
@@ -310,7 +311,7 @@ private fun ConsoleGrid(
 
         if (state.exited || state.failMessage != null) {
             TerminalPlaceholder(
-                icon = Icons.Rounded.Terminal,
+                icon = rememberSymbolVector(MiuixIcons.Symbol.Computer),
                 message = state.failMessage ?: stringResource(R.string.terminal_session_closed),
                 actionText = stringResource(R.string.terminal_reconnect),
                 onAction = onReconnect,

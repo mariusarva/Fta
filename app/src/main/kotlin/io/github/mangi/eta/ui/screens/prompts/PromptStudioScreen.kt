@@ -3,17 +3,6 @@ package io.github.mangi.eta.ui.screens.prompts
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.GppMaybe
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Inventory2
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.Terminal
-import androidx.compose.material.icons.rounded.ViewAgenda
-import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,6 +31,17 @@ import io.github.mangi.eta.ui.components.MiuixScaffoldPage
 import io.github.mangi.eta.ui.navigation.AppRoute
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Ai
+import top.yukonga.miuix.kmp.icon.symbol.Computer
+import top.yukonga.miuix.kmp.icon.symbol.File
+import top.yukonga.miuix.kmp.icon.symbol.ListView
+import top.yukonga.miuix.kmp.icon.symbol.Recent
+import top.yukonga.miuix.kmp.icon.symbol.Security1
+import top.yukonga.miuix.kmp.icon.symbol.Security2
+import top.yukonga.miuix.kmp.icon.symbol.Store
+import top.yukonga.miuix.kmp.icon.symbol.Tune
 
 /**
  * 概览页：只读状态 + 入口。
@@ -84,7 +84,7 @@ internal fun PromptStudioScreen(
                     },
                     summary = customizationContentText(profile),
                     startAction = {
-                        EtaPreferenceIcon(icon = Icons.Rounded.Tune, tint = EtaPreferenceColors.Blue)
+                        EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Tune), tint = EtaPreferenceColors.Blue)
                     },
                     onClick = { onNavigate(AppRoute.PromptEditor) },
                 )
@@ -98,7 +98,7 @@ internal fun PromptStudioScreen(
                         profile.history.size,
                     ),
                     startAction = {
-                        EtaPreferenceIcon(icon = Icons.Rounded.History, tint = EtaPreferenceColors.Green)
+                        EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Recent), tint = EtaPreferenceColors.Green)
                     },
                     onClick = { onNavigate(AppRoute.PromptVersions) },
                 )
@@ -111,7 +111,7 @@ internal fun PromptStudioScreen(
                     },
                     summary = stringResource(R.string.prompt_studio_tool_group),
                     startAction = {
-                        EtaPreferenceIcon(icon = Icons.Rounded.Terminal, tint = EtaPreferenceColors.Orange)
+                        EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Computer), tint = EtaPreferenceColors.Orange)
                     },
                     onClick = { onNavigate(AppRoute.PromptTools) },
                 )
@@ -120,7 +120,7 @@ internal fun PromptStudioScreen(
                     title = "提示词注入",
                     summary = "多作用域注入模板：系统层/用户消息前后/末尾消息，支持宏替换",
                     startAction = {
-                        EtaPreferenceIcon(icon = Icons.Rounded.AutoAwesome, tint = EtaPreferenceColors.Green)
+                        EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Ai), tint = EtaPreferenceColors.Green)
                     },
                     onClick = { onNavigate(AppRoute.PromptInjection) },
                 )
@@ -129,7 +129,7 @@ internal fun PromptStudioScreen(
                     title = stringResource(R.string.prompt_preset_entry),
                     summary = stringResource(R.string.prompt_preset_entry_summary),
                     startAction = {
-                        EtaPreferenceIcon(icon = Icons.Rounded.Inventory2, tint = EtaPreferenceColors.Blue)
+                        EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Store), tint = EtaPreferenceColors.Blue)
                     },
                     onClick = { onNavigate(AppRoute.PromptPresets) },
                 )
@@ -138,7 +138,7 @@ internal fun PromptStudioScreen(
                     title = stringResource(R.string.prompt_snapshot_open),
                     summary = stringResource(R.string.prompt_snapshot_open_summary),
                     startAction = {
-                        EtaPreferenceIcon(icon = Icons.Rounded.Description, tint = EtaPreferenceColors.Yellow)
+                        EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.File), tint = EtaPreferenceColors.Yellow)
                     },
                     onClick = { onNavigate(AppRoute.PromptSnapshots) },
                 )
@@ -147,7 +147,7 @@ internal fun PromptStudioScreen(
                     title = stringResource(R.string.prompt_integrity_title),
                     summary = stringResource(R.string.prompt_integrity_entry_summary),
                     startAction = {
-                        EtaPreferenceIcon(icon = Icons.Rounded.Shield, tint = EtaPreferenceColors.Yellow)
+                        EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Security1), tint = EtaPreferenceColors.Yellow)
                     },
                     onClick = { onNavigate(AppRoute.PromptIntegrity) },
                 )
@@ -175,7 +175,7 @@ expanded = showConflicts,
                     },
                     startAction = {
                         EtaPreferenceIcon(
-                            icon = Icons.Rounded.GppMaybe,
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Security2),
                             tint = if (blocking > 0) EtaPreferenceColors.Orange else EtaPreferenceColors.Green,
                         )
                     },
@@ -199,7 +199,7 @@ expanded = showConflicts,
                     title = stringResource(R.string.prompt_effective_entry_title),
                     summary = effectiveSummary,
                     startAction = {
-                        EtaPreferenceIcon(icon = Icons.Rounded.ViewAgenda, tint = EtaPreferenceColors.Blue)
+                        EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.ListView), tint = EtaPreferenceColors.Blue)
                     },
                     onClick = { onNavigate(AppRoute.PromptEffective) },
                 )

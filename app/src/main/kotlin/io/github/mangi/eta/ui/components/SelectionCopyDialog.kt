@@ -10,9 +10,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +28,9 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 
 /**
  * 分段复制面板：内容按空行切段，每段可整段一键复制，也能在段内拖选任意片段。
@@ -110,9 +110,9 @@ internal fun SelectionCopyDialog(
                     ) {
                         Icon(
                             imageVector = if (copiedKey == index + 1) {
-                                Icons.Rounded.Check
+                                rememberSymbolVector(MiuixIcons.Symbol.Ok)
                             } else {
-                                Icons.Rounded.ContentCopy
+                                rememberSymbolVector(MiuixIcons.Symbol.Copy)
                             },
                             contentDescription = stringResource(R.string.ui_copy_4edd1d),
                             modifier = Modifier.size(14.dp),

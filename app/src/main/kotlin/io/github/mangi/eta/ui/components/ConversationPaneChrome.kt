@@ -26,8 +26,6 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MapsUgc
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -94,10 +92,6 @@ import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.material.icons.rounded.Checklist
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.rounded.Person
 import io.github.suqi8.coui.kmp.basic.IconButton as CouiIconButton
 import io.github.suqi8.coui.kmp.basic.InputField as CouiInputField
 import io.github.suqi8.coui.kmp.basic.SearchBar as CouiSearchBar
@@ -111,6 +105,10 @@ import top.yukonga.miuix.kmp.icon.symbol.SearchBoxClear
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.symbol.SecurityStatus
 import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.icon.symbol.Folder
+import top.yukonga.miuix.kmp.icon.symbol.Location
+import top.yukonga.miuix.kmp.icon.symbol.MultiSelect
+import top.yukonga.miuix.kmp.icon.symbol.Profile
 
 internal object ConversationPanelMetrics {
     val PaneHorizontalPadding = 16.dp
@@ -426,7 +424,7 @@ private fun PaneSelectedCharacterButton(
             val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
             val colors = CouiPageDefaults.themeColors()
             Icon(
-                imageVector = Icons.Rounded.Person,
+                imageVector = rememberSymbolVector(MiuixIcons.Symbol.Profile),
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
                 tint = if (isCoui) colors.title else MiuixTheme.colorScheme.onSurface,
@@ -442,7 +440,7 @@ private fun PaneManageCategoriesButton(
     onClick: () -> Unit,
 ) {
     PaneTopBarActionButton(
-        icon = Icons.Outlined.Folder,
+        icon = rememberSymbolVector(MiuixIcons.Symbol.Folder),
         description = "管理分类",
         onClick = onClick,
         hasCouiMaterial = hasCouiMaterial,
@@ -457,7 +455,7 @@ private fun PaneSelectionButton(
     onClick: () -> Unit,
 ) {
     PaneTopBarActionButton(
-        icon = Icons.Rounded.Checklist,
+        icon = rememberSymbolVector(MiuixIcons.Symbol.MultiSelect),
         description = if (active) "退出多选" else "多选会话",
         onClick = onClick,
         hasCouiMaterial = hasCouiMaterial,
@@ -473,7 +471,7 @@ private fun PaneNewChatButton(
 ) {
     val description = stringResource(R.string.action_new_conversation)
     PaneTopBarActionButton(
-        icon = Icons.Rounded.MapsUgc,
+        icon = rememberSymbolVector(MiuixIcons.Symbol.Location),
         description = description,
         onClick = onClick,
         hasCouiMaterial = hasCouiMaterial,

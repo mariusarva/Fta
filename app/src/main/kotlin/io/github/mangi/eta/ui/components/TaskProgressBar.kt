@@ -26,10 +26,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Checklist
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -61,6 +57,10 @@ import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.CollapseList
+import top.yukonga.miuix.kmp.icon.symbol.MultiSelect
 
 /**
  * 输入框上方的实时任务清单（eta-flat 同款折叠卡片）：
@@ -160,7 +160,7 @@ internal fun TaskProgressBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Checklist,
+                imageVector = rememberSymbolVector(MiuixIcons.Symbol.MultiSelect),
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
                 tint = progressColor,
@@ -199,14 +199,14 @@ internal fun TaskProgressBar(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Close,
+                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
                     contentDescription = stringResource(R.string.task_list_dismiss),
                     modifier = Modifier.size(13.dp),
                     tint = colors.onSurfaceVariantSummary,
                 )
             }
             Icon(
-                imageVector = Icons.Rounded.KeyboardArrowUp,
+                imageVector = rememberSymbolVector(MiuixIcons.Symbol.CollapseList),
                 contentDescription = stringResource(if (expanded) R.string.task_list_collapse else R.string.task_list_expand),
                 modifier = Modifier
                     .size(18.dp)
@@ -315,7 +315,7 @@ private fun TaskListCompactPill(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Checklist,
+                imageVector = rememberSymbolVector(MiuixIcons.Symbol.MultiSelect),
                 contentDescription = null,
                 modifier = Modifier.size(13.dp),
                 tint = StatusSuccess,
@@ -355,7 +355,7 @@ private fun TaskListRestoreChip(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Checklist,
+                imageVector = rememberSymbolVector(MiuixIcons.Symbol.MultiSelect),
                 contentDescription = stringResource(R.string.task_list_expand),
                 modifier = Modifier.size(14.dp),
                 tint = colors.onSurfaceVariantSummary,

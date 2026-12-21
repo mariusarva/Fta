@@ -29,12 +29,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Schema
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -67,6 +61,13 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.HtmlViewer
+import top.yukonga.miuix.kmp.icon.symbol.MindMap
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 
 /**
  * 独立 Window 的 Mermaid 全屏预览弹窗：
@@ -144,7 +145,7 @@ internal fun MermaidFullscreenDialog(
                     palette = palette,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
                         contentDescription = null,
                         modifier = Modifier.size(19.dp),
                         tint = palette.textPrimary,
@@ -178,7 +179,7 @@ internal fun MermaidFullscreenDialog(
                     minHeight = 36.dp,
                 ) {
                     Icon(
-                        imageVector = if (showSource) Icons.Rounded.Schema else Icons.Rounded.Code,
+                        imageVector = if (showSource) rememberSymbolVector(MiuixIcons.Symbol.MindMap) else rememberSymbolVector(MiuixIcons.Symbol.HtmlViewer),
                         contentDescription = stringResource(
                             if (showSource) R.string.rich_mermaid_view_diagram else R.string.rich_mermaid_view_source,
                         ),
@@ -197,7 +198,7 @@ internal fun MermaidFullscreenDialog(
                     minHeight = 36.dp,
                 ) {
                     Icon(
-                        imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                        imageVector = if (copied) rememberSymbolVector(MiuixIcons.Symbol.Ok) else rememberSymbolVector(MiuixIcons.Symbol.Copy),
                         contentDescription = stringResource(
                             if (copied) R.string.copy_copied else R.string.copy_code,
                         ),

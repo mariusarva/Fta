@@ -39,12 +39,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -124,6 +118,11 @@ import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Mic
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 
 internal const val ACTION_SPEECH_SETTINGS = "io.github.mangi.eta.OPEN_SPEECH_SETTINGS"
 
@@ -525,9 +524,9 @@ internal fun SpeechDictationButton(
             ) { targetGlyph ->
                 Icon(
                     imageVector = when (targetGlyph) {
-                        MicGlyphState.HOLD_CANCEL -> Icons.Rounded.Close
-                        MicGlyphState.TAP_FINISH -> Icons.Rounded.Check
-                        MicGlyphState.IDLE, MicGlyphState.HOLD_TALKING, MicGlyphState.RECOGNIZING -> Icons.Rounded.Mic
+                        MicGlyphState.HOLD_CANCEL -> rememberSymbolVector(MiuixIcons.Symbol.Close1)
+                        MicGlyphState.TAP_FINISH -> rememberSymbolVector(MiuixIcons.Symbol.Ok)
+                        MicGlyphState.IDLE, MicGlyphState.HOLD_TALKING, MicGlyphState.RECOGNIZING -> rememberSymbolVector(MiuixIcons.Symbol.Mic)
                     },
                     contentDescription = null,
                     modifier = Modifier.size(ChatInputControlGlyphSize),
@@ -677,7 +676,7 @@ internal fun SpeechInputFeedback(
             } else if (isHold && state.phase == EtaSpeechPhase.RECOGNIZING) {
                 IconButton(onClick = controller::cancel, minWidth = 28.dp, minHeight = 28.dp) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
                         contentDescription = stringResource(R.string.action_cancel),
                         modifier = Modifier.size(15.dp),
                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -693,7 +692,7 @@ internal fun SpeechInputFeedback(
                 }
                 IconButton(onClick = controller::cancel, minWidth = 28.dp, minHeight = 28.dp) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
                         contentDescription = stringResource(R.string.action_cancel),
                         modifier = Modifier.size(15.dp),
                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,

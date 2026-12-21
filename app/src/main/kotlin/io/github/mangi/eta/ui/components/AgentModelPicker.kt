@@ -2,7 +2,6 @@ package io.github.mangi.eta.ui.components
 
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.ui.platform.LocalContext
 import io.github.mangi.eta.ui.model.formatModelUpstreamName
 import io.github.mangi.eta.ui.model.modelUpstreamKey
@@ -40,11 +39,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Dns
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -122,6 +116,10 @@ import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.ExpandList
+import top.yukonga.miuix.kmp.icon.symbol.Router
 
 /**
  * 聊天首页顶栏的复合标题与模型切换入口：
@@ -365,7 +363,7 @@ internal fun AgentTopBarChatHeader(
                     if (enabled) {
                         Spacer(modifier = Modifier.width(2.dp))
                         Icon(
-                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.ExpandList),
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                             tint = chevronColor,
@@ -593,7 +591,7 @@ private fun ModelSubtitleRow(
         )
         if (showChevron) {
             Icon(
-                imageVector = Icons.Rounded.KeyboardArrowDown,
+                imageVector = rememberSymbolVector(MiuixIcons.Symbol.ExpandList),
                 contentDescription = null,
                 modifier = Modifier.size(13.dp),
                 tint = chevronColor,
@@ -1112,7 +1110,7 @@ private fun ModelProviderLabel(
             )
             if (onToggle != null && expanded != null) {
                 Icon(
-                    imageVector = if (expanded) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowRight,
+                    imageVector = if (expanded) rememberSymbolVector(MiuixIcons.Symbol.ExpandList) else rememberSymbolVector(MiuixIcons.Symbol.ChevronForward),
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                     tint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.72f),
@@ -1164,7 +1162,7 @@ private fun ModelProviderLabel(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Edit,
+                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Edit),
                     contentDescription = stringResource(R.string.provider_model_group_rename),
                     modifier = Modifier.size(14.dp),
                     tint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.72f),
@@ -1196,7 +1194,7 @@ private fun ModelPickerOptionRow(
         isCoui -> MiuixTheme.colorScheme.onTertiaryContainer
         else -> MiuixTheme.colorScheme.primary
     }
-    val checkIcon = if (isCoui) Icons.Rounded.Check else rememberSymbolVector(MiuixIcons.Symbol.Ok)
+    val checkIcon = if (isCoui) rememberSymbolVector(MiuixIcons.Symbol.Ok) else rememberSymbolVector(MiuixIcons.Symbol.Ok)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1274,7 +1272,7 @@ internal fun ModelBrandMark(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Dns,
+                imageVector = rememberSymbolVector(MiuixIcons.Symbol.Router),
                 contentDescription = null,
                 modifier = Modifier.size(size * 0.56f),
                 tint = MiuixTheme.colorScheme.primary,

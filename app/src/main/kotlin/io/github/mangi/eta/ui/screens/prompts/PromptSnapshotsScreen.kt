@@ -10,11 +10,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Compare
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,6 +44,12 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.roundToInt
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.File
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.SimilarFilter
 
 /**
  * 快照列表：一行一份，只给摘要；正文与差异全部下沉到详情页。
@@ -96,7 +97,7 @@ internal fun PromptSnapshotsScreen(
                 EtaActionPreference(
                     title = stringResource(R.string.prompt_snapshot_refresh),
                     summary = stringResource(R.string.prompt_snapshot_hint),
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Refresh, tint = EtaPreferenceColors.Blue) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Refresh), tint = EtaPreferenceColors.Blue) },
                     onClick = { files = AgentRequestSnapshot.list() },
                 )
                 EtaPreferenceDivider(hasLeading = true)
@@ -108,7 +109,7 @@ internal fun PromptSnapshotsScreen(
                         stringResource(R.string.prompt_snapshot_base_set_named, baseName.orEmpty())
                     },
                     summary = stringResource(R.string.prompt_snapshot_base_hint),
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Compare, tint = EtaPreferenceColors.Green) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.SimilarFilter), tint = EtaPreferenceColors.Green) },
                     onClick = { showBasePicker = true },
                 )
                 EtaPreferenceDivider(hasLeading = true)
@@ -116,7 +117,7 @@ internal fun PromptSnapshotsScreen(
 expanded = showCleanup,
                     title = stringResource(R.string.prompt_snapshot_manage),
                     summary = stringResource(R.string.prompt_snapshot_manage_summary, files.size, retain),
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.DeleteSweep, tint = EtaPreferenceColors.Orange) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Delete), tint = EtaPreferenceColors.Orange) },
                     onClick = { showCleanup = !showCleanup },
                 )
                 if (showCleanup) {
@@ -245,7 +246,7 @@ tone = EtaActionTone.Danger,
                     ),
                     startAction = {
                         EtaPreferenceIcon(
-                            icon = Icons.Rounded.Description,
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.File),
                             tint = if (isBase) EtaPreferenceColors.Green else EtaPreferenceColors.Blue,
                         )
                     },

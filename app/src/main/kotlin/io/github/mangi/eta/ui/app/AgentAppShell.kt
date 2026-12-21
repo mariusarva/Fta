@@ -25,17 +25,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ShortText
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.BrightnessHigh
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.Forum
-import androidx.compose.material.icons.rounded.MapsUgc
-import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -139,6 +128,9 @@ import top.yukonga.miuix.kmp.icon.symbol.Tune
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.symbol.VolumeOff
 import top.yukonga.miuix.kmp.icon.symbol.VolumeUp
+import top.yukonga.miuix.kmp.icon.symbol.Location
+import top.yukonga.miuix.kmp.icon.symbol.Messages
+import top.yukonga.miuix.kmp.icon.symbol.Notes
 
 /**
  * Agent App 统一壳层。
@@ -238,7 +230,7 @@ internal fun AgentAppShell(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     CouiTopAppBarIconButton(
-                                        icon = Icons.AutoMirrored.Outlined.ShortText,
+                                        icon = rememberSymbolVector(MiuixIcons.Symbol.Notes),
                                         contentDescription = stringResource(R.string.action_conversation_history),
                                         onClick = onOpenConversationPane,
                                     )
@@ -446,9 +438,9 @@ private fun CouiTopBarOverflowMenu(
         },
     )
     val themeModeIcon = when (appearance.themeMode) {
-        AppearanceThemeMode.SYSTEM -> Icons.Rounded.BrightnessHigh
-        AppearanceThemeMode.LIGHT -> Icons.Rounded.LightMode
-        AppearanceThemeMode.DARK -> Icons.Rounded.DarkMode
+        AppearanceThemeMode.SYSTEM -> rememberSymbolVector(MiuixIcons.Symbol.DisplayBrightness)
+        AppearanceThemeMode.LIGHT -> rememberSymbolVector(MiuixIcons.Symbol.DisplayBrightness)
+        AppearanceThemeMode.DARK -> rememberSymbolVector(MiuixIcons.Symbol.Theme)
     }
 
     val newConversationText = stringResource(R.string.action_new_conversation)
@@ -470,22 +462,22 @@ private fun CouiTopBarOverflowMenu(
         autoReadEnabled,
     ) {
         buildList {
-            add(CouiMenuItem(value = 0, text = newConversationText, icon = Icons.Rounded.MapsUgc))
+            add(CouiMenuItem(value = 0, text = newConversationText, icon = rememberSymbolVector(MiuixIcons.Symbol.Location)))
             // 纯聊天对话：新建一个不带任何工具的会话。
-            add(CouiMenuItem(value = 4, text = chatOnlyText, icon = Icons.Rounded.Forum))
-            add(CouiMenuItem(value = 1, text = openTerminalText, icon = Icons.Rounded.Terminal))
+            add(CouiMenuItem(value = 4, text = chatOnlyText, icon = rememberSymbolVector(MiuixIcons.Symbol.Messages)))
+            add(CouiMenuItem(value = 1, text = openTerminalText, icon = rememberSymbolVector(MiuixIcons.Symbol.Computer)))
             if (hasSpeechPlayback) {
                 add(
                     CouiMenuItem(
                         value = 3,
                         text = autoReadText,
-                        icon = if (autoReadEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
+                        icon = if (autoReadEnabled) rememberSymbolVector(MiuixIcons.Symbol.VolumeUp) else rememberSymbolVector(MiuixIcons.Symbol.VolumeOff),
                     ),
                 )
             }
             add(CouiMenuItem(value = 5, text = themeModeText, icon = themeModeIcon))
             // 打开浏览器放最下方。
-            add(CouiMenuItem(value = 2, text = openBrowserText, icon = Icons.Rounded.Language))
+            add(CouiMenuItem(value = 2, text = openBrowserText, icon = rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn)))
         }
     }
 
@@ -786,9 +778,9 @@ private fun TopBarOverflowMenu(
         },
     )
     val themeModeIcon = when (appearance.themeMode) {
-        AppearanceThemeMode.SYSTEM -> Icons.Rounded.BrightnessHigh
-        AppearanceThemeMode.LIGHT -> Icons.Rounded.LightMode
-        AppearanceThemeMode.DARK -> Icons.Rounded.DarkMode
+        AppearanceThemeMode.SYSTEM -> rememberSymbolVector(MiuixIcons.Symbol.DisplayBrightness)
+        AppearanceThemeMode.LIGHT -> rememberSymbolVector(MiuixIcons.Symbol.DisplayBrightness)
+        AppearanceThemeMode.DARK -> rememberSymbolVector(MiuixIcons.Symbol.Theme)
     }
     val chatOnlyText = stringResource(R.string.action_chat_only_conversation)
     val newConversationText = stringResource(R.string.action_new_conversation)

@@ -32,11 +32,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Build
-import androidx.compose.material.icons.rounded.Checklist
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -84,6 +79,11 @@ import io.github.mangi.eta.ui.model.ToolSummaryMessageUi
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Maintenance
+import top.yukonga.miuix.kmp.icon.symbol.MemoryFunction
+import top.yukonga.miuix.kmp.icon.symbol.MultiSelect
 
 /**
  * 把连续的思考与工具调用收束为一条可展开的工作过程：折叠时只是一行摘要，展开后是
@@ -211,9 +211,9 @@ private fun AgentWorkHeader(
         Box(modifier = Modifier.width(WorkGutterWidth), contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = when {
-                    runningTool != null -> iconForTool(runningTool.toolName)
-                    working -> Icons.Rounded.Lightbulb
-                    else -> Icons.Rounded.Checklist
+                    runningTool != null -> rememberSymbolVector(iconForTool(runningTool.toolName))
+                    working -> rememberSymbolVector(MiuixIcons.Symbol.MemoryFunction)
+                    else -> rememberSymbolVector(MiuixIcons.Symbol.MultiSelect)
                 },
                 contentDescription = null,
                 modifier = Modifier.size(14.5.dp),
@@ -264,7 +264,7 @@ private fun AgentWorkStepNode(
 ) {
     when (step) {
         is AgentWorkStep.ToolGroup -> WorkTimelineNode(
-            icon = iconForTool(step.toolName),
+            icon = rememberSymbolVector(iconForTool(step.toolName)),
             tone = when {
                 step.running -> WorkNodeTone.Running
                 step.failedCount > 0 -> WorkNodeTone.Failed
@@ -277,7 +277,7 @@ private fun AgentWorkStepNode(
 
         is AgentWorkStep.Single -> when (val message = step.message) {
             is ToolActivityMessageUi -> WorkTimelineNode(
-                icon = iconForTool(message.toolName),
+                icon = rememberSymbolVector(iconForTool(message.toolName)),
                 tone = message.status.nodeTone(),
                 isLast = isLast,
             ) {
@@ -289,7 +289,7 @@ private fun AgentWorkStepNode(
             }
 
             is ThinkingMessageUi -> WorkTimelineNode(
-                icon = Icons.Rounded.Lightbulb,
+                icon = rememberSymbolVector(MiuixIcons.Symbol.MemoryFunction),
                 tone = if (message.isStreaming) WorkNodeTone.Running else WorkNodeTone.Done,
                 isLast = isLast,
             ) {
@@ -301,7 +301,7 @@ private fun AgentWorkStepNode(
             }
 
             is ToolSummaryMessageUi -> WorkTimelineNode(
-                icon = Icons.Rounded.Build,
+                icon = rememberSymbolVector(MiuixIcons.Symbol.Maintenance),
                 tone = WorkNodeTone.Done,
                 isLast = isLast,
             ) {
@@ -511,7 +511,7 @@ internal fun ExpandChevron(
         label = "expand_chevron",
     )
     Icon(
-        imageVector = Icons.Rounded.ChevronRight,
+        imageVector = rememberSymbolVector(MiuixIcons.Symbol.ChevronForward),
         contentDescription = contentDescription,
         modifier = modifier
             .size(13.dp)

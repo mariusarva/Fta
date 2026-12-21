@@ -21,11 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,6 +58,12 @@ import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Favorites
+import top.yukonga.miuix.kmp.icon.symbol.FavoritesFill
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.TakePhoto
 
 private val HeroAvatarWidth = 132.dp
 private val HeroAvatarHeight = HeroAvatarWidth / CharacterPortraitAspect
@@ -157,7 +158,7 @@ internal fun CharacterHero(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.PhotoCamera,
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.TakePhoto),
                         contentDescription = stringResource(R.string.character_action_change_avatar),
                         modifier = Modifier.size(18.dp),
                         tint = colors.onSurface,
@@ -178,7 +179,7 @@ internal fun CharacterHero(
                 )
                 IconButton(onClick = onToggleFavorite, enabled = !busy, minWidth = 36.dp, minHeight = 36.dp) {
                     Icon(
-                        imageVector = if (card.favorite) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                        imageVector = if (card.favorite) rememberSymbolVector(MiuixIcons.Symbol.Favorites) else rememberSymbolVector(MiuixIcons.Symbol.FavoritesFill),
                         contentDescription = stringResource(
                             if (card.favorite) R.string.character_action_unfavorite else R.string.character_action_favorite,
                         ),
@@ -314,7 +315,7 @@ internal fun GreetingPager(
                         ) {
                             if (page == pagerState.settledPage) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Check,
+                                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Ok),
                                     contentDescription = stringResource(R.string.character_greeting_selected),
                                     modifier = Modifier.size(12.dp),
                                     tint = colors.onPrimary,

@@ -4,8 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +35,9 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ExpandList
 
 @Composable
 internal fun SpeechConnectionSection(store: SpeechSettingsStore, synthesis: Boolean) {
@@ -178,7 +179,7 @@ private fun QwenDoubaoConnectionSection(store: SpeechSettingsStore, synthesis: B
                     showChevron = false,
                     trailing = {
                         CouiIcon(
-                            imageVector = Icons.Rounded.ExpandMore,
+                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.ExpandList),
                             contentDescription = stringResource(
                                 if (advanced) R.string.speech_collapse else R.string.speech_expand,
                             ),
@@ -195,7 +196,7 @@ private fun QwenDoubaoConnectionSection(store: SpeechSettingsStore, synthesis: B
                     title = stringResource(R.string.speech_advanced),
                     endActions = {
                         Icon(
-                            imageVector = Icons.Rounded.ExpandMore,
+                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.ExpandList),
                             contentDescription = stringResource(
                                 if (advanced) R.string.speech_collapse else R.string.speech_expand,
                             ),

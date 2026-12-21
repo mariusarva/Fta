@@ -8,10 +8,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +24,10 @@ import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.More
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 
 @Composable
 fun AgentStatusCard(
@@ -89,19 +89,19 @@ private fun StatusIndicator(status: RunStatusUi) {
             color = MiuixTheme.colorScheme.primary,
         )
         RunStatusUi.Success -> Icon(
-            imageVector = Icons.Rounded.Check,
+            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Ok),
             contentDescription = null,
             modifier = Modifier.size(18.dp),
             tint = MiuixTheme.colorScheme.primary,
         )
         RunStatusUi.Failed -> Icon(
-            imageVector = Icons.Rounded.Close,
+            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
             contentDescription = null,
             modifier = Modifier.size(18.dp),
             tint = MiuixTheme.colorScheme.primary,
         )
         RunStatusUi.Cancelled -> Icon(
-            imageVector = Icons.Rounded.MoreHoriz,
+            imageVector = rememberSymbolVector(MiuixIcons.Symbol.More),
             contentDescription = null,
             modifier = Modifier.size(18.dp),
             tint = MiuixTheme.colorScheme.onSurfaceVariantActions,

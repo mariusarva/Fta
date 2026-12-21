@@ -4,10 +4,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Checklist
-import androidx.compose.material.icons.rounded.CreateNewFolder
-import androidx.compose.material.icons.rounded.Save
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +32,11 @@ import io.github.mangi.eta.ui.components.MiuixScaffoldPage
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.AddFolder
+import top.yukonga.miuix.kmp.icon.symbol.MultiSelect
+import top.yukonga.miuix.kmp.icon.symbol.Save
 
 /**
  * 工具组合管理：内置三组只读可直接套用，自定义组合可新建、改名、删除。
@@ -76,7 +77,7 @@ internal fun PromptToolGroupsScreen(onBack: () -> Unit) {
                 EtaActionPreference(
                     title = stringResource(R.string.prompt_groups_current_count, policy.allowedTools.size),
                     summary = stringResource(R.string.prompt_groups_current_hint),
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Checklist, tint = EtaPreferenceColors.Blue) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.MultiSelect), tint = EtaPreferenceColors.Blue) },
                 )
             }
         }
@@ -92,7 +93,7 @@ internal fun PromptToolGroupsScreen(onBack: () -> Unit) {
                         actionLabel = stringResource(R.string.prompt_action_apply),
                         summary = stringResource(R.string.prompt_groups_tools_count, existing.size) +
                             " · " + stringResource(R.string.prompt_groups_apply_hint),
-                        startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Checklist, tint = EtaPreferenceColors.Green) },
+                        startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.MultiSelect), tint = EtaPreferenceColors.Green) },
                         onClick = { applyGroup(label, existing.toSet()) },
                     )
                 }
@@ -126,7 +127,7 @@ expanded = expanded == group.name,
                             } else {
                                 " · " + stringResource(R.string.prompt_groups_apply_hint)
                             },
-                        startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Checklist, tint = EtaPreferenceColors.Yellow) },
+                        startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.MultiSelect), tint = EtaPreferenceColors.Yellow) },
                         onClick = {
                             if (expanded == group.name) {
                                 expanded = null
@@ -143,7 +144,7 @@ expanded = expanded == group.name,
                     EtaPreferenceGroup(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                         EtaActionPreference(
                             title = stringResource(R.string.prompt_groups_apply_now, group.tools.size),
-                            startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Checklist, tint = EtaPreferenceColors.Blue) },
+                            startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.MultiSelect), tint = EtaPreferenceColors.Blue) },
                             onClick = { applyGroup(group.name, group.tools) },
                         )
                         EtaPreferenceDivider(hasLeading = true)
@@ -175,7 +176,7 @@ tone = EtaActionTone.Danger,
                     EtaPreferenceGroup(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                         EtaActionPreference(
                             title = stringResource(R.string.prompt_groups_rename),
-                            startAction = { EtaPreferenceIcon(icon = Icons.Rounded.Save, tint = EtaPreferenceColors.Blue) },
+                            startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Save), tint = EtaPreferenceColors.Blue) },
                             onClick = {
                                 val target = renameInput.trim()
                                 if (target.isEmpty()) {
@@ -223,7 +224,7 @@ tone = EtaActionTone.Danger,
                 EtaActionPreference(
                     title = stringResource(R.string.prompt_groups_save),
                     summary = stringResource(R.string.prompt_groups_new_summary, policy.allowedTools.size),
-                    startAction = { EtaPreferenceIcon(icon = Icons.Rounded.CreateNewFolder, tint = EtaPreferenceColors.Green) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.AddFolder), tint = EtaPreferenceColors.Green) },
                     onClick = {
                         val target = newName.trim()
                         if (target.isEmpty()) {

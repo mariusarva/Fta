@@ -22,13 +22,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.InsertDriveFile
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -77,6 +70,13 @@ import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.File
+import top.yukonga.miuix.kmp.icon.symbol.Folder
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 
 private data class DiffVisualPalette(
     val addFg: Color,
@@ -316,7 +316,7 @@ internal fun FileActivityInlineCard(
                     minHeight = 32.dp,
                 ) {
                     Icon(
-                        imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                        imageVector = if (copied) rememberSymbolVector(MiuixIcons.Symbol.Ok) else rememberSymbolVector(MiuixIcons.Symbol.Copy),
                         contentDescription = stringResource(
                             if (copied) R.string.copy_copied else R.string.file_activity_copy_content,
                         ),
@@ -423,7 +423,7 @@ internal fun FileActivityInlineCard(
                     )
                 }
                 Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
+                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.ChevronForward),
                     contentDescription = null,
                     modifier = Modifier.size(13.dp),
                     tint = colors.primary,
@@ -571,7 +571,7 @@ private fun FileActivitySheetContent(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Icon(
-                            imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                            imageVector = if (copied) rememberSymbolVector(MiuixIcons.Symbol.Ok) else rememberSymbolVector(MiuixIcons.Symbol.Copy),
                             contentDescription = null,
                             modifier = Modifier.size(13.dp),
                             tint = if (copied) colors.primary else colors.onSurfaceSecondary,
@@ -943,7 +943,7 @@ private fun GrepResultBlock(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Description,
+                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.File),
                             contentDescription = null,
                             modifier = Modifier.size(12.dp),
                             tint = colors.onSurfaceVariantActions,
@@ -1061,7 +1061,7 @@ private fun FileEntriesBlock(items: List<InlineEntryItem>) {
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
-                            imageVector = if (isDir) Icons.Rounded.Folder else Icons.Rounded.InsertDriveFile,
+                            imageVector = if (isDir) rememberSymbolVector(MiuixIcons.Symbol.Folder) else rememberSymbolVector(MiuixIcons.Symbol.File),
                             contentDescription = null,
                             modifier = Modifier.size(13.dp),
                             tint = if (isDir) colors.primary.copy(alpha = 0.85f) else colors.onSurfaceVariantActions,

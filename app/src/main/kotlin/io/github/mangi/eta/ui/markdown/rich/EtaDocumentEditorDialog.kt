@@ -25,16 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.automirrored.rounded.Redo
-import androidx.compose.material.icons.automirrored.rounded.Undo
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,6 +56,17 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Ai
+import top.yukonga.miuix.kmp.icon.symbol.Book
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Redo
+import top.yukonga.miuix.kmp.icon.symbol.Reset
+import top.yukonga.miuix.kmp.icon.symbol.Undo
 
 /**
  * 写作/文档全屏详情编辑弹窗：
@@ -139,7 +140,7 @@ internal fun EtaDocumentEditorDialog(
                     palette = palette,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
                         contentDescription = null,
                         modifier = Modifier.size(19.dp),
                         tint = palette.textPrimary,
@@ -181,7 +182,7 @@ internal fun EtaDocumentEditorDialog(
                         minHeight = 34.dp,
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Undo,
+                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Undo),
                             contentDescription = stringResource(R.string.rich_doc_undo),
                             modifier = Modifier.size(18.dp),
                             tint = if (canUndo) palette.textPrimary else palette.disabledForeground,
@@ -201,7 +202,7 @@ internal fun EtaDocumentEditorDialog(
                         minHeight = 34.dp,
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Redo,
+                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Redo),
                             contentDescription = stringResource(R.string.rich_doc_redo),
                             modifier = Modifier.size(18.dp),
                             tint = if (canRedo) palette.textPrimary else palette.disabledForeground,
@@ -216,7 +217,7 @@ internal fun EtaDocumentEditorDialog(
                         minHeight = 34.dp,
                     ) {
                         Icon(
-                            imageVector = if (isEditing) Icons.AutoMirrored.Rounded.MenuBook else Icons.Rounded.Edit,
+                            imageVector = if (isEditing) rememberSymbolVector(MiuixIcons.Symbol.Book) else rememberSymbolVector(MiuixIcons.Symbol.Edit),
                             contentDescription = stringResource(
                                 if (isEditing) R.string.rich_doc_mode_read else R.string.rich_doc_mode_edit,
                             ),
@@ -236,7 +237,7 @@ internal fun EtaDocumentEditorDialog(
                     minHeight = 34.dp,
                 ) {
                     Icon(
-                        imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                        imageVector = if (copied) rememberSymbolVector(MiuixIcons.Symbol.Ok) else rememberSymbolVector(MiuixIcons.Symbol.Copy),
                         contentDescription = stringResource(
                             if (copied) R.string.copy_copied else R.string.copy_code,
                         ),
@@ -348,7 +349,7 @@ internal fun EtaDocumentEditorDialog(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.RestartAlt,
+                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Reset),
                             contentDescription = null,
                             modifier = Modifier.size(14.dp),
                             tint = palette.textSecondary,
@@ -383,7 +384,7 @@ internal fun EtaDocumentEditorDialog(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
+                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Ai),
                             contentDescription = null,
                             modifier = Modifier.size(14.dp),
                             tint = palette.accentForeground,

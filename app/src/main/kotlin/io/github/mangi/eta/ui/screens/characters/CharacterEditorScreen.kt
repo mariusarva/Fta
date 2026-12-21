@@ -8,9 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,6 +60,7 @@ import io.github.mangi.eta.ui.voice.SpeechVoicePresets
 import io.github.mangi.eta.ui.voice.label
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.symbol.Close1
 
 @Composable
 internal fun CharacterEditorScreen(
@@ -118,7 +116,7 @@ internal fun CharacterEditorScreen(
                         minHeight = 36.dp,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
+                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
                             contentDescription = stringResource(R.string.character_greeting_remove),
                             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
@@ -232,7 +230,7 @@ internal fun CharacterEditorScreen(
                 onBack = onBack,
                 actions = {
                     CouiTopAppBarIconButton(
-                        icon = Icons.Rounded.Check,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Ok),
                         contentDescription = saveActionDesc,
                         enabled = canSave,
                         onClick = { store.saveEditor(onSaved) },

@@ -4,10 +4,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -19,6 +15,10 @@ import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.ExpandLess
+import top.yukonga.miuix.kmp.icon.symbol.ExpandList
 
 /**
  * 行尾动作的语气：主操作 / 破坏性操作。
@@ -53,7 +53,7 @@ internal fun EtaActionPreference(
         EtaActionTone.Danger -> MiuixTheme.colorScheme.error
     }
     // 破坏性动作整行变红并带垃圾桶图标，不只看行尾文字才认得出。
-    val trailingIcon = endIcon ?: if (tone == EtaActionTone.Danger) Icons.Rounded.Delete else null
+    val trailingIcon = endIcon ?: if (tone == EtaActionTone.Danger) rememberSymbolVector(MiuixIcons.Symbol.Delete) else null
     EtaPreference(
         title = title,
         modifier = modifier,
@@ -118,7 +118,7 @@ internal fun EtaExpandPreference(
         onClick = onClick,
         endActions = {
             Icon(
-                imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                imageVector = if (expanded) rememberSymbolVector(MiuixIcons.Symbol.ExpandLess) else rememberSymbolVector(MiuixIcons.Symbol.ExpandList),
                 contentDescription = stringResource(
                     if (expanded) R.string.eta_row_collapse else R.string.eta_row_expand,
                 ),

@@ -41,11 +41,6 @@ import androidx.compose.foundation.shape.CircleShape as CouiCapsuleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -91,6 +86,12 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.components.opaqueThemedSurface
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.Pause
+import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.icon.symbol.Prohibit
 
 /**
  * 顶部状态胶囊：收起时只显示一句当前步骤（后台虚拟屏激活时右侧镶嵌 18×32.dp 实时微缩镜），
@@ -339,28 +340,28 @@ internal fun AgentOverlayCapsule(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
                             ) {
                                 CapsuleAction(
-                                    icon = Icons.Rounded.Edit,
+                                    icon = rememberSymbolVector(MiuixIcons.Symbol.Edit),
                                     label = stringResource(R.string.overlay_supplement),
                                     tint = MiuixTheme.colorScheme.onSurface,
                                     onClick = { setSupplementMode(true) },
                                 )
                                 if (state.phase == AgentOverlayPhase.RUNNING) {
                                     CapsuleAction(
-                                        icon = Icons.Rounded.Pause,
+                                        icon = rememberSymbolVector(MiuixIcons.Symbol.Pause),
                                         label = stringResource(R.string.overlay_pause),
                                         tint = MiuixTheme.colorScheme.onSurface,
                                         onClick = onPause,
                                     )
                                 } else if (state.phase == AgentOverlayPhase.PAUSED) {
                                     CapsuleAction(
-                                        icon = Icons.Rounded.PlayArrow,
+                                        icon = rememberSymbolVector(MiuixIcons.Symbol.Play),
                                         label = stringResource(R.string.overlay_resume),
                                         tint = MiuixTheme.colorScheme.primary,
                                         onClick = onResume,
                                     )
                                 }
                                 CapsuleAction(
-                                    icon = Icons.Rounded.Stop,
+                                    icon = rememberSymbolVector(MiuixIcons.Symbol.Prohibit),
                                     label = stringResource(R.string.action_stop),
                                     tint = MiuixTheme.colorScheme.error,
                                     onClick = onStop,

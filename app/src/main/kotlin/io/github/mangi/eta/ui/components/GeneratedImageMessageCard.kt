@@ -27,15 +27,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.AutoFixHigh
-import androidx.compose.material.icons.rounded.BrokenImage
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -89,6 +80,15 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Ai
+import top.yukonga.miuix.kmp.icon.symbol.AiWriting
+import top.yukonga.miuix.kmp.icon.symbol.Download
+import top.yukonga.miuix.kmp.icon.symbol.Error2
+import top.yukonga.miuix.kmp.icon.symbol.ExpandLess
+import top.yukonga.miuix.kmp.icon.symbol.ExpandList
+import top.yukonga.miuix.kmp.icon.symbol.Image
+import top.yukonga.miuix.kmp.icon.symbol.Share
 
 /**
  * 聊天流中的原生 AI 生图卡片（脱离工作过程折叠条，直接展示在对话正文）。
@@ -248,7 +248,7 @@ private fun GeneratingPlaceholderCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Ai),
                         contentDescription = null,
                         tint = accent.copy(alpha = pulse),
                         modifier = Modifier.size(22.dp),
@@ -414,7 +414,7 @@ private fun GeneratedImagesGalleryCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ImageCardChipButton(
-                    icon = Icons.Rounded.Download,
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.Download),
                     label = when {
                         saving -> stringResource(R.string.imagegen_card_saving)
                         payload.images.size > 1 -> stringResource(R.string.imagegen_card_save_all)
@@ -452,7 +452,7 @@ private fun GeneratedImagesGalleryCard(
                     },
                 )
                 ImageCardChipButton(
-                    icon = Icons.Rounded.Share,
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.Share),
                     label = stringResource(R.string.imagegen_card_action_share),
                     surfaceBg = surfaceBg,
                     contentColor = titleColor,
@@ -473,7 +473,7 @@ private fun GeneratedImagesGalleryCard(
                 )
                 if (onEditImage != null) {
                     ImageCardChipButton(
-                        icon = Icons.Rounded.AutoFixHigh,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.AiWriting),
                         label = stringResource(R.string.imagegen_card_action_edit),
                         surfaceBg = surfaceBg,
                         contentColor = titleColor,
@@ -504,7 +504,7 @@ private fun GeneratedImagesGalleryCard(
                             color = summaryColor,
                         )
                         Icon(
-                            imageVector = if (promptExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                            imageVector = if (promptExpanded) rememberSymbolVector(MiuixIcons.Symbol.ExpandLess) else rememberSymbolVector(MiuixIcons.Symbol.ExpandList),
                             contentDescription = null,
                             tint = summaryColor,
                             modifier = Modifier.size(14.dp),
@@ -604,7 +604,7 @@ private fun GeneratedImageTile(
                     modifier = Modifier.padding(12.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.BrokenImage,
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Image),
                         contentDescription = null,
                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.size(22.dp),
@@ -695,7 +695,7 @@ private fun GeneratedImageStatusNotice(
         verticalAlignment = Alignment.Top,
     ) {
         Icon(
-            imageVector = if (isError) Icons.Rounded.ErrorOutline else Icons.Rounded.AutoAwesome,
+            imageVector = if (isError) rememberSymbolVector(MiuixIcons.Symbol.Error2) else rememberSymbolVector(MiuixIcons.Symbol.Ai),
             contentDescription = null,
             tint = tint,
             modifier = Modifier

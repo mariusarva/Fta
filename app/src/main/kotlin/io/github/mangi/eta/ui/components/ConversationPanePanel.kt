@@ -39,12 +39,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.MoreHoriz
 import android.content.SharedPreferences
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -122,10 +117,6 @@ import top.yukonga.miuix.kmp.glass.glassPanel
 import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.material.GlassShape
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.PushPin
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -142,25 +133,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import io.github.mangi.eta.ui.app.ConversationTimeLabels
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.AccountTree
-import androidx.compose.material.icons.rounded.Restore
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Hub
-import androidx.compose.material.icons.rounded.HealthAndSafety
-import androidx.compose.material.icons.rounded.Extension
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Computer
-import androidx.compose.material.icons.rounded.Build
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.Close
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Download
 import top.yukonga.miuix.kmp.icon.symbol.Edit
@@ -168,6 +140,28 @@ import top.yukonga.miuix.kmp.icon.symbol.Import
 import top.yukonga.miuix.kmp.icon.symbol.Pin
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.symbol.More
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Ai
+import top.yukonga.miuix.kmp.icon.symbol.Backup
+import top.yukonga.miuix.kmp.icon.symbol.Book
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Clear
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Computer
+import top.yukonga.miuix.kmp.icon.symbol.ExpandList
+import top.yukonga.miuix.kmp.icon.symbol.File
+import top.yukonga.miuix.kmp.icon.symbol.Folder
+import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
+import top.yukonga.miuix.kmp.icon.symbol.Maintenance
+import top.yukonga.miuix.kmp.icon.symbol.Mic
+import top.yukonga.miuix.kmp.icon.symbol.MindMap
+import top.yukonga.miuix.kmp.icon.symbol.MoreConnections
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Profile
+import top.yukonga.miuix.kmp.icon.symbol.Security1
+import top.yukonga.miuix.kmp.icon.symbol.Theme
+import top.yukonga.miuix.kmp.icon.symbol.Tune
+import top.yukonga.miuix.kmp.icon.symbol.Widget
 
 @Stable
 private class PaneBarInsets {
@@ -667,7 +661,7 @@ private fun PaneDialog(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
+                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
                             contentDescription = "关闭",
                             modifier = Modifier.size(18.dp),
                             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -769,7 +763,7 @@ private fun PaneWorkbenchSection(
         add(
             WorkbenchEntry(
                 id = "memory",
-                icon = Icons.AutoMirrored.Rounded.MenuBook,
+                icon = rememberSymbolVector(MiuixIcons.Symbol.Book),
                 title = "记忆",
                 onClick = onOpenMemory,
             ),
@@ -785,7 +779,7 @@ private fun PaneWorkbenchSection(
         add(
             WorkbenchEntry(
                 id = "mcp",
-                icon = Icons.Rounded.AccountTree,
+                icon = rememberSymbolVector(MiuixIcons.Symbol.MindMap),
                 title = "MCP 服务",
                 onClick = onOpenMcpServers,
             ),
@@ -800,20 +794,20 @@ private fun PaneWorkbenchSection(
         )
 
         // —— 设置页其余入口：控制台把设置项全部纳入 ——
-        add(WorkbenchEntry(id = "appearance", icon = Icons.Rounded.Palette, title = "外观") { onOpenSettingsRoute(AppRoute.AppearanceSettings) })
-        add(WorkbenchEntry(id = "title_settings", icon = Icons.Rounded.Description, title = "会话标题") { onOpenSettingsRoute(AppRoute.ConversationTitleSettings) })
-        add(WorkbenchEntry(id = "backup", icon = Icons.Rounded.Restore, title = "备份与恢复") { onOpenSettingsRoute(AppRoute.DataBackup) })
-        add(WorkbenchEntry(id = "patrol", icon = Icons.Rounded.HealthAndSafety, title = "极致自动排查") { onOpenSettingsRoute(AppRoute.DiagnosticsPatrol) })
-        add(WorkbenchEntry(id = "github", icon = Icons.Rounded.AccountCircle, title = "GitHub 账号") { onOpenSettingsRoute(AppRoute.GitHubAccount) })
-        add(WorkbenchEntry(id = "imagegen", icon = Icons.Rounded.AutoAwesome, title = "AI 生图") { onOpenSettingsRoute(AppRoute.ImageGenSettings) })
-        add(WorkbenchEntry(id = "linux", icon = Icons.Rounded.Computer, title = "Linux 环境") { onOpenSettingsRoute(AppRoute.LinuxEnvironment) })
-        add(WorkbenchEntry(id = "selfcheck", icon = Icons.Rounded.CheckCircle, title = "功能自检") { onOpenSettingsRoute(AppRoute.SelfCheck) })
+        add(WorkbenchEntry(id = "appearance", icon = rememberSymbolVector(MiuixIcons.Symbol.Theme), title = "外观") { onOpenSettingsRoute(AppRoute.AppearanceSettings) })
+        add(WorkbenchEntry(id = "title_settings", icon = rememberSymbolVector(MiuixIcons.Symbol.File), title = "会话标题") { onOpenSettingsRoute(AppRoute.ConversationTitleSettings) })
+        add(WorkbenchEntry(id = "backup", icon = rememberSymbolVector(MiuixIcons.Symbol.Backup), title = "备份与恢复") { onOpenSettingsRoute(AppRoute.DataBackup) })
+        add(WorkbenchEntry(id = "patrol", icon = rememberSymbolVector(MiuixIcons.Symbol.Security1), title = "极致自动排查") { onOpenSettingsRoute(AppRoute.DiagnosticsPatrol) })
+        add(WorkbenchEntry(id = "github", icon = rememberSymbolVector(MiuixIcons.Symbol.Profile), title = "GitHub 账号") { onOpenSettingsRoute(AppRoute.GitHubAccount) })
+        add(WorkbenchEntry(id = "imagegen", icon = rememberSymbolVector(MiuixIcons.Symbol.Ai), title = "AI 生图") { onOpenSettingsRoute(AppRoute.ImageGenSettings) })
+        add(WorkbenchEntry(id = "linux", icon = rememberSymbolVector(MiuixIcons.Symbol.Computer), title = "Linux 环境") { onOpenSettingsRoute(AppRoute.LinuxEnvironment) })
+        add(WorkbenchEntry(id = "selfcheck", icon = rememberSymbolVector(MiuixIcons.Symbol.Ok), title = "功能自检") { onOpenSettingsRoute(AppRoute.SelfCheck) })
         add(WorkbenchEntry(id = "magpie", icon = MagpieBirdIcon, title = "Magpie 网关") { onOpenSettingsRoute(AppRoute.Magpie) })
-        add(WorkbenchEntry(id = "speech", icon = Icons.Rounded.Mic, title = "语音") { onOpenSettingsRoute(AppRoute.SpeechSettings) })
-        add(WorkbenchEntry(id = "subagents", icon = Icons.Rounded.Hub, title = "子智能体") { onOpenSettingsRoute(AppRoute.Subagents) })
-        add(WorkbenchEntry(id = "system_enhance", icon = Icons.Rounded.Extension, title = "系统增强") { onOpenSettingsRoute(AppRoute.SystemEnhance) })
-        add(WorkbenchEntry(id = "tools", icon = Icons.Rounded.Build, title = "工具") { onOpenSettingsRoute(AppRoute.Tools) })
-        add(WorkbenchEntry(id = "web_tools", icon = Icons.Rounded.Language, title = "网页工具") { onOpenSettingsRoute(AppRoute.WebToolsSettings) })
+        add(WorkbenchEntry(id = "speech", icon = rememberSymbolVector(MiuixIcons.Symbol.Mic), title = "语音") { onOpenSettingsRoute(AppRoute.SpeechSettings) })
+        add(WorkbenchEntry(id = "subagents", icon = rememberSymbolVector(MiuixIcons.Symbol.MoreConnections), title = "子智能体") { onOpenSettingsRoute(AppRoute.Subagents) })
+        add(WorkbenchEntry(id = "system_enhance", icon = rememberSymbolVector(MiuixIcons.Symbol.Widget), title = "系统增强") { onOpenSettingsRoute(AppRoute.SystemEnhance) })
+        add(WorkbenchEntry(id = "tools", icon = rememberSymbolVector(MiuixIcons.Symbol.Maintenance), title = "工具") { onOpenSettingsRoute(AppRoute.Tools) })
+        add(WorkbenchEntry(id = "web_tools", icon = rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn), title = "网页工具") { onOpenSettingsRoute(AppRoute.WebToolsSettings) })
     }
 
     val consoleOrderIds = consoleOrder.split(',').map { it.trim() }.filter { it.isNotEmpty() }
@@ -827,7 +821,7 @@ private fun PaneWorkbenchSection(
     // 「自定义控制台」永远在最后且不可隐藏，否则把入口全关掉后就没法再打开。
     val customizeEntry = WorkbenchEntry(
         id = "__customize__",
-        icon = Icons.Rounded.Tune,
+        icon = rememberSymbolVector(MiuixIcons.Symbol.Tune),
         title = "自定义控制台",
         onClick = { showConsoleEditor = true },
     )
@@ -1021,9 +1015,9 @@ private fun ConsoleEditorDialog(
                         )
                         Icon(
                             imageVector = if (visible) {
-                                Icons.Rounded.CheckCircle
+                                rememberSymbolVector(MiuixIcons.Symbol.Ok)
                             } else {
-                                Icons.Rounded.RadioButtonUnchecked
+                                rememberSymbolVector(MiuixIcons.Symbol.Clear)
                             },
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
@@ -1248,7 +1242,7 @@ private fun ConversationSectionHeader(
     ) {
         if (collapsible) {
             Icon(
-                imageVector = if (collapsed) Icons.Rounded.KeyboardArrowRight else Icons.Rounded.KeyboardArrowDown,
+                imageVector = if (collapsed) rememberSymbolVector(MiuixIcons.Symbol.ChevronForward) else rememberSymbolVector(MiuixIcons.Symbol.ExpandList),
                 contentDescription = if (collapsed) "展开" else "收起",
                 modifier = Modifier.size(14.dp),
                 tint = titleColor,
@@ -1297,7 +1291,7 @@ private fun ConversationSectionHeader(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Add,
+                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Add),
                     contentDescription = "在此分类下新建会话",
                     modifier = Modifier.size(18.dp),
                     tint = titleColor,
@@ -1553,7 +1547,7 @@ private fun ConversationHistoryRow(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = if (isCoui) Icons.Outlined.MoreHoriz else rememberSymbolVector(MiuixIcons.Symbol.More),
+                        imageVector = if (isCoui) rememberSymbolVector(MiuixIcons.Symbol.More) else rememberSymbolVector(MiuixIcons.Symbol.More),
                         contentDescription = moreLabel,
                         modifier = Modifier.size(if (isCoui) 17.dp else 20.dp),
                         tint = summaryColor,
@@ -1592,20 +1586,20 @@ private fun ConversationHistoryRow(
                 val removeProjectText = "从项目移除"
                 val menuItems = remember(pinText, renameText, exportText, deleteText, destructiveColor, onMoveToProject, onRemoveFromProject) {
                     buildList {
-                        add(CouiMenuItem(value = 0, text = pinText, icon = Icons.Outlined.PushPin))
-                        add(CouiMenuItem(value = 1, text = renameText, icon = Icons.Outlined.Edit))
+                        add(CouiMenuItem(value = 0, text = pinText, icon = rememberSymbolVector(MiuixIcons.Symbol.Pin)))
+                        add(CouiMenuItem(value = 1, text = renameText, icon = rememberSymbolVector(MiuixIcons.Symbol.Edit)))
                         if (onMoveToProject != null) {
-                            add(CouiMenuItem(value = 5, text = moveProjectText, icon = Icons.Outlined.Folder))
+                            add(CouiMenuItem(value = 5, text = moveProjectText, icon = rememberSymbolVector(MiuixIcons.Symbol.Folder)))
                         }
                         if (onRemoveFromProject != null) {
-                            add(CouiMenuItem(value = 6, text = removeProjectText, icon = Icons.Outlined.Folder))
+                            add(CouiMenuItem(value = 6, text = removeProjectText, icon = rememberSymbolVector(MiuixIcons.Symbol.Folder)))
                         }
-                        add(CouiMenuItem(value = 4, text = exportText, icon = Icons.Outlined.Download))
+                        add(CouiMenuItem(value = 4, text = exportText, icon = rememberSymbolVector(MiuixIcons.Symbol.Download)))
                         add(
                             CouiMenuItem(
                                 value = 3,
                                 text = deleteText,
-                                icon = Icons.Outlined.Delete,
+                                icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
                                 iconTint = destructiveColor,
                                 dividerBefore = true,
                             )
@@ -2163,7 +2157,7 @@ private fun PaneProjectsHeaderRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = if (expanded) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowRight,
+                imageVector = if (expanded) rememberSymbolVector(MiuixIcons.Symbol.ExpandList) else rememberSymbolVector(MiuixIcons.Symbol.ChevronForward),
                 contentDescription = if (expanded) "收起" else "展开",
                 modifier = Modifier.size(14.dp),
                 tint = titleColor,
@@ -2183,7 +2177,7 @@ private fun PaneProjectsHeaderRow(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Add,
+                imageVector = rememberSymbolVector(MiuixIcons.Symbol.Add),
                 contentDescription = stringResource(R.string.project_create),
                 modifier = Modifier.size(18.dp),
                 tint = titleColor,
@@ -2206,7 +2200,7 @@ private fun PaneProjectsEmptyRow(onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Rounded.Add,
+            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Add),
             contentDescription = null,
             modifier = Modifier.size(16.dp),
             tint = titleColor,
@@ -2252,7 +2246,7 @@ private fun PaneProjectRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = if (expanded) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowRight,
+                imageVector = if (expanded) rememberSymbolVector(MiuixIcons.Symbol.ExpandList) else rememberSymbolVector(MiuixIcons.Symbol.ChevronForward),
                 contentDescription = if (expanded) "收起" else "展开",
                 modifier = Modifier
                     .size(26.dp)
@@ -2305,7 +2299,7 @@ private fun PaneProjectRow(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Add,
+                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Add),
                     contentDescription = stringResource(R.string.project_new_chat_desc, project.name),
                     modifier = Modifier.size(17.dp),
                     tint = subColor,
@@ -2320,7 +2314,7 @@ private fun PaneProjectRow(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.MoreHoriz,
+                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.More),
                     contentDescription = stringResource(R.string.project_edit),
                     modifier = Modifier.size(17.dp),
                     tint = subColor,

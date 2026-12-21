@@ -1,8 +1,6 @@
 package io.github.mangi.eta.ui.components
 
 import android.os.LocaleList
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Language
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -24,6 +22,8 @@ import io.github.mangi.eta.ui.components.coui.CouiDropdownPreference
 import io.github.mangi.eta.ui.components.coui.CouiSettingsIcon
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
 
 @Composable
 internal fun LanguagePreference(
@@ -77,7 +77,7 @@ internal fun LanguagePreference(
                 items = labels,
                 selectedIndex = selectedIndex,
                 icon = if (startAction != null) {
-                    { CouiSettingsIcon(icon = Icons.Rounded.Language, tint = iconTint) }
+                    { CouiSettingsIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn), tint = iconTint) }
                 } else {
                     null
                 },

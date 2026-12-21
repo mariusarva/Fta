@@ -13,12 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,6 +37,13 @@ import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.File
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Show
 
 /**
  * 写作文档卡片（`eta-doc` 围栏块）。
@@ -112,7 +113,7 @@ internal fun EtaDocumentCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Description,
+                imageVector = rememberSymbolVector(MiuixIcons.Symbol.File),
                 contentDescription = null,
                 modifier = Modifier.size(15.dp),
                 tint = MiuixTheme.colorScheme.primary,
@@ -182,7 +183,7 @@ internal fun EtaDocumentCard(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Icon(
-                    imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                    imageVector = if (copied) rememberSymbolVector(MiuixIcons.Symbol.Ok) else rememberSymbolVector(MiuixIcons.Symbol.Copy),
                     contentDescription = null,
                     modifier = Modifier.size(12.dp),
                     tint = if (copied) MiuixTheme.colorScheme.primary else style.secondaryColor,
@@ -216,7 +217,7 @@ internal fun EtaDocumentCard(
             ) {
                 val actionInk = MiuixTheme.colorScheme.onPrimary
                 Icon(
-                    imageVector = if (spec.editable) Icons.Rounded.Edit else Icons.Rounded.Visibility,
+                    imageVector = if (spec.editable) rememberSymbolVector(MiuixIcons.Symbol.Edit) else rememberSymbolVector(MiuixIcons.Symbol.Show),
                     contentDescription = null,
                     modifier = Modifier.size(12.dp),
                     tint = actionInk,

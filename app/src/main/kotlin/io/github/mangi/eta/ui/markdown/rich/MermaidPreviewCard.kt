@@ -20,13 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountTree
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.OpenInFull
-import androidx.compose.material.icons.rounded.Schema
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,6 +63,13 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.FitToScreen
+import top.yukonga.miuix.kmp.icon.symbol.HtmlViewer
+import top.yukonga.miuix.kmp.icon.symbol.MindMap
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 
 /**
  * 聊天流内的 Mermaid 预览卡（100% Compose 原生绘制，绝不内嵌 WebView）。
@@ -125,7 +125,7 @@ internal fun MermaidPreviewCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Rounded.AccountTree,
+                imageVector = rememberSymbolVector(MiuixIcons.Symbol.MindMap),
                 contentDescription = null,
                 modifier = Modifier.size(15.dp),
                 tint = MiuixTheme.colorScheme.primary,
@@ -158,7 +158,7 @@ internal fun MermaidPreviewCard(
                 minHeight = 32.dp,
             ) {
                 Icon(
-                    imageVector = if (showSource) Icons.Rounded.Schema else Icons.Rounded.Code,
+                    imageVector = if (showSource) rememberSymbolVector(MiuixIcons.Symbol.MindMap) else rememberSymbolVector(MiuixIcons.Symbol.HtmlViewer),
                     contentDescription = stringResource(
                         if (showSource) R.string.rich_mermaid_view_diagram else R.string.rich_mermaid_view_source,
                     ),
@@ -176,7 +176,7 @@ internal fun MermaidPreviewCard(
                 minHeight = 32.dp,
             ) {
                 Icon(
-                    imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                    imageVector = if (copied) rememberSymbolVector(MiuixIcons.Symbol.Ok) else rememberSymbolVector(MiuixIcons.Symbol.Copy),
                     contentDescription = stringResource(if (copied) R.string.copy_copied else R.string.copy_code),
                     modifier = Modifier.size(14.dp),
                     tint = if (copied) MiuixTheme.colorScheme.primary else style.secondaryColor,
@@ -189,7 +189,7 @@ internal fun MermaidPreviewCard(
                     minHeight = 32.dp,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.OpenInFull,
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.FitToScreen),
                         contentDescription = stringResource(R.string.rich_mermaid_open_fullscreen),
                         modifier = Modifier.size(14.dp),
                         tint = MiuixTheme.colorScheme.primary,
@@ -367,7 +367,7 @@ internal fun MermaidPreviewCard(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.OpenInFull,
+                                imageVector = rememberSymbolVector(MiuixIcons.Symbol.FitToScreen),
                                 contentDescription = null,
                                 modifier = Modifier.size(12.dp),
                                 tint = MiuixTheme.colorScheme.primary,

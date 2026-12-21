@@ -21,9 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -56,6 +53,9 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.MemoryFunction
 
 /**
  * 聊天时间线中的 Subagent 节点行：保持内联极简与留白，点击呼出实时检视面板。
@@ -154,7 +154,7 @@ internal fun SubagentActivityRow(
                 )
             }
             Icon(
-                imageVector = Icons.Rounded.ChevronRight,
+                imageVector = rememberSymbolVector(MiuixIcons.Symbol.ChevronForward),
                 contentDescription = stringResource(R.string.subagent_view_details),
                 modifier = Modifier
                     .padding(start = 6.dp, end = 8.dp)
@@ -369,9 +369,9 @@ private fun SubagentInspectorContent(
                         val isLastStep = index == snapshot.steps.lastIndex && !running
                         WorkTimelineNode(
                             icon = if (step.kind == SubagentStepSnapshot.KIND_THINKING) {
-                                Icons.Rounded.Lightbulb
+                                rememberSymbolVector(MiuixIcons.Symbol.MemoryFunction)
                             } else {
-                                iconForTool(step.toolName)
+                                rememberSymbolVector(iconForTool(step.toolName))
                             },
                             tone = when (step.status) {
                                 SubagentStepSnapshot.STATUS_RUNNING -> WorkNodeTone.Running
@@ -387,7 +387,7 @@ private fun SubagentInspectorContent(
                 }
                 if (running && snapshot.steps.none { it.status == SubagentStepSnapshot.STATUS_RUNNING }) {
                     WorkTimelineNode(
-                        icon = Icons.Rounded.Lightbulb,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.MemoryFunction),
                         tone = WorkNodeTone.Running,
                         isLast = true,
                         connectTop = snapshot.steps.isNotEmpty(),

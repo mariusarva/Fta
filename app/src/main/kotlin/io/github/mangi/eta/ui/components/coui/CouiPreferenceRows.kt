@@ -15,10 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -63,6 +59,10 @@ import io.github.suqi8.coui.kmp.preference.SwitchLoadingPreference
 import io.github.suqi8.coui.kmp.preference.SwitchPreference
 import io.github.suqi8.coui.kmp.squircle.squircleSurface
 import io.github.suqi8.coui.kmp.theme.COUITheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.CollapseList
+import top.yukonga.miuix.kmp.icon.symbol.ExpandList
 
 val CouiIconDividerIndent: Dp =
     CouiPageDefaults.rowPadding + CouiPageDefaults.iconSize + CouiPageDefaults.iconSpacing
@@ -410,9 +410,9 @@ internal fun CouiPreferenceGroup(
                     CouiIcon(
                         // 展开=向上、收起=向下：原来收起是右箭头，语义上像「进入下一页」而不是「展开」。
                         imageVector = if (collapsed) {
-                            Icons.Rounded.KeyboardArrowDown
+                            rememberSymbolVector(MiuixIcons.Symbol.ExpandList)
                         } else {
-                            Icons.Rounded.KeyboardArrowUp
+                            rememberSymbolVector(MiuixIcons.Symbol.CollapseList)
                         },
                         contentDescription = if (collapsed) "展开" else "收起",
                         modifier = Modifier.size(20.dp),

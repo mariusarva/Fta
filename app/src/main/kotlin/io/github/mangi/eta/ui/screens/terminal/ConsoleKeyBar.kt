@@ -16,12 +16,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardReturn
-import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material.icons.rounded.Keyboard
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.KeyboardHide
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -59,6 +53,12 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.CollapseList
+import top.yukonga.miuix.kmp.icon.symbol.Keyboard
+import top.yukonga.miuix.kmp.icon.symbol.Paste
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
 
 internal enum class StickyModifier { OFF, ONCE, LOCKED }
 
@@ -105,7 +105,7 @@ private sealed interface BarKey {
     data class Special(
         val key: TerminalKey,
         val label: String? = null,
-        val icon: ImageVector? = null,
+        val icon: VariableSymbol? = null,
         val iconRotation: Float = 0f,
         val repeatable: Boolean = false,
     ) : BarKey
@@ -122,11 +122,11 @@ private val BAR_KEYS: List<BarKey> = listOf(
     BarKey.Special(TerminalKey.TAB, label = "Tab"),
     BarKey.Ctrl,
     BarKey.Alt,
-    BarKey.Special(TerminalKey.LEFT, icon = Icons.Rounded.KeyboardArrowUp, iconRotation = -90f, repeatable = true),
-    BarKey.Special(TerminalKey.UP, icon = Icons.Rounded.KeyboardArrowUp, repeatable = true),
-    BarKey.Special(TerminalKey.DOWN, icon = Icons.Rounded.KeyboardArrowUp, iconRotation = 180f, repeatable = true),
-    BarKey.Special(TerminalKey.RIGHT, icon = Icons.Rounded.KeyboardArrowUp, iconRotation = 90f, repeatable = true),
-    BarKey.Special(TerminalKey.ENTER, icon = Icons.AutoMirrored.Rounded.KeyboardReturn),
+    BarKey.Special(TerminalKey.LEFT, icon = MiuixIcons.Symbol.CollapseList, iconRotation = -90f, repeatable = true),
+    BarKey.Special(TerminalKey.UP, icon = MiuixIcons.Symbol.CollapseList, repeatable = true),
+    BarKey.Special(TerminalKey.DOWN, icon = MiuixIcons.Symbol.CollapseList, iconRotation = 180f, repeatable = true),
+    BarKey.Special(TerminalKey.RIGHT, icon = MiuixIcons.Symbol.CollapseList, iconRotation = 90f, repeatable = true),
+    BarKey.Special(TerminalKey.ENTER, icon = MiuixIcons.Symbol.Keyboard),
     BarKey.Special(TerminalKey.HOME, label = "Home"),
     BarKey.Special(TerminalKey.END, label = "End"),
     BarKey.Special(TerminalKey.PAGE_UP, label = "PgUp", repeatable = true),
@@ -174,7 +174,7 @@ internal fun ConsoleKeyBar(
                 when (key) {
                     is BarKey.Special -> KeyCap(
                         label = key.label,
-                        icon = key.icon,
+                        icon = key.icon?.let { rememberSymbolVector(it) },
                         iconRotation = key.iconRotation,
                         contentDescription = key.key.description(),
                         repeatable = key.repeatable,
@@ -201,7 +201,7 @@ internal fun ConsoleKeyBar(
                         onLongPress = modifierKeys::lockAlt,
                     )
                     BarKey.Paste -> KeyCap(
-                        icon = Icons.Rounded.ContentPaste,
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Paste),
                         contentDescription = stringResource(R.string.terminal_key_paste),
                         onPress = onPaste,
                     )
@@ -216,7 +216,7 @@ internal fun ConsoleKeyBar(
                 .background(MiuixTheme.colorScheme.dividerLine),
         )
         KeyCap(
-            icon = if (keyboardVisible) Icons.Rounded.KeyboardHide else Icons.Rounded.Keyboard,
+            icon = if (keyboardVisible) rememberSymbolVector(MiuixIcons.Symbol.Keyboard) else rememberSymbolVector(MiuixIcons.Symbol.Keyboard),
             contentDescription = stringResource(
                 if (keyboardVisible) R.string.terminal_keyboard_hide else R.string.terminal_keyboard_show,
             ),

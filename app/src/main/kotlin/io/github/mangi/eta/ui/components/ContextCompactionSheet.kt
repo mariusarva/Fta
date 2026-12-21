@@ -20,11 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Compress
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -65,6 +60,11 @@ import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Compress
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 
 /**
  * 上下文压缩摘要面板（移植自 eta-flat v4.5.0，适配 Fta 的目录与数据模型）。
@@ -234,7 +234,7 @@ internal fun ContextCompactionMarker(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Compress,
+                imageVector = rememberSymbolVector(MiuixIcons.Symbol.Compress),
                 contentDescription = null,
                 modifier = Modifier
                     .size(12.5.dp)
@@ -252,7 +252,7 @@ internal fun ContextCompactionMarker(
             if (canInspect) {
                 Spacer(modifier = Modifier.width(4.dp))
                 Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
+                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.ChevronForward),
                     contentDescription = stringResource(R.string.compaction_view_summary_desc),
                     modifier = Modifier.size(13.dp),
                     tint = colors.onSurfaceVariantActions,
@@ -394,7 +394,7 @@ private fun ContextCompactionSheet(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Icon(
-                            imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                            imageVector = if (copied) rememberSymbolVector(MiuixIcons.Symbol.Ok) else rememberSymbolVector(MiuixIcons.Symbol.Copy),
                             contentDescription = null,
                             modifier = Modifier.size(13.dp),
                             tint = if (copied) colors.primary else colors.onSurfaceSecondary,

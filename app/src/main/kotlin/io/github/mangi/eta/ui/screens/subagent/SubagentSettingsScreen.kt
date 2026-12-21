@@ -17,8 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.JoinLeft
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -90,6 +88,7 @@ import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.symbol.SharedMembers
 
 private class CustomSubagentDraft(
     val originalName: String? = null,
@@ -497,7 +496,7 @@ internal fun SubagentSettingsScreen(
                             ListEmptyState(
                                 title = stringResource(R.string.subagent_settings_empty_title),
                                 summary = stringResource(R.string.subagent_settings_empty_summary),
-                                icon = Icons.Rounded.JoinLeft,
+                                icon = rememberSymbolVector(MiuixIcons.Symbol.SharedMembers),
                                 action = {
                                     CouiButton(
                                         text = stringResource(R.string.subagent_settings_create),
@@ -748,7 +747,7 @@ internal fun SubagentSettingsScreen(
                             ListEmptyState(
                                 title = stringResource(R.string.subagent_settings_empty_title),
                                 summary = stringResource(R.string.subagent_settings_empty_summary),
-                                icon = Icons.Rounded.JoinLeft,
+                                icon = rememberSymbolVector(MiuixIcons.Symbol.SharedMembers),
                                 action = {
                                     TextButton(
                                         text = stringResource(R.string.subagent_settings_create),

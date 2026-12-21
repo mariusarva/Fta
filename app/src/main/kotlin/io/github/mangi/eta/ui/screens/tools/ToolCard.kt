@@ -16,9 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +56,10 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.suqi8.coui.kmp.basic.Switch as CouiSwitch
 import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Info
 
 @Composable
 internal fun ToolSwitchRow(
@@ -88,7 +89,7 @@ internal fun ToolSwitchRow(
         AgentToolsAction.OpenEnhancements -> null
         else -> null
     }
-    val iconVector = iconForTool(tool.id)
+    val iconVector = rememberSymbolVector(iconForTool(tool.id))
 
     when (LocalUiStyle.current) {
         AppearanceUiStyle.COUI -> {
@@ -191,7 +192,7 @@ internal fun ToolSwitchRow(
                                 maxLines = 1,
                             )
                             CouiIcon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                                imageVector = rememberSymbolVector(MiuixIcons.Symbol.ChevronForward),
                                 contentDescription = null,
                                 modifier = Modifier.size(10.dp),
                                 tint = colors.accent,
@@ -215,7 +216,7 @@ internal fun ToolSwitchRow(
                     contentAlignment = Alignment.Center,
                 ) {
                     CouiIcon(
-                        imageVector = Icons.Rounded.Info,
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Info),
                         contentDescription = stringResource(R.string.ui_description_named, tool.title),
                         modifier = Modifier.size(16.dp),
                         tint = colors.summary.copy(alpha = 0.6f),
@@ -266,7 +267,7 @@ internal fun ToolSwitchRow(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Info,
+                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Info),
                             contentDescription = stringResource(R.string.ui_description_named, tool.title),
                             modifier = Modifier.size(16.dp),
                             tint = MiuixTheme.colorScheme.onSurfaceVariantActions.copy(alpha = 0.7f),
@@ -336,7 +337,7 @@ internal fun ToolSwitchRow(
                             maxLines = 1,
                         )
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.ChevronForward),
                             contentDescription = null,
                             modifier = Modifier.size(10.dp),
                             tint = MiuixTheme.colorScheme.primary,

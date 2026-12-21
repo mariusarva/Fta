@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +50,9 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ExpandList
 
 internal data class LocalSpeechMeasuredModel(val peakRssKiB: Long, val factoryMs: Long, val decodeMs: Long)
 internal data class LocalSpeechMeasurements(
@@ -213,8 +214,8 @@ private fun LocalSpeechFold(modelId: String, title: String, content: @Composable
             LocalSpeechText(title, Modifier.weight(1f))
             val iconModifier = Modifier.size(20.dp).rotate(if (expanded) 180f else 0f)
             if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
-                CouiIcon(Icons.Rounded.ExpandMore, contentDescription = null, modifier = iconModifier)
-            } else Icon(Icons.Rounded.ExpandMore, contentDescription = null, modifier = iconModifier)
+                CouiIcon(rememberSymbolVector(MiuixIcons.Symbol.ExpandList), contentDescription = null, modifier = iconModifier)
+            } else Icon(rememberSymbolVector(MiuixIcons.Symbol.ExpandList), contentDescription = null, modifier = iconModifier)
         }
         if (expanded) Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp), content = content)

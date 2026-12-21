@@ -33,11 +33,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -84,6 +79,11 @@ import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.File
+import top.yukonga.miuix.kmp.icon.symbol.Folder
 
 /**
  * 工作文件夹的纯内容视图，不带自己的页面外壳。
@@ -951,7 +951,7 @@ internal fun WorkspacePanelContent(
                                 trailing = {
                                     IconButton(onClick = { message = null }) {
                                         Icon(
-                                            imageVector = Icons.Rounded.Close,
+                                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
                                             contentDescription = stringResource(R.string.action_close),
                                             modifier = Modifier.size(18.dp),
                                             tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
@@ -976,7 +976,7 @@ internal fun WorkspacePanelContent(
                             endActions = {
                                 IconButton(onClick = { message = null }) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Close,
+                                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
                                         contentDescription = stringResource(R.string.action_close),
                                         modifier = Modifier.size(18.dp),
                                         tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
@@ -1009,7 +1009,7 @@ internal fun WorkspacePanelContent(
                         val colors = CouiPageDefaults.themeColors()
                         CouiPreference(
                             title = stringResource(R.string.capability_workspace_parent),
-                            icon = { CouiSettingsIcon(Icons.Rounded.FolderOpen, colors.accent) },
+                            icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Folder), colors.accent) },
                             onClick = { path = path.substringBeforeLast('/', "") },
                         )
                     } else {
@@ -1017,7 +1017,7 @@ internal fun WorkspacePanelContent(
                             title = stringResource(R.string.capability_workspace_parent),
                             startAction = {
                                 Icon(
-                                    imageVector = Icons.Rounded.FolderOpen,
+                                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Folder),
                                     contentDescription = null,
                                     modifier = Modifier.padding(end = 8.dp).size(24.dp),
                                     tint = MiuixTheme.colorScheme.primary,
@@ -1042,7 +1042,7 @@ internal fun WorkspacePanelContent(
                 ListEmptyState(
                     title = stringResource(R.string.capability_workspace_empty),
                     summary = stringResource(R.string.capability_workspace_empty_summary),
-                    icon = Icons.Rounded.FolderOpen,
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.Folder),
                 )
             }
             else -> itemsIndexed(currentEntries, key = { _, entry -> entry.path }) { index, entry ->
@@ -1051,7 +1051,7 @@ internal fun WorkspacePanelContent(
                     R.string.capability_workspace_file_export,
                     Formatter.formatShortFileSize(context, entry.size),
                 )
-                val icon = if (entry.directory) Icons.Rounded.Folder else Icons.AutoMirrored.Rounded.InsertDriveFile
+                val icon = if (entry.directory) rememberSymbolVector(MiuixIcons.Symbol.Folder) else rememberSymbolVector(MiuixIcons.Symbol.File)
                 val onEntryClick: () -> Unit = {
                     if (entry.directory) {
                         path = entry.path

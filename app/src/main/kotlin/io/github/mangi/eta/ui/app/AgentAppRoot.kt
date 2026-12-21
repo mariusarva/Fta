@@ -31,9 +31,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Chat
-import androidx.compose.material.icons.rounded.SportsBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -185,6 +182,10 @@ import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
 import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Contacts
+import top.yukonga.miuix.kmp.icon.symbol.Messages
 
 /**
  * Agent App 根组件：持有本地导航栈，并把 Screen actions 交给 [AgentAppState]。
@@ -1720,7 +1721,7 @@ fun AgentAppRoot(
                     } else {
                         "从角色库里挑一个"
                     },
-                    icon = Icons.Rounded.SportsBar,
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.Contacts),
                     accent = MiuixTheme.colorScheme.primary,
                     onClick = { createConversationWithCharacter() },
                 )
@@ -1728,7 +1729,7 @@ fun AgentAppRoot(
                 NewChatChoiceRow(
                     title = "不带角色",
                     subtitle = "普通对话，不套角色卡",
-                    icon = Icons.AutoMirrored.Rounded.Chat,
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.Messages),
                     accent = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     onClick = { createConversationWithoutCharacter() },
                 )

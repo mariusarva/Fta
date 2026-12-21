@@ -15,11 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Autorenew
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Error
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
@@ -41,6 +36,13 @@ import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Cycle
+import top.yukonga.miuix.kmp.icon.symbol.Error1
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Schedule
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
 
 /**
  * 任务状态与进度卡片（极简扁平风格）。
@@ -68,7 +70,7 @@ internal fun EtaTaskStatusCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = spec.status.icon,
+                imageVector = rememberSymbolVector(spec.status.icon),
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
                 tint = accent,
@@ -190,7 +192,7 @@ private fun TaskStepRow(
         verticalAlignment = Alignment.Top,
     ) {
         Icon(
-            imageVector = step.state.icon,
+            imageVector = rememberSymbolVector(step.state.icon),
             contentDescription = null,
             modifier = Modifier
                 .padding(top = 2.dp)
@@ -224,12 +226,12 @@ private fun TaskStepRow(
     }
 }
 
-private val TaskStepState.icon: ImageVector
+private val TaskStepState.icon: VariableSymbol
     get() = when (this) {
-        TaskStepState.Pending -> Icons.Rounded.Schedule
-        TaskStepState.Running -> Icons.Rounded.Autorenew
-        TaskStepState.Completed -> Icons.Rounded.CheckCircle
-        TaskStepState.Failed -> Icons.Rounded.Error
+        TaskStepState.Pending -> MiuixIcons.Symbol.Schedule
+        TaskStepState.Running -> MiuixIcons.Symbol.Cycle
+        TaskStepState.Completed -> MiuixIcons.Symbol.Ok
+        TaskStepState.Failed -> MiuixIcons.Symbol.Error1
     }
 
 private val TaskStepState.labelRes: Int

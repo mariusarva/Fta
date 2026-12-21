@@ -48,10 +48,6 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -149,14 +145,15 @@ import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.draw.scale
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Reply
 import io.github.suqi8.coui.kmp.blur.LayerBackdrop as CouiLayerBackdrop
 import io.github.suqi8.coui.kmp.squircle.SquircleShape as CouiShape
 import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.symbol.Pause
+import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.icon.symbol.Prohibit
+import top.yukonga.miuix.kmp.icon.symbol.Send
 
 private val SendButtonVisualSize = ChatInputControlVisualSize
 private val SendIconSize = ChatInputControlGlyphSize
@@ -671,7 +668,7 @@ internal fun AgentChatInputBar(
                                 minHeight = ChatInputControlHitSize,
                             ) {
                                 Icon(
-                                    imageVector = if (isCoui) Icons.Rounded.Close else rememberSymbolVector(MiuixIcons.Symbol.Close1),
+                                    imageVector = if (isCoui) rememberSymbolVector(MiuixIcons.Symbol.Close1) else rememberSymbolVector(MiuixIcons.Symbol.Close1),
                                     contentDescription = stringResource(R.string.ui_cancel_edit_c698df),
                                     modifier = Modifier.size(ChatInputControlGlyphSize),
                                     tint = MiuixTheme.colorScheme.onSurface,
@@ -715,7 +712,7 @@ internal fun AgentChatInputBar(
                                 border = actionBorder,
                             ) {
                                 Icon(
-                                    imageVector = if (isRunPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                                    imageVector = if (isRunPaused) rememberSymbolVector(MiuixIcons.Symbol.Play) else rememberSymbolVector(MiuixIcons.Symbol.Pause),
                                     contentDescription = null,
                                     modifier = Modifier.size(ActionIconSize),
                                     tint = actionTint,
@@ -768,7 +765,7 @@ internal fun AgentChatInputBar(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Stop,
+                                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Prohibit),
                                         contentDescription = stringResource(R.string.chat_stop),
                                         modifier = Modifier.size(StopIconSize),
                                         tint = actionTint,
@@ -829,9 +826,9 @@ internal fun AgentChatInputBar(
                                 ) { stopIcon ->
                                     Icon(
                                         imageVector = if (stopIcon) {
-                                            Icons.Rounded.Stop
+                                            rememberSymbolVector(MiuixIcons.Symbol.Prohibit)
                                         } else {
-                                            Icons.Rounded.ArrowUpward
+                                            rememberSymbolVector(MiuixIcons.Symbol.Send)
                                         },
                                         contentDescription = when {
                                             stopIcon -> stringResource(R.string.chat_stop)
@@ -1166,7 +1163,7 @@ private fun PendingImageStrip(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
+                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
                             contentDescription = stringResource(R.string.ui_remove_image_089db3),
                             modifier = Modifier.size(11.dp),
                             tint = Color.White,

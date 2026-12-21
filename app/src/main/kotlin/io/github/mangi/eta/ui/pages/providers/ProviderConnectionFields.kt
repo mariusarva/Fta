@@ -9,9 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +42,10 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Hide
+import top.yukonga.miuix.kmp.icon.symbol.Show
 
 @Composable
 internal fun ProviderConnectionFields(
@@ -177,7 +178,7 @@ internal fun ProviderConnectionFields(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 CouiIcon(
-                                    imageVector = if (apiKeyVisible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                                    imageVector = if (apiKeyVisible) rememberSymbolVector(MiuixIcons.Symbol.Show) else rememberSymbolVector(MiuixIcons.Symbol.Hide),
                                     contentDescription = apiKeyToggleDescription,
                                     modifier = Modifier.size(20.dp),
                                     tint = colors.summary,
@@ -317,7 +318,7 @@ internal fun ProviderConnectionFields(
                         trailingIcon = {
                             IconButton(onClick = { apiKeyVisible = !apiKeyVisible }) {
                                 Icon(
-                                    imageVector = if (apiKeyVisible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                                    imageVector = if (apiKeyVisible) rememberSymbolVector(MiuixIcons.Symbol.Show) else rememberSymbolVector(MiuixIcons.Symbol.Hide),
                                     contentDescription = apiKeyToggleDescription,
                                 )
                             }

@@ -52,12 +52,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.DocumentScanner
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.RocketLaunch
-import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -180,6 +174,9 @@ import io.github.suqi8.coui.kmp.basic.IconButton as CouiIconButton
 import io.github.suqi8.coui.kmp.blur.LayerBackdrop as CouiLayerBackdrop
 import io.github.suqi8.coui.kmp.squircle.SquircleShape as CouiShape
 import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ArrowDown
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
 
 /**
  * 聊天主体：消息流 + 底部输入框。
@@ -1387,7 +1384,7 @@ internal fun AgentConversationMessages(
                         minHeight = 36.dp,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.ArrowDownward,
+                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.ArrowDown),
                             contentDescription = stringResource(R.string.ui_back_to_bottom_32282e),
                             modifier = Modifier.size(16.dp),
                             tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.78f),
@@ -1400,7 +1397,7 @@ internal fun AgentConversationMessages(
                         size = 40.dp,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.ArrowDownward,
+                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.ArrowDown),
                             contentDescription = stringResource(R.string.ui_back_to_bottom_32282e),
                             modifier = Modifier.size(18.dp),
                             tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.85f),
@@ -1965,7 +1962,7 @@ private fun SuggestionCard(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = item.icon,
+                imageVector = rememberSymbolVector(item.icon),
                 contentDescription = null,
                 modifier = Modifier.size(15.dp),
                 tint = MiuixTheme.colorScheme.primary,
@@ -1987,7 +1984,7 @@ private fun SuggestionCard(
 
 private data class SuggestionItem(
     val title: String,
-    val icon: ImageVector,
+    val icon: VariableSymbol,
     val prompt: String,
 )
 

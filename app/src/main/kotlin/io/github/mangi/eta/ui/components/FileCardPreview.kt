@@ -35,15 +35,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -84,6 +75,15 @@ import kotlinx.serialization.json.JsonObject
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Download
+import top.yukonga.miuix.kmp.icon.symbol.File
+import top.yukonga.miuix.kmp.icon.symbol.Share
+import top.yukonga.miuix.kmp.icon.symbol.Show
 
 /**
  * 消息里文件卡片的类型分组。
@@ -255,7 +255,7 @@ internal fun FileCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     if (kind == FileCardKind.GENERIC) {
-                        Icon(Icons.Rounded.Description, null, Modifier.size(20.dp), tint = colors.primary)
+                        Icon(rememberSymbolVector(MiuixIcons.Symbol.File), null, Modifier.size(20.dp), tint = colors.primary)
                     } else {
                         Text(
                             text = badge,
@@ -295,28 +295,28 @@ internal fun FileCard(
         ) {
             when {
                 isOffice -> {
-                    FileCardPill("用 WPS / 系统应用打开", icon = Icons.Rounded.Share, enabled = !busy, selected = true) {
+                    FileCardPill("用 WPS / 系统应用打开", icon = rememberSymbolVector(MiuixIcons.Symbol.Share), enabled = !busy, selected = true) {
                         launchExternal(false)
                     }
-                    FileCardPill(if (busy) "处理中" else "保存", icon = Icons.Rounded.Download, iconOnly = true, enabled = !busy) {
+                    FileCardPill(if (busy) "处理中" else "保存", icon = rememberSymbolVector(MiuixIcons.Symbol.Download), iconOnly = true, enabled = !busy) {
                         save.launch(safeFileName(source.label))
                     }
                 }
                 isPdf -> {
                     if (allowPreview) {
-                        FileCardPill("预览 PDF", icon = Icons.Rounded.Visibility, selected = true) { showPreview = true }
+                        FileCardPill("预览 PDF", icon = rememberSymbolVector(MiuixIcons.Symbol.Show), selected = true) { showPreview = true }
                     }
-                    FileCardPill("打开", icon = Icons.Rounded.Share, enabled = !busy) { launchExternal(false) }
-                    FileCardPill(if (busy) "处理中" else "保存", icon = Icons.Rounded.Download, iconOnly = true, enabled = !busy) {
+                    FileCardPill("打开", icon = rememberSymbolVector(MiuixIcons.Symbol.Share), enabled = !busy) { launchExternal(false) }
+                    FileCardPill(if (busy) "处理中" else "保存", icon = rememberSymbolVector(MiuixIcons.Symbol.Download), iconOnly = true, enabled = !busy) {
                         save.launch(safeFileName(source.label))
                     }
                 }
                 else -> {
                     if (allowPreview) {
-                        FileCardPill("预览", icon = Icons.Rounded.Visibility) { showPreview = true }
+                        FileCardPill("预览", icon = rememberSymbolVector(MiuixIcons.Symbol.Show)) { showPreview = true }
                     }
-                    FileCardPill("打开", icon = Icons.Rounded.Share, enabled = !busy) { launchExternal(false) }
-                    FileCardPill(if (busy) "处理中" else "保存", icon = Icons.Rounded.Download, enabled = !busy) {
+                    FileCardPill("打开", icon = rememberSymbolVector(MiuixIcons.Symbol.Share), enabled = !busy) { launchExternal(false) }
+                    FileCardPill(if (busy) "处理中" else "保存", icon = rememberSymbolVector(MiuixIcons.Symbol.Download), enabled = !busy) {
                         save.launch(safeFileName(source.label))
                     }
                 }
@@ -487,7 +487,7 @@ internal fun FilePreviewDialog(source: FileAttachmentSource, dismiss: () -> Unit
                     style = MiuixTheme.textStyles.footnote1,
                 )
             }
-            FileCardPill("关闭", icon = Icons.Rounded.Close) { dismiss() }
+            FileCardPill("关闭", icon = rememberSymbolVector(MiuixIcons.Symbol.Close1)) { dismiss() }
         }
     }
 }
@@ -825,20 +825,20 @@ private fun PdfNativePreview(source: FileAttachmentSource, onDismiss: () -> Unit
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FileCardPill("上一页", icon = Icons.Rounded.ChevronLeft, enabled = page > 0) { page-- }
+                FileCardPill("上一页", icon = rememberSymbolVector(MiuixIcons.Symbol.ChevronBackward), enabled = page > 0) { page-- }
                 Text(
                     text = "第 ${page + 1} / ${session?.pageCount ?: 1} 页 · ${(zoom * 100).toInt()}%",
                     style = MiuixTheme.textStyles.footnote2,
                 )
-                FileCardPill("下一页", icon = Icons.Rounded.ChevronRight, enabled = page < ((session?.pageCount ?: 1) - 1)) { page++ }
-                FileCardPill("放大", icon = Icons.Rounded.Add, iconOnly = true) {
+                FileCardPill("下一页", icon = rememberSymbolVector(MiuixIcons.Symbol.ChevronForward), enabled = page < ((session?.pageCount ?: 1) - 1)) { page++ }
+                FileCardPill("放大", icon = rememberSymbolVector(MiuixIcons.Symbol.Add), iconOnly = true) {
                     zoom = (zoom * 1.25f).coerceAtMost(3f)
                 }
                 FileCardPill("缩小", icon = null, iconOnly = false, enabled = zoom > 0.6f) {
                     zoom = (zoom / 1.25f).coerceAtLeast(0.5f)
                 }
             }
-            FileCardPill("关闭", icon = Icons.Rounded.Close, onClick = onDismiss)
+            FileCardPill("关闭", icon = rememberSymbolVector(MiuixIcons.Symbol.Close1), onClick = onDismiss)
         }
     }
 }

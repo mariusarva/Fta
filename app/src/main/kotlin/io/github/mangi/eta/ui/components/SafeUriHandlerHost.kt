@@ -18,9 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -48,6 +45,9 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 
 /**
  * 全局安全链接跳转包装器：
@@ -119,7 +119,7 @@ internal fun SafeUriHandlerHost(content: @Composable () -> Unit) {
                             modifier = Modifier.weight(1f),
                         )
                         Icon(
-                            imageVector = Icons.Rounded.ContentCopy,
+                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Copy),
                             contentDescription = stringResource(R.string.link_copied_toast),
                             tint = MiuixTheme.colorScheme.primary,
                             modifier = Modifier
@@ -185,7 +185,7 @@ internal fun SafeUriHandlerHost(content: @Composable () -> Unit) {
                                 )
                                 if (selected) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Check,
+                                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Ok),
                                         contentDescription = null,
                                         tint = MiuixTheme.colorScheme.primary,
                                         modifier = Modifier.size(16.dp),

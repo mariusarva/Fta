@@ -11,12 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -46,6 +40,13 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.ExpandList
+import top.yukonga.miuix.kmp.icon.symbol.Hide
+import top.yukonga.miuix.kmp.icon.symbol.Show
 
 internal fun LazyListScope.providerHeadersEditor(
     headers: List<ProviderHeaderDraft>,
@@ -89,7 +90,7 @@ internal fun ProviderHeadersSection(
                     showChevron = false,
                     trailing = {
                         CouiIcon(
-                            imageVector = Icons.Rounded.ExpandMore,
+                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.ExpandList),
                             contentDescription = toggleDescription,
                             tint = colors.summary,
                             modifier = Modifier
@@ -134,7 +135,7 @@ internal fun ProviderHeadersSection(
                     summary = headersSummary,
                     endActions = {
                         Icon(
-                            imageVector = Icons.Rounded.ExpandMore,
+                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.ExpandList),
                             contentDescription = toggleDescription,
                             tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
                             modifier = Modifier.rotate(chevronRotation),
@@ -166,7 +167,7 @@ internal fun ProviderHeadersSection(
                         titleColor = BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.primary),
                         startAction = {
                             Icon(
-                                imageVector = Icons.Rounded.Add,
+                                imageVector = rememberSymbolVector(MiuixIcons.Symbol.Add),
                                 contentDescription = null,
                                 tint = MiuixTheme.colorScheme.primary,
                                 modifier = Modifier.padding(end = 8.dp),
@@ -222,7 +223,7 @@ private fun ProviderHeaderRow(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 CouiIcon(
-                                    imageVector = if (visible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                                    imageVector = if (visible) rememberSymbolVector(MiuixIcons.Symbol.Show) else rememberSymbolVector(MiuixIcons.Symbol.Hide),
                                     contentDescription = stringResource(
                                         if (visible) R.string.page_hide_bb0e7e else R.string.page_show_71b677,
                                     ),
@@ -240,7 +241,7 @@ private fun ProviderHeaderRow(
                     contentAlignment = Alignment.Center,
                 ) {
                     CouiIcon(
-                        imageVector = Icons.Rounded.Delete,
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Delete),
                         contentDescription = stringResource(R.string.ui_delete_3755f5),
                         modifier = Modifier.size(22.dp),
                         tint = colors.summary,
@@ -270,7 +271,7 @@ private fun ProviderHeaderRow(
                         trailingIcon = {
                             IconButton(onClick = { visible = !visible }) {
                                 Icon(
-                                    imageVector = if (visible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                                    imageVector = if (visible) rememberSymbolVector(MiuixIcons.Symbol.Show) else rememberSymbolVector(MiuixIcons.Symbol.Hide),
                                     contentDescription = if (visible) {
                                         stringResource(R.string.page_hide_bb0e7e)
                                     } else {
@@ -284,7 +285,7 @@ private fun ProviderHeaderRow(
                 }
                 IconButton(onClick = onRemove) {
                     Icon(
-                        imageVector = Icons.Rounded.Delete,
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Delete),
                         contentDescription = stringResource(R.string.ui_delete_3755f5),
                         tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
                     )

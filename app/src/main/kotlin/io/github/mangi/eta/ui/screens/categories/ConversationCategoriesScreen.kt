@@ -12,12 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +48,13 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.CollapseList
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.ExpandList
+import top.yukonga.miuix.kmp.icon.symbol.Folder
 
 private val CategoryIconColor = Color(0xFF4285F4)
 
@@ -90,7 +91,7 @@ internal fun ConversationCategoriesScreen(
                 CouiPreference(
                     title = "新建分类",
                     summary = "分类只决定侧栏里的归属，不改变会话内容。",
-                    icon = { CouiSettingsIcon(Icons.Rounded.Add, CategoryIconColor) },
+                    icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Add), CategoryIconColor) },
                     onClick = { creating = true },
                 )
             }
@@ -114,7 +115,7 @@ internal fun ConversationCategoriesScreen(
                     CouiPreference(
                         title = category.name,
                         summary = "${category.conversationCount} 个会话",
-                        icon = { CouiSettingsIcon(Icons.Outlined.Folder, CategoryIconColor) },
+                        icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Folder), CategoryIconColor) },
                         showChevron = false,
                         trailing = {
                             Row(
@@ -135,9 +136,9 @@ internal fun ConversationCategoriesScreen(
                                 ) { tint ->
                                     Icon(
                                         imageVector = if (expanded) {
-                                            Icons.Rounded.KeyboardArrowUp
+                                            rememberSymbolVector(MiuixIcons.Symbol.CollapseList)
                                         } else {
-                                            Icons.Rounded.KeyboardArrowDown
+                                            rememberSymbolVector(MiuixIcons.Symbol.ExpandList)
                                         },
                                         contentDescription = if (expanded) "收起" else "展开",
                                         modifier = Modifier.size(18.dp),
@@ -150,7 +151,7 @@ internal fun ConversationCategoriesScreen(
                                     onClick = { onMove(category.id, -1) },
                                 ) { tint ->
                                     Icon(
-                                        imageVector = Icons.Rounded.KeyboardArrowUp,
+                                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.CollapseList),
                                         contentDescription = "上移",
                                         modifier = Modifier.size(18.dp),
                                         tint = tint,
@@ -162,7 +163,7 @@ internal fun ConversationCategoriesScreen(
                                     onClick = { onMove(category.id, 1) },
                                 ) { tint ->
                                     Icon(
-                                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.ExpandList),
                                         contentDescription = "下移",
                                         modifier = Modifier.size(18.dp),
                                         tint = tint,
@@ -188,7 +189,7 @@ internal fun ConversationCategoriesScreen(
                                     onClick = { onDelete(category.id) },
                                 ) { tint ->
                                     Icon(
-                                        imageVector = Icons.Rounded.Delete,
+                                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Delete),
                                         contentDescription = "删除",
                                         modifier = Modifier.size(17.dp),
                                         tint = tint,
@@ -274,17 +275,17 @@ internal fun ConversationCategoriesScreen(
                                 expandedIds = if (expandedMiuix) expandedIds - category.id else expandedIds + category.id
                             }) { tint ->
                                 Icon(
-                                    imageVector = if (expandedMiuix) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                                    imageVector = if (expandedMiuix) rememberSymbolVector(MiuixIcons.Symbol.CollapseList) else rememberSymbolVector(MiuixIcons.Symbol.ExpandList),
                                     contentDescription = if (expandedMiuix) "收起" else "展开",
                                     modifier = Modifier.size(18.dp),
                                     tint = tint,
                                 )
                             }
                             MiuixIconAction(enabled = index > 0, description = "上移", onClick = { onMove(category.id, -1) }) { tint ->
-                                Icon(Icons.Rounded.KeyboardArrowUp, "上移", Modifier.size(18.dp), tint = tint)
+                                Icon(rememberSymbolVector(MiuixIcons.Symbol.CollapseList), "上移", Modifier.size(18.dp), tint = tint)
                             }
                             MiuixIconAction(enabled = index < categories.lastIndex, description = "下移", onClick = { onMove(category.id, 1) }) { tint ->
-                                Icon(Icons.Rounded.KeyboardArrowDown, "下移", Modifier.size(18.dp), tint = tint)
+                                Icon(rememberSymbolVector(MiuixIcons.Symbol.ExpandList), "下移", Modifier.size(18.dp), tint = tint)
                             }
                             MiuixIconAction(enabled = true, description = "改名", onClick = {
                                 renamingId = category.id
@@ -293,7 +294,7 @@ internal fun ConversationCategoriesScreen(
                                 Text("改名", style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp), color = tint)
                             }
                             MiuixIconAction(enabled = true, description = "删除", onClick = { onDelete(category.id) }) { tint ->
-                                Icon(Icons.Rounded.Delete, "删除", Modifier.size(17.dp), tint = tint)
+                                Icon(rememberSymbolVector(MiuixIcons.Symbol.Delete), "删除", Modifier.size(17.dp), tint = tint)
                             }
                         }
                     }

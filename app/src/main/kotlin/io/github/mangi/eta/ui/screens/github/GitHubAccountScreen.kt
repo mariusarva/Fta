@@ -2,8 +2,6 @@ package io.github.mangi.eta.ui.screens.github
 
 import android.widget.Toast
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -35,6 +33,9 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Profile
 
 /** 账号页图标色：与设置页保持一致的蓝。 */
 private object GitHubIconColors {
@@ -68,7 +69,7 @@ internal fun GitHubAccountScreen(onBack: () -> Unit) {
                         CouiPreference(
                             title = "未连接",
                             summary = "用设备码授权，手机上不需要注册回调地址。",
-                            icon = { CouiSettingsIcon(Icons.Rounded.AccountCircle, GitHubIconColors.Blue) },
+                            icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Profile), GitHubIconColors.Blue) },
                             onClick = { GitHubAccountManager.connect() },
                         )
                     }
@@ -140,7 +141,7 @@ internal fun GitHubAccountScreen(onBack: () -> Unit) {
                         CouiPreference(
                             title = current.login,
                             summary = "授权范围：${current.scopes}",
-                            icon = { CouiSettingsIcon(Icons.Rounded.AccountCircle, GitHubIconColors.Blue) },
+                            icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Profile), GitHubIconColors.Blue) },
                         )
                     }
                 }
