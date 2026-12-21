@@ -69,6 +69,9 @@ internal class ConversationPaneState(
     val currentOffset: Float
         get() = dragState.offset
 
+    internal val offset: Float
+        get() = dragState.offset
+
     internal fun updatePaneWidth(widthPx: Float) {
         if (!widthPx.isFinite() || widthPx <= 0f) return
         if (hasMeasuredAnchors && abs(widthPx - measuredPaneWidthPx) < 0.5f) return
