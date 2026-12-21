@@ -691,7 +691,7 @@ private fun AgentChatScaffold(
         }
         // 翻页手势完全自管：关掉 Pager 自带手势（滑一点就翻），改成必须长距离滑动才翻。
         // 与侧栏「右滑开侧栏」用同一套判定：绝对位移、最少 5 帧、方向占比 2.2、400ms 上限。
-        val drawerOpen by rememberUpdatedState(isDrawerOpen)
+        val drawerOpen by rememberUpdatedState(LocalConversationPaneOpen.current)
         val pageSwipeModifier = Modifier.pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) {

@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -120,6 +118,7 @@ import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.symbol.Computer
+import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.DisplayBrightness
 import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
 import top.yukonga.miuix.kmp.icon.symbol.More
@@ -464,7 +463,7 @@ private fun CouiTopBarOverflowMenu(
     )
     val newChatIcon = rememberSymbolVector(MiuixIcons.Symbol.Location)
     val chatOnlyIcon = rememberSymbolVector(MiuixIcons.Symbol.Messages)
-    val deleteCurrentIcon = Icons.Rounded.Delete
+    val deleteCurrentIcon = rememberSymbolVector(MiuixIcons.Symbol.Delete)
     val openTerminalIcon = rememberSymbolVector(MiuixIcons.Symbol.Computer)
     val autoReadIcon = if (autoReadEnabled) {
         rememberSymbolVector(MiuixIcons.Symbol.VolumeUp)
