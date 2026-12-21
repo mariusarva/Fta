@@ -153,12 +153,21 @@ internal fun ConversationSidePaneScaffold(
             paneState.updatePaneWidth(paneWidthPx)
         }
 
+        // 外部 intent（按钮开合 / 返回键 / 遮罩）只在目标锚点与期望不一致时驱动，
+        // 且一律走 open()/close() 的 spring 动画，不再 snapTo：右滑路径已经把
+        // targetAnchor 置为 Open，旧代码这里的 snapTo(true) 会把刚启动的 spring
+        // 瞬间拽到终点，表现就是侧栏瞬移、没有开合动画。
         LaunchedEffect(visible, paneWidthPx) {
             if (!visible && isRevealed) {
                 focusManager.clearFocus()
                 keyboard?.hide()
             }
-            paneState.snapTo(visible)
+            val expected = if (visible) ConversationPaneAnchor.Open else ConversationPaneAnchor.Closed
+            if (paneState.targetAnchor != expected) {
+                scope.launch {
+                    if (visible) paneState.open() else paneState.close()
+                }
+            }
         }
 
         // 单一状态源：拖拽/动画收敛出的开合态回传调用方，外部 intent（visible）由上面的 effect 抢占过渡。
@@ -294,10 +303,11 @@ internal fun ConversationSidePaneScaffold(
                                         if (totalX > openThresholdPx && totalX > kotlin.math.abs(totalY) * 2.2f) {
                                             handled = true
                                             android.util.Log.i("EtaPaneSwipe", "open dx=$totalX")
-                                            currentOnOpen()
-                                            // 不依赖重组后的 LaunchedEffect：直接驱动锚点动画，
-                                            // 避免打开请求与退场动画互相顶。
+                                            // 先驱动锚点动画再回传 visible：这样 LaunchedEffect 看到
+                                            // targetAnchor 已是 Open 就走守卫、不再抢过渡，
+                                            // spring 动画完整跑完（原来先 visible 会触发 snapTo(true) 瞬移）。
                                             scope.launch { paneState.open() }
+                                            currentOnOpen()
                                         }
                                     }
                                 }
