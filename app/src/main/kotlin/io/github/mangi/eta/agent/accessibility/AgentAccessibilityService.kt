@@ -92,6 +92,7 @@ class AgentAccessibilityService : AccessibilityService() {
         ThreadPoolExecutor.DiscardOldestPolicy(),
     )
     private val windowContentGenerations = WindowContentGenerations()
+    private val uiSettleGate = UiSettleGate()
     private val queryExecutor = AccessibilityQueryExecutor()
     @Volatile
     private var serviceToken = SERVICE_TOKENS.incrementAndGet()
@@ -133,16 +134,20 @@ class AgentAccessibilityService : AccessibilityService() {
                 } else {
                     bumpWindowContentGeneration(event.windowId)
                 }
+                uiSettleGate.recordActivity()
                 signalWindowChanged()
             }
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
                 bumpWindowContentGeneration(event.windowId)
+                uiSettleGate.recordActivity()
                 observeScrollEvent(event)
             }
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
             AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
-            AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED ->
+            AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED -> {
                 bumpWindowContentGeneration(event.windowId)
+                uiSettleGate.recordActivity()
+            }
         }
     }
 
@@ -371,6 +376,16 @@ class AgentAccessibilityService : AccessibilityService() {
             }
         } while (SystemClock.elapsedRealtime() < deadline)
         return false
+    }
+
+    internal fun awaitUiSettleForTool(sinceSequence: Long, tool: String): Long {
+        if (Looper.myLooper() == Looper.getMainLooper()) return 0L
+        return uiSettleGate.awaitSettled(sinceSequence, UiSettleProfile.forTool(tool))
+    }
+
+    internal fun awaitUiSettleIfChangingInternal(): Long {
+        if (Looper.myLooper() == Looper.getMainLooper()) return 0L
+        return uiSettleGate.awaitQuietIfActive(UiSettleProfile.DEFAULT)
     }
 
     private fun signalWindowChanged() {
@@ -2694,6 +2709,21 @@ class AgentAccessibilityService : AccessibilityService() {
         fun current(): AgentAccessibilityService? = instance
 
         fun isAvailable(): Boolean = instance != null
+
+        /** 当前无障碍界面事件序列，供 GUI 动作前后对比是否需要等待界面收敛。 */
+        fun currentUiActivitySequence(): Long = instance?.uiSettleGate?.currentSequence() ?: 0L
+
+        /** 动作执行后等待界面在 sinceSequence 之后收敛（静默期或封顶超时后返回）。 */
+        fun awaitUiSettle(sinceSequence: Long, tool: String): Long {
+            val service = instance ?: return 0L
+            return service.awaitUiSettleForTool(sinceSequence, tool)
+        }
+
+        /** 观察／截图前调用：仅在界面刚发生变更时等待收敛，安静时立即返回 0。 */
+        fun awaitUiSettleIfChanging(): Long {
+            val service = instance ?: return 0L
+            return service.awaitUiSettleIfChangingInternal()
+        }
     }
 
     private sealed interface NodeValidation {

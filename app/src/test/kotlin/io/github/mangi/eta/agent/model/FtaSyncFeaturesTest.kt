@@ -5,7 +5,12 @@ import io.github.mangi.eta.agent.tool.AgentToolCapabilities
 import io.github.mangi.eta.agent.tool.AgentToolRequirements
 import io.github.mangi.eta.agent.tool.RootRequirement
 import io.github.mangi.eta.data.model.AsrProvider
+import io.github.mangi.eta.agent.accessibility.UiSettleGate
+import io.github.mangi.eta.agent.accessibility.UiSettleProfile
+import io.github.mangi.eta.ui.components.buildRoundBudgetFromDraft
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatPopoverControlAlpha
 import io.github.mangi.eta.ui.components.isCollapseFooterVisible
+import io.github.mangi.eta.ui.components.isRoundBudgetDraftValid
 import io.github.mangi.eta.ui.components.shouldShowFloatingCollapse
 import org.json.JSONArray
 import org.json.JSONObject
@@ -541,5 +546,219 @@ class FtaSyncFeaturesTest {
                 viewportEndOffset = 1000,
             )
         )
+    }
+
+    @Test
+    fun sourcesPillAlphaFollowsChatPopoverControlAlpha() {
+        // 无背景（默认 NONE + SOLID_CARD）保持原实色 1
+        assertEquals(
+            1f,
+            resolveChatPopoverControlAlpha(io.github.mangi.eta.data.model.ChatBackgroundSettings()),
+            0f,
+        )
+        // 自定义背景 + SOLID_CARD 仍为实色，不跟随 cardAlpha
+        assertEquals(
+            1f,
+            resolveChatPopoverControlAlpha(
+                io.github.mangi.eta.data.model.ChatBackgroundSettings(
+                    type = io.github.mangi.eta.data.model.ChatBackgroundType.CUSTOM_IMAGE,
+                    surfaceStyle = io.github.mangi.eta.data.model.ChatMessageSurfaceStyle.SOLID_CARD,
+                    cardAlpha = 0.4f,
+                )
+            ),
+            0f,
+        )
+        // 自定义背景 + TRANSLUCENT_CARD 跟随 cardAlpha 0..1
+        fun translucent(value: Float) = resolveChatPopoverControlAlpha(
+            io.github.mangi.eta.data.model.ChatBackgroundSettings(
+                type = io.github.mangi.eta.data.model.ChatBackgroundType.CUSTOM_IMAGE,
+                surfaceStyle = io.github.mangi.eta.data.model.ChatMessageSurfaceStyle.TRANSLUCENT_CARD,
+                cardAlpha = value,
+            )
+        )
+        assertEquals(0f, translucent(0f), 0.001f)
+        assertEquals(0.4f, translucent(0.4f), 0.001f)
+        assertEquals(1f, translucent(1f), 0.001f)
+    }
+
+    @Test
+    fun uiSettleProfilesMatchUpstreamDesign() {
+        assertEquals(UiSettleProfile.TAP, UiSettleProfile.forTool("tap"))
+        assertEquals(UiSettleProfile.TAP, UiSettleProfile.forTool("long_press"))
+        assertEquals(UiSettleProfile.TAP, UiSettleProfile.forTool("press_key"))
+        assertEquals(UiSettleProfile.SWIPE, UiSettleProfile.forTool("swipe"))
+        assertEquals(UiSettleProfile.INPUT, UiSettleProfile.forTool("input_text"))
+        assertEquals(UiSettleProfile.INPUT, UiSettleProfile.forTool("replace_text"))
+        assertEquals(UiSettleProfile.DEFAULT, UiSettleProfile.forTool("screen"))
+        assertEquals(60L, UiSettleProfile.TAP.minWaitMs)
+        assertEquals(480L, UiSettleProfile.TAP.maxWaitMs)
+        assertEquals(650L, UiSettleProfile.SWIPE.maxWaitMs)
+        assertEquals(420L, UiSettleProfile.INPUT.maxWaitMs)
+        assertEquals(300L, UiSettleProfile.DEFAULT.maxWaitMs)
+    }
+
+    @Test
+    fun uiSettleGateWaitsForQuietWindowAfterFreshActivity() {
+        var now = 0L
+        val gate = UiSettleGate(clockMs = { now += 3L; now })
+        assertEquals(0L, gate.currentSequence())
+        gate.recordActivity()
+        assertEquals(1L, gate.currentSequence())
+        val profile = UiSettleProfile(
+            minWaitMs = 10L,
+            firstEventWaitMs = 20L,
+            quietWindowMs = 15L,
+            maxWaitMs = 100L,
+        )
+        val elapsed = gate.awaitSettled(sinceSequence = 0L, profile = profile)
+        // 有新鲜事件：至少等到 minWaitMs 与 quietWindow 收敛，且不超过 maxWaitMs 的定义语义
+        assertTrue("elapsed=$elapsed", elapsed >= profile.minWaitMs)
+        assertTrue("elapsed=$elapsed", elapsed <= profile.maxWaitMs + 30L)
+    }
+
+    @Test
+    fun uiSettleGateReturnsAtFirstEventDeadlineWithoutActivity() {
+        var now = 0L
+        val gate = UiSettleGate(clockMs = { now += 3L; now })
+        val profile = UiSettleProfile(
+            minWaitMs = 10L,
+            firstEventWaitMs = 24L,
+            quietWindowMs = 8L,
+            maxWaitMs = 120L,
+        )
+        // 没有超过 sinceSequence 的新事件：等到 firstEventWaitMs 后返回
+        val elapsed = gate.awaitSettled(sinceSequence = 0L, profile = profile)
+        assertTrue("elapsed=$elapsed", elapsed >= profile.firstEventWaitMs)
+        assertTrue("elapsed=$elapsed", elapsed <= profile.maxWaitMs + 30L)
+    }
+
+    @Test
+    fun uiSettleGateHonorsMaxWaitTimeout() {
+        var now = 0L
+        val gate = UiSettleGate(clockMs = { now += 5L; now })
+        gate.recordActivity()
+        val profile = UiSettleProfile(
+            minWaitMs = 40L,
+            firstEventWaitMs = 80L,
+            quietWindowMs = 60L,
+            maxWaitMs = 45L,
+        )
+        val elapsed = gate.awaitSettled(sinceSequence = 0L, profile = profile)
+        assertTrue("elapsed=$elapsed", elapsed >= profile.maxWaitMs)
+        assertTrue("elapsed=$elapsed", elapsed <= profile.maxWaitMs + 40L)
+    }
+
+    @Test
+    fun uiSettleGateQuietIfActiveSkipsDelayWhenIdleAndWaitsWhenRecent() {
+        var now = 1_000L
+        val gate = UiSettleGate(clockMs = { now += 2L; now })
+        val profile = UiSettleProfile(
+            minWaitMs = 8L,
+            firstEventWaitMs = 12L,
+            quietWindowMs = 8L,
+            maxWaitMs = 40L,
+        )
+        // 从未有事件：立即返回 0
+        assertEquals(0L, gate.awaitQuietIfActive(profile))
+        // 刚有事件：进入收敛等待
+        gate.recordActivity()
+        val elapsed = gate.awaitQuietIfActive(profile)
+        assertTrue("elapsed=$elapsed", elapsed >= profile.minWaitMs)
+        // 事件已经过期（超过 80ms 窗口）：立即返回 0
+        now += 500L
+        assertEquals(0L, gate.awaitQuietIfActive(profile))
+    }
+
+    @Test
+    fun roundBudgetDialogDraftValidationAndClamp() {
+        // 非自定义预设直接可确认，空草稿也不影响
+        assertTrue(isRoundBudgetDraftValid(AgentRoundBudget.Preset.OFF, null, null, null))
+        assertTrue(isRoundBudgetDraftValid(AgentRoundBudget.Preset.LIGHT, null, null, null))
+        assertTrue(isRoundBudgetDraftValid(AgentRoundBudget.Preset.CUSTOM, 6, 8, 1))
+        assertTrue(isRoundBudgetDraftValid(AgentRoundBudget.Preset.CUSTOM, 120, 150, 20))
+        assertFalse(isRoundBudgetDraftValid(AgentRoundBudget.Preset.CUSTOM, 5, 8, 1))
+        assertFalse(isRoundBudgetDraftValid(AgentRoundBudget.Preset.CUSTOM, 6, 7, 1))
+        assertFalse(isRoundBudgetDraftValid(AgentRoundBudget.Preset.CUSTOM, 6, 8, 0))
+        assertFalse(isRoundBudgetDraftValid(AgentRoundBudget.Preset.CUSTOM, 121, 8, 1))
+        assertFalse(isRoundBudgetDraftValid(AgentRoundBudget.Preset.CUSTOM, null, 8, 1))
+    }
+
+    @Test
+    fun roundBudgetDialogBuildClampsCustomAndPreservesValuesOnPresetSwitch() {
+        val current = AgentRoundBudget.DEFAULT
+        val clampedHigh = buildRoundBudgetFromDraft(
+            preset = AgentRoundBudget.Preset.CUSTOM,
+            normal = 999,
+            executor = 999,
+            cycles = 99,
+            current = current,
+        )
+        assertEquals(AgentRoundBudget.Preset.CUSTOM, clampedHigh.preset)
+        assertEquals(AgentRoundBudget.MAX_NORMAL_ROUNDS, clampedHigh.effectiveNormalHardStop)
+        assertEquals(AgentRoundBudget.MAX_EXECUTOR_ROUNDS, clampedHigh.effectiveExecutorHardStop)
+        assertEquals(AgentRoundBudget.MAX_ORCHESTRATOR_CYCLES, clampedHigh.effectiveOrchestratorMaxCycles)
+
+        val clampedLow = buildRoundBudgetFromDraft(
+            preset = AgentRoundBudget.Preset.CUSTOM,
+            normal = 1,
+            executor = 2,
+            cycles = 0,
+            current = current,
+        )
+        assertEquals(AgentRoundBudget.MIN_NORMAL_ROUNDS, clampedLow.effectiveNormalHardStop)
+        assertEquals(AgentRoundBudget.MIN_EXECUTOR_ROUNDS, clampedLow.effectiveExecutorHardStop)
+        assertEquals(AgentRoundBudget.MIN_ORCHESTRATOR_CYCLES, clampedLow.effectiveOrchestratorMaxCycles)
+
+        val custom = buildRoundBudgetFromDraft(
+            preset = AgentRoundBudget.Preset.CUSTOM,
+            normal = 42,
+            executor = 70,
+            cycles = 9,
+            current = current,
+        )
+        val switched = buildRoundBudgetFromDraft(
+            preset = AgentRoundBudget.Preset.LIGHT,
+            normal = null,
+            executor = null,
+            cycles = null,
+            current = custom,
+        )
+        assertEquals(AgentRoundBudget.Preset.LIGHT, switched.preset)
+        assertEquals(12, switched.effectiveNormalHardStop)
+        assertEquals(18, switched.effectiveExecutorHardStop)
+        assertEquals(4, switched.effectiveOrchestratorMaxCycles)
+        // 自定义数值保留，便于再次切回自定义
+        assertEquals(42, switched.customNormalHardStop)
+        assertEquals(70, switched.customExecutorHardStop)
+        assertEquals(9, switched.customOrchestratorMaxCycles)
+    }
+
+    @Test
+    fun roundBudgetSerializationRoundTripCoversOffAndCustom() {
+        val off = AgentRoundBudget(preset = AgentRoundBudget.Preset.OFF)
+        val restoredOff = AgentRoundBudget.fromJson(off.toJson())
+        assertEquals(AgentRoundBudget.Preset.OFF, restoredOff.preset)
+        assertEquals(0, restoredOff.effectiveNormalHardStop)
+        assertEquals(0, restoredOff.effectiveExecutorHardStop)
+        assertEquals(3, restoredOff.effectiveOrchestratorMaxCycles)
+
+        val custom = AgentRoundBudget(
+            preset = AgentRoundBudget.Preset.CUSTOM,
+            customNormalHardStop = 42,
+            customExecutorHardStop = 70,
+            customOrchestratorMaxCycles = 9,
+        )
+        val restoredCustom = AgentRoundBudget.fromJson(custom.toJson())
+        assertEquals(custom, restoredCustom)
+        assertEquals(42, restoredCustom.effectiveNormalHardStop)
+        assertEquals(70, restoredCustom.effectiveExecutorHardStop)
+        assertEquals(9, restoredCustom.effectiveOrchestratorMaxCycles)
+        assertEquals(AgentRoundBudget.PREF_KEY, "agent_round_budget")
+        assertEquals(6, AgentRoundBudget.MIN_NORMAL_ROUNDS)
+        assertEquals(120, AgentRoundBudget.MAX_NORMAL_ROUNDS)
+        assertEquals(8, AgentRoundBudget.MIN_EXECUTOR_ROUNDS)
+        assertEquals(150, AgentRoundBudget.MAX_EXECUTOR_ROUNDS)
+        assertEquals(1, AgentRoundBudget.MIN_ORCHESTRATOR_CYCLES)
+        assertEquals(20, AgentRoundBudget.MAX_ORCHESTRATOR_CYCLES)
     }
 }

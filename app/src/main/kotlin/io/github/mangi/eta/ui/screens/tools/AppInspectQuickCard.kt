@@ -19,6 +19,8 @@ import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.agent.inspect.AppInspectConfig
 import io.github.mangi.eta.agent.inspect.AppInspectTier
 import io.github.mangi.eta.config.Prefs
+import io.github.mangi.eta.ui.components.AgentRoundBudgetDialog
+import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.agent.model.AgentRoundBudget
 import io.github.mangi.eta.agent.model.LocalToolProfile
 import io.github.mangi.eta.agent.model.LocalToolProfileStore
@@ -144,6 +146,7 @@ internal fun GuardSettingsQuickCard(modifier: Modifier = Modifier) {
         mutableStateOf(prefs?.getBoolean("agent_two_phase_orchestrator", false) == true)
     }
     var roundBudget by remember(prefs) { mutableStateOf(AgentRoundBudget.fromPreferences()) }
+    var showBudgetDialog by remember { mutableStateOf(false) }
     fun cycle(current: Int, steps: List<Int>): Int {
         val idx = steps.indexOf(current)
         return steps[(idx + 1) % steps.size]
@@ -194,15 +197,20 @@ internal fun GuardSettingsQuickCard(modifier: Modifier = Modifier) {
                 label = if (roundBudget.preset == AgentRoundBudget.Preset.OFF) "轮数预算：$budgetName"
                 else "轮数预算：$budgetName（普通${roundBudget.effectiveNormalHardStop} / 执行${roundBudget.effectiveExecutorHardStop} / 派发${roundBudget.effectiveOrchestratorMaxCycles}）",
             ) {
-                val order = listOf(
-                    AgentRoundBudget.Preset.OFF,
-                    AgentRoundBudget.Preset.LIGHT,
-                    AgentRoundBudget.Preset.STANDARD,
-                    AgentRoundBudget.Preset.HEAVY,
+                showBudgetDialog = true
+            }
+            if (showBudgetDialog) {
+                AgentRoundBudgetDialog(
+                    show = showBudgetDialog,
+                    currentBudget = roundBudget,
+                    backdrop = currentGlassOverlayBackdrop(),
+                    onDismiss = { showBudgetDialog = false },
+                    onSave = { updated ->
+                        roundBudget = updated.sanitized()
+                        AgentRoundBudget.saveToPreferences(roundBudget)
+                        showBudgetDialog = false
+                    },
                 )
-                val next = order[(order.indexOf(roundBudget.preset).coerceAtLeast(0) + 1) % order.size]
-                roundBudget = roundBudget.copy(preset = next).sanitized()
-                AgentRoundBudget.saveToPreferences(roundBudget)
             }
             QuickRow(label = "恢复默认参数（20 轮 / 30 轮 / 默认文案 / 预算关闭）") {
                 softInterval = 20

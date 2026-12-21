@@ -44,6 +44,7 @@ import io.github.mangi.eta.ui.components.coui.CouiBottomSheet
 import io.github.mangi.eta.ui.components.coui.CouiPageDefaults
 import io.github.mangi.eta.ui.components.coui.CouiText
 import io.github.mangi.eta.ui.components.coui.CouiTextKind
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatPopoverControlAlpha
 import io.github.mangi.eta.ui.model.MessageSourceUi
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
@@ -71,10 +72,18 @@ internal fun MessageSourcesPill(
     var showSheet by rememberSaveable(messageId) { mutableStateOf(false) }
     val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     val shape = RoundedCornerShape(percent = 50)
-    val container = if (isCoui) {
+    // 胶囊底色接入聊天背景透明度：无背景／SOLID_CARD 保持原实色，
+    // TRANSLUCENT_CARD 时按 cardAlpha 透出壁纸；MIUIX 与 COUI 两套配色同一处理。
+    val controlAlpha = resolveChatPopoverControlAlpha(LocalAppearanceSettings.current.chatBackground)
+    val containerBase = if (isCoui) {
         CouiPageDefaults.themeColors().card
     } else {
         MiuixTheme.colorScheme.surfaceContainer
+    }
+    val container = if (controlAlpha >= 0.999f) {
+        containerBase
+    } else {
+        containerBase.copy(alpha = containerBase.alpha * controlAlpha)
     }
     val contentTint = if (isCoui) {
         CouiPageDefaults.themeColors().summary

@@ -1626,4 +1626,21 @@
   <string name="token_perf_empty">暫無用量與效能資料</string>
   <string name="appearance_density_scale">顯示密度</string>
   <string name="appearance_density_scale_summary" formatted="false">離散密度檔位（80%/90%/100%/110%），與介面縮放相乘生效</string>
+  <string name="round_budget_title">執行輪數預算</string>
+  <string name="round_budget_dialog_summary">調整工具呼叫與編排派發上限，軟提醒按約 65% 自動推導</string>
+  <string name="round_budget_preset_off">關閉（不限總輪數）</string>
+  <string name="round_budget_preset_off_detail">不按總輪數硬熔斷，死循環熔斷仍然生效</string>
+  <string name="round_budget_preset_light">輕量（省流）</string>
+  <string name="round_budget_preset_standard">標準（預設）</string>
+  <string name="round_budget_preset_heavy">重度工程</string>
+  <string name="round_budget_preset_custom">自訂</string>
+  <string name="round_budget_summary_format">%1$s · 普通 %2$d 輪 / 編排 %3$d 輪×%4$d 次</string>
+  <string name="round_budget_preset_detail_format">普通 %1$d 輪 · 編排執行 %2$d 輪 × %3$d 次</string>
+  <string name="round_budget_custom_subtitle">手動指定各項輪數與派發上限</string>
+  <string name="round_budget_field_normal">普通對話 / 子代理單輪上限（%1$d–%2$d 輪）</string>
+  <string name="round_budget_field_executor">雙階段編排 · 執行層單次上限（%1$d–%2$d 輪）</string>
+  <string name="round_budget_field_cycles">雙階段編排 · 單輪最多派發次數（%1$d–%2$d 次）</string>
+  <string name="round_budget_soft_remind_hint">約第 %1$d 輪自動觸發收尾提醒</string>
+  <string name="round_budget_error_range">請輸入 %1$d–%2$d 之間的整數</string>
+  <string name="round_budget_safety_note">無論設定多高，連續 3 輪失敗、連續 2 輪逾時或重複相同失敗 2 次仍會強制暫停，避免死循環消耗額度。</string>
 </resources>

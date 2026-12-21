@@ -401,8 +401,12 @@ internal class AgentLocalTools(
                 }
                 // 减工具第二批：input / clipboard，内部转调原实现（旧名保留，供历史回放）
                 "input" -> when (args.optString("action", "text")) {
-                    "key" -> afterAction(deviceController.pressKey(args.optString("button"), currentActiveDisplayId()))
-                    else -> afterAction(typeText(args, "input"))
+                    "key" -> afterAction(
+                        settledAction("press_key") {
+                            deviceController.pressKey(args.optString("button"), currentActiveDisplayId())
+                        },
+                    )
+                    else -> afterAction(settledAction("input_text") { typeText(args, "input") })
                 }
                 "clipboard" -> if (args.optString("action", "get") == "set") {
                     textResult(setClipboard(args))
@@ -417,38 +421,50 @@ internal class AgentLocalTools(
                     else -> observeScreen(args, guiGeneration)
                 }
                 "pointer" -> afterAction(
-                    when (args.optString("action", "tap")) {
-                        "tap_area" -> tapArea(args)
-                        "long_press" -> longPress(args)
-                        "swipe" -> swipe(args)
-                        "scroll" -> deviceController.scroll(args.optString("direction"), args.optString("amount"), currentActiveDisplayId())
-                        else -> tap(args)
-                    }
+                    settledAction(pointerSettleTool(args.optString("action", "tap"))) {
+                        when (args.optString("action", "tap")) {
+                            "tap_area" -> tapArea(args)
+                            "long_press" -> longPress(args)
+                            "swipe" -> swipe(args)
+                            "scroll" -> deviceController.scroll(args.optString("direction"), args.optString("amount"), currentActiveDisplayId())
+                            else -> tap(args)
+                        }
+                    },
                 )
                 "element" -> afterAction(
-                    when (args.optString("action", "tap")) {
-                        "long_press" -> longPressElement(args)
-                        "scroll" -> scrollElement(args)
-                        else -> tapElement(args)
-                    }
+                    settledAction(elementSettleTool(args.optString("action", "tap"))) {
+                        when (args.optString("action", "tap")) {
+                            "long_press" -> longPressElement(args)
+                            "scroll" -> scrollElement(args)
+                            else -> tapElement(args)
+                        }
+                    },
                 )
-                "tap" -> afterAction(tap(args))
-                "tap_area" -> afterAction(tapArea(args))
-                "tap_element" -> afterAction(tapElement(args))
-                "long_press" -> afterAction(longPress(args))
-                "long_press_element" -> afterAction(longPressElement(args))
-                "swipe" -> afterAction(swipe(args))
-                "scroll" -> afterAction(deviceController.scroll(args.optString("direction"), args.optString("amount"), currentActiveDisplayId()))
-                "scroll_element" -> afterAction(scrollElement(args))
-                "type_text" -> afterAction(typeText(args))
+                "tap" -> afterAction(settledAction("tap") { tap(args) })
+                "tap_area" -> afterAction(settledAction("tap") { tapArea(args) })
+                "tap_element" -> afterAction(settledAction("tap") { tapElement(args) })
+                "long_press" -> afterAction(settledAction("long_press") { longPress(args) })
+                "long_press_element" -> afterAction(settledAction("long_press") { longPressElement(args) })
+                "swipe" -> afterAction(settledAction("swipe") { swipe(args) })
+                "scroll" -> afterAction(
+                    settledAction("swipe") {
+                        deviceController.scroll(args.optString("direction"), args.optString("amount"), currentActiveDisplayId())
+                    },
+                )
+                "scroll_element" -> afterAction(settledAction("swipe") { scrollElement(args) })
+                "type_text" -> afterAction(settledAction("input_text") { typeText(args) })
                 // 旧会话或旧入口仍可能请求这些工具名；保留执行路径，但不再出现在模型目录里。
-                "input_text" -> afterAction(inputText(args))
-                "replace_text" -> afterAction(replaceText(args))
-                "clear_text" -> afterAction(clearText(args))
+                "input_text" -> afterAction(settledAction("input_text") { inputText(args) })
+                "replace_text" -> afterAction(settledAction("replace_text") { replaceText(args) })
+                "clear_text" -> afterAction(settledAction("replace_text") { clearText(args) })
                 "set_clipboard" -> textResult(setClipboard(args))
                 "get_clipboard" -> textResult(getClipboard())
-                "paste_text" -> afterAction(pasteText(args))
-                "press_key" -> afterAction(deviceController.pressKey(args.optString("button"), currentActiveDisplayId()))
+                "paste_text" -> afterAction(settledAction("input_text") { pasteText(args) })
+                "press_key" -> afterAction(
+                    settledAction("press_key") {
+                        deviceController.pressKey(args.optString("button"), currentActiveDisplayId())
+                    },
+                )
                 "wait" -> textResult(deviceController.waitMs(args.optInt("duration_ms", 1_000)))
                 "wait_for_text" -> textResult(waitForText(args))
                 "wait_for_package" -> textResult(waitForPackage(args))
@@ -697,6 +713,8 @@ internal class AgentLocalTools(
     private fun observeScreen(args: JSONObject, generation: Long?): AgentModelClient.ToolResult {
         publishedObservation.set(PublishedObservation())
         val startedAt = SystemClock.elapsedRealtime()
+        // 界面刚发生变更（转场／输入）时先等收敛，避免截到中间帧；界面安静时立即返回。
+        AgentAccessibilityService.awaitUiSettleIfChanging()
         val options = AgentScreenObservationContract.resolve(args)
         val displayId = currentActiveDisplayId()
         val observation = screenObservationProvider?.invoke(options)
@@ -732,6 +750,31 @@ internal class AgentLocalTools(
      * 模型据此确认动作生效并直接用新的 observation_id 继续操作，不必再单独 observe_screen；
      * 失败或结果未知的动作不附带，保持"先重新观察"的既有约束。
      */
+    /**
+     * GUI 动作执行前后接入 UiSettleGate：动作前记下界面事件序列，成功后等界面收敛再走 afterAction 观察。
+     * 动作失败或结果未知时不等，直接返回原始错误让模型重新观察。
+     */
+    private fun settledAction(tool: String, action: () -> String): String {
+        val since = AgentAccessibilityService.currentUiActivitySequence()
+        val result = action()
+        if (result.isOkJson()) {
+            AgentAccessibilityService.awaitUiSettle(since, tool)
+        }
+        return result
+    }
+
+    private fun pointerSettleTool(action: String): String = when (action) {
+        "long_press" -> "long_press"
+        "swipe", "scroll" -> "swipe"
+        else -> "tap"
+    }
+
+    private fun elementSettleTool(action: String): String = when (action) {
+        "long_press" -> "long_press"
+        "scroll" -> "swipe"
+        else -> "tap"
+    }
+
     private fun afterAction(raw: String): AgentModelClient.ToolResult {
         checkCancellation()
         val result = runCatching { JSONObject(raw) }.getOrNull()
