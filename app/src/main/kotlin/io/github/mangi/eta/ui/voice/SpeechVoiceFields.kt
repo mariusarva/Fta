@@ -3,7 +3,6 @@ package io.github.mangi.eta.ui.voice
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -12,33 +11,42 @@ import androidx.compose.ui.res.stringResource
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.TtsProvider
-import io.github.mangi.eta.data.provider.SpeechModelCatalog
-import io.github.mangi.eta.data.provider.SpeechVoiceCatalog
 import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.EtaGlassSpinnerPreference
-import io.github.mangi.eta.ui.components.SettingsTextField
 import io.github.mangi.eta.ui.components.coui.CouiDropdownPreference
-import io.github.mangi.eta.ui.components.coui.CouiPreference
+import io.github.mangi.eta.ui.components.SettingsTextField
 import top.yukonga.miuix.kmp.basic.DropdownItem
-import top.yukonga.miuix.kmp.preference.ArrowPreference
 
 @Composable
 internal fun SpeechVoiceSection(store: SpeechSettingsStore) {
     val settings = store.settings
-    if (settings.tts == TtsProvider.NONE) return
-    val resolved = SpeechModelCatalog.resolveTts(settings)
-    val voice = SpeechModelCatalog.voiceFor(settings, settings.tts)
-    val presets = SpeechVoiceCatalog.presetsForGroup(resolved.voiceGroup)
-    val presetIndex = presets.indexOfFirst { it.id == voice }
-    var editingCustom by rememberSaveable(settings.tts, resolved.voiceGroup) { mutableStateOf(false) }
-    LaunchedEffect(store.accountVoicePickCount) {
-        if (store.accountVoicePickCount > 0 && presetIndex >= 0) {
-            editingCustom = false
-        }
+    val voice = when (settings.tts) {
+        TtsProvider.SYSTEM, TtsProvider.NONE -> return
+        TtsProvider.QWEN -> settings.qwenVoice
+        TtsProvider.DOUBAO -> settings.doubaoVoice
+        TtsProvider.GEMINI -> settings.geminiTts.voice
+        TtsProvider.MINIMAX -> settings.minimaxTts.voice
+        TtsProvider.MIMO -> settings.mimoTts.voice
+        TtsProvider.DEEPSEEK -> settings.deepseekTts.voice
+        TtsProvider.FISH -> settings.fishTts.voice
     }
-    val custom = presets.isEmpty() || editingCustom || presetIndex < 0
-    val change: (String) -> Unit = { next ->
-        store.edit(SpeechModelCatalog.withVoice(settings, settings.tts, next))
+    val presets = SpeechVoicePresets.forProvider(settings.tts)
+    val presetIndex = presets.indexOfFirst { it.id == voice }
+    var editingCustom by rememberSaveable(settings.tts) { mutableStateOf(false) }
+    val custom = editingCustom || presetIndex < 0
+    val change: (String) -> Unit = {
+        store.edit(
+            when (settings.tts) {
+                TtsProvider.SYSTEM, TtsProvider.NONE -> settings
+                TtsProvider.QWEN -> settings.copy(qwenVoice = it)
+                TtsProvider.DOUBAO -> settings.copy(doubaoVoice = it)
+                TtsProvider.GEMINI -> settings.copy(geminiTts = settings.geminiTts.copy(voice = it))
+                TtsProvider.MINIMAX -> settings.copy(minimaxTts = settings.minimaxTts.copy(voice = it))
+                TtsProvider.MIMO -> settings.copy(mimoTts = settings.mimoTts.copy(voice = it))
+                TtsProvider.DEEPSEEK -> settings.copy(deepseekTts = settings.deepseekTts.copy(voice = it))
+                TtsProvider.FISH -> settings.copy(fishTts = settings.fishTts.copy(voice = it))
+            },
+        )
     }
     val onSelectIndex: (Int) -> Unit = { index ->
         val preset = presets.getOrNull(index)
@@ -51,35 +59,33 @@ internal fun SpeechVoiceSection(store: SpeechSettingsStore) {
 
     Column {
         SpeechGroupCard(title = stringResource(R.string.speech_group_voice)) {
-            if (presets.isNotEmpty()) {
-                when (LocalUiStyle.current) {
-                    AppearanceUiStyle.COUI -> {
-                        val labels = presets.map { preset ->
-                            listOfNotNull(
-                                stringResource(preset.name),
-                                preset.summary?.let { stringResource(it) },
-                            ).joinToString(" · ")
-                        } + customLabel
-                        CouiDropdownPreference(
-                            title = stringResource(R.string.speech_voice),
-                            items = labels,
-                            selectedIndex = if (custom) presets.size else presetIndex,
-                            onSelectedIndexChange = onSelectIndex,
-                        )
-                    }
-                    AppearanceUiStyle.MIUIX -> {
-                        EtaGlassSpinnerPreference(
-                            title = stringResource(R.string.speech_voice),
-                            items = presets.map { preset ->
-                                DropdownItem(
-                                    text = stringResource(preset.name),
-                                    summary = preset.summary?.let { stringResource(it) },
-                                )
-                            } + DropdownItem(text = customLabel),
-                            selectedIndex = if (custom) presets.size else presetIndex,
-                            onSelectedIndexChange = onSelectIndex,
-                        )
-                    }
+            when (LocalUiStyle.current) {
+                AppearanceUiStyle.COUI -> {
+                    val labels = presets.map { preset ->
+                        listOfNotNull(
+                            stringResource(preset.name),
+                            preset.summary?.let { stringResource(it) },
+                        ).joinToString(" · ")
+                    } + customLabel
+                    CouiDropdownPreference(
+                        title = stringResource(R.string.speech_voice),
+                        items = labels,
+                        selectedIndex = if (custom) presets.size else presetIndex,
+                        onSelectedIndexChange = onSelectIndex,
+                    )
+                }
+                AppearanceUiStyle.MIUIX -> {
+                    EtaGlassSpinnerPreference(
+                        title = stringResource(R.string.speech_voice),
+                        items = presets.map { preset ->
+                            DropdownItem(
+                                text = stringResource(preset.name),
+                                summary = preset.summary?.let { stringResource(it) },
+                            )
+                        } + DropdownItem(text = customLabel),
+                        selectedIndex = if (custom) presets.size else presetIndex,
+                        onSelectedIndexChange = onSelectIndex,
+                    )
                 }
             }
             AnimatedVisibility(visible = custom) {
@@ -91,50 +97,23 @@ internal fun SpeechVoiceSection(store: SpeechSettingsStore) {
                     )
                 }
             }
-            if (resolved.capabilities.supportsAccountVoices) {
-                val title = stringResource(R.string.speech_account_voices_action)
-                val summary = stringResource(R.string.speech_account_voices_summary)
-                when (LocalUiStyle.current) {
-                    AppearanceUiStyle.COUI -> CouiPreference(
-                        title = title,
-                        summary = summary,
-                        onClick = { store.openAccountVoices() },
-                    )
-                    AppearanceUiStyle.MIUIX -> ArrowPreference(
-                        title = title,
-                        summary = summary,
-                        onClick = { store.openAccountVoices() },
-                    )
-                }
-            }
-            SpeechDeliveryFields(store, resolved)
+            SpeechDeliveryFields(store)
         }
-        SpeechNote(voiceNoteText(settings.tts, resolved.modelId, resolved.voiceGroup))
-    }
-}
-
-@Composable
-private fun voiceNoteText(provider: TtsProvider, modelId: String, voiceGroup: String): String = when (provider) {
-    TtsProvider.QWEN -> stringResource(
-        R.string.speech_qwen_voice_note_dynamic,
-        modelId.ifBlank { SpeechModelCatalog.DEFAULT_QWEN_TTS_MODEL },
-    )
-    TtsProvider.DOUBAO -> when (voiceGroup) {
-        SpeechVoiceCatalog.GROUP_DOUBAO_ICL -> stringResource(
-            R.string.speech_doubao_icl_voice_note,
-            modelId.ifBlank { SpeechModelCatalog.DOUBAO_TTS_ICL_2_RESOURCE_ID },
-        )
-        else -> stringResource(
-            R.string.speech_doubao_voice_note_dynamic,
-            modelId.ifBlank { SpeechModelCatalog.DEFAULT_DOUBAO_TTS_RESOURCE_ID },
+        SpeechNote(
+            if (settings.tts == TtsProvider.FISH) "填入 Fish Audio 控制台 Voices 页面的音色 reference_id（模型 UUID），留空将无法播报。"
+            else stringResource(
+                when (settings.tts) {
+                    TtsProvider.SYSTEM -> error("System TTS returns early; no voice note")
+                    TtsProvider.QWEN -> R.string.speech_qwen_voice_note
+                    TtsProvider.DOUBAO -> R.string.speech_doubao_voice_note
+                    TtsProvider.GEMINI -> R.string.speech_gemini_voice_note
+                    TtsProvider.MINIMAX -> R.string.speech_minimax_voice_note
+                    TtsProvider.MIMO -> R.string.speech_mimo_voice_note
+                    TtsProvider.DEEPSEEK -> R.string.speech_deepseek_voice_note
+                    TtsProvider.FISH -> error("Fish Audio 已在分支外处理")
+                    TtsProvider.NONE -> error("No synthesis provider")
+                },
+            ),
         )
     }
-    TtsProvider.GEMINI -> stringResource(R.string.speech_gemini_voice_note)
-    TtsProvider.MINIMAX -> stringResource(R.string.speech_minimax_voice_note)
-    TtsProvider.MIMO -> stringResource(R.string.speech_mimo_voice_note)
-    TtsProvider.DEEPSEEK -> stringResource(R.string.speech_deepseek_voice_note)
-    TtsProvider.OPENAI_COMPATIBLE -> stringResource(R.string.speech_openai_voice_note)
-    TtsProvider.FISH -> "填入 Fish Audio 控制台 Voices 页面的音色 reference_id（模型 UUID），留空将无法播报。"
-    TtsProvider.SYSTEM -> ""
-    TtsProvider.NONE -> ""
 }

@@ -40,7 +40,6 @@ internal fun SpeechSynthesisScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val store = remember { SpeechSettingsStore(context, scope) }
-        overlay = { SpeechAccountVoiceSheet(store) },
     SpeechLifecycle { store.stop() }
     val settings = store.settings
     val ttsLabels = TtsProvider.entries.map { it.label() }
@@ -169,9 +168,6 @@ private fun SpeechPreviewSection(store: SpeechSettingsStore) {
                         text = it
                     },
                 )
-                if (settings.tts != TtsProvider.NONE) {
-                    SpeechTtsModelRow(store)
-                }
             }
             when (LocalUiStyle.current) {
                 AppearanceUiStyle.COUI -> {
