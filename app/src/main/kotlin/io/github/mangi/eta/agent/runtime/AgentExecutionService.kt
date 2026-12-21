@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.runtime
 
+import io.github.mangi.eta.ui.icon.AppIconManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -214,7 +215,7 @@ internal class AgentExecutionService : Service() {
         val titleText = if (lockScreenRedacted) content.publicTitle else content.title
         val bodyText = if (lockScreenRedacted) content.publicText else content.text
         val builder = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(AppIconManager.currentNotificationSmallIcon(this))
             .setColor(BRAND_COLOR)
             .setContentTitle(titleText)
             // 第二行必须有内容：只有标题时系统按紧凑单行卡片排版，按钮行会压到图标与标题上
@@ -234,7 +235,7 @@ internal class AgentExecutionService : Service() {
         // 锁屏上展示的替代版本：只给「N 个任务进行中 / 状态词」，不含任务原文。
         // 没有 publicVersion 时，VISIBILITY_PRIVATE 在部分 ROM 上会退化成空白卡片。
         val publicVersion = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(AppIconManager.currentNotificationSmallIcon(this))
             .setColor(BRAND_COLOR)
             .setContentTitle(content.publicTitle)
             .setContentText(content.publicText.ifBlank { content.publicTitle })
@@ -351,6 +352,10 @@ internal class AgentExecutionService : Service() {
         private val ownerSequence = AtomicLong()
         private val mainHandler = Handler(Looper.getMainLooper())
         @Volatile private var instance: AgentExecutionService? = null
+        /** 桌面图标样式切换后立即刷新常驻任务通知的小图标。 */
+        fun onAppIconChanged() {
+            instance?.let { svc -> if (svc.foregroundActive) svc.refreshNotification() }
+        }
         private var runStatus: AgentOverlayStatus? = null
         private var activeRunCount = 0
         /** 当前主运行的 runId 与暂停态：通知上的暂停按钮按它投递。 */

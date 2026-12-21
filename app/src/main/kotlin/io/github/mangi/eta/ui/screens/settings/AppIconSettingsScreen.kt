@@ -1,5 +1,6 @@
 package io.github.mangi.eta.ui.screens.settings
 
+import io.github.mangi.eta.agent.runtime.AgentExecutionService
 import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -147,6 +148,7 @@ private fun AppIconSettingsScreenMiuix(
                 AppearanceSettingsRepository.update { it.copy(appIconId = iconId) }
             }
             MagpieExitService.onAppIconChanged()
+            AgentExecutionService.onAppIconChanged()
             Toast.makeText(
                 context,
                 context.getString(R.string.app_icon_switched_toast),
@@ -382,6 +384,7 @@ private fun AppIconSettingsScreenCoui(
                 AppearanceSettingsRepository.update { it.copy(appIconId = iconId) }
             }
             MagpieExitService.onAppIconChanged()
+            AgentExecutionService.onAppIconChanged()
             Toast.makeText(
                 context,
                 context.getString(R.string.app_icon_switched_toast),

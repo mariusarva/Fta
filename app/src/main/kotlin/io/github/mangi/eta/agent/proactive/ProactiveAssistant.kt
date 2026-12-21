@@ -1,5 +1,8 @@
 package io.github.mangi.eta.agent.proactive
 
+import io.github.mangi.eta.ui.icon.AppIconManager
+import io.github.mangi.eta.R
+
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -499,7 +502,8 @@ internal object ProactiveAssistant {
             android.app.Notification.Builder(context)
         }
         val notification = builder
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(AppIconManager.currentNotificationSmallIcon(context))
+            .setColor(0xFFFFFFFF.toInt())
             .setContentTitle("主动助手 · 每日摘要")
             .setContentText(preview.lineSequence().firstOrNull().orEmpty())
             .setStyle(android.app.Notification.BigTextStyle().bigText(preview))

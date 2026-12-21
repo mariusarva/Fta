@@ -1,5 +1,8 @@
 package io.github.mangi.eta.core
 
+import io.github.mangi.eta.ui.icon.AppIconManager
+import io.github.mangi.eta.R
+
 import android.app.ActivityManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -613,7 +616,8 @@ internal object DiagnosticsPatrol {
                 )
             }
             val notification = android.app.Notification.Builder(context, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.stat_sys_warning)
+                .setSmallIcon(AppIconManager.currentNotificationSmallIcon(context))
+                .setColor(0xFFFFFFFF.toInt())
                 .setContentTitle("Fta 巡检：${report.level.label}")
                 .setContentText(report.oneLine())
                 .setAutoCancel(true)

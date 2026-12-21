@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.terminal
 
+import io.github.mangi.eta.ui.icon.AppIconManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -33,7 +34,7 @@ internal object BackgroundCommandNotification {
             else -> context.getString(R.string.execution_bg_cmd_failed)
         }
         val notification = Notification.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(AppIconManager.currentNotificationSmallIcon(context))
             .setColor(0xFFFFFFFF.toInt())
             .setContentTitle(title)
             .setContentText(task.description.ifBlank { context.getString(R.string.execution_bg_cmd_open_hint) })

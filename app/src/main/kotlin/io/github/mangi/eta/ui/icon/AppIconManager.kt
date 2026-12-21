@@ -3,6 +3,7 @@ package io.github.mangi.eta.ui.icon
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
 
 /**
  * 桌面图标切换：8 个 activity-alias 各带 LAUNCHER，靠
@@ -24,6 +25,15 @@ internal object AppIconManager {
             }
         }
         return AppIconCatalog.findById(fallbackId).id
+    }
+
+    /**
+     * 通知小图标：跟随当前「桌面图标样式」选中的 activity-alias 图标，
+     * 保证常驻/一次性通知的小图标与桌面实际图标一致（未切过图标回退 default）。
+     */
+    fun currentNotificationSmallIcon(context: Context): Icon {
+        val preset = AppIconCatalog.findById(currentActiveId(context, AppIconCatalog.DEFAULT_ID))
+        return Icon.createWithResource(context, preset.mipmapRes)
     }
 
     /**

@@ -6,10 +6,8 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.graphics.drawable.Icon
 import android.os.IBinder
 import io.github.mangi.eta.core.AndroidAgentLogger
-import io.github.mangi.eta.ui.icon.AppIconCatalog
 import io.github.mangi.eta.ui.icon.AppIconManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,13 +51,10 @@ internal class MagpieExitService : Service() {
     }
 
     private fun buildNotification(): Notification {
-        val preset = AppIconCatalog.findById(
-            AppIconManager.currentActiveId(this, AppIconCatalog.DEFAULT_ID),
-        )
         return Notification.Builder(this, CHANNEL)
             .setContentTitle("Magpie 网关守护")
             .setContentText("Fta 退出时会自动停止网关")
-            .setSmallIcon(Icon.createWithResource(this, preset.mipmapRes))
+            .setSmallIcon(AppIconManager.currentNotificationSmallIcon(this))
             .setColor(0xFFFFFFFF.toInt())
             .build()
     }
