@@ -230,7 +230,7 @@ internal object MagpieInstaller {
     suspend fun latestVersion(): String? = withContext(Dispatchers.IO) {
         val release = cnbRelease()
         if (release != null) return@withContext release.tag.ifBlank { null }
-        val text = fetchUpdateJsonWithSource(null) ?: return@withContext null
+        val text = fetchUpdateJsonWithSource(null)?.first ?: return@withContext null
         runCatching { JSONObject(text).optString("version", "") }.getOrNull()?.ifBlank { null }
     }
 
@@ -250,7 +250,7 @@ internal object MagpieInstaller {
      */
     suspend fun latestZipSize(): Long = withContext(Dispatchers.IO) {
         val release = cnbRelease()
-        val text = fetchUpdateJsonWithSource(release)
+        val text = fetchUpdateJsonWithSource(release)?.first
         val declared = text?.let {
             runCatching { JSONObject(it).optLong("zipSize", 0L) }.getOrNull() ?: 0L
         } ?: 0L
