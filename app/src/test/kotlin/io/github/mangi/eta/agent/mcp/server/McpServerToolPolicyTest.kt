@@ -50,7 +50,7 @@ class McpServerToolPolicyTest {
             expectedNames,
         )
         catalogReadOnly.forEach { entry ->
-            assertEquals(McpExposureTier.BASIC, McpServerToolPolicy.tierOf(entry.name), entry.name)
+            assertEquals(McpExposureTier.BASIC, McpServerToolPolicy.tierOf(entry.name))
         }
     }
 
