@@ -133,21 +133,23 @@ internal object MagpieLifecycle {
     /**
      * App 回到前台：实现「进入即自动打开网关」。
      *
-     * kill 策略下退出时会写 .exit_stopped，这里把它清掉并让看门狗立刻检查一轮；
-     * .user_stopped（用户手动点停止网关）不动 —— 手动停止仍然不会被自动拉起。
+     * 不论 policy 是 kill 还是 none/revive，都清掉退出流程留下的停止标记：
+     * - .exit_stopped 总是删；
+     * - .user_stopped 只在 .exit_stopped 同时存在时一起删（说明它由退出流程产生）；
+     *   用户真正点「停止网关」只留 .user_stopped，不动，仍然不会被自动拉起。
+     * 清完 kick 看门狗立刻检查一轮；revive 策略再补排闹钟。
      */
     fun onAppForeground(context: Context) {
         val app = context.applicationContext
-        if (policy(app) != POLICY_KILL) {
-            MagpieWatchdog.kick()
-            return
-        }
+        val root = MagpiePaths.root()
+        val exitFlag = "$root/run/.exit_stopped"
+        val userFlag = "$root/run/.user_stopped"
         scope.launch {
             runCatching {
                 val executor = BoundedRootCommandExecutor(AndroidAgentLogger)
                 try {
                     executor.execute(
-                        "rm -f ${MagpiePaths.root()}/run/.exit_stopped",
+                        "if test -f $exitFlag; then rm -f $userFlag; fi; rm -f $exitFlag",
                         timeoutMillis = 5_000L,
                         maxOutputBytes = 16,
                     )
@@ -158,6 +160,17 @@ internal object MagpieLifecycle {
                 AndroidAgentLogger.warn("magpie exit flag clear failed: ${error::class.java.simpleName}")
             }
             MagpieWatchdog.kick()
+            when (policy(app)) {
+                // 划掉后台时 MagpieExitService.onTaskRemoved 会 stopSelf，回来时必须把守护服务重新拉起，
+                // 否则守护卡片（通知 91733）永远回不来、下次划掉也不会停网关。
+                POLICY_KILL -> runCatching {
+                    app.startForegroundService(Intent(app, MagpieExitService::class.java))
+                }.onFailure {
+                    AndroidAgentLogger.warn("magpie exit service restore failed: ${it::class.java.simpleName}")
+                }
+                POLICY_REVIVE -> runCatching { scheduleRevive(app) }
+                else -> Unit
+            }
         }
     }
 }

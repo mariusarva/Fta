@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import io.github.mangi.eta.R
+import io.github.mangi.eta.ui.icon.AppIconManager
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -60,7 +61,7 @@ internal object McpServerConfirmation {
                 ),
             ).build()
             val notification = Notification.Builder(context, CHANNEL)
-                .setSmallIcon(R.drawable.ic_notification)
+                .setSmallIcon(AppIconManager.circularNotificationSmallIcon(context))
                 .setContentTitle(context.getString(R.string.mcp_host_confirm_title, clientName, toolName))
                 .setContentText(context.getString(R.string.mcp_host_confirm_text, context.getString(tierTitle(tier)), TIMEOUT_SECONDS))
                 .setCategory(Notification.CATEGORY_REMINDER)

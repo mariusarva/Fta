@@ -15,6 +15,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.ui.MainActivity
+import io.github.mangi.eta.ui.icon.AppIconManager
 
 /**
  * 本地 MCP 服务的独立前台宿主：常驻展示监听地址与「停止服务」入口，
@@ -129,7 +130,7 @@ internal class McpServerForegroundService : Service() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             return Notification.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_notification)
+                .setSmallIcon(AppIconManager.circularNotificationSmallIcon(context))
                 .setColor(BRAND_COLOR)
                 .setContentTitle(context.getString(R.string.mcp_host_fg_title))
                 .setContentText(endpointUrl)

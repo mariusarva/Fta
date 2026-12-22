@@ -167,7 +167,7 @@ internal class AgentExecutionService : Service() {
 
     private fun notification(): Notification {
         val status = runStatus
-        val smallIcon = if (status != null) AppIconManager.circularNotificationSmallIcon(this) else AppIconManager.currentNotificationSmallIcon(this)
+        val smallIcon = if (status != null) AppIconManager.circularNotificationSmallIcon(this) else AppIconManager.squareNotificationSmallIcon(this)
         val conversationIdSnapshot = currentConversationId
         val archivedSourceSnapshot = currentArchivedSource
         val archivedKeySnapshot = currentArchivedKey
@@ -235,13 +235,13 @@ internal class AgentExecutionService : Service() {
 
         // 锁屏上展示的替代版本：只给「N 个任务进行中 / 状态词」，不含任务原文。
         // 没有 publicVersion 时，VISIBILITY_PRIVATE 在部分 ROM 上会退化成空白卡片。
-        val publicVersion = Notification.Builder(this, CHANNEL)
+        val publicVersionBuilder = Notification.Builder(this, CHANNEL)
             .setSmallIcon(smallIcon)
             .setColor(BRAND_COLOR)
             .setContentTitle(content.publicTitle)
             .setContentText(content.publicText.ifBlank { content.publicTitle })
             .setOngoing(true)
-            .build()
+        val publicVersion = publicVersionBuilder.build()
         builder.setPublicVersion(publicVersion)
 
         if (content.kind == ExecutionNotificationContent.Kind.AGENT_RUN) {
