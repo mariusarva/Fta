@@ -458,12 +458,26 @@ fun AgentAppRoot(
         // 是否弹窗只看已记住的默认方式，未记住时照旧弹窗询问。
         when (Prefs.newChatMode()) {
             "character" -> {
-                // 已记住「带角色」：能直接起就起，没有绑定角色时仍弹角色选择器
-                createConversationWithCharacter()
+                // 旧值兼容：character 等同「直接开始」，带不带角色由角色区唯一决定
+                if (agentState.characterForNewChat != null) {
+                    createConversationWithCharacter()
+                } else {
+                    createConversationWithoutCharacter()
+                }
                 return
             }
             "plain" -> {
+                // 旧值兼容：plain 语义就是不带角色
                 createConversationWithoutCharacter()
+                return
+            }
+            "direct" -> {
+                // 直接开始：按角色区当前选择分流
+                if (agentState.characterForNewChat != null) {
+                    createConversationWithCharacter()
+                } else {
+                    createConversationWithoutCharacter()
+                }
                 return
             }
             else -> showNewChatChoice = true
@@ -1761,7 +1775,7 @@ fun AgentAppRoot(
                     icon = rememberSymbolVector(MiuixIcons.Symbol.Contacts),
                     accent = MiuixTheme.colorScheme.primary,
                     onClick = {
-                        if (rememberNewChatChoice) Prefs.setNewChatMode("character")
+                        if (rememberNewChatChoice) Prefs.setNewChatMode("direct")
                         newChatModeState = Prefs.newChatMode()
                         createConversationWithCharacter()
                     },
@@ -1773,7 +1787,10 @@ fun AgentAppRoot(
                     icon = rememberSymbolVector(MiuixIcons.Symbol.Messages),
                     accent = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     onClick = {
-                        if (rememberNewChatChoice) Prefs.setNewChatMode("plain")
+                        if (rememberNewChatChoice) {
+                            agentState.setCharacterForNewChat(null, null)
+                            Prefs.setNewChatMode("direct")
+                        }
                         newChatModeState = Prefs.newChatMode()
                         createConversationWithoutCharacter()
                     },
@@ -1803,10 +1820,10 @@ fun AgentAppRoot(
                 if (newChatModeState.isNotEmpty()) {
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = if (newChatModeState == "character") {
-                            "已记住：带角色，切换可在「新建对话的角色」里改。"
+                        text = if (agentState.characterForNewChat != null) {
+                            "已记住：直接开始，带「${agentState.characterForNewChat!!.second}」。"
                         } else {
-                            "已记住：不带角色，切换可在「新建对话的角色」里改。"
+                            "已记住：直接开始，不带角色。"
                         },
                         style = MiuixTheme.textStyles.footnote2,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -1853,7 +1870,7 @@ fun AgentAppRoot(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "选一个角色后，之后每次「新建会话」都直接进入该角色剧情。",
+                    text = "在下面选定角色（或「不使用角色」），决定「直接开始」时带不带角色。",
                     style = MiuixTheme.textStyles.footnote2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
@@ -1867,10 +1884,13 @@ fun AgentAppRoot(
                 Spacer(Modifier.height(4.dp))
                 listOf(
                     "" to "每次询问",
-                    "character" to "直接带角色",
-                    "plain" to "直接不带角色",
+                    "direct" to "直接开始",
                 ).forEach { (mode, label) ->
-                    val picked = newChatModeState == mode
+                    val picked = if (mode == "direct") {
+                        newChatModeState.isNotEmpty()
+                    } else {
+                        newChatModeState.isEmpty()
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

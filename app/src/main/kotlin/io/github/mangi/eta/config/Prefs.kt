@@ -67,7 +67,7 @@ internal object Prefs {
         const val AGENT_START_IN_NEW_CHAT = "agent_start_in_new_chat"
         /** 冷启动会话策略持久化值（new_conversation / resume_last）；缺省时回退 AGENT_START_IN_NEW_CHAT。 */
         const val STARTUP_CONVERSATION_MODE = "startup_conversation_mode"
-        /** 新建对话默认方式：""=每次询问，character=直接带角色，plain=直接不带角色。 */
+        /** 新建对话默认方式：""=每次询问，direct=直接开始（带不带角色由角色区决定；旧值 character/plain 按 direct 兼容）。 */
         const val AGENT_NEW_CHAT_MODE = "agent_new_chat_mode"
         /** 任务列表 UI 状态（JSON：conversationId -> {expanded,compact,dismissed}）。 */
         const val AGENT_TASK_LIST_UI_STATE = "agent_task_list_ui_state"
@@ -230,7 +230,7 @@ internal object Prefs {
             .apply()
     }
 
-    /** 新建对话默认方式：""=每次询问，character=直接带角色，plain=直接不带角色。 */
+    /** 新建对话默认方式：""=每次询问，direct=直接开始（带不带角色由角色区决定；旧值 character/plain 按 direct 兼容）。 */
     fun newChatMode(preferences: SharedPreferences? = localAgent ?: remote): String =
         runCatching { preferences?.getString(Keys.AGENT_NEW_CHAT_MODE, "") }.getOrNull().orEmpty()
 
