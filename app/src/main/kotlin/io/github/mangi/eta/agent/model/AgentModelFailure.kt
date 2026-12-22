@@ -84,9 +84,10 @@ internal class AgentModelFailure(
                 "prompt (?:is )?too long",
                 "prompt exceeds max length",
                 "input is too long",
-                "exceeds the context window",
-                "context window exceeded",
-                "context window exceeds",
+                "exceeds the context (?:window|limit)",
+                "context (?:window|limit) (?:exceeded|exceeds)",
+                "input exceeds the context",
+                "please shorten (?:the )?input",
                 "model_context_window_exceeded",
                 "exceeded model token limit",
                 "token limit exceeded",
@@ -103,13 +104,22 @@ internal class AgentModelFailure(
         private val invalidApiKeyReasons = setOf("API_KEY_INVALID", "API_KEY_EXPIRED")
 
         fun http(status: Int, body: String, includeParameterDetails: Boolean = false): AgentModelFailure {
-            val error = try {
-                JSONObject(body).optJSONObject("error")
+            val root = try {
+                JSONObject(body)
             } catch (_: org.json.JSONException) {
                 null
             }
+            val error = root?.optJSONObject("error")
+            val rawErrorText = buildString {
+                error?.optString("message")?.takeIf { it.isNotBlank() }?.let { append(it) }
+                root?.optString("error")?.takeIf { it.isNotBlank() && it != "null" }?.let {
+                    if (isNotEmpty()) append(' ')
+                    append(it)
+                }
+                if (isEmpty()) append(body)
+            }
             authenticationFailure(error)?.let { return it }
-            if (isContextOverflow(error, status)) return AgentModelFailure(
+            if (isContextOverflow(error, status, rawErrorText)) return AgentModelFailure(
                 "CONTEXT_OVERFLOW",
                 false,
                 AppStrings.get(R.string.model_err_context_overflow, "模型上下文超过容量限制。"),
@@ -150,7 +160,7 @@ internal class AgentModelFailure(
 
         fun stream(error: JSONObject, message: String): AgentModelFailure {
             authenticationFailure(error)?.let { return it }
-            if (isContextOverflow(error)) return AgentModelFailure(
+            if (isContextOverflow(error, null, message)) return AgentModelFailure(
                 "CONTEXT_OVERFLOW",
                 false,
                 AppStrings.get(R.string.model_err_context_overflow, "模型上下文超过容量限制。"),
@@ -198,13 +208,16 @@ internal class AgentModelFailure(
             else -> null
         }
 
-        private fun isContextOverflow(error: JSONObject?, status: Int? = null): Boolean {
+        internal fun isContextOverflow(
+            error: JSONObject?,
+            status: Int? = null,
+            rawText: String? = null,
+        ): Boolean {
             if (status == 413) return true
-            if (error == null) return false
-            val code = error.optString("code").trim().lowercase()
-            val type = error.optString("type").trim().lowercase()
+            val code = error?.optString("code").orEmpty().trim().lowercase()
+            val type = error?.optString("type").orEmpty().trim().lowercase()
             if (code in overflowCodes || type in overflowCodes) return true
-            val message = error.optString("message")
+            val message = error?.optString("message").orEmpty().ifBlank { rawText.orEmpty() }
             if (message.isBlank() || nonOverflowPattern.containsMatchIn(message)) return false
             return overflowMessagePattern.containsMatchIn(message)
         }

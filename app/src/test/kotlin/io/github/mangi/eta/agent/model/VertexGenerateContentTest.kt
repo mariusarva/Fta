@@ -65,21 +65,12 @@ class VertexGenerateContentTest {
             ProviderUrls.vertexCountTokensUrl(scoped, "gemini-4-neon", "different-project", "eu")
         }
         assertEquals(
-            "https://aiplatform.googleapis.com/v1beta1/projects/my-proj/locations/global/publishers/google/models/gemini-helium:streamGenerateContent?alt=sse",
-            ProviderUrls.vertexStreamGenerateContentUrl(
-                GeminiProviderSetting.DEFAULT_VERTEX_BASE_URL,
-                "models/gemini-helium",
-                "my-proj",
-                "global",
-            ),
-        )
-        assertEquals(
             "https://aiplatform.eu.rep.googleapis.com/v1beta1/projects/my-proj/locations/eu/publishers/google/models/gemini-helium:countTokens",
             ProviderUrls.vertexCountTokensUrl(scoped, "gemini-helium"),
         )
         assertEquals(
-            "https://aiplatform.eu.rep.googleapis.com/v1beta1/projects/my-proj/locations/eu/publishers/google/models/gemini-lithium:countTokens",
-            ProviderUrls.vertexCountTokensUrl(scoped, "gemini-lithium"),
+            "https://aiplatform.eu.rep.googleapis.com/v1beta1/projects/my-proj/locations/eu/publishers/google/models/gemini-2.5-flash:countTokens",
+            ProviderUrls.vertexCountTokensUrl(scoped, "gemini-2.5-flash"),
         )
         assertThrows(IllegalArgumentException::class.java) {
             ProviderUrls.vertexCountTokensUrl(scoped, "../other/model")

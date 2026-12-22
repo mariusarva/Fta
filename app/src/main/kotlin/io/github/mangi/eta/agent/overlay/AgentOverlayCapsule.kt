@@ -41,11 +41,6 @@ import androidx.compose.foundation.shape.CircleShape as CouiCapsuleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -92,8 +87,14 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.components.opaqueThemedSurface
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.Pause
+import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.icon.symbol.Prohibit
 
-/** 收起态三层外壳（顶栏胶囊、侧边微缩件、贴边光刃耳标）的合成透明度。 */
+/** 收起态外壳（顶栏胶囊 / 侧边微缩件 / 贴边光刃耳标）的合成透明度。 */
 @Immutable
 internal data class OverlayCoverAlphas(
     val capsule: Float,
@@ -104,7 +105,7 @@ internal data class OverlayCoverAlphas(
 /**
  * 计算收起态三层内容在当前变形与展开进度下的透明度。
  *
- * 各衰减因子必须先独立截断到 `[0f, 1f]` 再相乘，避免 `miniProgress` 与 `peekProgress`
+ * 各衰减因子先独立截断到 `[0f, 1f]` 再相乘，避免 `miniProgress` 与 `peekProgress`
  * 同时超过淡出阈值时负负得正、导致顶栏胶囊或微缩层在贴边耳标中泄漏。
  */
 internal fun resolveCoverAlphas(
@@ -253,8 +254,7 @@ internal fun AgentOverlayCapsule(
                     .padding(horizontal = 12.dp, vertical = 6.dp)
                     .width(targetCapsuleWidth)
                     .graphicsLayer {
-                        // 收起态外壳透明度统一走 resolveCoverAlphas：各衰减因子独立截断后再相乘，
-                        // 避免后续接入贴边半隐/微缩态时出现负负得正的图标泄漏。
+                        // 收起态外壳透明度统一走 resolveCoverAlphas：各衰减因子独立截断后再相乘。
                         val coverAlphas = resolveCoverAlphas(
                             miniProgress = 0f,
                             peekProgress = 0f,
@@ -384,28 +384,28 @@ internal fun AgentOverlayCapsule(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
                             ) {
                                 CapsuleAction(
-                                    icon = Icons.Rounded.Edit,
+                                    icon = rememberSymbolVector(MiuixIcons.Symbol.Edit),
                                     label = stringResource(R.string.overlay_supplement),
                                     tint = MiuixTheme.colorScheme.onSurface,
                                     onClick = { setSupplementMode(true) },
                                 )
                                 if (state.phase == AgentOverlayPhase.RUNNING) {
                                     CapsuleAction(
-                                        icon = Icons.Rounded.Pause,
+                                        icon = rememberSymbolVector(MiuixIcons.Symbol.Pause),
                                         label = stringResource(R.string.overlay_pause),
                                         tint = MiuixTheme.colorScheme.onSurface,
                                         onClick = onPause,
                                     )
                                 } else if (state.phase == AgentOverlayPhase.PAUSED) {
                                     CapsuleAction(
-                                        icon = Icons.Rounded.PlayArrow,
+                                        icon = rememberSymbolVector(MiuixIcons.Symbol.Play),
                                         label = stringResource(R.string.overlay_resume),
                                         tint = MiuixTheme.colorScheme.primary,
                                         onClick = onResume,
                                     )
                                 }
                                 CapsuleAction(
-                                    icon = Icons.Rounded.Stop,
+                                    icon = rememberSymbolVector(MiuixIcons.Symbol.Prohibit),
                                     label = stringResource(R.string.action_stop),
                                     tint = MiuixTheme.colorScheme.error,
                                     onClick = onStop,

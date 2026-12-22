@@ -45,8 +45,6 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -1048,7 +1046,7 @@ private fun ModelListItem(
             val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
             IconButton(onClick = onEdit, enabled = enabled) {
                 Icon(
-                    imageVector = if (isCoui) Icons.Rounded.Tune else rememberSymbolVector(MiuixIcons.Symbol.Tune),
+                    imageVector = if (isCoui) rememberSymbolVector(MiuixIcons.Symbol.Tune) else rememberSymbolVector(MiuixIcons.Symbol.Tune),
                     contentDescription = stringResource(R.string.ui_edit_model_parameters_ba4864),
                     modifier = if (isCoui) Modifier else Modifier.size(22.dp),
                     tint = MiuixTheme.colorScheme.onSurfaceVariantActions,

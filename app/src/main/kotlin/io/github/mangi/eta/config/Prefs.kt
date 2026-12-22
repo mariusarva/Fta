@@ -10,6 +10,7 @@ import io.github.mangi.eta.agent.model.AgentTerminalToolCatalog
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.model.StartupConversationMode
 import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * 模块配置中枢。
@@ -66,6 +67,10 @@ internal object Prefs {
         const val AGENT_START_IN_NEW_CHAT = "agent_start_in_new_chat"
         /** 冷启动会话策略持久化值（new_conversation / resume_last）；缺省时回退 AGENT_START_IN_NEW_CHAT。 */
         const val STARTUP_CONVERSATION_MODE = "startup_conversation_mode"
+        /** 新建对话默认方式：""=每次询问，direct=直接开始（带不带角色由角色区决定；旧值 character/plain 按 direct 兼容）。 */
+        const val AGENT_NEW_CHAT_MODE = "agent_new_chat_mode"
+        /** 任务列表 UI 状态（JSON：conversationId -> {expanded,compact,dismissed}）。 */
+        const val AGENT_TASK_LIST_UI_STATE = "agent_task_list_ui_state"
         /** 设置页里被折叠的分组 id 集合（StringSet）。 */
         const val AGENT_SETTINGS_COLLAPSED_GROUPS = "agent_settings_collapsed_groups"
         /** 侧栏控制台被隐藏的入口 id 集合（StringSet）。 */
@@ -223,6 +228,60 @@ internal object Prefs {
             .putString(Keys.STARTUP_CONVERSATION_MODE, mode.persistedValue)
             .putBoolean(Keys.AGENT_START_IN_NEW_CHAT, mode == StartupConversationMode.NEW_CONVERSATION)
             .apply()
+    }
+
+    /** 新建对话默认方式：""=每次询问，direct=直接开始（带不带角色由角色区决定；旧值 character/plain 按 direct 兼容）。 */
+    fun newChatMode(preferences: SharedPreferences? = localAgent ?: remote): String =
+        runCatching { preferences?.getString(Keys.AGENT_NEW_CHAT_MODE, "") }.getOrNull().orEmpty()
+
+    fun setNewChatMode(mode: String) {
+        val preferences = localAgent ?: return
+        preferences.edit().putString(Keys.AGENT_NEW_CHAT_MODE, mode).apply()
+    }
+
+    /** 任务列表 UI 状态：{ "<key>": {"expanded":bool,"compact":bool,"dismissed":bool} }。 */
+    data class TaskListUiState(
+        val expanded: Boolean = false,
+        val compact: Boolean = false,
+        val dismissed: Boolean = false,
+    )
+
+    fun taskListUiState(key: String): TaskListUiState {
+        if (key.isBlank()) return TaskListUiState()
+        val raw = runCatching { localAgent?.getString(Keys.AGENT_TASK_LIST_UI_STATE, "") }.getOrNull().orEmpty()
+        if (raw.isBlank()) return TaskListUiState()
+        return runCatching {
+            JSONObject(raw).optJSONObject(key)?.let { o ->
+                TaskListUiState(
+                    expanded = o.optBoolean("expanded", false),
+                    compact = o.optBoolean("compact", false),
+                    dismissed = o.optBoolean("dismissed", false),
+                )
+            } ?: TaskListUiState()
+        }.getOrDefault(TaskListUiState())
+    }
+
+    fun setTaskListUiState(key: String, expanded: Boolean, compact: Boolean, dismissed: Boolean) {
+        if (key.isBlank()) return
+        val preferences = localAgent ?: return
+        runCatching {
+            val raw = preferences.getString(Keys.AGENT_TASK_LIST_UI_STATE, "").orEmpty()
+            val root = if (raw.isBlank()) {
+                JSONObject()
+            } else {
+                runCatching { JSONObject(raw) }.getOrDefault(JSONObject())
+            }
+            // 上限保护：条目过多时只保留当前 key，避免配置文件无限膨胀。
+            if (root.length() > 120 && root.optJSONObject(key) == null) {
+                root.keys().asSequence().toList().forEach { root.remove(it) }
+            }
+            val entry = root.optJSONObject(key) ?: JSONObject()
+            entry.put("expanded", expanded)
+            entry.put("compact", compact)
+            entry.put("dismissed", dismissed)
+            root.put(key, entry)
+            preferences.edit().putString(Keys.AGENT_TASK_LIST_UI_STATE, root.toString()).apply()
+        }
     }
 
     fun defaultReasoningEffort(

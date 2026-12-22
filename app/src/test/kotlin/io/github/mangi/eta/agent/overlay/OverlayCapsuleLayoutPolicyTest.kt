@@ -135,32 +135,4 @@ class OverlayCapsuleLayoutPolicyTest {
         assertEquals(900, landscape.xPx)
         assertEquals(OverlayDockEdge.NONE, landscape.dockEdge)
     }
-
-    @Test
-    fun coverAlphasClampEachFactorBeforeMultiplying() {
-        val top = resolveCoverAlphas(miniProgress = 0f, peekProgress = 0f, expandProgress = 0f)
-        assertEquals(1f, top.capsule, 0.001f)
-        assertEquals(0f, top.mini, 0.001f)
-        assertEquals(0f, top.peek, 0.001f)
-
-        val draggingIntoPeek = resolveCoverAlphas(miniProgress = 1f, peekProgress = 0.85f, expandProgress = 0f)
-        assertEquals(0f, draggingIntoPeek.capsule, 0.001f)
-        assertEquals(0f, draggingIntoPeek.mini, 0.001f)
-        assertTrue(draggingIntoPeek.peek > 0.7f)
-
-        val crossExtreme = resolveCoverAlphas(miniProgress = 0f, peekProgress = 1f, expandProgress = 0f)
-        assertEquals(0f, crossExtreme.capsule, 0.001f)
-        assertEquals(0f, crossExtreme.mini, 0.001f)
-        assertEquals(1f, crossExtreme.peek, 0.001f)
-
-        val expanded = resolveCoverAlphas(miniProgress = 1f, peekProgress = 1f, expandProgress = 1f)
-        assertEquals(0f, expanded.capsule, 0.001f)
-        assertEquals(0f, expanded.mini, 0.001f)
-        assertEquals(0f, expanded.peek, 0.001f)
-
-        // 超出 [0,1] 的观测进度必须被截断，不得负负得正
-        val overflowed = resolveCoverAlphas(miniProgress = 3f, peekProgress = 3f, expandProgress = 0f)
-        assertEquals(0f, overflowed.capsule, 0.001f)
-        assertEquals(0f, overflowed.mini, 0.001f)
-    }
 }

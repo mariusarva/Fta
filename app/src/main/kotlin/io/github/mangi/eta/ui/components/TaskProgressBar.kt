@@ -32,7 +32,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +50,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.tool.AgentTaskItem
 import io.github.mangi.eta.agent.tool.AgentTaskListStore
 import io.github.mangi.eta.agent.tool.AgentTaskStatus
+import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardBorder
 import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardSurface
@@ -117,17 +118,22 @@ internal fun TaskProgressBar(
         ?: tasks.firstOrNull { it.status == AgentTaskStatus.PENDING }
     val allDone = header.isDone
     val colors = MiuixTheme.colorScheme
-    var expanded by rememberSaveable(conversationId) { mutableStateOf(false) }
+    // 展开 / 折叠（compact）/ 关闭（dismissed）都按会话持久记住：切会话、杀进程重进仍保留。
+    val savedUiState = remember(conversationId) { Prefs.taskListUiState(conversationId) }
+    var expanded by remember(conversationId) { mutableStateOf(savedUiState.expanded) }
     // 全完成后 4 秒收成一行小胶囊：不占地方，但一点就回来
-    var compact by rememberSaveable(conversationId) { mutableStateOf(false) }
+    var compact by remember(conversationId) { mutableStateOf(savedUiState.compact) }
     // 用户点 ✕ 才彻底隐藏；隐藏后留一颗还原入口，数据一直在 store 里
-    var dismissed by rememberSaveable(conversationId) { mutableStateOf(false) }
+    var dismissed by remember(conversationId) { mutableStateOf(savedUiState.dismissed) }
 
-    LaunchedEffect(allDone, expanded, tasks.size) {
-        if (!allDone) {
-            dismissed = false
-            compact = false
-        } else if (!expanded) {
+    LaunchedEffect(expanded, compact, dismissed, conversationId) {
+        Prefs.setTaskListUiState(conversationId, expanded, compact, dismissed)
+    }
+
+    LaunchedEffect(allDone, expanded, compact, dismissed, tasks.size) {
+        // 新任务开始时不再清掉用户记住的「关闭」与「折叠」：
+        // 关掉要记住，折叠也要记住；只有运行中且没被用户关掉时，才退出完成态的 4 秒收拢。
+        if (allDone && !expanded && !compact && !dismissed) {
             delay(4_000)
             compact = true
         }

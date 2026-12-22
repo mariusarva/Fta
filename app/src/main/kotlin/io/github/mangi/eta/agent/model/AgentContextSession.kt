@@ -1,7 +1,9 @@
 package io.github.mangi.eta.agent.model
 
+import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.runtime.AgentEvent
 import io.github.mangi.eta.agent.runtime.AgentRunController
+import io.github.mangi.eta.core.AppStrings
 import org.json.JSONArray
 
 /** 管理可替换的模型上下文；持久快照先提交，运行 transcript 始终追加。 */
@@ -32,11 +34,14 @@ internal class AgentContextSession(
         message.optInt("_eta_compacted_users") + if (message.optString("role") == "user") 1 else 0
     }
     private var committedSnapshot: AgentContextSnapshot? = null
+    /** 成功压缩后抑制字符估算，等待下一次真实 usage 再判断，避免每轮重复压缩。 */
+    private var estimateSuppressed = false
 
     fun snapshot(): AgentContextSnapshot? = committedSnapshot
 
     fun observeInputTokens(tokens: Int?) {
         inputTokens = tokens?.takeIf { it >= 0 }
+        if (inputTokens != null) estimateSuppressed = false
     }
 
     fun userAppended() {
@@ -72,8 +77,10 @@ internal class AgentContextSession(
             }
             return
         }
-        if (!force && (!config.autoCompactionEnabled || contextWindow == null || before == null ||
-                before < contextWindow * TRIGGER_RATIO)
+        // 恢复后的会话还没有观测到 inputTokens：按字符数保守估算，避免带着超大历史直接请求撞 400。
+        val estimatedTokens = before ?: if (estimateSuppressed) null else estimateTokensFromMessages()
+        if (!force && (!config.autoCompactionEnabled || contextWindow == null || estimatedTokens == null ||
+                estimatedTokens < contextWindow * TRIGGER_RATIO)
         ) {
             try {
                 publishSnapshot()
@@ -87,7 +94,8 @@ internal class AgentContextSession(
                         phase = AgentEvent.ContextCompaction.PHASE_FAILED,
                         tokensBefore = before,
                         reasonCode = "CONTEXT_CHECKPOINT_FAILED",
-                    ),
+                        errorDetail = "检查点写入失败",
+                    )
                 )
             }
             return
@@ -95,6 +103,7 @@ internal class AgentContextSession(
         val operation = java.util.UUID.randomUUID().toString()
         onEvent(AgentEvent.ContextCompaction(operation, AgentEvent.ContextCompaction.PHASE_STARTED, before))
         try {
+            // 压缩全程在副本上进行：compactor 只读取 messages，返回全新的候选数组。
             val outcome = AgentContextCompactor(
                 config = config,
                 provider = provider,
@@ -115,13 +124,23 @@ internal class AgentContextSession(
             compacted = true
             try {
                 publishSnapshot(candidate)
-            } catch (failure: Exception) {
+            } catch (failure: Throwable) {
                 compacted = wasCompacted
                 throw failure
             }
-            while (messages.length() > 0) messages.remove(messages.length() - 1)
-            for (index in 0 until candidate.length()) messages.put(candidate.getJSONObject(index))
+            // 原子替换：先保留旧内容，再整体写入；中途异常立即还原旧消息。
+            val previous = JSONArray()
+            for (index in 0 until messages.length()) previous.put(messages.getJSONObject(index))
+            try {
+                while (messages.length() > 0) messages.remove(messages.length() - 1)
+                for (index in 0 until candidate.length()) messages.put(candidate.getJSONObject(index))
+            } catch (failure: Throwable) {
+                while (messages.length() > 0) messages.remove(messages.length() - 1)
+                for (index in 0 until previous.length()) messages.put(previous.getJSONObject(index))
+                throw failure
+            }
             inputTokens = null
+            estimateSuppressed = true
             onEvent(
                 AgentEvent.ContextCompaction(
                     operationId = operation,
@@ -129,24 +148,50 @@ internal class AgentContextSession(
                     tokensBefore = before,
                     usage = outcome.usage,
                     archiveId = outcome.archiveId,
+                    summaryText = outcome.summaryText,
+                    coveredUserTurns = outcome.coveredUserTurns,
                 ),
             )
-        } catch (failure: Exception) {
-            runController.throwIfCancelled()
+        } catch (failure: Throwable) {
+            // 任何失败或取消（含 CancellationException）都保留原消息、还原压缩标记，
+            // 并发出终态失败事件，避免 UI 停在「正在压缩」无法重试。
+            val cancelled = failure is java.util.concurrent.CancellationException ||
+                failure is io.github.mangi.eta.agent.runtime.AgentRunCancelledException ||
+                runController.isCancelled
             val modelFailure = failure as? AgentModelFailure
             onEvent(
                 AgentEvent.ContextCompaction(
                     operationId = operation,
                     phase = AgentEvent.ContextCompaction.PHASE_FAILED,
                     tokensBefore = before,
-                    reasonCode = modelFailure?.code ?: "CONTEXT_SUMMARY_FAILED",
-                    errorDetail = modelFailure?.message.orEmpty(),
-                ),
+                    reasonCode = when {
+                        cancelled -> "CONTEXT_CANCELLED"
+                        else -> modelFailure?.code ?: "CONTEXT_SUMMARY_FAILED"
+                    },
+                    errorDetail = when {
+                        cancelled -> AppStrings.get(R.string.ui_misc_compaction_interrupted, "上下文压缩已中断")
+                        else -> modelFailure?.message ?: failure.message.orEmpty()
+                    },
+                )
             )
+            if (cancelled) throw failure
             if (!final) throw failure
             // 已完成的回答仍成功交付；完整快照随终态 outbox 保存，不依赖先前检查点写入成功。
             committedSnapshot = createSnapshot(messages)
         }
+    }
+
+    private fun estimateTokensFromMessages(): Int? {
+        var chars = 0
+        for (index in systemCount until messages.length()) {
+            val message = messages.optJSONObject(index) ?: continue
+            if (message.optBoolean("_eta_observation")) continue
+            chars += message.optString("content").length
+            chars += message.optString("reasoning_content").length
+            chars += message.optString("tool_calls").length
+        }
+        if (chars <= 0) return null
+        return chars / 2
     }
 
     private fun durableHistory(source: JSONArray): List<AgentModelClient.ConversationMessage> {
