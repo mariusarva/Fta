@@ -233,7 +233,7 @@ internal object Prefs {
 
     /** 上下文压缩触发比（百分比 50–98，默认 90）：估算或真实输入 token 达到上下文窗口该比例时压缩。 */
     fun compactionTriggerRatioPercent(): Int =
-        runCatching { (localAgent ?: remote)?.getInt(Keys.AGENT_COMPACTION_TRIGGER_RATIO, 90) }.getOrDefault(90)
+        runCatching { (localAgent ?: remote)?.getInt(Keys.AGENT_COMPACTION_TRIGGER_RATIO, 90) }.getOrNull() ?: 90
 
     /** 新建对话默认方式：""=每次询问，direct=直接开始（带不带角色由角色区决定；旧值 character/plain 一律归一到 direct）。 */
     fun newChatMode(preferences: SharedPreferences? = localAgent ?: remote): String {
