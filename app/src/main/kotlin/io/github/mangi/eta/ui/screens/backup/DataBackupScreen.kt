@@ -21,6 +21,12 @@ import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.core.safeStackTrace
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.repository.EtaBackupSummary
+import io.github.mangi.eta.data.repository.EtaModuleBackup
+import io.github.mangi.eta.data.repository.EtaModuleBackupInfo
+import io.github.mangi.eta.data.repository.EtaModuleProjectOption
+import io.github.mangi.eta.data.repository.EtaModuleSelection
+import io.github.mangi.eta.data.repository.EtaModuleSummary
+import io.github.mangi.eta.data.repository.EtaModuleUnitOption
 import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.MiuixDialogActions
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
@@ -29,6 +35,8 @@ import io.github.mangi.eta.ui.components.coui.CouiPageBottomSpacer
 import io.github.mangi.eta.ui.components.coui.CouiPreference
 import io.github.mangi.eta.ui.components.coui.CouiPreferenceGroup
 import io.github.mangi.eta.ui.components.coui.CouiScaffoldPage
+import io.github.mangi.eta.ui.components.coui.CouiText
+import io.github.mangi.eta.ui.components.coui.CouiTextKind
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import java.io.InputStream
 import java.io.OutputStream
@@ -74,8 +82,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import android.content.Intent
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.ui.platform.LocalContext
@@ -86,6 +97,9 @@ internal fun DataBackupScreen(
     onBack: () -> Unit,
     onExport: suspend (OutputStream) -> EtaBackupSummary,
     onImport: suspend (InputStream) -> EtaBackupSummary,
+    onExportModuleBackup: suspend (EtaModuleSelection, OutputStream) -> EtaModuleSummary,
+    onInspectModuleBackup: suspend (InputStream) -> EtaModuleBackupInfo,
+    onImportModuleBackup: suspend (InputStream, EtaModuleSelection, Boolean) -> EtaModuleSummary,
 ) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -101,6 +115,9 @@ internal fun DataBackupScreen(
     var showKeepDialog by remember { mutableStateOf(false) }
     var showHistoryDialog by remember { mutableStateOf(false) }
     var showFormatDialog by remember { mutableStateOf(false) }
+    var showAutoPage by remember { mutableStateOf(false) }
+    var showRecordsPage by remember { mutableStateOf(false) }
+    var showLegacySection by remember { mutableStateOf(false) }
     var autoBackups by remember { mutableStateOf<List<AutoBackupFile>>(emptyList()) }
     fun applyAuto(transform: (AutoBackupSettings) -> AutoBackupSettings) {
         scope.launch {
@@ -201,6 +218,199 @@ internal fun DataBackupScreen(
         }
     }
 
+    // ---- 按单元备份 / 按单元恢复 ----
+    var moduleProjects by remember { mutableStateOf<List<EtaModuleProjectOption>>(emptyList()) }
+    var moduleUnits by remember { mutableStateOf<List<EtaModuleUnitOption>>(emptyList()) }
+    var showModuleExportDialog by remember { mutableStateOf(false) }
+    var moduleExportSelection by remember { mutableStateOf(EtaModuleSelection.defaults()) }
+    var moduleExportPending by remember { mutableStateOf<EtaModuleSelection?>(null) }
+    var showModuleRestoreDialog by remember { mutableStateOf(false) }
+    var moduleRestoreUri by remember { mutableStateOf<Uri?>(null) }
+    var moduleRestoreInfo by remember { mutableStateOf<EtaModuleBackupInfo?>(null) }
+    var moduleRestoreUnits by remember { mutableStateOf<List<String>>(emptyList()) }
+    var moduleRestoreSelection by remember { mutableStateOf(EtaModuleSelection.defaults()) }
+    var moduleRestoreOverwrite by remember { mutableStateOf(false) }
+
+    val moduleExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip"),
+    ) { uri ->
+        val selection = moduleExportPending
+        moduleExportPending = null
+        if (uri != null && selection != null) {
+            scope.launch {
+                busy = true
+                try {
+                    val output = context.contentResolver.openOutputStream(uri)
+                        ?: error(context.getString(R.string.data_backup_file_open_failed))
+                    val summary = output.use { onExportModuleBackup(selection, it) }
+                    val lines = buildList {
+                        add(
+                            context.getString(R.string.backup_module_group_projects) +
+                                "：" + summary.projectCount +
+                                "　会话：" + summary.conversationCount +
+                                "　消息：" + summary.messageCount,
+                        )
+                        add(
+                            "文件：" + summary.fileCount +
+                                "（" + (summary.fileBytes / 1024L) + " KB）",
+                        )
+                        add(
+                            "模型提供商：" + summary.providerCount +
+                                "　角色：" + summary.characterCount +
+                                "　技能：" + summary.skillCount +
+                                "　MCP：" + summary.mcpCount +
+                                "　定时任务：" + summary.taskCount,
+                        )
+                        addAll(summary.warnings)
+                    }
+                    showModuleReport(
+                        context = context,
+                        title = context.getString(R.string.backup_module_export_done),
+                        lines = lines,
+                        needsRestart = false,
+                    )
+                } catch (throwable: Throwable) {
+                    showFailure(throwable)
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
+
+    val moduleRestoreLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                busy = true
+                try {
+                    val input = context.contentResolver.openInputStream(uri)
+                        ?: error(context.getString(R.string.data_backup_file_open_failed))
+                    val info = input.use { onInspectModuleBackup(it) }
+                    if (info.format != EtaModuleBackup.FORMAT) {
+                        Toast.makeText(context, R.string.backup_module_invalid_file, Toast.LENGTH_LONG).show()
+                        return@launch
+                    }
+                    val units = EtaModuleBackup.presentUnits(info)
+                    if (units.isEmpty()) {
+                        Toast.makeText(context, R.string.backup_module_nothing_selected, Toast.LENGTH_LONG).show()
+                        return@launch
+                    }
+                    moduleRestoreUri = uri
+                    moduleRestoreInfo = info
+                    moduleRestoreUnits = units
+                    moduleRestoreSelection = info.selection
+                    moduleRestoreOverwrite = false
+                    showModuleRestoreDialog = true
+                } catch (throwable: Throwable) {
+                    showFailure(throwable)
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
+
+    val openModuleExport: () -> Unit = {
+        if (!busy) {
+            scope.launch {
+                moduleProjects = runCatching { EtaModuleBackup.projectOptions(context) }.getOrDefault(emptyList())
+                moduleUnits = runCatching { EtaModuleBackup.unitOptions() }.getOrDefault(emptyList())
+                moduleExportSelection = EtaModuleSelection.defaults()
+                showModuleExportDialog = true
+            }
+        }
+    }
+
+    val openModuleRestore: () -> Unit = {
+        if (!busy) {
+            moduleRestoreLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
+        }
+    }
+
+    val onConfirmModuleExport: () -> Unit = {
+        val selection = moduleExportSelection
+        if (selection.checkedUnitCount() == 0) {
+            Toast.makeText(context, R.string.backup_module_nothing_selected, Toast.LENGTH_SHORT).show()
+        } else if (!busy) {
+            showModuleExportDialog = false
+            moduleExportPending = selection
+            moduleExportLauncher.launch(defaultModuleBackupFileName())
+        }
+    }
+
+    val onConfirmModuleRestore: () -> Unit = {
+        val uri = moduleRestoreUri
+        val info = moduleRestoreInfo
+        if (uri != null && info != null && !busy) {
+            val selection = moduleRestoreSelection
+            val overwrite = moduleRestoreOverwrite
+            if (selection.checkedUnitCount() == 0) {
+                Toast.makeText(context, R.string.backup_module_nothing_selected, Toast.LENGTH_SHORT).show()
+            } else {
+                showModuleRestoreDialog = false
+                val runRestore: () -> Unit = {
+                    scope.launch {
+                        busy = true
+                        try {
+                            // SAF 的 InputStream 只能读一次：每次恢复重新 openInputStream。
+                            val input = context.contentResolver.openInputStream(uri)
+                                ?: error(context.getString(R.string.data_backup_file_open_failed))
+                            val summary = input.use { onImportModuleBackup(it, selection, overwrite) }
+                            val lines = buildList {
+                                add(
+                                    context.getString(R.string.backup_module_group_projects) +
+                                        "：" + summary.projectCount +
+                                        "　会话：" + summary.conversationCount +
+                                        "　消息：" + summary.messageCount,
+                                )
+                                add(
+                                    "文件：" + summary.fileCount +
+                                        "（" + (summary.fileBytes / 1024L) + " KB）",
+                                )
+                                add(
+                                    "跳过文本：" + summary.skippedTextCount +
+                                        "　跳过图片：" + summary.strippedImageCount,
+                                )
+                                addAll(summary.warnings)
+                                if (summary.pendingRestart) {
+                                    add(context.getString(R.string.backup_module_restore_pending_restart))
+                                }
+                            }
+                            showModuleReport(
+                                context = context,
+                                title = context.getString(R.string.backup_module_restore_done),
+                                lines = lines,
+                                needsRestart = summary.pendingRestart,
+                            )
+                        } catch (throwable: Throwable) {
+                            showFailure(throwable)
+                        } finally {
+                            moduleRestoreUri = null
+                            moduleRestoreInfo = null
+                            busy = false
+                        }
+                    }
+                }
+                if (selection.memory) {
+                    runCatching {
+                        android.app.AlertDialog.Builder(context)
+                            .setTitle(R.string.backup_module_restore)
+                            .setMessage(R.string.backup_module_memory_overwrite_warning)
+                            .setPositiveButton(R.string.backup_module_confirm_restore) { _, _ -> runRestore() }
+                            .setNegativeButton(R.string.action_cancel, null)
+                            .show()
+                    }.onFailure {
+                        Toast.makeText(context, R.string.backup_module_memory_overwrite_warning, Toast.LENGTH_LONG).show()
+                    }
+                } else {
+                    runRestore()
+                }
+            }
+        }
+    }
+
     val confirmImportText = if (busy) {
         stringResource(R.string.data_backup_working)
     } else {
@@ -261,258 +471,491 @@ internal fun DataBackupScreen(
         }
     }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
-            CouiScaffoldPage(
-                title = stringResource(R.string.data_backup_title),
-                onBack = onBack,
-                overlay = {
-                    CouiConfirmDialog(
-                        visible = showImportDialog,
-                        title = stringResource(R.string.data_backup_import_confirm_title),
-                        message = stringResource(R.string.data_backup_import_confirm_summary),
-                        confirmText = confirmImportText,
-                        confirmEnabled = !busy,
-                        cancelEnabled = !busy,
-                        destructive = true,
-                        onConfirm = onConfirmImport,
-                        onDismissRequest = onDismissImport,
-                    )
-                },
-            ) {
-                CouiPreferenceGroup {
-                    item {
-                        CouiPreference(
-                            title = stringResource(R.string.data_backup_warning_title),
-                            summary = stringResource(R.string.data_backup_warning_summary),
-                            showChevron = false,
-                        )
+    val lastBackupText = remember(autoBackups, autoSettings) {
+        val latestAt = autoBackups.mapNotNull { backup ->
+            Regex("(\\d{8})-(\\d{6})").find(backup.name)?.value?.let { stamp ->
+                runCatching { SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).parse(stamp)?.time }.getOrNull()
+            }
+        }.maxOrNull() ?: autoSettings.lastAt.takeIf { it > 0L }
+        if (latestAt != null) {
+            SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(latestAt))
+        } else {
+            "暂无"
+        }
+    }
+    val autoSummaryText = "每 ${autoSettings.intervalHours} 小时 · 保留 ${autoSettings.keepCount} 份 · " +
+        (if (autoSettings.format == AutoBackupSettings.FORMAT_FULL) "全量 zip" else "仅数据 JSON") +
+        " · " + autoLocation
+
+    if (showAutoPage) {
+        when (LocalUiStyle.current) {
+            AppearanceUiStyle.COUI -> {
+                CouiScaffoldPage(
+                    title = "自动备份",
+                    onBack = { showAutoPage = false },
+                    overlay = {},
+                ) {
+                    CouiPreferenceGroup(title = "自动备份") {
+                        item {
+                            CouiSwitchPreference(
+                                title = "启用自动备份",
+                                summary = if (autoBusy) stringResource(R.string.data_backup_working) else autoStatusText,
+                                checked = autoSettings.enabled,
+                                enabled = !autoBusy,
+                                onCheckedChange = { value -> applyAuto { it.copy(enabled = value) } },
+                            )
+                        }
+                        item {
+                            CouiPreference(
+                                title = "备份间隔",
+                                value = "${autoSettings.intervalHours} 小时",
+                                onClick = { showIntervalDialog = true },
+                            )
+                        }
+                        item {
+                            CouiPreference(
+                                title = "保留份数",
+                                value = "${autoSettings.keepCount} 份",
+                                onClick = { showKeepDialog = true },
+                            )
+                        }
+                        item {
+                            CouiPreference(
+                                title = "备份格式",
+                                value = if (autoSettings.format == AutoBackupSettings.FORMAT_FULL) "全量 zip" else "仅数据 JSON",
+                                onClick = { showFormatDialog = true },
+                            )
+                        }
+                        item {
+                            CouiPreference(
+                                title = "保存位置",
+                                summary = autoLocation,
+                                onClick = { directoryPicker.launch(null) },
+                            )
+                        }
+                        item {
+                            CouiPreference(
+                                title = "立即备份一次",
+                                enabled = !autoBusy,
+                                onClick = { runAutoNow() },
+                            )
+                        }
+                    }
+                    CouiPageBottomSpacer()
+                }
+            }
+
+            AppearanceUiStyle.MIUIX -> {
+                MiuixScaffoldPage(
+                    title = "自动备份",
+                    onBack = { showAutoPage = false },
+                    overlay = {},
+                ) {
+                    item(key = "auto_settings") {
+                        Card(
+                            modifier = Modifier
+                                .padding(horizontal = 12.dp)
+                                .padding(top = 8.dp, bottom = 12.dp),
+                        ) {
+                            SwitchPreference(
+                                title = "启用自动备份",
+                                summary = if (autoBusy) {
+                                    stringResource(R.string.data_backup_working)
+                                } else {
+                                    autoStatusText
+                                },
+                                checked = autoSettings.enabled,
+                                enabled = !autoBusy,
+                                onCheckedChange = { value -> applyAuto { it.copy(enabled = value) } },
+                            )
+                            ArrowPreference(
+                                title = "备份间隔",
+                                endActions = { Text("${autoSettings.intervalHours} 小时") },
+                                onClick = { showIntervalDialog = true },
+                            )
+                            ArrowPreference(
+                                title = "保留份数",
+                                endActions = { Text("${autoSettings.keepCount} 份") },
+                                onClick = { showKeepDialog = true },
+                            )
+                            ArrowPreference(
+                                title = "备份格式",
+                                endActions = {
+                                    Text(
+                                        if (autoSettings.format == AutoBackupSettings.FORMAT_FULL) "全量 zip" else "仅数据 JSON"
+                                    )
+                                },
+                                onClick = { showFormatDialog = true },
+                            )
+                            ArrowPreference(
+                                title = "保存位置",
+                                summary = autoLocation,
+                                onClick = { directoryPicker.launch(null) },
+                            )
+                            ArrowPreference(
+                                title = "立即备份一次",
+                                enabled = !autoBusy,
+                                onClick = { runAutoNow() },
+                            )
+                        }
                     }
                 }
-                CouiPreferenceGroup(title = stringResource(R.string.data_backup_actions)) {
-                    item {
-                        CouiPreference(
-                            title = stringResource(R.string.data_backup_export),
-                            summary = if (busy) {
-                                stringResource(R.string.data_backup_working)
-                            } else {
-                                stringResource(R.string.data_backup_export_summary)
-                            },
-                            enabled = !busy,
-                            trailing = if (busy) {
-                                { InfiniteProgressIndicator(size = 20.dp) }
-                            } else {
-                                null
-                            },
-                            onClick = { exportLauncher.launch(defaultBackupFileName()) },
-                        )
-                    }
-                    item {
-                        CouiPreference(
-                            title = stringResource(R.string.data_backup_import),
-                            summary = stringResource(R.string.data_backup_import_summary),
-                            enabled = !busy,
-                            onClick = {
-                                importLauncher.launch(arrayOf("application/json", "text/plain", "application/zip", "application/octet-stream"))
-                            },
-                        )
-                    }
-                }
-                CouiPreferenceGroup(title = "自动备份") {
-                    item {
-                        CouiSwitchPreference(
-                            title = "启用自动备份",
-                            summary = if (autoBusy) stringResource(R.string.data_backup_working) else autoStatusText,
-                            checked = autoSettings.enabled,
-                            enabled = !autoBusy,
-                            onCheckedChange = { value -> applyAuto { it.copy(enabled = value) } },
-                        )
-                    }
-                    item {
-                        CouiPreference(
-                            title = "备份间隔",
-                            value = "${autoSettings.intervalHours} 小时",
-                            onClick = { showIntervalDialog = true },
-                        )
-                    }
-                    item {
-                        CouiPreference(
-                            title = "保留份数",
-                            value = "${autoSettings.keepCount} 份",
-                            onClick = { showKeepDialog = true },
-                        )
-                    }
-                    item {
-                        CouiPreference(
-                            title = "备份格式",
-                            value = if (autoSettings.format == AutoBackupSettings.FORMAT_FULL) "全量 zip" else "仅数据 JSON",
-                            onClick = { showFormatDialog = true },
-                        )
-                    }
-                    item {
-                        CouiPreference(
-                            title = "保存位置",
-                            summary = autoLocation,
-                            onClick = { directoryPicker.launch(null) },
-                        )
-                    }
-                    item {
-                        CouiPreference(
-                            title = "立即备份一次",
-                            enabled = !autoBusy,
-                            onClick = { runAutoNow() },
-                        )
-                    }
-                    item {
-                        CouiPreference(
-                            title = "备份历史",
-                            value = "${autoBackups.size} 份",
-                            onClick = { showHistoryDialog = true },
-                        )
-                    }
-                    item {
-                        CouiPreference(
-                            title = "最近一次备份/恢复报告",
-                            summary = "记录每次操作的跳过项与失败原因",
-                            onClick = { showBackupReport(context) },
-                        )
-                    }
-                }
-                CouiPageBottomSpacer()
             }
         }
+    } else if (showRecordsPage) {
+        when (LocalUiStyle.current) {
+            AppearanceUiStyle.COUI -> {
+                CouiScaffoldPage(
+                    title = "备份记录",
+                    onBack = { showRecordsPage = false },
+                    overlay = {},
+                ) {
+                    CouiPreferenceGroup(title = "备份记录") {
+                        item {
+                            CouiPreference(
+                                title = "最近一次备份/恢复报告",
+                                summary = "记录每次操作的跳过项与失败原因",
+                                onClick = { showBackupReport(context) },
+                            )
+                        }
+                        item {
+                            CouiPreference(
+                                title = "备份历史",
+                                value = "${autoBackups.size} 份",
+                                onClick = { showHistoryDialog = true },
+                            )
+                        }
+                    }
+                    CouiPageBottomSpacer()
+                }
+            }
 
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = stringResource(R.string.data_backup_title),
-                onBack = onBack,
-                overlay = {
-                    GlassDialog(
-                        show = showImportDialog,
-                        backdrop = currentGlassOverlayBackdrop(),
-                        title = stringResource(R.string.data_backup_import_confirm_title),
-                        summary = stringResource(R.string.data_backup_import_confirm_summary),
-                        onDismissRequest = onDismissImport,
-                    ) {
-                        MiuixDialogActions(
+            AppearanceUiStyle.MIUIX -> {
+                MiuixScaffoldPage(
+                    title = "备份记录",
+                    onBack = { showRecordsPage = false },
+                    overlay = {},
+                ) {
+                    item(key = "records") {
+                        Card(
+                            modifier = Modifier
+                                .padding(horizontal = 12.dp)
+                                .padding(top = 8.dp, bottom = 12.dp),
+                        ) {
+                            ArrowPreference(
+                                title = "最近一次备份/恢复报告",
+                                summary = "记录每次操作的跳过项与失败原因",
+                                onClick = { showBackupReport(context) },
+                            )
+                            ArrowPreference(
+                                title = "备份历史",
+                                endActions = { Text("${autoBackups.size} 份") },
+                                onClick = { showHistoryDialog = true },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        when (LocalUiStyle.current) {
+            AppearanceUiStyle.COUI -> {
+                CouiScaffoldPage(
+                    title = stringResource(R.string.data_backup_title),
+                    onBack = onBack,
+                    overlay = {
+                        CouiConfirmDialog(
+                            visible = showImportDialog,
+                            title = stringResource(R.string.data_backup_import_confirm_title),
+                            message = stringResource(R.string.data_backup_import_confirm_summary),
                             confirmText = confirmImportText,
-                            destructive = true,
-                            cancelEnabled = !busy,
                             confirmEnabled = !busy,
-                            onCancel = onDismissImport,
+                            cancelEnabled = !busy,
+                            destructive = true,
                             onConfirm = onConfirmImport,
+                            onDismissRequest = onDismissImport,
                         )
+                    },
+                ) {
+                    CouiPreferenceGroup {
+                        item {
+                            CouiPreference(
+                                title = "上次备份",
+                                summary = lastBackupText,
+                                enabled = !autoBusy,
+                                trailing = {
+                                    CouiText(
+                                        text = "立即备份",
+                                        kind = CouiTextKind.ItemValue,
+                                        color = COUITheme.colorScheme.primary,
+                                    )
+                                },
+                                onClick = { if (!autoBusy) runAutoNow() },
+                            )
+                        }
+                        item {
+                            CouiPreference(
+                                title = "自动备份",
+                                summary = autoSummaryText,
+                                onClick = { showAutoPage = true },
+                            )
+                        }
                     }
-                },
-            ) {
-                item(key = "warning") {
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(top = 8.dp, bottom = 12.dp),
-                    ) {
-                        BasicComponent(
-                            title = stringResource(R.string.data_backup_warning_title),
-                            summary = stringResource(R.string.data_backup_warning_summary),
-                        )
-                    }
-                }
-                item(key = "actions") {
-                    SmallTitle(stringResource(R.string.data_backup_actions))
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        ArrowPreference(
-                            title = stringResource(R.string.data_backup_export),
-                            summary = if (busy) {
-                                stringResource(R.string.data_backup_working)
-                            } else {
-                                stringResource(R.string.data_backup_export_summary)
-                            },
-                            enabled = !busy,
-                            endActions = {
-                                if (busy) {
-                                    InfiniteProgressIndicator(size = 20.dp)
-                                }
-                            },
-                            onClick = {
-                                exportLauncher.launch(defaultBackupFileName())
-                            },
-                        )
-                        ArrowPreference(
-                            title = stringResource(R.string.data_backup_import),
-                            summary = stringResource(R.string.data_backup_import_summary),
-                            enabled = !busy,
-                            onClick = {
-                                importLauncher.launch(arrayOf("application/json", "text/plain", "application/zip", "application/octet-stream"))
-                            },
-                        )
-                    }
-                }
-                item(key = "auto") {
-                    SmallTitle("自动备份")
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        SwitchPreference(
-                            title = "启用自动备份",
-                            summary = if (autoBusy) {
-                                stringResource(R.string.data_backup_working)
-                            } else {
-                                autoStatusText
-                            },
-                            checked = autoSettings.enabled,
-                            enabled = !autoBusy,
-                            onCheckedChange = { value -> applyAuto { it.copy(enabled = value) } },
-                        )
-                        ArrowPreference(
-                            title = "备份间隔",
-                            endActions = { Text("${autoSettings.intervalHours} 小时") },
-                            onClick = { showIntervalDialog = true },
-                        )
-                        ArrowPreference(
-                            title = "保留份数",
-                            endActions = { Text("${autoSettings.keepCount} 份") },
-                            onClick = { showKeepDialog = true },
-                        )
-                        ArrowPreference(
-                            title = "备份格式",
-                            endActions = {
-                                Text(
-                                    if (autoSettings.format == AutoBackupSettings.FORMAT_FULL) "全量 zip" else "仅数据 JSON"
+                    CouiPreferenceGroup {
+                        item {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                CouiPreference(
+                                    title = stringResource(R.string.backup_module_export),
+                                    summary = if (busy) {
+                                        stringResource(R.string.data_backup_working)
+                                    } else {
+                                        null
+                                    },
+                                    enabled = !busy,
+                                    onClick = openModuleExport,
                                 )
-                            },
-                            onClick = { showFormatDialog = true },
-                        )
-                        ArrowPreference(
-                            title = "保存位置",
-                            summary = autoLocation,
-                            onClick = { directoryPicker.launch(null) },
-                        )
-                        ArrowPreference(
-                            title = "立即备份一次",
-                            enabled = !autoBusy,
-                            onClick = { runAutoNow() },
-                        )
-                        ArrowPreference(
-                            title = "备份历史",
-                            endActions = { Text("${autoBackups.size} 份") },
-                            onClick = { showHistoryDialog = true },
-                        )
-                        ArrowPreference(
-                            title = "最近一次备份/恢复报告",
-                            endActions = { Text("查看") },
-                            onClick = { showBackupReport(context) },
-                        )
+                                CouiPreference(
+                                    title = stringResource(R.string.backup_module_restore),
+                                    enabled = !busy,
+                                    onClick = openModuleRestore,
+                                )
+                            }
+                        }
+                    }
+                    CouiPreferenceGroup {
+                        item {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                CouiSwitchPreference(
+                                    title = "自动备份",
+                                    summary = autoSummaryText,
+                                    checked = autoSettings.enabled,
+                                    enabled = !autoBusy,
+                                    onCheckedChange = { value -> applyAuto { it.copy(enabled = value) } },
+                                )
+                                CouiPreference(
+                                    title = "自动备份设置",
+                                    summary = "间隔 · 份数 · 格式 · 保存位置",
+                                    onClick = { showAutoPage = true },
+                                )
+                            }
+                        }
+                    }
+                    CouiPreferenceGroup {
+                        item {
+                            CouiPreference(
+                                title = "备份记录",
+                                value = "${autoBackups.size} 份",
+                                onClick = { showRecordsPage = true },
+                            )
+                        }
+                    }
+                    CouiPreferenceGroup {
+                        item {
+                            CouiPreference(
+                                title = "兼容旧版（整体 JSON 导出 / 整体恢复）",
+                                summary = null,
+                                showChevron = true,
+                                onClick = { showLegacySection = !showLegacySection },
+                            )
+                        }
+                        if (showLegacySection) {
+                            item {
+                                CouiPreference(
+                                    title = stringResource(R.string.data_backup_export),
+                                    summary = if (busy) {
+                                        stringResource(R.string.data_backup_working)
+                                    } else {
+                                        stringResource(R.string.data_backup_export_summary)
+                                    },
+                                    enabled = !busy,
+                                    trailing = if (busy) {
+                                        { InfiniteProgressIndicator(size = 20.dp) }
+                                    } else {
+                                        null
+                                    },
+                                    onClick = { exportLauncher.launch(defaultBackupFileName()) },
+                                )
+                            }
+                            item {
+                                CouiPreference(
+                                    title = stringResource(R.string.data_backup_import),
+                                    summary = stringResource(R.string.data_backup_import_summary),
+                                    enabled = !busy,
+                                    onClick = {
+                                        importLauncher.launch(arrayOf("application/json", "text/plain", "application/zip", "application/octet-stream"))
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    CouiPageBottomSpacer()
+                }
+            }
+
+            AppearanceUiStyle.MIUIX -> {
+                MiuixScaffoldPage(
+                    title = stringResource(R.string.data_backup_title),
+                    onBack = onBack,
+                    overlay = {
+                        GlassDialog(
+                            show = showImportDialog,
+                            backdrop = currentGlassOverlayBackdrop(),
+                            title = stringResource(R.string.data_backup_import_confirm_title),
+                            summary = stringResource(R.string.data_backup_import_confirm_summary),
+                            onDismissRequest = onDismissImport,
+                        ) {
+                            MiuixDialogActions(
+                                confirmText = confirmImportText,
+                                destructive = true,
+                                cancelEnabled = !busy,
+                                confirmEnabled = !busy,
+                                onCancel = onDismissImport,
+                                onConfirm = onConfirmImport,
+                            )
+                        }
+                    },
+                ) {
+                    item(key = "status") {
+                        Card(
+                            modifier = Modifier
+                                .padding(horizontal = 12.dp)
+                                .padding(top = 8.dp, bottom = 12.dp),
+                        ) {
+                            ArrowPreference(
+                                title = "上次备份",
+                                summary = lastBackupText,
+                                enabled = !autoBusy,
+                                endActions = { Text("立即备份") },
+                                onClick = { if (!autoBusy) runAutoNow() },
+                            )
+                            ArrowPreference(
+                                title = "自动备份",
+                                summary = autoSummaryText,
+                                onClick = { showAutoPage = true },
+                            )
+                        }
+                    }
+                    item(key = "modules") {
+                        Card(
+                            modifier = Modifier
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 12.dp),
+                        ) {
+                            ArrowPreference(
+                                title = stringResource(R.string.backup_module_export),
+                                summary = if (busy) stringResource(R.string.data_backup_working) else "",
+                                enabled = !busy,
+                                onClick = openModuleExport,
+                            )
+                            ArrowPreference(
+                                title = stringResource(R.string.backup_module_restore),
+                                enabled = !busy,
+                                onClick = openModuleRestore,
+                            )
+                        }
+                    }
+                    item(key = "auto") {
+                        Card(
+                            modifier = Modifier
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 12.dp),
+                        ) {
+                            SwitchPreference(
+                                title = "自动备份",
+                                summary = autoSummaryText,
+                                checked = autoSettings.enabled,
+                                enabled = !autoBusy,
+                                onCheckedChange = { value -> applyAuto { it.copy(enabled = value) } },
+                            )
+                            ArrowPreference(
+                                title = "自动备份设置",
+                                summary = "间隔 · 份数 · 格式 · 保存位置",
+                                onClick = { showAutoPage = true },
+                            )
+                        }
+                    }
+                    item(key = "records") {
+                        Card(
+                            modifier = Modifier
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 12.dp),
+                        ) {
+                            ArrowPreference(
+                                title = "备份记录",
+                                endActions = { Text("${autoBackups.size} 份") },
+                                onClick = { showRecordsPage = true },
+                            )
+                        }
+                    }
+                    item(key = "legacy") {
+                        Card(
+                            modifier = Modifier
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 12.dp),
+                        ) {
+                            ArrowPreference(
+                                title = "兼容旧版（整体 JSON 导出 / 整体恢复）",
+                                onClick = { showLegacySection = !showLegacySection },
+                            )
+                            if (showLegacySection) {
+                                ArrowPreference(
+                                    title = stringResource(R.string.data_backup_export),
+                                    summary = if (busy) {
+                                        stringResource(R.string.data_backup_working)
+                                    } else {
+                                        stringResource(R.string.data_backup_export_summary)
+                                    },
+                                    enabled = !busy,
+                                    endActions = {
+                                        if (busy) {
+                                            InfiniteProgressIndicator(size = 20.dp)
+                                        }
+                                    },
+                                    onClick = {
+                                        exportLauncher.launch(defaultBackupFileName())
+                                    },
+                                )
+                                ArrowPreference(
+                                    title = stringResource(R.string.data_backup_import),
+                                    summary = stringResource(R.string.data_backup_import_summary),
+                                    enabled = !busy,
+                                    onClick = {
+                                        importLauncher.launch(arrayOf("application/json", "text/plain", "application/zip", "application/octet-stream"))
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
     }
+
+    // ---- 按单元备份 / 按单元恢复对话框 ----
+    ModuleExportDialog(
+        show = showModuleExportDialog,
+        uiStyle = LocalUiStyle.current,
+        selection = moduleExportSelection,
+        projects = moduleProjects,
+        units = moduleUnits,
+        busy = busy,
+        onChange = { moduleExportSelection = it },
+        onDismiss = { if (!busy) showModuleExportDialog = false },
+        onConfirm = onConfirmModuleExport,
+    )
+    ModuleRestoreDialog(
+        show = showModuleRestoreDialog,
+        uiStyle = LocalUiStyle.current,
+        info = moduleRestoreInfo,
+        units = moduleRestoreUnits,
+        selection = moduleRestoreSelection,
+        overwrite = moduleRestoreOverwrite,
+        busy = busy,
+        onChange = { moduleRestoreSelection = it },
+        onOverwriteChange = { moduleRestoreOverwrite = it },
+        onDismiss = { if (!busy) showModuleRestoreDialog = false },
+        onConfirm = onConfirmModuleRestore,
+    )
 
     // ---- 自动备份对话框 ----
     AutoBackupChoiceDialog(
@@ -887,4 +1330,523 @@ private fun showBackupReport(context: Context) {
     runCatching { builder.show() }.onFailure {
         Toast.makeText(context, text.take(500), Toast.LENGTH_LONG).show()
     }
+}
+
+/** 「按单元备份」弹窗：COUI 走 CouiConfirmDialog，MIUIX 走 GlassDialog。 */
+@Composable
+private fun ModuleExportDialog(
+    show: Boolean,
+    uiStyle: AppearanceUiStyle,
+    selection: EtaModuleSelection,
+    projects: List<EtaModuleProjectOption>,
+    units: List<EtaModuleUnitOption>,
+    busy: Boolean,
+    onChange: (EtaModuleSelection) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val confirmText = stringResource(R.string.backup_module_confirm_export)
+    val confirmEnabled = !busy && selection.checkedUnitCount() > 0
+    when (uiStyle) {
+        AppearanceUiStyle.COUI -> CouiConfirmDialog(
+            visible = show,
+            title = stringResource(R.string.backup_module_export),
+            message = null,
+            confirmText = confirmText,
+            confirmEnabled = confirmEnabled,
+            cancelEnabled = !busy,
+            onConfirm = onConfirm,
+            onDismissRequest = onDismiss,
+        ) {
+            ModuleExportList(
+                selection = selection,
+                projects = projects,
+                units = units,
+                onChange = onChange,
+                scrollable = false,
+                textColor = COUITheme.colorScheme.labelPrimary,
+                accentColor = COUITheme.colorScheme.primary,
+                textStyle = COUITheme.textStyles.bodyM,
+                valueStyle = COUITheme.textStyles.bodyM,
+            )
+        }
+        AppearanceUiStyle.MIUIX -> GlassDialog(
+            show = show,
+            backdrop = currentGlassOverlayBackdrop(),
+            title = stringResource(R.string.backup_module_export),
+            summary = null,
+            onDismissRequest = onDismiss,
+        ) {
+            ModuleExportList(
+                selection = selection,
+                projects = projects,
+                units = units,
+                onChange = onChange,
+                scrollable = true,
+                textColor = MiuixTheme.colorScheme.onSurface,
+                accentColor = MiuixTheme.colorScheme.primary,
+                textStyle = MiuixTheme.textStyles.body2,
+                valueStyle = MiuixTheme.textStyles.footnote1,
+            )
+            MiuixDialogActions(
+                confirmText = confirmText,
+                cancelEnabled = !busy,
+                confirmEnabled = confirmEnabled,
+                onCancel = onDismiss,
+                onConfirm = onConfirm,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ModuleExportList(
+    selection: EtaModuleSelection,
+    projects: List<EtaModuleProjectOption>,
+    units: List<EtaModuleUnitOption>,
+    onChange: (EtaModuleSelection) -> Unit,
+    scrollable: Boolean,
+    textColor: Color,
+    accentColor: Color,
+    textStyle: TextStyle,
+    valueStyle: TextStyle,
+) {
+    val allProjectIds = projects.map { it.id }.toSet()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (scrollable) {
+                    Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
+        // 顶部操作行：全选 / 全不选 / 恢复默认 + 已选计数
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.backup_module_select_all),
+                style = valueStyle,
+                color = accentColor,
+                modifier = Modifier.clickable { onChange(selection.selectAll().copy(projectIds = allProjectIds)) },
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = stringResource(R.string.backup_module_select_none),
+                style = valueStyle,
+                color = accentColor,
+                modifier = Modifier.clickable { onChange(selection.selectNone()) },
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = stringResource(R.string.backup_module_reset_default),
+                style = valueStyle,
+                color = accentColor,
+                modifier = Modifier.clickable { onChange(EtaModuleSelection.defaults()) },
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = stringResource(R.string.backup_module_selected_count, selection.checkedUnitCount()),
+                style = valueStyle,
+                color = textColor.copy(alpha = 0.65f),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        // 项目分组
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.backup_module_group_projects),
+                style = textStyle,
+                color = textColor,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = stringResource(R.string.backup_module_select_all),
+                style = valueStyle,
+                color = accentColor,
+                modifier = Modifier.clickable { onChange(selection.copy(projectIds = allProjectIds)) },
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = stringResource(R.string.backup_module_select_none),
+                style = valueStyle,
+                color = accentColor,
+                modifier = Modifier.clickable { onChange(selection.copy(projectIds = emptySet())) },
+            )
+        }
+        if (projects.isEmpty()) {
+            Text(
+                text = "—",
+                style = valueStyle,
+                color = textColor.copy(alpha = 0.5f),
+                modifier = Modifier.padding(vertical = 6.dp),
+            )
+        }
+        projects.forEach { project ->
+            val checked = project.id in selection.projectIds
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        onChange(
+                            selection.copy(
+                                projectIds = if (checked) {
+                                    selection.projectIds - project.id
+                                } else {
+                                    selection.projectIds + project.id
+                                },
+                            ),
+                        )
+                    }
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (checked) "✓" else "○",
+                    style = valueStyle,
+                    color = accentColor,
+                    modifier = Modifier.width(22.dp),
+                )
+                Text(
+                    text = project.name,
+                    style = textStyle,
+                    color = textColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = stringResource(R.string.backup_module_project_conversations, project.conversationCount),
+                    style = valueStyle,
+                    color = textColor.copy(alpha = 0.6f),
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        // 全局单元分组：23 行
+        Text(
+            text = stringResource(R.string.backup_module_group_units),
+            style = textStyle,
+            color = textColor,
+        )
+        units.forEach { unit ->
+            val checked = selection.isUnitSelected(unit.unitId)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onChange(selection.withUnitSelected(unit.unitId, !checked, allProjectIds)) }
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (checked) "✓" else "○",
+                    style = valueStyle,
+                    color = accentColor,
+                    modifier = Modifier.width(22.dp),
+                )
+                Text(
+                    text = stringResource(unitLabelRes(unit.unitId)),
+                    style = textStyle,
+                    color = textColor,
+                    modifier = Modifier.weight(1f),
+                )
+                if (unit.sensitive) {
+                    Text(
+                        text = stringResource(R.string.backup_module_sensitive),
+                        style = valueStyle,
+                        color = accentColor,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 「按单元恢复」弹窗：列出包内单元 + 冲突选项。 */
+@Composable
+private fun ModuleRestoreDialog(
+    show: Boolean,
+    uiStyle: AppearanceUiStyle,
+    info: EtaModuleBackupInfo?,
+    units: List<String>,
+    selection: EtaModuleSelection,
+    overwrite: Boolean,
+    busy: Boolean,
+    onChange: (EtaModuleSelection) -> Unit,
+    onOverwriteChange: (Boolean) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val confirmText = stringResource(R.string.backup_module_confirm_restore)
+    val confirmEnabled = !busy && selection.checkedUnitCount() > 0
+    when (uiStyle) {
+        AppearanceUiStyle.COUI -> CouiConfirmDialog(
+            visible = show,
+            title = stringResource(R.string.backup_module_restore),
+            message = null,
+            confirmText = confirmText,
+            confirmEnabled = confirmEnabled,
+            cancelEnabled = !busy,
+            onConfirm = onConfirm,
+            onDismissRequest = onDismiss,
+        ) {
+            ModuleRestoreList(
+                info = info,
+                units = units,
+                selection = selection,
+                overwrite = overwrite,
+                onChange = onChange,
+                onOverwriteChange = onOverwriteChange,
+                scrollable = false,
+                textColor = COUITheme.colorScheme.labelPrimary,
+                accentColor = COUITheme.colorScheme.primary,
+                textStyle = COUITheme.textStyles.bodyM,
+                valueStyle = COUITheme.textStyles.bodyM,
+            )
+        }
+        AppearanceUiStyle.MIUIX -> GlassDialog(
+            show = show,
+            backdrop = currentGlassOverlayBackdrop(),
+            title = stringResource(R.string.backup_module_restore),
+            summary = null,
+            onDismissRequest = onDismiss,
+        ) {
+            ModuleRestoreList(
+                info = info,
+                units = units,
+                selection = selection,
+                overwrite = overwrite,
+                onChange = onChange,
+                onOverwriteChange = onOverwriteChange,
+                scrollable = true,
+                textColor = MiuixTheme.colorScheme.onSurface,
+                accentColor = MiuixTheme.colorScheme.primary,
+                textStyle = MiuixTheme.textStyles.body2,
+                valueStyle = MiuixTheme.textStyles.footnote1,
+            )
+            MiuixDialogActions(
+                confirmText = confirmText,
+                cancelEnabled = !busy,
+                confirmEnabled = confirmEnabled,
+                onCancel = onDismiss,
+                onConfirm = onConfirm,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ModuleRestoreList(
+    info: EtaModuleBackupInfo?,
+    units: List<String>,
+    selection: EtaModuleSelection,
+    overwrite: Boolean,
+    onChange: (EtaModuleSelection) -> Unit,
+    onOverwriteChange: (Boolean) -> Unit,
+    scrollable: Boolean,
+    textColor: Color,
+    accentColor: Color,
+    textStyle: TextStyle,
+    valueStyle: TextStyle,
+) {
+    val packageProjectIds = info?.selection?.projectIds ?: emptySet()
+    fun toggleAll(checked: Boolean) {
+        var next = selection
+        units.forEach { unitId ->
+            next = if (unitId == "projects") {
+                next.copy(projectIds = if (checked) packageProjectIds else emptySet())
+            } else {
+                next.withUnitSelected(unitId, checked)
+            }
+        }
+        onChange(next)
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (scrollable) {
+                    Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.backup_module_select_all),
+                style = valueStyle,
+                color = accentColor,
+                modifier = Modifier.clickable { toggleAll(true) },
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = stringResource(R.string.backup_module_select_none),
+                style = valueStyle,
+                color = accentColor,
+                modifier = Modifier.clickable { toggleAll(false) },
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = stringResource(R.string.backup_module_selected_count, selection.checkedUnitCount()),
+                style = valueStyle,
+                color = textColor.copy(alpha = 0.65f),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        units.forEach { unitId ->
+            val checked = selection.isUnitSelected(unitId)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        onChange(
+                            if (unitId == "projects") {
+                                selection.withUnitSelected("projects", !checked, packageProjectIds)
+                            } else {
+                                selection.withUnitSelected(unitId, !checked)
+                            },
+                        )
+                    }
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (checked) "✓" else "○",
+                    style = valueStyle,
+                    color = accentColor,
+                    modifier = Modifier.width(22.dp),
+                )
+                Text(
+                    text = stringResource(unitLabelRes(unitId)),
+                    style = textStyle,
+                    color = textColor,
+                    modifier = Modifier.weight(1f),
+                )
+                val count = info?.let { unitCountLabel(unitId, it.counts) }
+                if (count != null) {
+                    Text(
+                        text = count,
+                        style = valueStyle,
+                        color = textColor.copy(alpha = 0.6f),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onOverwriteChange(false) }
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = if (!overwrite) "✓" else "○",
+                style = valueStyle,
+                color = accentColor,
+                modifier = Modifier.width(22.dp),
+            )
+            Text(
+                text = stringResource(R.string.backup_module_conflict_skip),
+                style = textStyle,
+                color = textColor,
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onOverwriteChange(true) }
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = if (overwrite) "✓" else "○",
+                style = valueStyle,
+                color = accentColor,
+                modifier = Modifier.width(22.dp),
+            )
+            Text(
+                text = stringResource(R.string.backup_module_conflict_overwrite),
+                style = textStyle,
+                color = textColor,
+            )
+        }
+    }
+}
+
+/** unitId → 文案资源。 */
+private fun unitLabelRes(unitId: String): Int = when (unitId) {
+    "projects" -> R.string.backup_unit_projects
+    "ungrouped" -> R.string.backup_unit_ungrouped
+    "providers" -> R.string.backup_unit_providers
+    "roleplay" -> R.string.backup_unit_roleplay
+    "memory" -> R.string.backup_unit_memory
+    "skills" -> R.string.backup_unit_skills
+    "mcp" -> R.string.backup_unit_mcp
+    "scheduled" -> R.string.backup_unit_scheduled
+    "settings" -> R.string.backup_unit_settings
+    "runtime" -> R.string.backup_unit_runtime
+    "tokenUsage" -> R.string.backup_unit_token_usage
+    "skillFiles" -> R.string.backup_unit_skill_files
+    "promptSnapshots" -> R.string.backup_unit_prompt_snapshots
+    "workflow" -> R.string.backup_unit_workflow
+    "kb" -> R.string.backup_unit_kb
+    "generatedImages" -> R.string.backup_unit_generated_images
+    "attachments" -> R.string.backup_unit_attachments
+    "chatBackgrounds" -> R.string.backup_unit_chat_backgrounds
+    "notificationHistory" -> R.string.backup_unit_notification_history
+    "browserData" -> R.string.backup_unit_browser_data
+    "uiPrefs" -> R.string.backup_unit_ui_prefs
+    "diagnostics" -> R.string.backup_unit_diagnostics
+    "credentials" -> R.string.backup_unit_credentials
+    else -> R.string.backup_unit_projects
+}
+
+/** 包内单元的数量标签：能显示几个算几个，无计数返回 null。 */
+private fun unitCountLabel(unitId: String, counts: EtaModuleSummary): String? = when (unitId) {
+    "projects" -> counts.projectCount.toString()
+    "ungrouped" -> counts.conversationCount.toString()
+    "providers" -> counts.providerCount.toString()
+    "roleplay" -> counts.characterCount.toString()
+    "skills" -> counts.skillCount.toString()
+    "mcp" -> counts.mcpCount.toString()
+    "scheduled" -> counts.taskCount.toString()
+    "runtime" -> counts.runtimeCount.toString()
+    "tokenUsage" -> counts.tokenUsageCount.toString()
+    else -> null
+}
+
+private fun defaultModuleBackupFileName(): String =
+    "eta-modules-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())}.zip"
+
+/** 按单元备份 / 恢复的结果摘要。 */
+private fun showModuleReport(
+    context: Context,
+    title: String,
+    lines: List<String>,
+    needsRestart: Boolean,
+) {
+    val body = lines.joinToString("\n") { "• $it" }
+    val builder = android.app.AlertDialog.Builder(context)
+        .setTitle(title)
+        .setMessage(body)
+        .setPositiveButton(if (needsRestart) "立即重启" else "知道了") { _, _ ->
+            if (needsRestart) restartApp(context)
+        }
+    if (needsRestart) builder.setNegativeButton("稍后", null)
+    runCatching { builder.show() }
+        .onFailure {
+            Toast.makeText(context, "$title\n$body", Toast.LENGTH_LONG).show()
+        }
 }

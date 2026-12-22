@@ -7,8 +7,10 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Relation
+import kotlinx.serialization.Serializable
 
 @Entity(tableName = "runtime_results")
+@Serializable
 internal data class RuntimeResultEntity(
     @PrimaryKey @ColumnInfo(name = "run_id") val runId: String,
     @ColumnInfo(name = "handoff_id") val handoffId: String,
@@ -40,6 +42,7 @@ internal data class RuntimeResultHeader(
 )
 
 @Entity(tableName = "runtime_archive_runs")
+@Serializable
 internal data class RuntimeArchiveRunEntity(
     @PrimaryKey @ColumnInfo(name = "archive_run_id") val archiveRunId: String,
     @ColumnInfo(name = "run_id") val runId: String,
@@ -74,6 +77,7 @@ internal data class RuntimeArchiveRunEntity(
         Index(value = ["archive_run_id", "sort_index"], unique = true),
     ],
 )
+@Serializable
 internal data class RuntimeArchiveEventEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     @ColumnInfo(name = "archive_run_id") val archiveRunId: String,
@@ -91,6 +95,7 @@ internal data class RuntimeArchiveRunWithEvents(
 )
 
 @Entity(tableName = "runtime_inflight_runs")
+@Serializable
 internal data class RuntimeInFlightRunEntity(
     @ColumnInfo(name = "transcript_json", defaultValue = "'[]'") val transcriptJson: String = "[]",
     @PrimaryKey @ColumnInfo(name = "run_id") val runId: String,
@@ -121,6 +126,7 @@ internal data class RuntimeInFlightRunEntity(
         Index(value = ["run_id", "sort_index"], unique = true),
     ],
 )
+@Serializable
 internal data class RuntimeInFlightEventEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     @ColumnInfo(name = "run_id") val runId: String,

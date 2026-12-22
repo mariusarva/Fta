@@ -346,6 +346,32 @@ internal interface ConversationDao : ChunkedTextDao {
     @Query("DELETE FROM conversation_state")
     suspend fun deleteState()
 
+    // ---- 模块备份（eta-module-backup v1）：按项目/未分组分页导出与按会话删除 ----
+
+    @Query("SELECT * FROM conversations WHERE project_id = :projectId ORDER BY updated_at ASC, id ASC LIMIT :limit OFFSET :offset")
+    suspend fun conversationsByProjectPage(projectId: String, limit: Int, offset: Int): List<ConversationEntity>
+
+    @Query("SELECT * FROM conversations WHERE project_id IS NULL ORDER BY updated_at ASC, id ASC LIMIT :limit OFFSET :offset")
+    suspend fun conversationsUngroupedPage(limit: Int, offset: Int): List<ConversationEntity>
+
+    @Query("SELECT COUNT(*) FROM conversations WHERE project_id = :projectId")
+    suspend fun conversationCountByProject(projectId: String): Int
+
+    @Query("SELECT * FROM conversation_messages WHERE conversation_id = :conversationId ORDER BY sort_index ASC LIMIT :limit OFFSET :offset")
+    suspend fun messagesByConversationPage(conversationId: String, limit: Int, offset: Int): List<ConversationMessageEntity>
+
+    @Query("SELECT * FROM conversation_context_checkpoints WHERE conversation_id = :conversationId LIMIT :limit OFFSET :offset")
+    suspend fun checkpointsByConversationPage(conversationId: String, limit: Int, offset: Int): List<ConversationContextCheckpointEntity>
+
+    @Query("DELETE FROM conversation_messages WHERE conversation_id = :conversationId")
+    suspend fun deleteMessagesByConversation(conversationId: String)
+
+    @Query("DELETE FROM conversation_context_checkpoints WHERE conversation_id = :conversationId")
+    suspend fun deleteCheckpointsByConversation(conversationId: String)
+
+    @Query("DELETE FROM conversations WHERE id = :conversationId")
+    suspend fun deleteConversationById(conversationId: String)
+
     @Transaction
     suspend fun replaceAll(
         conversations: List<ConversationEntity>,
