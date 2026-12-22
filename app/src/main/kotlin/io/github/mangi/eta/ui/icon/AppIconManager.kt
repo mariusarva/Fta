@@ -29,24 +29,62 @@ internal object AppIconManager {
         return fallback.id
     }
 
-    /** 兼容入口：旧调用点（非运行态通知）统一走方形预设图标。 */
+    /** 兼容入口：旧调用点（非运行态通知）统一走方形固定液态玻璃图标。 */
     fun currentNotificationSmallIcon(context: Context): Icon = squareNotificationSmallIcon(context)
 
     /**
-     * 非运行态通知小图标：当前所选图标预设的彩色方形位图（144×144），
-     * 与桌面/设置选中的图标一致；不采用固定黑曜石。
+     * 方形通知小图标（1.6.11 定格）：**固定为液态玻璃（liquid_glass）**，不再跟随
+     * 桌面图标预设切换，也不读 currentActiveId。
+     *
+     * 为什么显式 bg+fg 绘制：`mipmap/ic_launcher_liquid_glass` 是 AdaptiveIconDrawable，
+     * 直接 `drawable.draw(canvas)` 会落成白板（1.6.10 运行中卡片就是这么白掉的）。
+     * 这里直接取底层两层 drawable，自己按 144×144 叠画：浅蓝渐变底
+     * (`ic_launcher_bg_liquid_glass`) + 蓝色圆眼前景 (`ic_launcher_fg_liquid_glass`)，
+     * 失败时回落 mipmap 资源，保证卡片绝不会是白板。
      */
     fun squareNotificationSmallIcon(context: Context): Icon {
-        val p = AppIconCatalog.findById(currentActiveId(context, AppIconCatalog.DEFAULT_ID))
-        val b = AppIconCatalog.renderPreviewBitmap(context, p, sizePx = 144)
-        return if (b != null) Icon.createWithBitmap(b) else Icon.createWithResource(context, p.mipmapRes)
+        val bitmap = runCatching {
+            val size = 144
+            val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            val bg = ContextCompat.getDrawable(context, R.drawable.ic_launcher_bg_liquid_glass)
+            if (bg != null) {
+                bg.setBounds(0, 0, size, size)
+                bg.draw(canvas)
+            } else {
+                canvas.drawColor(0xFFEAF3FF.toInt())
+            }
+            val fg = ContextCompat.getDrawable(context, R.drawable.ic_launcher_fg_liquid_glass)
+            if (fg != null) {
+                fg.setBounds(0, 0, size, size)
+                fg.draw(canvas)
+            }
+            Icon.createWithBitmap(bmp)
+        }.getOrNull()
+        return bitmap ?: Icon.createWithResource(context, R.mipmap.ic_launcher_liquid_glass)
     }
 
     /**
-     * 历史入口（原「固定圆形白」）保留兼容，行为等同 [squareNotificationSmallIcon]：
-     * 1.6.10 起所有通知卡片小图标统一跟随「桌面图标」所选预设，不再有固定白圆。
+     * 固定圆形白：思考中 / 运行中 (AgentExecutionService status != null) 与 MCP 四处专用。
+     * 1.6.11 恢复 1.6.9 验证正确的实现。
+     *
+     * 必须用位图：`ic_notification` 是纯白 vector，走 `Icon.createWithResource` 时
+     * HyperOS 会把通知小图标按单色重绘进自己的深色圆角容器（≈#323336），
+     * 在通知中心看起来就是一个「黑曜石」方块。改成 144×144 位图后系统按位图渲染，
+     * 保留圆形白本身，不再套深色容器。
      */
-    fun circularNotificationSmallIcon(context: Context): Icon = squareNotificationSmallIcon(context)
+    fun circularNotificationSmallIcon(context: Context): Icon {
+        val bitmap = runCatching {
+            val drawable = ContextCompat.getDrawable(context, R.drawable.ic_notification) ?: return@runCatching null
+            val sizePx = 144
+            val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            drawable.setBounds(0, 0, sizePx, sizePx)
+            drawable.draw(canvas)
+            bmp
+        }.getOrNull()
+        return if (bitmap != null) Icon.createWithBitmap(bitmap) else Icon.createWithResource(context, R.drawable.ic_notification)
+    }
 
     /**
      * 先启用目标 alias，再禁用其余 alias，始终附带 `DONT_KILL_APP`，

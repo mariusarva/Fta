@@ -130,7 +130,7 @@ internal class McpServerForegroundService : Service() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             return Notification.Builder(context, CHANNEL_ID)
-                .setSmallIcon(AppIconManager.squareNotificationSmallIcon(context))
+                .setSmallIcon(AppIconManager.circularNotificationSmallIcon(context))
                 .setColor(BRAND_COLOR)
                 .setContentTitle(context.getString(R.string.mcp_host_fg_title))
                 .setContentText(endpointUrl)

@@ -203,7 +203,7 @@ internal object EtaMcpServerHost {
         manager.notify(
             GUI_NOTIFICATION_ID,
             Notification.Builder(context, STATUS_CHANNEL)
-                .setSmallIcon(AppIconManager.squareNotificationSmallIcon(context))
+                .setSmallIcon(AppIconManager.circularNotificationSmallIcon(context))
                 .setContentTitle(context.getString(R.string.mcp_host_gui_active_title))
                 .setContentText(context.getString(R.string.mcp_host_gui_active_text))
                 .setOngoing(true)
@@ -219,7 +219,7 @@ internal object EtaMcpServerHost {
         manager.notify(
             PORT_NOTIFICATION_ID,
             Notification.Builder(context, STATUS_CHANNEL)
-                .setSmallIcon(AppIconManager.squareNotificationSmallIcon(context))
+                .setSmallIcon(AppIconManager.circularNotificationSmallIcon(context))
                 .setContentTitle(context.getString(R.string.mcp_host_port_changed_title))
                 .setContentText(context.getString(R.string.mcp_host_port_changed_text, previous, current))
                 .setAutoCancel(true)
