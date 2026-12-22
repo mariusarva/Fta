@@ -105,7 +105,9 @@ internal object MagpieController {
             // status.json 会停留在旧版本；读之前先刷新一次，保证显示与磁盘二进制/进程一致。
             append("sh ").append(layout.statusScript).append(" >/dev/null 2>&1; ")
             append("printf '\\001'; cat ").append(layout.statusJson).append(" 2>/dev/null; ")
-            append("printf '\\001'; test -f ").append(layout.stoppedFlag).append(" && echo 1 || echo 0; ")
+            append("printf '\\001'; ")
+            append("if test -f ").append(layout.exitFlag).append("; then echo 0; ")
+            append("elif test -f ").append(layout.stoppedFlag).append("; then echo 1; else echo 0; fi; ")
             append("printf '\\001'")
         }
         val result = run(command, 20_000L, 64 * 1024)
@@ -174,9 +176,11 @@ internal object MagpieController {
                 "sh ${layout.serviceScript} stop"
             }
             Action.StopForExit -> if (layout.appMode) {
-                // 退出即停：只写 .exit_stopped。手动停止写的是 .user_stopped，
-                // 两者分开，才能做到「退出彻底停、再次进入自动开」。
-                "touch ${layout.exitFlag}; sh ${layout.serviceScript} stop"
+                // 退出即停：只保留 .exit_stopped。手动停止写的是 .user_stopped，
+                // 但 magpie.service 的 stop() 不管谁调都会 touch .user_stopped（v0.7.x 实测），
+                // 所以 stop 之后立刻把误写的手动标记删掉：
+                // 「划掉后台」= exit 标记；「点了停止网关」= 手动标记，两者才能分开。
+                "touch ${layout.exitFlag}; sh ${layout.serviceScript} stop; rm -f ${layout.stoppedFlag}"
             } else {
                 "sh ${layout.serviceScript} stop"
             }

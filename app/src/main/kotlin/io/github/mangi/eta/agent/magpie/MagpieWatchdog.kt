@@ -63,14 +63,15 @@ internal object MagpieWatchdog {
     private suspend fun pollOnce() {
         val installed = MagpieInstaller.isAppModeInstalled()
         if (!installed) return
-        if (readInt(stoppedProbe()) == 1) {
-            // 用户手动停过：清掉宽限时间，别在标记消失前抢跑
+        // 「退出即停」写下的标记：说明用户已经把 Fta 从最近任务移除，别再拉回来。
+        // 回到 App 时由 MagpieLifecycle.onAppForeground() 清掉它并 kick()。
+        // 先判 exit 标记：它存在时即使同时有残留的 .user_stopped，也属于退出流程，不是手动停止。
+        if (readInt(exitProbe()) == 1) {
             lastAttemptMs.set(0L)
             return
         }
-        // 「退出即停」写下的标记：说明用户已经把 Fta 从最近任务移除，别再拉回来。
-        // 回到 App 时由 MagpieLifecycle.onAppForeground() 清掉它并 kick()。
-        if (readInt(exitProbe()) == 1) {
+        if (readInt(stoppedProbe()) == 1) {
+            // 用户手动停过：清掉宽限时间，别在标记消失前抢跑
             lastAttemptMs.set(0L)
             return
         }

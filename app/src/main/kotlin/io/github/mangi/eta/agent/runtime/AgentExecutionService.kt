@@ -167,7 +167,7 @@ internal class AgentExecutionService : Service() {
 
     private fun notification(): Notification {
         val status = runStatus
-        val smallIcon = if (status != null) AppIconManager.circularNotificationSmallIcon(this) else AppIconManager.squareNotificationSmallIcon(this)
+        val smallIcon = AppIconManager.squareNotificationSmallIcon(this)
         val conversationIdSnapshot = currentConversationId
         val archivedSourceSnapshot = currentArchivedSource
         val archivedKeySnapshot = currentArchivedKey

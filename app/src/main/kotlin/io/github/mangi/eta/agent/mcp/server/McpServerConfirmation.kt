@@ -61,7 +61,7 @@ internal object McpServerConfirmation {
                 ),
             ).build()
             val notification = Notification.Builder(context, CHANNEL)
-                .setSmallIcon(AppIconManager.circularNotificationSmallIcon(context))
+                .setSmallIcon(AppIconManager.squareNotificationSmallIcon(context))
                 .setContentTitle(context.getString(R.string.mcp_host_confirm_title, clientName, toolName))
                 .setContentText(context.getString(R.string.mcp_host_confirm_text, context.getString(tierTitle(tier)), TIMEOUT_SECONDS))
                 .setCategory(Notification.CATEGORY_REMINDER)
