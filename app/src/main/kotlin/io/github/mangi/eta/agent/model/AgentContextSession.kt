@@ -3,6 +3,7 @@ package io.github.mangi.eta.agent.model
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.runtime.AgentEvent
 import io.github.mangi.eta.agent.runtime.AgentRunController
+import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.core.AppStrings
 import org.json.JSONArray
 
@@ -79,8 +80,9 @@ internal class AgentContextSession(
         }
         // 恢复后的会话还没有观测到 inputTokens：按字符数保守估算，避免带着超大历史直接请求撞 400。
         val estimatedTokens = before ?: if (estimateSuppressed) null else estimateTokensFromMessages()
+        val triggerRatio = Prefs.compactionTriggerRatioPercent().coerceIn(50, 98) / 100.0
         if (!force && (!config.autoCompactionEnabled || contextWindow == null || estimatedTokens == null ||
-                estimatedTokens < contextWindow * TRIGGER_RATIO)
+                estimatedTokens < contextWindow * triggerRatio)
         ) {
             try {
                 publishSnapshot()
@@ -182,16 +184,24 @@ internal class AgentContextSession(
     }
 
     private fun estimateTokensFromMessages(): Int? {
-        var chars = 0
+        var cjk = 0
+        var ascii = 0
         for (index in systemCount until messages.length()) {
             val message = messages.optJSONObject(index) ?: continue
             if (message.optBoolean("_eta_observation")) continue
-            chars += message.optString("content").length
-            chars += message.optString("reasoning_content").length
-            chars += message.optString("tool_calls").length
+            val text = message.optString("content") +
+                message.optString("reasoning_content") +
+                message.optString("tool_calls")
+            for (ch in text) {
+                val cp = ch.code
+                val isCjk = (cp in 0x2E80..0x9FFF) || (cp in 0xF900..0xFAFF) ||
+                    (cp in 0xFF00..0xFFEF) || (cp in 0x3000..0x303F)
+                if (isCjk) cjk++ else ascii++
+            }
         }
-        if (chars <= 0) return null
-        return chars / 2
+        if (cjk == 0 && ascii == 0) return null
+        // CJK 约 1 字≈1 token；ASCII/代码约 4 字≈1 token，避免旧「字符÷2」把代码/英文高估一倍导致过早压缩
+        return cjk + (ascii + 3) / 4
     }
 
     private fun durableHistory(source: JSONArray): List<AgentModelClient.ConversationMessage> {
@@ -201,9 +211,5 @@ internal class AgentContextSession(
             if (!message.optBoolean("_eta_observation")) durable.put(message)
         }
         return AgentConversationCodec.transcript(durable, 0, sensitiveIds())
-    }
-
-    private companion object {
-        const val TRIGGER_RATIO = 0.85
     }
 }
