@@ -111,4 +111,4 @@ rebase:
             fi
             apk=$(ls app/build/outputs/apk/release/Fta-v*.apk | head -1)
             echo "APK: $apk"
-            python3 scripts/cnb-upload-commit-asset.py "1.6.${FORK_VERSION}" "$apk"
+            python3 scripts/cnb-upload-commit-asset.py "1.7.${FORK_VERSION}" "$apk"

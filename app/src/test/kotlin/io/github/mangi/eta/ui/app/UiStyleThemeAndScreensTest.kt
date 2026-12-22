@@ -290,6 +290,9 @@ class UiStyleThemeAndScreensTest {
                                 onBack = { backPressedCount++ },
                                 onExport = { error("unused") },
                                 onImport = { error("unused") },
+                                onExportModuleBackup = { _, _ -> error("unused") },
+                                onInspectModuleBackup = { error("unused") },
+                                onImportModuleBackup = { _, _, _ -> error("unused") },
                             )
                             12 -> AgentMemoryScreen(state = memoryState, onAction = {})
                             13 -> SpeechSettingsScreen(onBack = { backPressedCount++ }, onNavigate = {})

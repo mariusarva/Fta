@@ -21,6 +21,12 @@ import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.core.safeStackTrace
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.repository.EtaBackupSummary
+import io.github.mangi.eta.data.repository.EtaModuleBackup
+import io.github.mangi.eta.data.repository.EtaModuleBackupInfo
+import io.github.mangi.eta.data.repository.EtaModuleProjectOption
+import io.github.mangi.eta.data.repository.EtaModuleSelection
+import io.github.mangi.eta.data.repository.EtaModuleSummary
+import io.github.mangi.eta.data.repository.EtaModuleUnitOption
 import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.MiuixDialogActions
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
@@ -74,8 +80,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import android.content.Intent
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.ui.platform.LocalContext
@@ -86,6 +95,9 @@ internal fun DataBackupScreen(
     onBack: () -> Unit,
     onExport: suspend (OutputStream) -> EtaBackupSummary,
     onImport: suspend (InputStream) -> EtaBackupSummary,
+    onExportModuleBackup: suspend (EtaModuleSelection, OutputStream) -> EtaModuleSummary,
+    onInspectModuleBackup: suspend (InputStream) -> EtaModuleBackupInfo,
+    onImportModuleBackup: suspend (InputStream, EtaModuleSelection, Boolean) -> EtaModuleSummary,
 ) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -198,6 +210,199 @@ internal fun DataBackupScreen(
         if (uri != null) {
             pendingImportUri = uri
             showImportDialog = true
+        }
+    }
+
+    // ---- 按单元备份 / 按单元恢复 ----
+    var moduleProjects by remember { mutableStateOf<List<EtaModuleProjectOption>>(emptyList()) }
+    var moduleUnits by remember { mutableStateOf<List<EtaModuleUnitOption>>(emptyList()) }
+    var showModuleExportDialog by remember { mutableStateOf(false) }
+    var moduleExportSelection by remember { mutableStateOf(EtaModuleSelection.defaults()) }
+    var moduleExportPending by remember { mutableStateOf<EtaModuleSelection?>(null) }
+    var showModuleRestoreDialog by remember { mutableStateOf(false) }
+    var moduleRestoreUri by remember { mutableStateOf<Uri?>(null) }
+    var moduleRestoreInfo by remember { mutableStateOf<EtaModuleBackupInfo?>(null) }
+    var moduleRestoreUnits by remember { mutableStateOf<List<String>>(emptyList()) }
+    var moduleRestoreSelection by remember { mutableStateOf(EtaModuleSelection.defaults()) }
+    var moduleRestoreOverwrite by remember { mutableStateOf(false) }
+
+    val moduleExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip"),
+    ) { uri ->
+        val selection = moduleExportPending
+        moduleExportPending = null
+        if (uri != null && selection != null) {
+            scope.launch {
+                busy = true
+                try {
+                    val output = context.contentResolver.openOutputStream(uri)
+                        ?: error(context.getString(R.string.data_backup_file_open_failed))
+                    val summary = output.use { onExportModuleBackup(selection, it) }
+                    val lines = buildList {
+                        add(
+                            context.getString(R.string.backup_module_group_projects) +
+                                "：" + summary.projectCount +
+                                "　会话：" + summary.conversationCount +
+                                "　消息：" + summary.messageCount,
+                        )
+                        add(
+                            "文件：" + summary.fileCount +
+                                "（" + (summary.fileBytes / 1024L) + " KB）",
+                        )
+                        add(
+                            "模型提供商：" + summary.providerCount +
+                                "　角色：" + summary.characterCount +
+                                "　技能：" + summary.skillCount +
+                                "　MCP：" + summary.mcpCount +
+                                "　定时任务：" + summary.taskCount,
+                        )
+                        addAll(summary.warnings)
+                    }
+                    showModuleReport(
+                        context = context,
+                        title = context.getString(R.string.backup_module_export_done),
+                        lines = lines,
+                        needsRestart = false,
+                    )
+                } catch (throwable: Throwable) {
+                    showFailure(throwable)
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
+
+    val moduleRestoreLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                busy = true
+                try {
+                    val input = context.contentResolver.openInputStream(uri)
+                        ?: error(context.getString(R.string.data_backup_file_open_failed))
+                    val info = input.use { onInspectModuleBackup(it) }
+                    if (info.format != EtaModuleBackup.FORMAT) {
+                        Toast.makeText(context, R.string.backup_module_invalid_file, Toast.LENGTH_LONG).show()
+                        return@launch
+                    }
+                    val units = EtaModuleBackup.presentUnits(info)
+                    if (units.isEmpty()) {
+                        Toast.makeText(context, R.string.backup_module_nothing_selected, Toast.LENGTH_LONG).show()
+                        return@launch
+                    }
+                    moduleRestoreUri = uri
+                    moduleRestoreInfo = info
+                    moduleRestoreUnits = units
+                    moduleRestoreSelection = info.selection
+                    moduleRestoreOverwrite = false
+                    showModuleRestoreDialog = true
+                } catch (throwable: Throwable) {
+                    showFailure(throwable)
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
+
+    val openModuleExport: () -> Unit = {
+        if (!busy) {
+            scope.launch {
+                moduleProjects = runCatching { EtaModuleBackup.projectOptions(context) }.getOrDefault(emptyList())
+                moduleUnits = runCatching { EtaModuleBackup.unitOptions() }.getOrDefault(emptyList())
+                moduleExportSelection = EtaModuleSelection.defaults()
+                showModuleExportDialog = true
+            }
+        }
+    }
+
+    val openModuleRestore: () -> Unit = {
+        if (!busy) {
+            moduleRestoreLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
+        }
+    }
+
+    val onConfirmModuleExport: () -> Unit = {
+        val selection = moduleExportSelection
+        if (selection.checkedUnitCount() == 0) {
+            Toast.makeText(context, R.string.backup_module_nothing_selected, Toast.LENGTH_SHORT).show()
+        } else if (!busy) {
+            showModuleExportDialog = false
+            moduleExportPending = selection
+            moduleExportLauncher.launch(defaultModuleBackupFileName())
+        }
+    }
+
+    val onConfirmModuleRestore: () -> Unit = {
+        val uri = moduleRestoreUri
+        val info = moduleRestoreInfo
+        if (uri != null && info != null && !busy) {
+            val selection = moduleRestoreSelection
+            val overwrite = moduleRestoreOverwrite
+            if (selection.checkedUnitCount() == 0) {
+                Toast.makeText(context, R.string.backup_module_nothing_selected, Toast.LENGTH_SHORT).show()
+            } else {
+                showModuleRestoreDialog = false
+                val runRestore: () -> Unit = {
+                    scope.launch {
+                        busy = true
+                        try {
+                            // SAF 的 InputStream 只能读一次：每次恢复重新 openInputStream。
+                            val input = context.contentResolver.openInputStream(uri)
+                                ?: error(context.getString(R.string.data_backup_file_open_failed))
+                            val summary = input.use { onImportModuleBackup(it, selection, overwrite) }
+                            val lines = buildList {
+                                add(
+                                    context.getString(R.string.backup_module_group_projects) +
+                                        "：" + summary.projectCount +
+                                        "　会话：" + summary.conversationCount +
+                                        "　消息：" + summary.messageCount,
+                                )
+                                add(
+                                    "文件：" + summary.fileCount +
+                                        "（" + (summary.fileBytes / 1024L) + " KB）",
+                                )
+                                add(
+                                    "跳过文本：" + summary.skippedTextCount +
+                                        "　跳过图片：" + summary.strippedImageCount,
+                                )
+                                addAll(summary.warnings)
+                                if (summary.pendingRestart) {
+                                    add(context.getString(R.string.backup_module_restore_pending_restart))
+                                }
+                            }
+                            showModuleReport(
+                                context = context,
+                                title = context.getString(R.string.backup_module_restore_done),
+                                lines = lines,
+                                needsRestart = summary.pendingRestart,
+                            )
+                        } catch (throwable: Throwable) {
+                            showFailure(throwable)
+                        } finally {
+                            moduleRestoreUri = null
+                            moduleRestoreInfo = null
+                            busy = false
+                        }
+                    }
+                }
+                if (selection.memory) {
+                    runCatching {
+                        android.app.AlertDialog.Builder(context)
+                            .setTitle(R.string.backup_module_restore)
+                            .setMessage(R.string.backup_module_memory_overwrite_warning)
+                            .setPositiveButton(R.string.backup_module_confirm_restore) { _, _ -> runRestore() }
+                            .setNegativeButton(R.string.action_cancel, null)
+                            .show()
+                    }.onFailure {
+                        Toast.makeText(context, R.string.backup_module_memory_overwrite_warning, Toast.LENGTH_LONG).show()
+                    }
+                } else {
+                    runRestore()
+                }
+            }
         }
     }
 
@@ -315,6 +520,27 @@ internal fun DataBackupScreen(
                             onClick = {
                                 importLauncher.launch(arrayOf("application/json", "text/plain", "application/zip", "application/octet-stream"))
                             },
+                        )
+                    }
+                }
+                CouiPreferenceGroup(title = stringResource(R.string.backup_module_section_title)) {
+                    item {
+                        CouiPreference(
+                            title = stringResource(R.string.backup_module_export),
+                            summary = if (busy) {
+                                stringResource(R.string.data_backup_working)
+                            } else {
+                                null
+                            },
+                            enabled = !busy,
+                            onClick = openModuleExport,
+                        )
+                    }
+                    item {
+                        CouiPreference(
+                            title = stringResource(R.string.backup_module_restore),
+                            enabled = !busy,
+                            onClick = openModuleRestore,
                         )
                     }
                 }
@@ -451,6 +677,26 @@ internal fun DataBackupScreen(
                         )
                     }
                 }
+                item(key = "modules") {
+                    SmallTitle(stringResource(R.string.backup_module_section_title))
+                    Card(
+                        modifier = Modifier
+                            .padding(horizontal = 12.dp)
+                            .padding(bottom = 12.dp),
+                    ) {
+                        ArrowPreference(
+                            title = stringResource(R.string.backup_module_export),
+                            summary = if (busy) stringResource(R.string.data_backup_working) else "",
+                            enabled = !busy,
+                            onClick = openModuleExport,
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.backup_module_restore),
+                            enabled = !busy,
+                            onClick = openModuleRestore,
+                        )
+                    }
+                }
                 item(key = "auto") {
                     SmallTitle("自动备份")
                     Card(
@@ -513,6 +759,32 @@ internal fun DataBackupScreen(
             }
         }
     }
+
+    // ---- 按单元备份 / 按单元恢复对话框 ----
+    ModuleExportDialog(
+        show = showModuleExportDialog,
+        uiStyle = LocalUiStyle.current,
+        selection = moduleExportSelection,
+        projects = moduleProjects,
+        units = moduleUnits,
+        busy = busy,
+        onChange = { moduleExportSelection = it },
+        onDismiss = { if (!busy) showModuleExportDialog = false },
+        onConfirm = onConfirmModuleExport,
+    )
+    ModuleRestoreDialog(
+        show = showModuleRestoreDialog,
+        uiStyle = LocalUiStyle.current,
+        info = moduleRestoreInfo,
+        units = moduleRestoreUnits,
+        selection = moduleRestoreSelection,
+        overwrite = moduleRestoreOverwrite,
+        busy = busy,
+        onChange = { moduleRestoreSelection = it },
+        onOverwriteChange = { moduleRestoreOverwrite = it },
+        onDismiss = { if (!busy) showModuleRestoreDialog = false },
+        onConfirm = onConfirmModuleRestore,
+    )
 
     // ---- 自动备份对话框 ----
     AutoBackupChoiceDialog(
@@ -887,4 +1159,523 @@ private fun showBackupReport(context: Context) {
     runCatching { builder.show() }.onFailure {
         Toast.makeText(context, text.take(500), Toast.LENGTH_LONG).show()
     }
+}
+
+/** 「按单元备份」弹窗：COUI 走 CouiConfirmDialog，MIUIX 走 GlassDialog。 */
+@Composable
+private fun ModuleExportDialog(
+    show: Boolean,
+    uiStyle: AppearanceUiStyle,
+    selection: EtaModuleSelection,
+    projects: List<EtaModuleProjectOption>,
+    units: List<EtaModuleUnitOption>,
+    busy: Boolean,
+    onChange: (EtaModuleSelection) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val confirmText = stringResource(R.string.backup_module_confirm_export)
+    val confirmEnabled = !busy && selection.checkedUnitCount() > 0
+    when (uiStyle) {
+        AppearanceUiStyle.COUI -> CouiConfirmDialog(
+            visible = show,
+            title = stringResource(R.string.backup_module_export),
+            message = null,
+            confirmText = confirmText,
+            confirmEnabled = confirmEnabled,
+            cancelEnabled = !busy,
+            onConfirm = onConfirm,
+            onDismissRequest = onDismiss,
+        ) {
+            ModuleExportList(
+                selection = selection,
+                projects = projects,
+                units = units,
+                onChange = onChange,
+                scrollable = false,
+                textColor = COUITheme.colorScheme.labelPrimary,
+                accentColor = COUITheme.colorScheme.primary,
+                textStyle = COUITheme.textStyles.bodyM,
+                valueStyle = COUITheme.textStyles.bodyM,
+            )
+        }
+        AppearanceUiStyle.MIUIX -> GlassDialog(
+            show = show,
+            backdrop = currentGlassOverlayBackdrop(),
+            title = stringResource(R.string.backup_module_export),
+            summary = null,
+            onDismissRequest = onDismiss,
+        ) {
+            ModuleExportList(
+                selection = selection,
+                projects = projects,
+                units = units,
+                onChange = onChange,
+                scrollable = true,
+                textColor = MiuixTheme.colorScheme.onSurface,
+                accentColor = MiuixTheme.colorScheme.primary,
+                textStyle = MiuixTheme.textStyles.body2,
+                valueStyle = MiuixTheme.textStyles.footnote1,
+            )
+            MiuixDialogActions(
+                confirmText = confirmText,
+                cancelEnabled = !busy,
+                confirmEnabled = confirmEnabled,
+                onCancel = onDismiss,
+                onConfirm = onConfirm,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ModuleExportList(
+    selection: EtaModuleSelection,
+    projects: List<EtaModuleProjectOption>,
+    units: List<EtaModuleUnitOption>,
+    onChange: (EtaModuleSelection) -> Unit,
+    scrollable: Boolean,
+    textColor: Color,
+    accentColor: Color,
+    textStyle: TextStyle,
+    valueStyle: TextStyle,
+) {
+    val allProjectIds = projects.map { it.id }.toSet()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (scrollable) {
+                    Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
+        // 顶部操作行：全选 / 全不选 / 恢复默认 + 已选计数
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.backup_module_select_all),
+                style = valueStyle,
+                color = accentColor,
+                modifier = Modifier.clickable { onChange(selection.selectAll().copy(projectIds = allProjectIds)) },
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = stringResource(R.string.backup_module_select_none),
+                style = valueStyle,
+                color = accentColor,
+                modifier = Modifier.clickable { onChange(selection.selectNone()) },
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = stringResource(R.string.backup_module_reset_default),
+                style = valueStyle,
+                color = accentColor,
+                modifier = Modifier.clickable { onChange(EtaModuleSelection.defaults()) },
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = stringResource(R.string.backup_module_selected_count, selection.checkedUnitCount()),
+                style = valueStyle,
+                color = textColor.copy(alpha = 0.65f),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        // 项目分组
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.backup_module_group_projects),
+                style = textStyle,
+                color = textColor,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = stringResource(R.string.backup_module_select_all),
+                style = valueStyle,
+                color = accentColor,
+                modifier = Modifier.clickable { onChange(selection.copy(projectIds = allProjectIds)) },
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = stringResource(R.string.backup_module_select_none),
+                style = valueStyle,
+                color = accentColor,
+                modifier = Modifier.clickable { onChange(selection.copy(projectIds = emptySet())) },
+            )
+        }
+        if (projects.isEmpty()) {
+            Text(
+                text = "—",
+                style = valueStyle,
+                color = textColor.copy(alpha = 0.5f),
+                modifier = Modifier.padding(vertical = 6.dp),
+            )
+        }
+        projects.forEach { project ->
+            val checked = project.id in selection.projectIds
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        onChange(
+                            selection.copy(
+                                projectIds = if (checked) {
+                                    selection.projectIds - project.id
+                                } else {
+                                    selection.projectIds + project.id
+                                },
+                            ),
+                        )
+                    }
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (checked) "✓" else "○",
+                    style = valueStyle,
+                    color = accentColor,
+                    modifier = Modifier.width(22.dp),
+                )
+                Text(
+                    text = project.name,
+                    style = textStyle,
+                    color = textColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = stringResource(R.string.backup_module_project_conversations, project.conversationCount),
+                    style = valueStyle,
+                    color = textColor.copy(alpha = 0.6f),
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        // 全局单元分组：23 行
+        Text(
+            text = stringResource(R.string.backup_module_group_units),
+            style = textStyle,
+            color = textColor,
+        )
+        units.forEach { unit ->
+            val checked = selection.isUnitSelected(unit.unitId)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onChange(selection.withUnitSelected(unit.unitId, !checked, allProjectIds)) }
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (checked) "✓" else "○",
+                    style = valueStyle,
+                    color = accentColor,
+                    modifier = Modifier.width(22.dp),
+                )
+                Text(
+                    text = stringResource(unitLabelRes(unit.unitId)),
+                    style = textStyle,
+                    color = textColor,
+                    modifier = Modifier.weight(1f),
+                )
+                if (unit.sensitive) {
+                    Text(
+                        text = stringResource(R.string.backup_module_sensitive),
+                        style = valueStyle,
+                        color = accentColor,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 「按单元恢复」弹窗：列出包内单元 + 冲突选项。 */
+@Composable
+private fun ModuleRestoreDialog(
+    show: Boolean,
+    uiStyle: AppearanceUiStyle,
+    info: EtaModuleBackupInfo?,
+    units: List<String>,
+    selection: EtaModuleSelection,
+    overwrite: Boolean,
+    busy: Boolean,
+    onChange: (EtaModuleSelection) -> Unit,
+    onOverwriteChange: (Boolean) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val confirmText = stringResource(R.string.backup_module_confirm_restore)
+    val confirmEnabled = !busy && selection.checkedUnitCount() > 0
+    when (uiStyle) {
+        AppearanceUiStyle.COUI -> CouiConfirmDialog(
+            visible = show,
+            title = stringResource(R.string.backup_module_restore),
+            message = null,
+            confirmText = confirmText,
+            confirmEnabled = confirmEnabled,
+            cancelEnabled = !busy,
+            onConfirm = onConfirm,
+            onDismissRequest = onDismiss,
+        ) {
+            ModuleRestoreList(
+                info = info,
+                units = units,
+                selection = selection,
+                overwrite = overwrite,
+                onChange = onChange,
+                onOverwriteChange = onOverwriteChange,
+                scrollable = false,
+                textColor = COUITheme.colorScheme.labelPrimary,
+                accentColor = COUITheme.colorScheme.primary,
+                textStyle = COUITheme.textStyles.bodyM,
+                valueStyle = COUITheme.textStyles.bodyM,
+            )
+        }
+        AppearanceUiStyle.MIUIX -> GlassDialog(
+            show = show,
+            backdrop = currentGlassOverlayBackdrop(),
+            title = stringResource(R.string.backup_module_restore),
+            summary = null,
+            onDismissRequest = onDismiss,
+        ) {
+            ModuleRestoreList(
+                info = info,
+                units = units,
+                selection = selection,
+                overwrite = overwrite,
+                onChange = onChange,
+                onOverwriteChange = onOverwriteChange,
+                scrollable = true,
+                textColor = MiuixTheme.colorScheme.onSurface,
+                accentColor = MiuixTheme.colorScheme.primary,
+                textStyle = MiuixTheme.textStyles.body2,
+                valueStyle = MiuixTheme.textStyles.footnote1,
+            )
+            MiuixDialogActions(
+                confirmText = confirmText,
+                cancelEnabled = !busy,
+                confirmEnabled = confirmEnabled,
+                onCancel = onDismiss,
+                onConfirm = onConfirm,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ModuleRestoreList(
+    info: EtaModuleBackupInfo?,
+    units: List<String>,
+    selection: EtaModuleSelection,
+    overwrite: Boolean,
+    onChange: (EtaModuleSelection) -> Unit,
+    onOverwriteChange: (Boolean) -> Unit,
+    scrollable: Boolean,
+    textColor: Color,
+    accentColor: Color,
+    textStyle: TextStyle,
+    valueStyle: TextStyle,
+) {
+    val packageProjectIds = info?.selection?.projectIds ?: emptySet()
+    fun toggleAll(checked: Boolean) {
+        var next = selection
+        units.forEach { unitId ->
+            next = if (unitId == "projects") {
+                next.copy(projectIds = if (checked) packageProjectIds else emptySet())
+            } else {
+                next.withUnitSelected(unitId, checked)
+            }
+        }
+        onChange(next)
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (scrollable) {
+                    Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.backup_module_select_all),
+                style = valueStyle,
+                color = accentColor,
+                modifier = Modifier.clickable { toggleAll(true) },
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = stringResource(R.string.backup_module_select_none),
+                style = valueStyle,
+                color = accentColor,
+                modifier = Modifier.clickable { toggleAll(false) },
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = stringResource(R.string.backup_module_selected_count, selection.checkedUnitCount()),
+                style = valueStyle,
+                color = textColor.copy(alpha = 0.65f),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        units.forEach { unitId ->
+            val checked = selection.isUnitSelected(unitId)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        onChange(
+                            if (unitId == "projects") {
+                                selection.withUnitSelected("projects", !checked, packageProjectIds)
+                            } else {
+                                selection.withUnitSelected(unitId, !checked)
+                            },
+                        )
+                    }
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (checked) "✓" else "○",
+                    style = valueStyle,
+                    color = accentColor,
+                    modifier = Modifier.width(22.dp),
+                )
+                Text(
+                    text = stringResource(unitLabelRes(unitId)),
+                    style = textStyle,
+                    color = textColor,
+                    modifier = Modifier.weight(1f),
+                )
+                val count = info?.let { unitCountLabel(unitId, it.counts) }
+                if (count != null) {
+                    Text(
+                        text = count,
+                        style = valueStyle,
+                        color = textColor.copy(alpha = 0.6f),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onOverwriteChange(false) }
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = if (!overwrite) "✓" else "○",
+                style = valueStyle,
+                color = accentColor,
+                modifier = Modifier.width(22.dp),
+            )
+            Text(
+                text = stringResource(R.string.backup_module_conflict_skip),
+                style = textStyle,
+                color = textColor,
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onOverwriteChange(true) }
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = if (overwrite) "✓" else "○",
+                style = valueStyle,
+                color = accentColor,
+                modifier = Modifier.width(22.dp),
+            )
+            Text(
+                text = stringResource(R.string.backup_module_conflict_overwrite),
+                style = textStyle,
+                color = textColor,
+            )
+        }
+    }
+}
+
+/** unitId → 文案资源。 */
+private fun unitLabelRes(unitId: String): Int = when (unitId) {
+    "projects" -> R.string.backup_unit_projects
+    "ungrouped" -> R.string.backup_unit_ungrouped
+    "providers" -> R.string.backup_unit_providers
+    "roleplay" -> R.string.backup_unit_roleplay
+    "memory" -> R.string.backup_unit_memory
+    "skills" -> R.string.backup_unit_skills
+    "mcp" -> R.string.backup_unit_mcp
+    "scheduled" -> R.string.backup_unit_scheduled
+    "settings" -> R.string.backup_unit_settings
+    "runtime" -> R.string.backup_unit_runtime
+    "tokenUsage" -> R.string.backup_unit_token_usage
+    "skillFiles" -> R.string.backup_unit_skill_files
+    "promptSnapshots" -> R.string.backup_unit_prompt_snapshots
+    "workflow" -> R.string.backup_unit_workflow
+    "kb" -> R.string.backup_unit_kb
+    "generatedImages" -> R.string.backup_unit_generated_images
+    "attachments" -> R.string.backup_unit_attachments
+    "chatBackgrounds" -> R.string.backup_unit_chat_backgrounds
+    "notificationHistory" -> R.string.backup_unit_notification_history
+    "browserData" -> R.string.backup_unit_browser_data
+    "uiPrefs" -> R.string.backup_unit_ui_prefs
+    "diagnostics" -> R.string.backup_unit_diagnostics
+    "credentials" -> R.string.backup_unit_credentials
+    else -> R.string.backup_unit_projects
+}
+
+/** 包内单元的数量标签：能显示几个算几个，无计数返回 null。 */
+private fun unitCountLabel(unitId: String, counts: EtaModuleSummary): String? = when (unitId) {
+    "projects" -> counts.projectCount.toString()
+    "ungrouped" -> counts.conversationCount.toString()
+    "providers" -> counts.providerCount.toString()
+    "roleplay" -> counts.characterCount.toString()
+    "skills" -> counts.skillCount.toString()
+    "mcp" -> counts.mcpCount.toString()
+    "scheduled" -> counts.taskCount.toString()
+    "runtime" -> counts.runtimeCount.toString()
+    "tokenUsage" -> counts.tokenUsageCount.toString()
+    else -> null
+}
+
+private fun defaultModuleBackupFileName(): String =
+    "eta-modules-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())}.zip"
+
+/** 按单元备份 / 恢复的结果摘要。 */
+private fun showModuleReport(
+    context: Context,
+    title: String,
+    lines: List<String>,
+    needsRestart: Boolean,
+) {
+    val body = lines.joinToString("\n") { "• $it" }
+    val builder = android.app.AlertDialog.Builder(context)
+        .setTitle(title)
+        .setMessage(body)
+        .setPositiveButton(if (needsRestart) "立即重启" else "知道了") { _, _ ->
+            if (needsRestart) restartApp(context)
+        }
+    if (needsRestart) builder.setNegativeButton("稍后", null)
+    runCatching { builder.show() }
+        .onFailure {
+            Toast.makeText(context, "$title\n$body", Toast.LENGTH_LONG).show()
+        }
 }

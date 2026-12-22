@@ -75,6 +75,7 @@ import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.CrashReportStore
 import io.github.mangi.eta.core.CrashReportSummary
 import io.github.mangi.eta.data.model.AppearanceUiStyle
+import io.github.mangi.eta.data.repository.EtaModuleBackup
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.ui.AppearanceSettingsScreen
 import io.github.mangi.eta.ui.screens.settings.TokenPerformanceMonitorScreen
@@ -1109,6 +1110,15 @@ fun AgentAppRoot(
                             onBack = ::popRoute,
                             onExport = agentState::exportBackup,
                             onImport = agentState::importBackup,
+                            onExportModuleBackup = { selection, output ->
+                                EtaModuleBackup.exportSelected(context, selection, output)
+                            },
+                            onInspectModuleBackup = { input ->
+                                EtaModuleBackup.inspect(context, input)
+                            },
+                            onImportModuleBackup = { input, selection, overwrite ->
+                                EtaModuleBackup.importSelected(context, input, selection, overwrite)
+                            },
                         )
                     }
                     entry<AppRoute.Memory>(swipeDismiss = activeSwipeDismiss) {
