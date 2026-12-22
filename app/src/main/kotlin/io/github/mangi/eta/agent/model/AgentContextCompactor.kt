@@ -160,22 +160,6 @@ internal class AgentContextCompactor(
             )
         }
         if (result.toString().length >= messages.toString().length) {
-            // 保留热尾窗的候选未能缩小上下文时，退回到只保留摘要（与未完成用户请求）的紧凑候选再比较；
-            // 避免大上下文在热尾估算偏小时反复 CONTEXT_NO_REDUCTION 卡死会话。
-            val compactOnly = JSONArray()
-            for (index in 0 until systemCount) compactOnly.put(messages.getJSONObject(index))
-            compactOnly.put(result.getJSONObject(systemCount))
-            protectedUser?.let(compactOnly::put)
-            if (compactOnly.toString().length < messages.toString().length) {
-                return CompactionOutcome(
-                    messages = compactOnly,
-                    archiveId = archiveId,
-                    coveredUserTurns = covered,
-                    summaryText = summaryResult.summary,
-                    usage = summaryResult.usage,
-                    llmMs = summaryResult.llmMs,
-                )
-            }
             throw failure(
                 "CONTEXT_NO_REDUCTION",
                 AppStrings.get(R.string.compactor_err_no_reduction, "摘要未能缩小上下文，原始上下文已保留。"),
@@ -281,8 +265,9 @@ internal class AgentContextCompactor(
     }
 
     private fun estimateMessageChars(message: JSONObject): Int =
-        AgentConversationCodec.transcript(JSONArray().put(JSONObject(message.toString())), 0)
-            .sumOf { AgentConversationCodec.toJsonObject(it).toString().length }
+        AgentConversationCodec.encodedSize(
+            AgentConversationCodec.transcript(JSONArray().put(JSONObject(message.toString())), 0),
+        )
 
     companion object {
         private val ARCHIVE_ID_REGEX = Regex("^fold-(\\d+)$")

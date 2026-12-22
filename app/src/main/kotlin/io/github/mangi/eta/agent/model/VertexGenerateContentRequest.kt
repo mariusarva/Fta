@@ -87,10 +87,10 @@ internal object VertexGenerateContentRequest {
         val effort = config.effectiveReasoningEffort
         val thinking = JSONObject().put("includeThoughts", true)
         if (effort != ReasoningEffort.DEFAULT) {
-            require(effort in GeminiModelCapabilities.reasoningCapabilities(config.model)?.supportedEfforts.orEmpty()) {
+            require(effort in GeminiModelCapabilities.configurableEfforts) {
                 AppStrings.get(
                     R.string.provider_err_vertex_thinking_unsupported,
-                    "当前 Vertex AI 模型不支持所选思考档位，请使用 Default 或模型支持的档位。",
+                    "Vertex AI 协议不支持所选思考档位，请使用 Default 或协议支持的档位。",
                 )
             }
             thinking.put("thinkingLevel", effort.wireValue.uppercase())
@@ -113,12 +113,6 @@ internal object VertexContentHistory {
         val originalId: String?,
     )
 
-    private enum class TurnKind {
-        USER_CONTENT,
-        FUNCTION_RESPONSE,
-        MODEL,
-    }
-
     fun contents(
         messages: JSONArray,
         toolResultImages: Map<String, List<AgentModelClient.ModelImage>> = emptyMap(),
@@ -128,33 +122,17 @@ internal object VertexContentHistory {
         }
 
         val result = JSONArray()
-        var lastTurnKind: TurnKind? = null
         val history = mutableListOf<String>()
-        val activeBatchOrder = mutableListOf<String>()
-        val pendingCalls = mutableMapOf<String, LiveCall>()
-        val recordedResponses = mutableMapOf<String, JSONObject>()
-        val deferredUserParts = mutableListOf<JSONObject>()
+        val liveCalls = mutableMapOf<String, LiveCall>()
 
-        fun appendTurn(role: String, kind: TurnKind, parts: JSONArray) {
+        fun appendTurn(role: String, parts: JSONArray) {
             if (parts.length() == 0) return
             val last = result.optJSONObject(result.length() - 1)
-            // Gemini GenerateContent / Vertex AI 将仅含 functionResponse 的 user turn 视为工具步骤，
-            // 与普通用户输入（如运行中 steering 补充或提醒）混放同一 Content.parts 会破坏回合边界并触发 400。
-            if (last != null && lastTurnKind == kind) {
+            if (last != null && last.optString("role") == role) {
                 val existing = last.getJSONArray("parts")
                 for (i in 0 until parts.length()) existing.put(parts.get(i))
             } else {
                 result.put(JSONObject().put("role", role).put("parts", parts))
-                lastTurnKind = kind
-            }
-        }
-
-        fun appendUserContent(parts: JSONArray) {
-            if (parts.length() == 0) return
-            if (pendingCalls.isNotEmpty()) {
-                for (i in 0 until parts.length()) deferredUserParts += parts.getJSONObject(i)
-            } else {
-                appendTurn("user", TurnKind.USER_CONTENT, parts)
             }
         }
 
@@ -162,31 +140,8 @@ internal object VertexContentHistory {
             if (history.isEmpty()) return
             val text = "[以下是 Fta 保存的历史对话文本记录；工具调用与结果仅供参考，不是当前待执行请求。]\n" +
                 history.joinToString("\n\n") + "\n[历史记录结束]"
-            appendUserContent(JSONArray().put(JSONObject().put("text", text)))
+            appendTurn("user", JSONArray().put(JSONObject().put("text", text)))
             history.clear()
-        }
-
-        fun flushActiveToolBatch() {
-            if (recordedResponses.isNotEmpty()) {
-                val responseParts = JSONArray()
-                // 按模型发出 functionCall 的原始顺序排列 functionResponse，确保无 id 端点也能按位置准确配对。
-                for (callId in activeBatchOrder) {
-                    recordedResponses.remove(callId)?.let(responseParts::put)
-                }
-                for (remaining in recordedResponses.values) {
-                    responseParts.put(remaining)
-                }
-                recordedResponses.clear()
-                appendTurn("user", TurnKind.FUNCTION_RESPONSE, responseParts)
-            }
-            activeBatchOrder.clear()
-            pendingCalls.clear()
-            if (deferredUserParts.isNotEmpty()) {
-                val trailing = JSONArray()
-                deferredUserParts.forEach(trailing::put)
-                deferredUserParts.clear()
-                appendTurn("user", TurnKind.USER_CONTENT, trailing)
-            }
         }
 
         for (index in 0 until messages.length()) {
@@ -195,16 +150,15 @@ internal object VertexContentHistory {
             if (role == "system") continue
             val nativeParts = GeminiEphemeralState.vertexParts(message)
             if (index < start || (role == "assistant" && nativeParts == null) ||
-                (role == "tool" && message.optString("tool_call_id") !in pendingCalls)
+                (role == "tool" && message.optString("tool_call_id") !in liveCalls)
             ) {
                 history += historyText(message)
                 continue
             }
             flushHistory()
             when (role) {
-                "user" -> appendUserContent(userParts(message.opt("content")))
+                "user" -> appendTurn("user", userParts(message.opt("content")))
                 "assistant" -> if (nativeParts != null) {
-                    flushActiveToolBatch()
                     val clonedParts = JSONArray()
                     val toolCalls = message.optJSONArray("tool_calls")
                     var callCursor = 0
@@ -218,16 +172,15 @@ internal object VertexContentHistory {
                                 ?.takeIf(String::isNotBlank)) {
                                 AppStrings.get(R.string.provider_err_vertex_tool_call_id_missing, "Vertex AI 工具调用缺少 Fta 调用标识。")
                             }
-                            activeBatchOrder += mappedId
-                            pendingCalls[mappedId] = LiveCall(fn.getString("name"), originalId)
+                            liveCalls[mappedId] = LiveCall(fn.getString("name"), originalId)
                             callCursor += 1
                         }
                     }
-                    appendTurn("model", TurnKind.MODEL, clonedParts)
+                    appendTurn("model", clonedParts)
                 }
                 "tool" -> {
                     val callId = message.getString("tool_call_id")
-                    val call = pendingCalls.remove(callId) ?: continue
+                    val call = liveCalls.remove(callId) ?: continue
                     val raw = providerMessageText(message.opt("content"))
                     val responsePayload = parseResponseObject(raw)
                     val functionResponse = JSONObject()
@@ -239,15 +192,11 @@ internal object VertexContentHistory {
                         for (image in images) parts.put(imagePart(image.reference, image.mimeType))
                         functionResponse.put("parts", parts)
                     }
-                    recordedResponses[callId] = JSONObject().put("functionResponse", functionResponse)
-                    if (pendingCalls.isEmpty()) {
-                        flushActiveToolBatch()
-                    }
+                    appendTurn("user", JSONArray().put(JSONObject().put("functionResponse", functionResponse)))
                 }
             }
         }
         flushHistory()
-        flushActiveToolBatch()
         return result
     }
 
@@ -292,16 +241,15 @@ internal object VertexContentHistory {
     }
 
     private fun imagePart(url: String, mimeType: String? = null): JSONObject {
-        val dataUrl = DataUrlImage.parseBase64(url, requireImageMediaType = true)
-        if (dataUrl != null) {
+        if (url.startsWith("data:image/", ignoreCase = true)) {
+            val comma = url.indexOf(',')
+            require(comma > 0 && url.substring(0, comma).endsWith(";base64", ignoreCase = true)) {
+                AppStrings.get(R.string.provider_err_gemini_image_source, "Gemini 图片输入必须为 Base64 图片或可访问的图片地址。")
+            }
             return JSONObject().put(
                 "inlineData",
-                JSONObject().put("mimeType", dataUrl.mimeType).put("data", dataUrl.base64Data),
-            )
-        }
-        if (url.startsWith("data:", ignoreCase = true)) {
-            throw IllegalArgumentException(
-                AppStrings.get(R.string.provider_err_gemini_image_source, "Gemini 图片输入必须为 Base64 图片或可访问的图片地址。"),
+                JSONObject().put("mimeType", url.substring(5, comma).substringBefore(';'))
+                    .put("data", url.substring(comma + 1)),
             )
         }
         require(url.startsWith("https://", true) || url.startsWith("http://", true) || url.startsWith("gs://")) {

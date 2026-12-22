@@ -536,7 +536,7 @@ internal class SubagentExecutor(
                     val delaySeconds = (event.delayMs / 1_000).coerceAtLeast(1)
                     currentAction = AppStrings.get(
                         R.string.subagent_i18n_action_retrying,
-                        "模型暂时不可用，%1\$d 秒后重试（%2\$d/%3\$d）…",
+                        "模型暂时不可用，%1$d 秒后重试（%2$d/%3$d）…",
                         delaySeconds,
                         event.attempt,
                         event.maxAttempts,

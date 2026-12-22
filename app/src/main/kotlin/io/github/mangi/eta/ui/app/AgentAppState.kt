@@ -1308,11 +1308,9 @@ internal class AgentAppState(
 
     private fun changeMessageWindow(loadEarlier: Boolean) {
         val conversationId = selectedConversationId ?: return
-        // 流式运行期间允许只读加载更早历史（不打断尾部写入）；释放旧页仍等流式结束。
         if (historyPageJob?.isActive == true || !homeState.isConversationLoaded ||
             (loadEarlier && !homeState.hasEarlierMessages) ||
-            (!loadEarlier && homeState.isStreaming) ||
-            homeState.messageEdit != null) return
+            homeState.isStreaming || homeState.messageEdit != null) return
         val pageVersion = ++historyPageVersion
         historyPageReleasesEarlier = !loadEarlier
         historyLoadState = ConversationHistoryLoadState.Loading
@@ -1333,14 +1331,9 @@ internal class AgentAppState(
                     }
                     if (historyPageVersion != pageVersion) return@withLock
                     val current = conversationsById[conversationId] ?: return@withLock
-                    val streamingNow = current.isStreaming
-                    if (!streamingNow && !current.canReplaceMessageWindowOf(state)) return@withLock
+                    if (!current.canReplaceMessageWindowOf(state)) return@withLock
                     var window = RoleplayConversationReducer.decorate(state.copy(
-                        messages = if (loadEarlier) {
-                            page.messages + if (streamingNow) current.messages else state.messages
-                        } else {
-                            page.messages
-                        },
+                        messages = if (loadEarlier) page.messages + state.messages else page.messages,
                         messageStartIndex = page.startIndex,
                         hasEarlierMessages = page.hasEarlierMessages,
                     ))
@@ -1354,9 +1347,7 @@ internal class AgentAppState(
                         conversationId in conversationPinnedIds,
                     )
                     val latest = conversationsById[conversationId] ?: return@withLock
-                    if (historyPageVersion != pageVersion ||
-                        (!latest.isStreaming && !latest.canReplaceMessageWindowOf(state))
-                    ) return@withLock
+                    if (historyPageVersion != pageVersion || !latest.canReplaceMessageWindowOf(state)) return@withLock
                     updateConversation(conversationId, latest.copy(
                         messages = window.messages,
                         messageStartIndex = window.messageStartIndex,
@@ -2696,19 +2687,17 @@ internal class AgentAppState(
         if (homeState.isStreaming || homeState.messageEdit != null || isBranchingCurrentConversation) return
         val conversationId = selectedConversationId ?: return
         if (homeState.roleplay != null) {
-            val target = homeState.messages.filterIsInstance<AgentMessageUi>().firstOrNull { it.id == messageId }
-            if (target != null) {
-                val prefix = RoleplayConversationReducer.rewriteHistory(homeState, messageId) ?: return
-                val runId = "run-${UUID.randomUUID()}"
-                launchConversationRun(
-                    conversationId, runId, target.content, emptyList(), prefix, null, homeState.messages,
-                    homeState.copy(roleplayMessages = homeState.roleplayMessages.copy(
-                        pendingRewrites = homeState.roleplayMessages.pendingRewrites + (runId to messageId),
-                    )), homeState.reasoningEffort, operation = AgentRuntimeWire.OP_REWRITE_REPLY,
-                    rewriteTargetMessageId = messageId,
-                )
-                return
-            }
+            val target = homeState.messages.filterIsInstance<AgentMessageUi>().firstOrNull { it.id == messageId } ?: return
+            val prefix = RoleplayConversationReducer.rewriteHistory(homeState, messageId) ?: return
+            val runId = "run-${UUID.randomUUID()}"
+            launchConversationRun(
+                conversationId, runId, target.content, emptyList(), prefix, null, homeState.messages,
+                homeState.copy(roleplayMessages = homeState.roleplayMessages.copy(
+                    pendingRewrites = homeState.roleplayMessages.pendingRewrites + (runId to messageId),
+                )), homeState.reasoningEffort, operation = AgentRuntimeWire.OP_REWRITE_REPLY,
+                rewriteTargetMessageId = messageId,
+            )
+            return
         }
         val boundary = revisionBoundary(messageId) ?: return
         val images = boundary.userMessage.images.mapIndexed { index, dataUrl ->
@@ -2723,18 +2712,8 @@ internal class AgentAppState(
         val userHistoryMessage = AgentModelClient.buildUserHistoryMessage(
             text = boundary.userMessage.content,
             images = images.toHistoryImages(),
-        ).copy(messageId = boundary.userMessage.id)
+        )
         if (boundary.contextWasCompacted) showCompactedRevisionNotice()
-        val keptMessages = homeState.messages.take(boundary.userMessageIndex + 1)
-        val trimmedRoleplay = if (homeState.roleplay == null) {
-            homeState.roleplayMessages
-        } else {
-            val keptIds = keptMessages.mapTo(HashSet()) { it.id }
-            homeState.roleplayMessages.copy(
-                links = homeState.roleplayMessages.links.filterKeys { it in keptIds },
-                revisions = homeState.roleplayMessages.revisions.filterKeys { it in keptIds },
-            )
-        }
         launchConversationRun(
             conversationId = conversationId,
             runId = runId,
@@ -2742,11 +2721,10 @@ internal class AgentAppState(
             images = images,
             history = boundary.historyPrefix,
             userHistoryMessage = userHistoryMessage,
-            messages = keptMessages,
+            messages = homeState.messages.take(boundary.userMessageIndex + 1),
             state = homeState.copy(
                 history = boundary.historyPrefix,
                 journal = boundary.journalPrefix,
-                roleplayMessages = trimmedRoleplay,
             ),
             reasoningEffort = homeState.reasoningEffort,
         )

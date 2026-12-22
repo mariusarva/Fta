@@ -3,6 +3,7 @@ package io.github.mangi.eta.agent.model
 import io.github.mangi.eta.R
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.data.model.ReasoningEffort
+import io.github.mangi.eta.data.provider.GeminiModelCapabilities
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -63,6 +64,7 @@ internal object GeminiInteractionsRequest {
         // 工具选择与思考档位由运行配置决定，自定义 JSON 不能绕过入口能力与开关。
         generation.remove("tool_choice")
         generation.remove("thinking_level")
+        generation.remove("thinking_budget")
         generation.remove("thinking_summaries")
         if (purpose == ProviderRequestPurpose.COMPACTION && converted.length() > 0) {
             generation.put("tool_choice", "none")
@@ -83,7 +85,11 @@ internal object GeminiInteractionsRequest {
                     "Gemini Interactions 协议不支持所选思考档位。",
                 )
             }
-            generation.put("thinking_level", effort.wireValue)
+            if (GeminiModelCapabilities.usesBudgetThinking(config.model, config.reasoningCapabilities?.supportsBudget == true)) {
+                generation.put("thinking_budget", interactionsThinkingBudget(effort))
+            } else {
+                generation.put("thinking_level", effort.wireValue)
+            }
         }
         generation.put("thinking_summaries", "auto")
         config.knownMaxOutputTokens?.let { limit ->
@@ -181,14 +187,13 @@ internal object GeminiInteractionHistory {
                 "image_url" -> {
                     val url = item.optJSONObject("image_url")?.optString("url").orEmpty()
                     val image = JSONObject().put("type", "image")
-                    val dataUrl = DataUrlImage.parseBase64(url, requireImageMediaType = true)
-                    if (dataUrl != null) {
-                        image.put("mime_type", dataUrl.mimeType)
-                            .put("data", dataUrl.base64Data)
-                    } else if (url.startsWith("data:", ignoreCase = true)) {
-                        throw IllegalArgumentException(
-                            AppStrings.get(R.string.provider_err_gemini_image_http_source, "Gemini 图片输入必须为 Base64 图片或 HTTP 地址。"),
-                        )
+                    if (url.startsWith("data:image/", ignoreCase = true)) {
+                        val comma = url.indexOf(',')
+                        require(comma > 0 && url.substring(0, comma).endsWith(";base64", ignoreCase = true)) {
+                            AppStrings.get(R.string.provider_err_gemini_image_http_source, "Gemini 图片输入必须为 Base64 图片或 HTTP 地址。")
+                        }
+                        image.put("mime_type", url.substring(5, comma).substringBefore(';'))
+                            .put("data", url.substring(comma + 1))
                     } else {
                         require(url.startsWith("https://") || url.startsWith("http://")) {
                             AppStrings.get(R.string.provider_err_gemini_image_url_invalid, "Gemini 图片输入地址无效。")
@@ -203,5 +208,15 @@ internal object GeminiInteractionHistory {
             }
         }
         return converted
+    }
+
+    /** 旧代 Gemini 1.x / 2.x 只接受 thinking_budget，按档位映射到近似 token 预算。 */
+    private fun interactionsThinkingBudget(effort: ReasoningEffort): Int = when (effort) {
+        ReasoningEffort.MINIMAL -> 1_024
+        ReasoningEffort.LOW -> 4_096
+        ReasoningEffort.MEDIUM -> 12_288
+        ReasoningEffort.HIGH -> 24_576
+        ReasoningEffort.XHIGH, ReasoningEffort.MAX -> 32_768
+        ReasoningEffort.OFF, ReasoningEffort.DEFAULT -> 0
     }
 }

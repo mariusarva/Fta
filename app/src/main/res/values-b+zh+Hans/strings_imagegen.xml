@@ -29,11 +29,13 @@
     <string name="imagegen_resolution_1k">1K 标准</string>
     <string name="imagegen_resolution_2k">2K 高清</string>
     <string name="imagegen_resolution_4k">4K 超清</string>
+    <string name="imagegen_resolution_8k">8K 极清</string>
 
     <!-- Model presets -->
     <string name="imagegen_preset_custom_model">自定义模型 ID</string>
     <string name="imagegen_preset_label_kolors">可图 Kolors</string>
-    <string name="imagegen_preset_note_gemini_nano_banana_2_1">主力推荐 · 1K/2K/4K 与多图一致</string>
+    <string name="imagegen_preset_note_gemini_nano_banana_3">最新主力 · 支持 1K~8K 与多图编辑</string>
+    <string name="imagegen_preset_note_gemini_nano_banana_2_1">1K/2K/4K 与多图一致</string>
     <string name="imagegen_preset_note_gemini_3_1_flash_lite">极速低价 · 仅 1K 分辨率</string>
     <string name="imagegen_preset_note_gemini_3_1_flash">支持 1K~4K 与多参考图</string>
     <string name="imagegen_preset_note_gemini_3_pro">专业排版与复杂指令推理</string>
