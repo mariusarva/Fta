@@ -131,6 +131,12 @@ internal interface RuntimeRunDao : ChunkedTextDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertArchivedEventRow(event: RuntimeArchiveEventEntity)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertArchivedRunRowIgnore(run: RuntimeArchiveRunEntity)
+
+    @Query("SELECT COALESCE(MAX(sort_index), -1) + 1 FROM runtime_archive_events WHERE archive_run_id = :archiveRunId")
+    suspend fun nextArchivedEventSortIndex(archiveRunId: String): Int
+
     @Transaction
     suspend fun insertArchivedEvents(events: List<RuntimeArchiveEventEntity>) {
         events.forEach { event ->

@@ -56,6 +56,8 @@ internal class AgentLoop(
     private val onLoopGuardHardStop: ((AgentLoopGuard.GuardDecision.HardStop) -> String?)? = null,
     /** 双阶段编排：规划层只读 + handoff_to_executor → 执行层执行 + report_to_planner。 */
     private val orchestratorEnabled: Boolean = false,
+    /** 上下文折叠审计（压缩成功/失败/降级），由宿主写入 runtime_archive_events。 */
+    private val onContextFoldAudit: (ContextFoldAuditEvent) -> Unit = {},
 ) {
     private var orchestratorMode: String = if (orchestratorEnabled) "planner" else "off"
     private var orchestratorCycle = 0
@@ -149,6 +151,7 @@ internal class AgentLoop(
         mainSessionId = sessionId,
         messageProjector = { source -> roleplayContext?.projectMessages(source) ?: source },
         enableCacheReuse = true,
+        onContextFoldAudit = onContextFoldAudit,
     )
     private var supplementIndex = initialSupplementIndex
 

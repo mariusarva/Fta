@@ -4,6 +4,7 @@ import android.content.Context
 import io.github.mangi.eta.agent.model.AgentContextSnapshot
 import io.github.mangi.eta.agent.model.AgentConversationCodec
 import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.ContextFoldAuditEvent
 import io.github.mangi.eta.data.db.EtaDatabase
 import io.github.mangi.eta.data.db.RuntimeArchiveEventEntity
 import io.github.mangi.eta.data.db.RuntimeArchiveRunEntity
@@ -12,6 +13,7 @@ import java.util.Collections
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Process-persistent archive for externally initiated runs that should later be
@@ -66,6 +68,61 @@ internal object AgentRunArchiveStore {
                 .deleteArchivedRun(runId)
         }
     }
+
+    /**
+     * 上下文折叠审计：复用 runtime_archive_events（不改 schema）。
+     * 表上有 archive_run_id 外键，先落一条 payload 为空、不会被导入对话的宿主行；
+     * 审计事件按 (archive_run_id, sort_index) 追加，失败只记日志不打断压缩。
+     */
+    fun recordContextFold(context: Context, conversationId: String?, audit: ContextFoldAuditEvent) {
+        runCatching {
+            val appContext = context.applicationContext
+            runBlocking(Dispatchers.IO) {
+                val dao = EtaDatabase.get(appContext).runtimeRunDao()
+                val archiveRunId = "context-fold:" + conversationId.orEmpty().ifBlank { "global" }
+                val now = System.currentTimeMillis()
+                dao.insertArchivedRunRowIgnore(
+                    RuntimeArchiveRunEntity(
+                        archiveRunId = archiveRunId,
+                        runId = "",
+                        handoffId = "",
+                        handoffSource = CONTEXT_FOLD_AUDIT_SOURCE,
+                        handoffPayload = "",
+                        dismissEntrySurface = false,
+                        ok = true,
+                        content = "",
+                        error = null,
+                        reasoningContent = "",
+                        transcriptJson = "[]",
+                        userImagePreviewsJson = "[]",
+                        createdAt = now,
+                        operation = CONTEXT_FOLD_AUDIT_SOURCE,
+                    )
+                )
+                val event = JSONObject()
+                    .put("kind", audit.kind)
+                    .put("conversationId", conversationId.orEmpty())
+                    .put("foldId", audit.foldId)
+                    .put("msgBefore", audit.msgBefore)
+                    .put("msgAfter", audit.msgAfter)
+                    .put("charsBefore", audit.charsBefore)
+                    .put("charsAfter", audit.charsAfter)
+                    .put("ts", now)
+                if (!audit.errorCode.isNullOrBlank()) event.put("error", audit.errorCode)
+                dao.insertArchivedEventRow(
+                    RuntimeArchiveEventEntity(
+                        archiveRunId = archiveRunId,
+                        sortIndex = dao.nextArchivedEventSortIndex(archiveRunId),
+                        eventJson = event.toString(),
+                    )
+                )
+            }
+        }.onFailure { failure ->
+            android.util.Log.w("AgentRunArchiveStore", "recordContextFold failed: ${failure.message}")
+        }
+    }
+
+    private const val CONTEXT_FOLD_AUDIT_SOURCE = "context_fold_audit"
 
     private val ArchivedRun.archiveRunId: String
         get() = result.runId.ifBlank { handoff.id }

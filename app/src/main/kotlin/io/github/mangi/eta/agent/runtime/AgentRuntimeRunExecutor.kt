@@ -482,6 +482,9 @@ internal class AgentRuntimeRunExecutor(
                     AgentRunCheckpointStore.saveTranscript(appContext, request.runId, transcript)
                     session.updateTranscript(transcript)
                 },
+                onContextFoldAudit = { audit ->
+                    AgentRunArchiveStore.recordContextFold(appContext, conversationId, audit)
+                },
                 capabilitiesProvider = { AgentToolCapabilities.capture(appContext) },
                 prompt = request.prompt,
                 assistantScreenContext = request.assistantScreenContext,

@@ -124,6 +124,7 @@ internal object AgentModelClient {
         onContextSnapshot: (AgentContextSnapshot) -> Unit = {},
         onTranscript: (List<ConversationMessage>) -> Unit = {},
         onLoopGuardHardStop: ((AgentLoopGuard.GuardDecision.HardStop) -> String?)? = null,
+        onContextFoldAudit: (ContextFoldAuditEvent) -> Unit = {},
         onEvent: (AgentEvent) -> Unit = {}
     ): ModelResponse.Text {
         config.validate()
@@ -294,6 +295,7 @@ internal object AgentModelClient {
             toolsForRound = ::toolsForRound,
             loopGuard = if (rewriteReply || compactOnly) null else AgentLoopGuard(),
             orchestratorEnabled = orchestratorEnabled,
+            onContextFoldAudit = onContextFoldAudit,
             onLoopGuardHardStop = onLoopGuardHardStop,
             fallbackCandidates = if (rewriteReply || compactOnly) {
                 { emptyList() }
