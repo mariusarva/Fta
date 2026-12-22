@@ -25,6 +25,7 @@ internal class AgentContextSession(
     private val messageProjector: ((JSONArray) -> JSONArray)? = null,
     private val enableCacheReuse: Boolean = false,
     private val summaryRetry: AgentModelRetry = AgentContextSummarizer.defaultRetry(),
+    private val onContextFoldAudit: (ContextFoldAuditEvent) -> Unit = {},
 ) {
     private val contextWindow = config.knownContextWindow
     private var inputTokens: Int? = null
@@ -104,22 +105,27 @@ internal class AgentContextSession(
         }
         val operation = java.util.UUID.randomUUID().toString()
         onEvent(AgentEvent.ContextCompaction(operation, AgentEvent.ContextCompaction.PHASE_STARTED, before))
+        val msgBefore = messages.length() - systemCount
+        val charsBefore = messages.toString().length
+        var foldId = ""
+        val compactor = AgentContextCompactor(
+            config = config,
+            provider = provider,
+            controller = runController,
+            roleplay = roleplay,
+            mainTools = mainToolsProvider(),
+            mainSessionId = mainSessionId,
+            messageProjector = messageProjector,
+            enableCacheReuse = enableCacheReuse,
+            summaryRetry = summaryRetry,
+        )
         try {
             // 压缩全程在副本上进行：compactor 只读取 messages，返回全新的候选数组。
-            val outcome = AgentContextCompactor(
-                config = config,
-                provider = provider,
-                controller = runController,
-                roleplay = roleplay,
-                mainTools = mainToolsProvider(),
-                mainSessionId = mainSessionId,
-                messageProjector = messageProjector,
-                enableCacheReuse = enableCacheReuse,
-                summaryRetry = summaryRetry,
-            ).compactWithOutcome(
+            val outcome = compactor.compactWithOutcome(
                 messages, systemCount, sensitiveIds(),
                 retainRecentTail = retainRecentTail,
             )
+            foldId = outcome.archiveId
             val candidate = outcome.messages
             runController.throwIfCancelled()
             val wasCompacted = compacted
@@ -131,16 +137,7 @@ internal class AgentContextSession(
                 throw failure
             }
             // 原子替换：先保留旧内容，再整体写入；中途异常立即还原旧消息。
-            val previous = JSONArray()
-            for (index in 0 until messages.length()) previous.put(messages.getJSONObject(index))
-            try {
-                while (messages.length() > 0) messages.remove(messages.length() - 1)
-                for (index in 0 until candidate.length()) messages.put(candidate.getJSONObject(index))
-            } catch (failure: Throwable) {
-                while (messages.length() > 0) messages.remove(messages.length() - 1)
-                for (index in 0 until previous.length()) messages.put(previous.getJSONObject(index))
-                throw failure
-            }
+            replaceMessagesAtomically(candidate)
             inputTokens = null
             estimateSuppressed = true
             onEvent(
@@ -154,6 +151,14 @@ internal class AgentContextSession(
                     coveredUserTurns = outcome.coveredUserTurns,
                 ),
             )
+            auditFold(
+                kind = "context_fold",
+                foldId = outcome.archiveId,
+                msgBefore = msgBefore,
+                msgAfter = candidate.length() - systemCount,
+                charsBefore = charsBefore,
+                charsAfter = candidate.toString().length,
+            )
         } catch (failure: Throwable) {
             // 任何失败或取消（含 CancellationException）都保留原消息、还原压缩标记，
             // 并发出终态失败事件，避免 UI 停在「正在压缩」无法重试。
@@ -161,25 +166,116 @@ internal class AgentContextSession(
                 failure is io.github.mangi.eta.agent.runtime.AgentRunCancelledException ||
                 runController.isCancelled
             val modelFailure = failure as? AgentModelFailure
+            val reasonCode = when {
+                cancelled -> "CONTEXT_CANCELLED"
+                else -> modelFailure?.code ?: "CONTEXT_SUMMARY_FAILED"
+            }
+            auditFold(
+                kind = "context_fold_failed",
+                foldId = foldId,
+                msgBefore = msgBefore,
+                msgAfter = msgBefore,
+                charsBefore = charsBefore,
+                charsAfter = charsBefore,
+                errorCode = reasonCode,
+            )
+            // 摘要重试耗尽后的降级：丢弃最旧一段可安全切分的历史，只保留尾部与最新用户请求。
+            val degraded = if (!cancelled && !final && reasonCode.startsWith("CONTEXT_SUMMARY")) {
+                val candidate = runCatching { compactor.degradeKeepTail(messages, systemCount) }.getOrNull()
+                if (candidate != null) {
+                    val tailMessages = candidate.length() - systemCount
+                    val tailChars = candidate.toString().length
+                    val replaced = runCatching {
+                        val wasCompacted = compacted
+                        compacted = true
+                        try {
+                            publishSnapshot(candidate)
+                        } catch (snapshotFailure: Throwable) {
+                            compacted = wasCompacted
+                            throw snapshotFailure
+                        }
+                        replaceMessagesAtomically(candidate)
+                    }.isSuccess
+                    if (replaced) {
+                        inputTokens = null
+                        estimateSuppressed = true
+                        auditFold(
+                            kind = "context_fold_degraded",
+                            foldId = foldId,
+                            msgBefore = msgBefore,
+                            msgAfter = tailMessages,
+                            charsBefore = charsBefore,
+                            charsAfter = tailChars,
+                            errorCode = reasonCode,
+                        )
+                        true
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                }
+            } else {
+                false
+            }
+            val detail = when {
+                cancelled -> AppStrings.get(R.string.ui_misc_compaction_interrupted, "上下文压缩已中断")
+                degraded -> "摘要失败（$reasonCode），已降级为仅保留最近 ${messages.length() - systemCount} 条尾部消息"
+                else -> modelFailure?.message ?: failure.message.orEmpty()
+            }
             onEvent(
                 AgentEvent.ContextCompaction(
                     operationId = operation,
                     phase = AgentEvent.ContextCompaction.PHASE_FAILED,
                     tokensBefore = before,
-                    reasonCode = when {
-                        cancelled -> "CONTEXT_CANCELLED"
-                        else -> modelFailure?.code ?: "CONTEXT_SUMMARY_FAILED"
-                    },
-                    errorDetail = when {
-                        cancelled -> AppStrings.get(R.string.ui_misc_compaction_interrupted, "上下文压缩已中断")
-                        else -> modelFailure?.message ?: failure.message.orEmpty()
-                    },
+                    reasonCode = reasonCode,
+                    errorDetail = detail,
                 )
             )
             if (cancelled) throw failure
+            if (degraded) return
             if (!final) throw failure
             // 已完成的回答仍成功交付；完整快照随终态 outbox 保存，不依赖先前检查点写入成功。
             committedSnapshot = createSnapshot(messages)
+        }
+    }
+
+    /** 原子替换：先保留旧内容，再整体写入；中途异常立即还原旧消息。 */
+    private fun replaceMessagesAtomically(candidate: JSONArray) {
+        val previous = JSONArray()
+        for (index in 0 until messages.length()) previous.put(messages.getJSONObject(index))
+        try {
+            while (messages.length() > 0) messages.remove(messages.length() - 1)
+            for (index in 0 until candidate.length()) messages.put(candidate.getJSONObject(index))
+        } catch (failure: Throwable) {
+            while (messages.length() > 0) messages.remove(messages.length() - 1)
+            for (index in 0 until previous.length()) messages.put(previous.getJSONObject(index))
+            throw failure
+        }
+    }
+
+    /** 压缩审计：任何写入失败都只吞掉自己，不影响压缩主链路。 */
+    private fun auditFold(
+        kind: String,
+        foldId: String,
+        msgBefore: Int,
+        msgAfter: Int,
+        charsBefore: Int,
+        charsAfter: Int,
+        errorCode: String? = null,
+    ) {
+        runCatching {
+            onContextFoldAudit(
+                ContextFoldAuditEvent(
+                    kind = kind,
+                    foldId = foldId,
+                    msgBefore = msgBefore,
+                    msgAfter = msgAfter,
+                    charsBefore = charsBefore,
+                    charsAfter = charsAfter,
+                    errorCode = errorCode,
+                ),
+            )
         }
     }
 
@@ -213,3 +309,14 @@ internal class AgentContextSession(
         return AgentConversationCodec.transcript(durable, 0, sensitiveIds())
     }
 }
+
+/** 上下文折叠审计事件：由宿主落库到 runtime_archive_events.event_json。 */
+internal data class ContextFoldAuditEvent(
+    val kind: String,
+    val foldId: String,
+    val msgBefore: Int,
+    val msgAfter: Int,
+    val charsBefore: Int,
+    val charsAfter: Int,
+    val errorCode: String? = null,
+)

@@ -43,6 +43,32 @@ internal object KnowledgeBase {
         return JSONObject().put("ok", true).put("id", docId).put("chars", content.length)
     }
 
+    /** 导出整库：把全部文档（含 sections/tables）打成一个可回灌的 JSON 备份包。 */
+    fun exportBundle(context: Context): JSONObject {
+        val all = docs(context)
+        return JSONObject()
+            .put("format", "eta-kb-bundle")
+            .put("version", 1)
+            .put("exportedAt", System.currentTimeMillis())
+            .put("count", all.size)
+            .put("docs", JSONArray().apply { all.forEach { put(it) } })
+    }
+
+    /** 导入备份包：按每篇 content 重算章节与微表，返回成功导入的篇数。 */
+    fun importBundle(context: Context, bundle: JSONObject): Int {
+        val arr = bundle.optJSONArray("docs") ?: return 0
+        var n = 0
+        for (i in 0 until arr.length()) {
+            val d = arr.optJSONObject(i) ?: continue
+            val title = d.optString("title").ifBlank { d.optString("id") }
+            val content = d.optString("content")
+            if (title.isBlank() || content.isBlank()) continue
+            ingest(context, title, content, d.optString("id").takeIf { it.isNotBlank() })
+            n++
+        }
+        return n
+    }
+
     fun exists(context: Context, docId: String): Boolean =
         File(File(context.filesDir, DIR), "${slug(docId)}.json").isFile
 

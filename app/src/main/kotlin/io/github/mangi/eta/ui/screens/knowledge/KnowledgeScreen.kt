@@ -44,6 +44,9 @@ import io.github.mangi.eta.ui.markdown.StaticMarkdown
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import org.json.JSONObject
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
@@ -105,8 +108,29 @@ internal fun KnowledgeScreen(
         if (uri != null) {
             scope.launch {
                 val result = withContext(Dispatchers.IO) { KnowledgeImporter.importUri(context, uri) }
-                Toast.makeText(context, if (result.ok) "已导入：${result.title}（${result.chars} 字）" else "导入失败：${result.error}", Toast.LENGTH_LONG).show()
+                val msg = if (result.ok) {
+                    if (result.chars > 0) "已导入：${result.title}（${result.chars} 字）" else "已导入：${result.title}"
+                } else "导入失败：${result.error}"
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                 if (result.ok) nonce++
+            }
+        }
+    }
+
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val outcome = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val bundle = KnowledgeBase.exportBundle(context)
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(bundle.toString(2).toByteArray(Charsets.UTF_8))
+                        } ?: error("无法写入文件")
+                        bundle.optInt("count")
+                    }
+                }
+                outcome.onSuccess { n -> Toast.makeText(context, "已导出 $n 篇文档", Toast.LENGTH_LONG).show() }
+                    .onFailure { Toast.makeText(context, "导出失败：${it.message}", Toast.LENGTH_LONG).show() }
             }
         }
     }
@@ -224,6 +248,18 @@ internal fun KnowledgeScreen(
                     summary = "抓取 http(s) 页面并抽取标题/正文/表格",
                     startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn), tint = EtaPreferenceColors.Yellow) },
                     onClick = { showUrlDialog = true },
+                )
+            }
+        }
+        item(key = "kb_export_title") { EtaPreferenceGroupTitle("导出资料") }
+        item(key = "kb_export") {
+            EtaPreferenceGroup(modifier = Modifier.padding(horizontal = 16.dp)) {
+                EtaArrowPreference(
+                    title = "导出知识库",
+                    summary = if (docs.isEmpty()) "还没有文档可导出" else "把 ${docs.size} 篇文档打包为 JSON，可再导入恢复",
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.File), tint = EtaPreferenceColors.Blue) },
+                    enabled = docs.isNotEmpty(),
+                    onClick = { if (docs.isNotEmpty()) exportLauncher.launch(knowledgeBundleFileName()) },
                 )
             }
         }
@@ -361,3 +397,6 @@ internal fun KnowledgeScreen(
         }
     }
 }
+
+private fun knowledgeBundleFileName(): String =
+    "Fta-knowledge-" + SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date()) + ".json"

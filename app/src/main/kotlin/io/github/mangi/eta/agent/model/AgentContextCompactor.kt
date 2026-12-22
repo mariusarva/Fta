@@ -274,6 +274,36 @@ internal class AgentContextCompactor(
         )
     }
 
+    /**
+     * 摘要重试耗尽后的降级：不生成摘要，直接丢弃最旧的一段可安全切分历史，只保留尾部与最新用户请求。
+     * 返回 null 表示没有安全切分点（调用方保持原文并向上抛错）。
+     */
+    fun degradeKeepTail(
+        messages: JSONArray,
+        systemCount: Int,
+        retainRatio: Double = DEGRADE_TAIL_RATIO,
+    ): JSONArray? {
+        val history = (systemCount until messages.length()).map { messages.getJSONObject(it) }
+        if (history.isEmpty()) return null
+        val candidates = (1 until history.size).filter { canSplit(history, it) }
+        if (candidates.isEmpty()) return null
+        val sizes = history.map(::estimateMessageChars)
+        val total = sizes.sum()
+        if (total <= 0) return null
+        val maxTailChars = (total * retainRatio).toInt().coerceAtLeast(1)
+        val latestUserIndex = history.indexOfLast {
+            it.optString("role") == "user" && !it.has("_eta_observation")
+        }
+        val chosen = candidates.lastOrNull { split ->
+            val tailChars = sizes.drop(split).sum()
+            tailChars in 1..maxTailChars && (latestUserIndex < 0 || latestUserIndex >= split)
+        } ?: return null
+        val result = JSONArray()
+        for (index in 0 until systemCount) result.put(messages.getJSONObject(index))
+        history.drop(chosen).forEach { message -> result.put(message) }
+        return if (result.toString().length < messages.toString().length) result else null
+    }
+
     private fun hasCompactableNewContent(prefix: List<JSONObject>): Boolean {
         val durable = prefix.filterNot { it.optBoolean("_eta_observation") }
         if (durable.isEmpty()) return false
@@ -293,6 +323,7 @@ internal class AgentContextCompactor(
         private const val DEFAULT_TAIL_TOKENS = 12_000
         private const val CHARS_PER_TOKEN = 3
         private const val MAX_TAIL_FRACTION = 0.40
+        private const val DEGRADE_TAIL_RATIO = 0.40
 
         fun canSplit(history: List<JSONObject>, end: Int): Boolean {
             if (end <= 0 || end > history.size) return false

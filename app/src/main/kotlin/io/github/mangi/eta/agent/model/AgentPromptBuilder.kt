@@ -371,23 +371,29 @@ internal object AgentPromptBuilder {
         val installed = skillContext.installedSkills
         if (installed.isEmpty()) return null
         val body = buildString {
-            appendLine("已启用 Skills 索引（仅元信息，正文按需加载）：")
+            appendLine("已启用 Skills 索引（仅元信息，正文按需加载；path 相对技能根目录，根为 /data/data/io.github.spfn.eta/files/skills/）：")
+            // 索引只放触发词，正文走 skills_read 按需读。
             installed.forEach { skill ->
                 val capabilities = buildList {
                     if (skill.hasScripts) add("scripts")
                     if (skill.hasReferences) add("references")
                     if (skill.hasAssets) add("assets")
                     if (skill.hasEvals) add("evals")
-                }.joinToString(", ").ifBlank { "metadata-only" }
-                val description = skill.description
-                    .replace(Regex("\\s+"), " ")
-                    .trim()
-                    .let { if (it.length <= 180) it else it.take(180) + "..." }
-                    .ifBlank { "无描述" }
-                appendLine(
-                    "- id=${skill.id} | name=${skill.name} | path=${skill.skillFilePath} | " +
-                        "capabilities=$capabilities | description=$description"
-                )
+                }.joinToString(",").ifBlank { "metadata-only" }
+                val relativePath = skill.skillFilePath
+                    .substringAfter(SKILLS_ROOT_MARKER, skill.skillFilePath)
+                    .trimStart('/')
+                var fixed = "- id=${skill.id}|name=${skill.name}|path=$relativePath|capabilities=$capabilities"
+                val dropDuplicateName = skill.name == skill.id
+                if (dropDuplicateName &&
+                    SKILL_INDEX_LINE_MAX_CHARS - fixed.length - SKILL_INDEX_DESC_PREFIX.length < SKILL_INDEX_DESC_MIN_CHARS
+                ) {
+                    // name 与 id 相同时省略重复字段，把行宽留给触发词。
+                    fixed = "- id=${skill.id}|path=$relativePath|capabilities=$capabilities"
+                }
+                val descBudget = SKILL_INDEX_LINE_MAX_CHARS - fixed.length - SKILL_INDEX_DESC_PREFIX.length
+                val description = shortSkillDescription(skill.description, descBudget)
+                appendLine(if (description.isBlank()) fixed else "$fixed$SKILL_INDEX_DESC_PREFIX$description")
             }
             appendLine()
             append(
@@ -398,8 +404,40 @@ internal object AgentPromptBuilder {
         return systemMessage(body)
     }
 
+    /** 索引只放触发词：取 description 首句并限长，正文详情走 skills_read 按需读取。 */
+    private fun shortSkillDescription(raw: String, budget: Int): String {
+        if (budget <= 0) return ""
+        val normalized = raw.replace(Regex("\\s+"), " ").trim()
+        if (normalized.isEmpty()) return ""
+        val firstSentence = SKILL_SENTENCE_END.find(normalized)
+            ?.let { normalized.substring(0, it.range.first) }
+            ?.trim()
+            .orEmpty()
+            .ifBlank { normalized }
+        val capped = if (firstSentence.length > SKILL_INDEX_DESC_MAX_CHARS) {
+            firstSentence.take(SKILL_INDEX_DESC_MAX_CHARS - 1).trimEnd() + "…"
+        } else {
+            firstSentence
+        }
+        return when {
+            capped.length <= budget -> capped
+            budget <= 1 -> "…".take(budget)
+            else -> capped.take(budget - 1).trimEnd() + "…"
+        }
+    }
+
     private fun systemMessage(content: String): JSONObject =
         JSONObject()
             .put("role", "system")
             .put("content", content)
+
+    private companion object {
+        const val SKILLS_ROOT_MARKER = "/files/skills/"
+        const val SKILL_INDEX_LINE_MAX_CHARS = 110
+        const val SKILL_INDEX_DESC_MAX_CHARS = 60
+        const val SKILL_INDEX_DESC_MIN_CHARS = 16
+        const val SKILL_INDEX_DESC_PREFIX = "|desc="
+        /** 句号/换行前截断；英文句点后必须是空白或行尾，避免切断版本号与文件名。 */
+        val SKILL_SENTENCE_END = Regex("[。\\n]|\\.(?=\\s|$)")
+    }
 }

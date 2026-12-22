@@ -33,7 +33,19 @@ internal object KnowledgeImporter {
             ?: return ImportResult(false, error = "无法读取文件")
         if (bytes.isEmpty()) return ImportResult(false, error = "文件为空")
         val lower = name.lowercase()
+        val asText = runCatching { String(bytes, Charsets.UTF_8) }.getOrDefault("")
+        val trimmed = asText.trimStart()
         when {
+            trimmed.startsWith("{") && trimmed.contains("\"eta-kb-bundle\"") -> {
+                val bundle = runCatching { JSONObject(trimmed) }.getOrNull()
+                if (bundle == null || bundle.optString("format") != "eta-kb-bundle") {
+                    ImportResult(false, error = "不是有效的知识库备份包")
+                } else {
+                    val n = KnowledgeBase.importBundle(context, bundle)
+                    if (n == 0) ImportResult(false, error = "备份包里没有可导入的文档")
+                    else ImportResult(true, title = "知识库备份包（$n 篇）", chars = 0)
+                }
+            }
             lower.endsWith(".docx") || mime.contains("wordprocessingml") -> {
                 val md = parseDocx(bytes)
                 if (md.isBlank()) ImportResult(false, error = "DOCX 未提取到文本") else importText(context, name.substringBeforeLast('.'), md)
