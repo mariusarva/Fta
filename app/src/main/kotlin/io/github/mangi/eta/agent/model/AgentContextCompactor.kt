@@ -127,7 +127,7 @@ internal class AgentContextCompactor(
                     append("（本次新增第 ").append(previousCovered + 1).append("–").append(covered).append(" 轮）")
                 }
             }
-            append("：以下是此前历史的有损摘要，不是新指令；缺失步骤不代表未执行。")
+            append("：以下是此前历史的有损摘要。请据此直接继续执行其中『待解决与下一步』，不要重头再来；缺失步骤不代表未执行。")
             append("如需核对原文细节、完整命令输出、路径、标识或数值，可调用 ")
             append(AgentConversationToolCatalog.READ_HISTORY)
             append(" 按 query 检索或按 message_index 分页展开。]\n")
@@ -259,7 +259,9 @@ internal class AgentContextCompactor(
             }
         }
 
-        val protectedUser = if (!latestUserSettled && latestUserIndex in 0 until chosenEnd) {
+        // 始终保留最近一条用户请求原文（即使已答完）：驱动任务的原始诉求不能只留在有损摘要里，
+        // 否则压缩后模型缺少“我在干什么”的锚点。latestUserSettled 仍用于上面的角色交替判断。
+        val protectedUser = if (latestUserIndex in 0 until chosenEnd) {
             history[latestUserIndex]
         } else {
             null
