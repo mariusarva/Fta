@@ -1432,9 +1432,22 @@ internal class AgentAppState(
         }
     }
 
-    private fun loadCharacterExplicitlyDisabled(): Boolean = runCatching {
-        Prefs.localAgentPreferences()?.getBoolean(CHARACTER_FOR_NEW_CHAT_DISABLED_KEY, false) ?: false
-    }.getOrDefault(false)
+    private fun loadCharacterExplicitlyDisabled(): Boolean {
+        val hasCharacter = runCatching {
+            !Prefs.localAgentPreferences()?.getString(CHARACTER_FOR_NEW_CHAT_KEY, null).isNullOrBlank()
+        }.getOrDefault(false)
+        if (hasCharacter) {
+            // 自愈：旧版本/plain 分支可能把「不使用角色」写成 true 却保留角色，二者不该并存
+            runCatching {
+                Prefs.localAgentPreferences()?.edit()
+                    ?.putBoolean(CHARACTER_FOR_NEW_CHAT_DISABLED_KEY, false)?.apply()
+            }
+            return false
+        }
+        return runCatching {
+            Prefs.localAgentPreferences()?.getBoolean(CHARACTER_FOR_NEW_CHAT_DISABLED_KEY, false) ?: false
+        }.getOrDefault(false)
+    }
 
     /**
      * 新建会话时自动绑定角色卡：角色库为空、当前已有绑定、或会话已开始时不介入。
@@ -1566,6 +1579,8 @@ internal class AgentAppState(
      * [bindDefaultCharacterIfNeeded] 自动补绑角色库里的第一张卡。
      */
     fun createConversationWithoutCharacter() {
+        // 「不使用角色」与「新对话角色」互斥：先清掉已选角色（内存 + Prefs），避免状态并存
+        setCharacterForNewChat(null, null)
         characterExplicitlyDisabled = true
         runCatching {
             val editor = Prefs.localAgentPreferences()?.edit() ?: return@runCatching

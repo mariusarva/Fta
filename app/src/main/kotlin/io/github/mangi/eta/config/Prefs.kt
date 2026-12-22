@@ -230,9 +230,14 @@ internal object Prefs {
             .apply()
     }
 
-    /** 新建对话默认方式：""=每次询问，direct=直接开始（带不带角色由角色区决定；旧值 character/plain 按 direct 兼容）。 */
-    fun newChatMode(preferences: SharedPreferences? = localAgent ?: remote): String =
-        runCatching { preferences?.getString(Keys.AGENT_NEW_CHAT_MODE, "") }.getOrNull().orEmpty()
+    /** 新建对话默认方式：""=每次询问，direct=直接开始（带不带角色由角色区决定；旧值 character/plain 一律归一到 direct）。 */
+    fun newChatMode(preferences: SharedPreferences? = localAgent ?: remote): String {
+        val raw = runCatching { preferences?.getString(Keys.AGENT_NEW_CHAT_MODE, "") }.getOrNull().orEmpty()
+        return when (raw) {
+            "character", "plain" -> "direct"
+            else -> raw
+        }
+    }
 
     fun setNewChatMode(mode: String) {
         val preferences = localAgent ?: return
