@@ -428,24 +428,6 @@ fun AgentAppRoot(
         conversationPaneOpen = false
     }
 
-    fun createConversation() {
-        focusManager.clearFocus()
-        // 冷启动时 characterOptions 恒为空，不能用它判断角色库是否为空；
-        // 是否弹窗只看已记住的默认方式，未记住时照旧弹窗询问。
-        when (Prefs.newChatMode()) {
-            "character" -> {
-                // 已记住「带角色」：能直接起就起，没有绑定角色时仍弹角色选择器
-                createConversationWithCharacter()
-                return
-            }
-            "plain" -> {
-                createConversationWithoutCharacter()
-                return
-            }
-            else -> showNewChatChoice = true
-        }
-    }
-
     /** 弹窗里选「带角色」：有已选角色就用它，否则走角色选择弹窗。 */
     fun createConversationWithCharacter() {
         showNewChatChoice = false
@@ -468,6 +450,24 @@ fun AgentAppRoot(
         agentState.createConversationWithoutCharacter()
         navigator.popToHome()
         conversationPaneOpen = false
+    }
+
+    fun createConversation() {
+        focusManager.clearFocus()
+        // 冷启动时 characterOptions 恒为空，不能用它判断角色库是否为空；
+        // 是否弹窗只看已记住的默认方式，未记住时照旧弹窗询问。
+        when (Prefs.newChatMode()) {
+            "character" -> {
+                // 已记住「带角色」：能直接起就起，没有绑定角色时仍弹角色选择器
+                createConversationWithCharacter()
+                return
+            }
+            "plain" -> {
+                createConversationWithoutCharacter()
+                return
+            }
+            else -> showNewChatChoice = true
+        }
     }
 
     fun openConversationBrowser() {

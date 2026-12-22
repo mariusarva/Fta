@@ -25,10 +25,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +50,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.tasklist.TaskListItemSnapshot
 import io.github.mangi.eta.agent.tasklist.TaskListItemStatus
 import io.github.mangi.eta.agent.tasklist.TaskListSnapshot
+import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.ui.components.ShimmerText
 import io.github.mangi.eta.ui.components.ExpandChevron
 import io.github.mangi.eta.ui.components.ExpandDownEnter
@@ -84,7 +86,15 @@ internal fun LiveTaskProgressBar(
     val palette = rememberFlatChatPalette()
     val colors = MiuixTheme.colorScheme
     val isDark = colors.surface.luminance() < 0.5f
-    var expanded by rememberSaveable(snapshot.title) { mutableStateOf(false) }
+    // 展开状态按任务清单标题持久记住：重进会话/杀进程后仍是上次的展开或折叠状态。
+    val uiKey = snapshot.title?.takeIf { it.isNotBlank() }
+        ?: snapshot.items.firstOrNull()?.title.orEmpty()
+    var expanded by remember(uiKey) {
+        mutableStateOf(Prefs.taskListUiState(uiKey).expanded)
+    }
+    LaunchedEffect(expanded, uiKey) {
+        Prefs.setTaskListUiState(uiKey, expanded = expanded, compact = false, dismissed = false)
+    }
 
     val total = snapshot.totalCount
     val completed = snapshot.completedCount
