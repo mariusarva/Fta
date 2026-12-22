@@ -1908,7 +1908,7 @@ fun AgentAppRoot(
                     "direct" to "直接开始",
                 ).forEach { (mode, label) ->
                     val picked = if (mode == "direct") {
-                        newChatModeState.isNotEmpty()
+                        newChatModeState == "direct"
                     } else {
                         newChatModeState.isEmpty()
                     }
