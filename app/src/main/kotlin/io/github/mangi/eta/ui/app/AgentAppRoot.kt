@@ -98,6 +98,7 @@ import io.github.mangi.eta.ui.model.AgentMessageUi
 import io.github.mangi.eta.ui.model.AgentSkillsAction
 import io.github.mangi.eta.ui.model.AgentSystemEnhanceAction
 import io.github.mangi.eta.ui.model.AgentToolsAction
+import io.github.mangi.eta.ui.model.ConversationModeUi
 import io.github.mangi.eta.ui.model.ConversationSummaryUi
 import io.github.mangi.eta.ui.model.LOCAL_NETWORK_PERMISSION_ITEM_ID
 import io.github.mangi.eta.ui.model.PermissionHealthAction
@@ -491,7 +492,16 @@ fun AgentAppRoot(
             onOpenBrowser = { openConversationBrowser() },
             onDeleteCurrentConversation = {
                 agentState.conversationPaneState.selectedConversationId?.let { id ->
-                    agentState.deleteConversation(id)
+                    val summary = agentState.conversationPaneState.conversations.firstOrNull { it.id == id }
+                        ?: ConversationSummaryUi(
+                            id = id,
+                            title = agentState.currentConversationTitle.orEmpty(),
+                            preview = "",
+                            timeLabel = "",
+                            mode = ConversationModeUi.Chat,
+                            isActiveRun = agentState.homeState.isStreaming,
+                        )
+                    conversationDeleteTarget = summary
                 }
             },
             onSelectConversation = { conversationId -> selectConversation(conversationId) },
