@@ -30,10 +30,23 @@ internal data class AgentToolCapabilities(
     val hotspotAvailable: Boolean = true,
     val nfcAvailable: Boolean = true,
     val nightLightAvailable: Boolean = true,
+    val appFunctionsSdkSupported: Boolean = true,
+    val appFunctionsNativeReady: Boolean = false,
+    /** `null` 表示测试/未扫描默认态；空列表表示本机实测无支持 AppFunctions 的应用（模型目录隐藏以保零开销）。 */
+    val appFunctionProviders: List<String>? = null,
 ) {
+    val appFunctionsAvailable: Boolean
+        get() = appFunctionsSdkSupported && (rootAvailable || appFunctionsNativeReady)
+
     fun unavailableCode(name: String): String? {
         if (name in setOf("get_flashlight", "set_flashlight") && !flashlightAvailable) return "DEVICE_UNSUPPORTED"
         if (name in setOf("get_hotspot", "set_hotspot") && !hotspotAvailable) return "DEVICE_UNSUPPORTED"
+        if (name == "app_functions") {
+            if (!appFunctionsSdkSupported) return "DEVICE_UNSUPPORTED"
+            if (!rootAvailable && !appFunctionsNativeReady) return "ROOT_REQUIRED"
+            if (appFunctionProviders != null && appFunctionProviders.isEmpty()) return "NO_APP_FUNCTION_PROVIDERS"
+            return null
+        }
         val requirement = AgentToolRequirements.find(name) ?: return "UNKNOWN_TOOL"
         if (requirement.rootRequirement == RootRequirement.REQUIRED && !rootAvailable) return "ROOT_REQUIRED"
         if (requirement.lsposedRequirement == LsposedRequirement.REQUIRED && !lsposedAvailable) return "LSPOSED_REQUIRED"
@@ -65,13 +78,31 @@ internal data class AgentToolCapabilities(
                         val target = tool.getJSONObject("function").getJSONObject("parameters").getJSONObject("properties").getJSONObject("target")
                         target.put("enum", JSONArray(SystemStateControls.targets.filterNot { it == "nfc" && !nfcAvailable || it == "night_light" && !nightLightAvailable }))
                     }
+                    enrichAppFunctionsDescriptionIfNeeded(tool.getJSONObject("function"), name)
                     visible.put(tool)
                 }
             }
         }
     }
 
+    private fun enrichAppFunctionsDescriptionIfNeeded(function: JSONObject, name: String) {
+        val providers = appFunctionProviders
+        if (name != "app_functions" || providers.isNullOrEmpty()) return
+        val preview = buildString {
+            providers.take(MAX_DESCRIPTION_APP_FUNCTION_PROVIDERS).forEachIndexed { index, pkg ->
+                if (index > 0) append("、")
+                append(pkg)
+            }
+            if (providers.size > MAX_DESCRIPTION_APP_FUNCTION_PROVIDERS) {
+                append(" 等 ").append(providers.size).append(" 个应用")
+            }
+        }
+        val base = function.optString("description")
+        function.put("description", "$base 已检测应用：$preview。")
+    }
+
     companion object {
+        private const val MAX_DESCRIPTION_APP_FUNCTION_PROVIDERS = 8
         fun isColorOsDevice(): Boolean = Build.MANUFACTURER.lowercase(Locale.ROOT) in
             setOf("oppo", "oneplus", "realme")
 
@@ -97,6 +128,13 @@ internal data class AgentToolCapabilities(
                 hotspotAvailable = Build.VERSION.SDK_INT >= 36,
                 nfcAvailable = context.packageManager.hasSystemFeature(PackageManager.FEATURE_NFC),
                 nightLightAvailable = context.resources.getIdentifier("config_nightDisplayAvailable", "bool", "android").let { it != 0 && context.resources.getBoolean(it) },
+                appFunctionsSdkSupported = Build.VERSION.SDK_INT >= 36,
+                appFunctionsNativeReady = io.github.mangi.eta.agent.appfunctions.AppFunctionNativeBridge.isNativeReady(context),
+                appFunctionProviders = if (Build.VERSION.SDK_INT >= 36) {
+                    io.github.mangi.eta.agent.appfunctions.AppFunctionNativeBridge.listInstalledProviderPackages(context)
+                } else {
+                    emptyList()
+                },
             )
         }
     }

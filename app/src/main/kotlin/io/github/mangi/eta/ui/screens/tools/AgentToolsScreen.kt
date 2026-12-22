@@ -161,6 +161,7 @@ fun AgentToolsScreen(
         showAll,
         capabilities.root.isGranted,
         capabilities.tools.colorOs,
+        capabilities.tools,
     )
     val activeFilterId = if (selectedGroupId == ALL_GROUP_FILTER || visibleGroups.any { it.id == selectedGroupId }) {
         selectedGroupId
@@ -368,6 +369,7 @@ ToolCategoryFilterStrip(
                         pageShowAll,
                         capabilities.root.isGranted,
                         capabilities.tools.colorOs,
+                        capabilities.tools,
                     )
                     val pageFilterId = if (selectedGroupId == ALL_GROUP_FILTER || pageVisibleGroups.any { it.id == selectedGroupId }) {
                         selectedGroupId

@@ -78,6 +78,7 @@ internal fun iconForTool(toolId: String): VariableSymbol = when (toolId) {
     "get_current_context" -> MiuixIcons.Symbol.MyDevice
     "open_app", "launch_app", "app" -> MiuixIcons.Symbol.GridView
     "open_uri" -> MiuixIcons.Symbol.Forward
+    "app_functions" -> MiuixIcons.Symbol.Widget
     "browser_use", "网页浏览", "網頁瀏覽", "Web browsing", "Browse web" -> MiuixIcons.Symbol.GlobalVpn
     "web_search", "web_search_call", "网页搜索", "網頁搜尋", "Web search" -> MiuixIcons.Symbol.Search
     "image_search", "搜图", "搜尋圖片", "Image search" -> MiuixIcons.Symbol.Image

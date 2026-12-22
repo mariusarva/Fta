@@ -118,6 +118,7 @@ internal data class SubagentProfile(
             "open_uri",
             "browser_use",
             "memory_write",
+            "app_functions",
             "character_memory_write",
             "skills_install_from_github",
             "terminal_daemon",

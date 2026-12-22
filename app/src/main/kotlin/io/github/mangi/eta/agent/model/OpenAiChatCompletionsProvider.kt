@@ -192,6 +192,8 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
             if (delta.isEmpty()) return
             var block = activeVisibleBlock
             if (block?.kind != kind) {
+                // 尚未建立思考块前忽略前导纯空白增量，避免空壳思考块；建块后保留内部空格与换行。
+                if (kind == AssistantBlockKind.THINKING && delta.isBlank()) return
                 finishActiveVisibleBlock()
                 block = StreamingVisibleBlock(
                     kind = kind,
