@@ -35,7 +35,6 @@ internal object BackgroundCommandNotification {
         }
         val notification = Notification.Builder(context, CHANNEL)
             .setSmallIcon(AppIconManager.currentNotificationSmallIcon(context))
-            .setLargeIcon(AppIconManager.squareNotificationLargeIcon(context))
             .setColor(0xFFFFFFFF.toInt())
             .setContentTitle(title)
             .setContentText(task.description.ifBlank { context.getString(R.string.execution_bg_cmd_open_hint) })

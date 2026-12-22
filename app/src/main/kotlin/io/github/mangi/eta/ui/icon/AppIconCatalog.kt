@@ -9,20 +9,12 @@ import androidx.compose.runtime.Immutable
 import androidx.core.content.ContextCompat
 import io.github.mangi.eta.R
 
-/**
- * 预设图标元数据。
- * bgRes/fgRes 是 mipmap-anydpi-v26/ic_launcher*.xml 里 adaptive-icon 的 background/foreground
- * 资源名（1.6.12 查表确认，见各 xml），通知卡片方形位图按这两层显式叠画：
- * 直接对 AdaptiveIconDrawable 调 draw() 会得到白板（1.6.10 的坑）。
- */
 @Immutable
 internal data class AppIconPreset(
     val id: String,
     val aliasClassName: String,
     @param:StringRes val labelRes: Int,
     @param:DrawableRes val mipmapRes: Int,
-    @param:DrawableRes val bgRes: Int,
-    @param:DrawableRes val fgRes: Int,
 )
 
 internal object AppIconCatalog {
@@ -34,46 +26,14 @@ internal object AppIconCatalog {
     private const val ALIAS_PREFIX = "io.github.mangi.eta.ui."
 
     val presets: List<AppIconPreset> = listOf(
-        AppIconPreset(
-            "default", "${ALIAS_PREFIX}LauncherIconDefault",
-            R.string.app_icon_default, R.mipmap.ic_launcher,
-            R.drawable.ic_launcher_background, R.drawable.ic_launcher_foreground,
-        ),
-        AppIconPreset(
-            "obsidian", "${ALIAS_PREFIX}LauncherIconObsidian",
-            R.string.app_icon_obsidian, R.mipmap.ic_launcher_obsidian,
-            R.drawable.ic_launcher_bg_obsidian, R.drawable.ic_launcher_fg_obsidian,
-        ),
-        AppIconPreset(
-            "liquid_glass", "${ALIAS_PREFIX}LauncherIconLiquidGlass",
-            R.string.app_icon_liquid_glass, R.mipmap.ic_launcher_liquid_glass,
-            R.drawable.ic_launcher_bg_liquid_glass, R.drawable.ic_launcher_fg_liquid_glass,
-        ),
-        AppIconPreset(
-            "aurora", "${ALIAS_PREFIX}LauncherIconAurora",
-            R.string.app_icon_aurora, R.mipmap.ic_launcher_aurora,
-            R.drawable.ic_launcher_bg_aurora, R.drawable.ic_launcher_fg_aurora,
-        ),
-        AppIconPreset(
-            "sunset", "${ALIAS_PREFIX}LauncherIconSunset",
-            R.string.app_icon_sunset, R.mipmap.ic_launcher_sunset,
-            R.drawable.ic_launcher_bg_sunset, R.drawable.ic_launcher_fg_sunset,
-        ),
-        AppIconPreset(
-            "mint", "${ALIAS_PREFIX}LauncherIconMint",
-            R.string.app_icon_mint, R.mipmap.ic_launcher_mint,
-            R.drawable.ic_launcher_bg_mint, R.drawable.ic_launcher_fg_mint,
-        ),
-        AppIconPreset(
-            "terminal", "${ALIAS_PREFIX}LauncherIconTerminal",
-            R.string.app_icon_terminal, R.mipmap.ic_launcher_terminal,
-            R.drawable.ic_launcher_bg_terminal, R.drawable.ic_launcher_fg_terminal,
-        ),
-        AppIconPreset(
-            "minimal", "${ALIAS_PREFIX}LauncherIconMinimal",
-            R.string.app_icon_minimal, R.mipmap.ic_launcher_minimal,
-            R.drawable.ic_launcher_bg_minimal, R.drawable.ic_launcher_fg_minimal,
-        ),
+        AppIconPreset("default", "${ALIAS_PREFIX}LauncherIconDefault", R.string.app_icon_default, R.mipmap.ic_launcher),
+        AppIconPreset("obsidian", "${ALIAS_PREFIX}LauncherIconObsidian", R.string.app_icon_obsidian, R.mipmap.ic_launcher_obsidian),
+        AppIconPreset("liquid_glass", "${ALIAS_PREFIX}LauncherIconLiquidGlass", R.string.app_icon_liquid_glass, R.mipmap.ic_launcher_liquid_glass),
+        AppIconPreset("aurora", "${ALIAS_PREFIX}LauncherIconAurora", R.string.app_icon_aurora, R.mipmap.ic_launcher_aurora),
+        AppIconPreset("sunset", "${ALIAS_PREFIX}LauncherIconSunset", R.string.app_icon_sunset, R.mipmap.ic_launcher_sunset),
+        AppIconPreset("mint", "${ALIAS_PREFIX}LauncherIconMint", R.string.app_icon_mint, R.mipmap.ic_launcher_mint),
+        AppIconPreset("terminal", "${ALIAS_PREFIX}LauncherIconTerminal", R.string.app_icon_terminal, R.mipmap.ic_launcher_terminal),
+        AppIconPreset("minimal", "${ALIAS_PREFIX}LauncherIconMinimal", R.string.app_icon_minimal, R.mipmap.ic_launcher_minimal),
     )
 
     fun findById(id: String?): AppIconPreset =

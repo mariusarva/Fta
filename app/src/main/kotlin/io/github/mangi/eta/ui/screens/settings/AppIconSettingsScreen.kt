@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.magpie.MagpieExitService
-import io.github.mangi.eta.agent.mcp.server.McpServerForegroundService
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.repository.AppearanceSettingsRepository
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
@@ -150,8 +149,6 @@ private fun AppIconSettingsScreenMiuix(
             }
             MagpieExitService.onAppIconChanged()
             AgentExecutionService.onAppIconChanged()
-            // MCP 常驻前台通知同样跟随预设，这里让它重发一次（服务在跑才生效）
-            McpServerForegroundService.refresh()
             Toast.makeText(
                 context,
                 context.getString(R.string.app_icon_switched_toast),
@@ -388,8 +385,6 @@ private fun AppIconSettingsScreenCoui(
             }
             MagpieExitService.onAppIconChanged()
             AgentExecutionService.onAppIconChanged()
-            // MCP 常驻前台通知同样跟随预设，这里让它重发一次（服务在跑才生效）
-            McpServerForegroundService.refresh()
             Toast.makeText(
                 context,
                 context.getString(R.string.app_icon_switched_toast),

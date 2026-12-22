@@ -402,7 +402,6 @@ internal object CrashReportStore {
             )
             val notification = Notification.Builder(appContext, CRASH_CHANNEL_ID)
                 .setSmallIcon(AppIconManager.currentNotificationSmallIcon(appContext))
-                .setLargeIcon(AppIconManager.squareNotificationLargeIcon(appContext))
                 .setContentTitle(title)
                 .setContentText(headline)
                 .setStyle(Notification.BigTextStyle().bigText(body))

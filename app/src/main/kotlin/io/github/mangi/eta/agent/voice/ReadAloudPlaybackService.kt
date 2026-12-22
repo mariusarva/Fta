@@ -72,7 +72,6 @@ internal class ReadAloudPlaybackService : Service() {
         )
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(AppIconManager.currentNotificationSmallIcon(this))
-            .setLargeIcon(AppIconManager.squareNotificationLargeIcon(this))
             .setColor(0xFFFFFFFF.toInt())
             .setContentTitle(getString(R.string.read_aloud_notification_title))
             .setContentIntent(open)
