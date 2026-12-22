@@ -431,13 +431,11 @@ internal object AgentPromptBuilder {
             .put("role", "system")
             .put("content", content)
 
-    private companion object {
-        const val SKILLS_ROOT_MARKER = "/files/skills/"
-        const val SKILL_INDEX_LINE_MAX_CHARS = 110
-        const val SKILL_INDEX_DESC_MAX_CHARS = 60
-        const val SKILL_INDEX_DESC_MIN_CHARS = 16
-        const val SKILL_INDEX_DESC_PREFIX = "|desc="
-        /** 句号/换行前截断；英文句点后必须是空白或行尾，避免切断版本号与文件名。 */
-        val SKILL_SENTENCE_END = Regex("[。\\n]|\\.(?=\\s|$)")
-    }
+    private const val SKILLS_ROOT_MARKER = "/files/skills/"
+    private const val SKILL_INDEX_LINE_MAX_CHARS = 110
+    private const val SKILL_INDEX_DESC_MAX_CHARS = 60
+    private const val SKILL_INDEX_DESC_MIN_CHARS = 16
+    private const val SKILL_INDEX_DESC_PREFIX = "|desc="
+    /** 句号/换行前截断；英文句点后必须是空白或行尾，避免切断版本号与文件名。 */
+    private val SKILL_SENTENCE_END = Regex("[。\\n]|\\.(?=\\s|$)")
 }
