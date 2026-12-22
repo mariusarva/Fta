@@ -3,6 +3,7 @@ package io.github.mangi.eta.agent.model
 import io.github.mangi.eta.R
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.data.model.ReasoningEffort
+import io.github.mangi.eta.data.provider.GeminiModelCapabilities
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -63,6 +64,7 @@ internal object GeminiInteractionsRequest {
         // 工具选择与思考档位由运行配置决定，自定义 JSON 不能绕过入口能力与开关。
         generation.remove("tool_choice")
         generation.remove("thinking_level")
+        generation.remove("thinking_budget")
         generation.remove("thinking_summaries")
         if (purpose == ProviderRequestPurpose.COMPACTION && converted.length() > 0) {
             generation.put("tool_choice", "none")
@@ -83,7 +85,11 @@ internal object GeminiInteractionsRequest {
                     "Gemini Interactions 协议不支持所选思考档位。",
                 )
             }
-            generation.put("thinking_level", effort.wireValue)
+            if (GeminiModelCapabilities.usesBudgetThinking(config.model, config.reasoningCapabilities?.supportsBudget == true)) {
+                generation.put("thinking_budget", interactionsThinkingBudget(effort))
+            } else {
+                generation.put("thinking_level", effort.wireValue)
+            }
         }
         generation.put("thinking_summaries", "auto")
         config.knownMaxOutputTokens?.let { limit ->
@@ -93,6 +99,16 @@ internal object GeminiInteractionsRequest {
         }
         body.put("generation_config", generation)
         return body
+    }
+
+    /** 旧代 Gemini 1.x / 2.x 只接受 thinking_budget，按档位映射到近似 token 预算。 */
+    private fun interactionsThinkingBudget(effort: ReasoningEffort): Int = when (effort) {
+        ReasoningEffort.MINIMAL -> 1_024
+        ReasoningEffort.LOW -> 4_096
+        ReasoningEffort.MEDIUM -> 12_288
+        ReasoningEffort.HIGH -> 24_576
+        ReasoningEffort.XHIGH, ReasoningEffort.MAX -> 32_768
+        ReasoningEffort.OFF, ReasoningEffort.DEFAULT -> 0
     }
 }
 

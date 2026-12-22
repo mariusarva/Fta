@@ -1071,14 +1071,12 @@ private fun ModelEditDialog(
     onDelete: (() -> Unit)?,
 ) {
     val initialCapabilities = when {
-        vertexGemini -> GeminiModelCapabilities.resolveVertexReasoning(model)
         nativeGemini -> GeminiModelCapabilities.resolveReasoning(model)
         else -> model.effectiveReasoningCapabilities
     }
     val displayNameState = remember(model.id, isNew) { TextFieldState(model.displayName) }
     val modelIdState = remember(model.id, isNew) { TextFieldState(model.modelId) }
     val availableEfforts = when {
-        vertexGemini -> GeminiModelCapabilities.requestReasoningCapabilities(modelIdState.text.toString()).supportedEfforts
         nativeGemini -> GeminiModelCapabilities.configurableEfforts
         else -> editableReasoningEfforts
     }
@@ -1173,8 +1171,12 @@ private fun ModelEditDialog(
 
     val dialogTitle = stringResource(if (isNew) R.string.page_add_model_532a64 else R.string.page_edit_model_29e31e)
     val confirmText = stringResource(if (isSaving) R.string.page_saving_d70d42 else R.string.page_save_fadf24)
-    val modelIdError = if (vertexGemini && modelIdState.text.isNotBlank() && !GeminiModelCapabilities.isGemini4(modelIdState.text.toString())) {
-        stringResource(R.string.provider_i18n_vertex_gemini4_only)
+    val modelIdError = if (
+        vertexGemini &&
+        modelIdState.text.isNotBlank() &&
+        !GeminiModelCapabilities.isValidModelId(modelIdState.text.toString())
+    ) {
+        stringResource(R.string.provider_url_vertex_model_invalid)
     } else null
     val confirmEnabled = !isSaving &&
         displayNameState.text.isNotBlank() &&
@@ -1197,7 +1199,6 @@ private fun ModelEditDialog(
     }
     val effortHelp = stringResource(
         when {
-            vertexGemini -> R.string.provider_i18n_vertex_effort_help
             nativeGemini -> R.string.provider_i18n_gemini_effort_help
             else -> R.string.ui_only_check_the_ranges_actually_supported_by_the_mode_2c343d
         },

@@ -9,6 +9,7 @@
     <string name="provider_url_vertex_project_required">Gemini 4 需要标准 Vertex AI 项目，请填写 Project ID 或项目编号。</string>
     <string name="provider_url_vertex_mismatch">Vertex AI 接口地址中的项目和地域必须与配置一致。</string>
     <string name="provider_url_vertex_gemini4_only">Vertex AI 对话仅支持 Gemini 4 系列模型。</string>
+    <string name="provider_url_vertex_model_invalid">Vertex AI 模型 ID 无效，仅允许字母、数字、点、下划线和连字符。</string>
 
     <string name="provider_err_vertex_thinking_unsupported">当前 Vertex AI 模型不支持所选思考档位，请使用 Default 或模型支持的档位。</string>
     <string name="provider_err_vertex_tool_call_id_missing">Vertex AI 工具调用缺少 Fta 调用标识。</string>

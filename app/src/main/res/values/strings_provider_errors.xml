@@ -9,6 +9,7 @@
     <string name="provider_url_vertex_project_required">Gemini 4 requires a standard Vertex AI project. Enter a Project ID or project number.</string>
     <string name="provider_url_vertex_mismatch">Project and location in the Vertex AI endpoint URL must match the configuration.</string>
     <string name="provider_url_vertex_gemini4_only">Vertex AI chat only supports Gemini 4 series models.</string>
+    <string name="provider_url_vertex_model_invalid">Invalid Vertex AI model ID. Only letters, numbers, dots, underscores, and hyphens are allowed.</string>
 
     <string name="provider_err_vertex_thinking_unsupported">The current Vertex AI model does not support the selected reasoning effort. Choose Default or a supported effort.</string>
     <string name="provider_err_vertex_tool_call_id_missing">Vertex AI tool call is missing an Fta call ID.</string>

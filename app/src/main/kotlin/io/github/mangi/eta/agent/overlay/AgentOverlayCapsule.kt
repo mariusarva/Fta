@@ -42,6 +42,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -92,6 +93,43 @@ import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.Pause
 import top.yukonga.miuix.kmp.icon.symbol.Play
 import top.yukonga.miuix.kmp.icon.symbol.Prohibit
+
+/** 收起态外壳（顶栏胶囊 / 侧边微缩件 / 贴边光刃耳标）的合成透明度。 */
+@Immutable
+internal data class OverlayCoverAlphas(
+    val capsule: Float,
+    val mini: Float,
+    val peek: Float,
+)
+
+/**
+ * 计算收起态三层内容在当前变形与展开进度下的透明度。
+ *
+ * 各衰减因子先独立截断到 `[0f, 1f]` 再相乘，避免 `miniProgress` 与 `peekProgress`
+ * 同时超过淡出阈值时负负得正、导致顶栏胶囊或微缩层在贴边耳标中泄漏。
+ */
+internal fun resolveCoverAlphas(
+    miniProgress: Float,
+    peekProgress: Float,
+    expandProgress: Float,
+): OverlayCoverAlphas {
+    val miniP = miniProgress.coerceIn(0f, 1f)
+    val peekP = peekProgress.coerceIn(0f, 1f)
+    val exp = expandProgress.coerceIn(0f, 1f)
+    val coverVisibility = (1f - exp * 1.65f).coerceIn(0f, 1f)
+    val capsuleAlpha = (1f - miniP * 1.45f).coerceIn(0f, 1f) *
+        (1f - peekP * 2f).coerceIn(0f, 1f) *
+        coverVisibility
+    val miniAlpha = ((miniP - 0.12f) / 0.88f).coerceIn(0f, 1f) *
+        (1f - peekP * 1.35f).coerceIn(0f, 1f) *
+        coverVisibility
+    val peekAlpha = ((peekP - 0.18f) / 0.82f).coerceIn(0f, 1f) * coverVisibility
+    return OverlayCoverAlphas(
+        capsule = capsuleAlpha,
+        mini = miniAlpha,
+        peek = peekAlpha,
+    )
+}
 
 /**
  * 顶部状态胶囊：收起时只显示一句当前步骤（后台虚拟屏激活时右侧镶嵌 18×32.dp 实时微缩镜），
@@ -216,11 +254,17 @@ internal fun AgentOverlayCapsule(
                     .padding(horizontal = 12.dp, vertical = 6.dp)
                     .width(targetCapsuleWidth)
                     .graphicsLayer {
+                        // 收起态外壳透明度统一走 resolveCoverAlphas：各衰减因子独立截断后再相乘。
+                        val coverAlphas = resolveCoverAlphas(
+                            miniProgress = 0f,
+                            peekProgress = 0f,
+                            expandProgress = 0f,
+                        )
                         val shrink = 1f - 0.08f * clearance
                         scaleX = shrink
                         scaleY = shrink
                         translationY = -12.dp.toPx() * clearance
-                        alpha = 1f - clearance
+                        alpha = coverAlphas.capsule * (1f - clearance).coerceIn(0f, 1f)
                         transformOrigin = TransformOrigin(0.5f, 0f)
                     }
                     .shadow(

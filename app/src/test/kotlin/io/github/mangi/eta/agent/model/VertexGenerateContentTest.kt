@@ -64,8 +64,19 @@ class VertexGenerateContentTest {
         assertThrows(IllegalArgumentException::class.java) {
             ProviderUrls.vertexCountTokensUrl(scoped, "gemini-4-neon", "different-project", "eu")
         }
+        assertEquals(
+            "https://aiplatform.eu.rep.googleapis.com/v1beta1/projects/my-proj/locations/eu/publishers/google/models/gemini-helium:countTokens",
+            ProviderUrls.vertexCountTokensUrl(scoped, "gemini-helium"),
+        )
+        assertEquals(
+            "https://aiplatform.eu.rep.googleapis.com/v1beta1/projects/my-proj/locations/eu/publishers/google/models/gemini-2.5-flash:countTokens",
+            ProviderUrls.vertexCountTokensUrl(scoped, "gemini-2.5-flash"),
+        )
         assertThrows(IllegalArgumentException::class.java) {
-            ProviderUrls.vertexCountTokensUrl(scoped, "gemini-2.5-flash")
+            ProviderUrls.vertexCountTokensUrl(scoped, "../other/model")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ProviderUrls.vertexCountTokensUrl(scoped, "gemini/bad")
         }
         assertThrows(IllegalArgumentException::class.java) {
             ProviderUrls.vertexCountTokensUrl("http://proxy.example.com/v1beta1", "gemini-4-neon")
@@ -73,16 +84,23 @@ class VertexGenerateContentTest {
     }
 
     @Test
-    fun vertexPresetsOfferOnlyGemini4InTheConfiguredLocation() {
+    fun vertexPresetsOfferRecommendedModelsInTheConfiguredLocation() {
         val provider = GeminiProviderSetting(
             id = "vertex", name = "Vertex AI", baseUrl = GeminiProviderSetting.DEFAULT_VERTEX_BASE_URL,
             endpointMode = GeminiEndpointMode.VERTEX_AI, vertexProject = "my-proj",
         )
-        assertEquals(setOf("gemini-4-neon", "gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-argon"),
-            OfficialModelCatalog.modelsForProvider(provider).map { it.modelId }.toSet())
-        assertEquals(listOf("gemini-4-argon"),
-            OfficialModelCatalog.modelsForProvider(provider.copy(vertexLocation = "europe-west2")).map { it.modelId })
+        assertEquals(
+            setOf("gemini-helium", "gemini-4-neon", "gemini-4-hydrogen", "gemini-4-carbon"),
+            OfficialModelCatalog.modelsForProvider(provider).map { it.modelId }.toSet(),
+        )
+        assertTrue(OfficialModelCatalog.modelsForProvider(provider.copy(vertexLocation = "europe-west2")).isEmpty())
         assertTrue(OfficialModelCatalog.modelsForProvider(provider.copy(vertexLocation = "us-central1")).isEmpty())
+        assertEquals(
+            setOf("gemini-helium", "gemini-4-neon", "gemini-4-hydrogen", "gemini-4-carbon"),
+            OfficialModelCatalog.modelsForProvider(
+                provider.copy(baseUrl = "https://proxy.example.com/v1beta1", vertexLocation = "us-central1"),
+            ).map { it.modelId }.toSet(),
+        )
     }
 
     @Test
@@ -164,13 +182,41 @@ class VertexGenerateContentTest {
         val compactionBody = VertexGenerateContentRequest.build(cfg, messages, tools, ProviderRequestPurpose.COMPACTION)
         assertEquals("NONE", compactionBody.getJSONObject("toolConfig").getJSONObject("functionCallingConfig").getString("mode"))
 
-        for (effort in listOf(ReasoningEffort.OFF, ReasoningEffort.MINIMAL, ReasoningEffort.MAX)) {
+        for (effort in listOf(ReasoningEffort.OFF, ReasoningEffort.MAX)) {
             assertThrows(IllegalArgumentException::class.java) {
                 VertexGenerateContentRequest.build(cfg.copy(reasoningEffort = effort), messages, tools)
             }
         }
-        assertThrows(IllegalArgumentException::class.java) {
-            VertexGenerateContentRequest.build(cfg.copy(model = "gemini-4-carbon"), messages, tools)
+
+        val heliumCaps = requireNotNull(GeminiModelCapabilities.reasoningCapabilities("gemini-helium"))
+        val heliumCfg = cfg.copy(model = "gemini-helium", reasoningCapabilities = heliumCaps)
+        val heliumMinimal = VertexGenerateContentRequest.build(
+            heliumCfg.copy(reasoningEffort = ReasoningEffort.MINIMAL), messages, tools,
+        )
+        assertEquals(
+            "MINIMAL",
+            heliumMinimal.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getString("thinkingLevel"),
+        )
+        val heliumXHigh = VertexGenerateContentRequest.build(
+            heliumCfg.copy(reasoningEffort = ReasoningEffort.XHIGH), messages, tools,
+        )
+        assertEquals(
+            "XHIGH",
+            heliumXHigh.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getString("thinkingLevel"),
+        )
+        // 未知新模型按协议档位集合校验，不因未收录在本地白名单而被拦截。
+        val futureBody = VertexGenerateContentRequest.build(
+            cfg.copy(model = "gemini-lithium", reasoningCapabilities = null, reasoningEffort = ReasoningEffort.MEDIUM),
+            messages, tools,
+        )
+        assertEquals(
+            "MEDIUM",
+            futureBody.getJSONObject("generationConfig").getJSONObject("thinkingConfig").getString("thinkingLevel"),
+        )
+        for (effort in listOf(ReasoningEffort.OFF, ReasoningEffort.MAX)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                VertexGenerateContentRequest.build(heliumCfg.copy(reasoningEffort = effort), messages, tools)
+            }
         }
     }
 

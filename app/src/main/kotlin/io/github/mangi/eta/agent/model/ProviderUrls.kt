@@ -110,8 +110,11 @@ internal object ProviderUrls {
 
     private fun vertexChatModelBaseUrl(baseUrl: String, model: String, project: String, location: String): String {
         validateVertexChatEndpoint(baseUrl, project, location)
-        require(GeminiModelCapabilities.isGemini4(model)) {
-            AppStrings.get(R.string.provider_url_vertex_gemini4_only, "Vertex AI 对话仅支持 Gemini 4 系列模型。")
+        require(GeminiModelCapabilities.isValidModelId(model)) {
+            AppStrings.get(
+                R.string.provider_url_vertex_model_invalid,
+                "Vertex AI 模型 ID 无效，仅允许字母、数字、点、下划线和连字符。",
+            )
         }
         val apiBase = if (isOfficialVertexBaseUrl(baseUrl) &&
             normalizeBaseUrl(baseUrl).toHttpUrlOrNull()?.encodedPath == "/"
