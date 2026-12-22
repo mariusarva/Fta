@@ -66,6 +66,8 @@ internal object Prefs {
         const val AGENT_START_IN_NEW_CHAT = "agent_start_in_new_chat"
         /** 冷启动会话策略持久化值（new_conversation / resume_last）；缺省时回退 AGENT_START_IN_NEW_CHAT。 */
         const val STARTUP_CONVERSATION_MODE = "startup_conversation_mode"
+        /** 新建对话默认方式：""=每次询问，character=直接带角色，plain=直接不带角色。 */
+        const val AGENT_NEW_CHAT_MODE = "agent_new_chat_mode"
         /** 设置页里被折叠的分组 id 集合（StringSet）。 */
         const val AGENT_SETTINGS_COLLAPSED_GROUPS = "agent_settings_collapsed_groups"
         /** 侧栏控制台被隐藏的入口 id 集合（StringSet）。 */
@@ -223,6 +225,15 @@ internal object Prefs {
             .putString(Keys.STARTUP_CONVERSATION_MODE, mode.persistedValue)
             .putBoolean(Keys.AGENT_START_IN_NEW_CHAT, mode == StartupConversationMode.NEW_CONVERSATION)
             .apply()
+    }
+
+    /** 新建对话默认方式：""=每次询问，character=直接带角色，plain=直接不带角色。 */
+    fun newChatMode(preferences: SharedPreferences? = localAgent ?: remote): String =
+        runCatching { preferences?.getString(Keys.AGENT_NEW_CHAT_MODE, "") }.getOrNull().orEmpty()
+
+    fun setNewChatMode(mode: String) {
+        val preferences = localAgent ?: return
+        preferences.edit().putString(Keys.AGENT_NEW_CHAT_MODE, mode).apply()
     }
 
     fun defaultReasoningEffort(

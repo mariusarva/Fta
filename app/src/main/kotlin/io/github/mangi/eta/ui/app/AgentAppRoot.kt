@@ -70,6 +70,7 @@ import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.DeviceLocationProvider
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.runtime.AgentRuntimeWire
+import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.CrashReportStore
 import io.github.mangi.eta.core.CrashReportSummary
@@ -285,7 +286,9 @@ fun AgentAppRoot(
     var conversationDeleteTarget by remember { mutableStateOf<ConversationSummaryUi?>(null) }
     // 「用角色新建对话」：侧栏顶栏按钮触发，这里拉一次角色列表再弹选择框。
     var showNewChatChoice by remember { mutableStateOf(false) }
+    var rememberNewChatChoice by remember { mutableStateOf(true) }
     var showCharacterPicker by remember { mutableStateOf(false) }
+    var newChatModeState by remember { mutableStateOf(Prefs.newChatMode()) }
     var characterOptions by remember { mutableStateOf<List<io.github.mangi.eta.agent.roleplay.CharacterProfile>>(emptyList()) }
     var characterPickerLoading by remember { mutableStateOf(false) }
     var characterPickerError by remember { mutableStateOf<String?>(null) }
@@ -427,10 +430,20 @@ fun AgentAppRoot(
 
     fun createConversation() {
         focusManager.clearFocus()
-        // 永远弹窗询问：characterOptions 只在打开过角色选择器后才有值，
-        // 用它判断「角色库是否为空」会在冷启动时恒为空、直接跳过弹窗。
-        // 角色库真的为空时，弹窗里「带角色」那行会进到角色选择器的空态提示。
-        showNewChatChoice = true
+        // 冷启动时 characterOptions 恒为空，不能用它判断角色库是否为空；
+        // 是否弹窗只看已记住的默认方式，未记住时照旧弹窗询问。
+        when (Prefs.newChatMode()) {
+            "character" -> {
+                // 已记住「带角色」：能直接起就起，没有绑定角色时仍弹角色选择器
+                createConversationWithCharacter()
+                return
+            }
+            "plain" -> {
+                createConversationWithoutCharacter()
+                return
+            }
+            else -> showNewChatChoice = true
+        }
     }
 
     /** 弹窗里选「带角色」：有已选角色就用它，否则走角色选择弹窗。 */
@@ -1747,7 +1760,11 @@ fun AgentAppRoot(
                     },
                     icon = rememberSymbolVector(MiuixIcons.Symbol.Contacts),
                     accent = MiuixTheme.colorScheme.primary,
-                    onClick = { createConversationWithCharacter() },
+                    onClick = {
+                        if (rememberNewChatChoice) Prefs.setNewChatMode("character")
+                        newChatModeState = Prefs.newChatMode()
+                        createConversationWithCharacter()
+                    },
                 )
                 Spacer(Modifier.height(8.dp))
                 NewChatChoiceRow(
@@ -1755,8 +1772,46 @@ fun AgentAppRoot(
                     subtitle = "普通对话，不套角色卡",
                     icon = rememberSymbolVector(MiuixIcons.Symbol.Messages),
                     accent = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    onClick = { createConversationWithoutCharacter() },
+                    onClick = {
+                        if (rememberNewChatChoice) Prefs.setNewChatMode("plain")
+                        newChatModeState = Prefs.newChatMode()
+                        createConversationWithoutCharacter()
+                    },
                 )
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { rememberNewChatChoice = !rememberNewChatChoice }
+                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "记住选择，下次不再询问",
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = if (rememberNewChatChoice) "✓ 已开启" else "关",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = if (rememberNewChatChoice) MiuixTheme.colorScheme.primary
+                        else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+                if (newChatModeState.isNotEmpty()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = if (newChatModeState == "character") {
+                            "已记住：带角色，切换可在「新建对话的角色」里改。"
+                        } else {
+                            "已记住：不带角色，切换可在「新建对话的角色」里改。"
+                        },
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
             }
         }
     }
@@ -1802,6 +1857,52 @@ fun AgentAppRoot(
                     style = MiuixTheme.textStyles.footnote2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
+                Spacer(Modifier.height(10.dp))
+
+                Text(
+                    text = "新建对话默认方式",
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                Spacer(Modifier.height(4.dp))
+                listOf(
+                    "" to "每次询问",
+                    "character" to "直接带角色",
+                    "plain" to "直接不带角色",
+                ).forEach { (mode, label) ->
+                    val picked = newChatModeState == mode
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                if (picked) MiuixTheme.colorScheme.primary.copy(alpha = 0.10f)
+                                else Color.Transparent,
+                            )
+                            .clickable {
+                                Prefs.setNewChatMode(mode)
+                                newChatModeState = Prefs.newChatMode()
+                            }
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = label,
+                            style = MiuixTheme.textStyles.body2,
+                            color = if (picked) MiuixTheme.colorScheme.primary
+                            else MiuixTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (picked) {
+                            Text(
+                                text = "✓ 已选",
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.height(10.dp))
                 Row(
                     modifier = Modifier
