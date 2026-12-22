@@ -168,6 +168,10 @@ internal class AgentExecutionService : Service() {
     private fun notification(): Notification {
         val status = runStatus
         val smallIcon = if (status != null) AppIconManager.circularNotificationSmallIcon(this) else AppIconManager.squareNotificationSmallIcon(this)
+        // 通知必须显式给 largeIcon：缺省时 HyperOS 回退到 AndroidManifest 固定的
+        // application icon（@mipmap/ic_launcher_sunset），卡片左侧永远是琥珀色方块。
+        // 运行中/思考保持 1.6.11 的圆白，其余方形卡片跟随当前桌面图标预设。
+        val largeIcon = if (status != null) AppIconManager.circularNotificationLargeIcon(this) else AppIconManager.squareNotificationLargeIcon(this)
         val conversationIdSnapshot = currentConversationId
         val archivedSourceSnapshot = currentArchivedSource
         val archivedKeySnapshot = currentArchivedKey
@@ -217,6 +221,7 @@ internal class AgentExecutionService : Service() {
         val bodyText = if (lockScreenRedacted) content.publicText else content.text
         val builder = Notification.Builder(this, CHANNEL)
             .setSmallIcon(smallIcon)
+            .setLargeIcon(largeIcon)
             .setColor(BRAND_COLOR)
             .setContentTitle(titleText)
             // 第二行必须有内容：只有标题时系统按紧凑单行卡片排版，按钮行会压到图标与标题上
@@ -237,6 +242,7 @@ internal class AgentExecutionService : Service() {
         // 没有 publicVersion 时，VISIBILITY_PRIVATE 在部分 ROM 上会退化成空白卡片。
         val publicVersionBuilder = Notification.Builder(this, CHANNEL)
             .setSmallIcon(smallIcon)
+            .setLargeIcon(largeIcon)
             .setColor(BRAND_COLOR)
             .setContentTitle(content.publicTitle)
             .setContentText(content.publicText.ifBlank { content.publicTitle })

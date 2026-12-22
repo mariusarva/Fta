@@ -35,6 +35,7 @@ internal class AssistantSpeechForeground(private val service: Service) {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = Notification.Builder(service, CHANNEL)
             .setSmallIcon(AppIconManager.currentNotificationSmallIcon(service))
+            .setLargeIcon(AppIconManager.squareNotificationLargeIcon(service))
             .setColor(0xFFFFFFFF.toInt())
             .setContentTitle(title)
             .setContentText(AppStrings.get(R.string.voice_i18n_fg_content_text, "仅在助手浮窗可见时运行"))

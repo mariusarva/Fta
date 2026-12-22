@@ -503,6 +503,7 @@ internal object ProactiveAssistant {
         }
         val notification = builder
             .setSmallIcon(AppIconManager.currentNotificationSmallIcon(context))
+            .setLargeIcon(AppIconManager.squareNotificationLargeIcon(context))
             .setColor(0xFFFFFFFF.toInt())
             .setContentTitle("主动助手 · 每日摘要")
             .setContentText(preview.lineSequence().firstOrNull().orEmpty())

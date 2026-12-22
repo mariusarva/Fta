@@ -617,6 +617,7 @@ internal object DiagnosticsPatrol {
             }
             val notification = android.app.Notification.Builder(context, CHANNEL_ID)
                 .setSmallIcon(AppIconManager.currentNotificationSmallIcon(context))
+                .setLargeIcon(AppIconManager.squareNotificationLargeIcon(context))
                 .setColor(0xFFFFFFFF.toInt())
                 .setContentTitle("Fta 巡检：${report.level.label}")
                 .setContentText(report.oneLine())

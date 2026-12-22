@@ -29,39 +29,56 @@ internal object AppIconManager {
         return fallback.id
     }
 
-    /** 兼容入口：旧调用点（非运行态通知）统一走方形固定液态玻璃图标。 */
+    /** 兼容入口：旧调用点（非运行态通知）统一走方形预设图标。 */
     fun currentNotificationSmallIcon(context: Context): Icon = squareNotificationSmallIcon(context)
 
     /**
-     * 方形通知小图标（1.6.11 定格）：**固定为液态玻璃（liquid_glass）**，不再跟随
-     * 桌面图标预设切换，也不读 currentActiveId。
+     * 方形通知小图标（1.6.12）：**跟随当前桌面图标预设**（不再固定液态玻璃）。
      *
-     * 为什么显式 bg+fg 绘制：`mipmap/ic_launcher_liquid_glass` 是 AdaptiveIconDrawable，
+     * 为什么显式 bg+fg 绘制：`mipmap/ic_launcher_*` 是 AdaptiveIconDrawable，
      * 直接 `drawable.draw(canvas)` 会落成白板（1.6.10 运行中卡片就是这么白掉的）。
-     * 这里直接取底层两层 drawable，自己按 144×144 叠画：浅蓝渐变底
-     * (`ic_launcher_bg_liquid_glass`) + 蓝色圆眼前景 (`ic_launcher_fg_liquid_glass`)，
+     * 这里按 [AppIconCatalog] 里查表得到的 bg/fg 两层资源自己叠画 144×144 位图，
      * 失败时回落 mipmap 资源，保证卡片绝不会是白板。
      */
-    fun squareNotificationSmallIcon(context: Context): Icon {
+    fun squareNotificationSmallIcon(context: Context): Icon = squarePresetIcon(context, 144)
+
+    /**
+     * 方形通知大图标（1.6.12 新增）：与 [squareNotificationSmallIcon] 同一套「当前预设
+     * bg+fg 分层」逻辑，144px 方形位图。
+     *
+     * 为什么必须显式给 largeIcon：通知没有 largeIcon 时 HyperOS 会回退显示
+     * AndroidManifest 里固定的 application icon（@mipmap/ic_launcher_sunset），
+     * 于是卡片左侧永远是一块琥珀色，smallIcon 改成什么都被盖住。
+     * 显式给位图后卡片才真正跟随所选桌面预设。
+     */
+    fun squareNotificationLargeIcon(context: Context): Icon = squarePresetIcon(context, 144)
+
+    /** 当前生效预设的方形位图图标；bg/fg 查表取层，失败回落 mipmap 资源。 */
+    private fun squarePresetIcon(context: Context, sizePx: Int): Icon {
+        val preset = AppIconCatalog.findById(currentActiveId(context, AppIconCatalog.DEFAULT_ID))
         val bitmap = runCatching {
-            val size = 144
-            val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
-            val bg = ContextCompat.getDrawable(context, R.drawable.ic_launcher_bg_liquid_glass)
-            if (bg != null) {
-                bg.setBounds(0, 0, size, size)
-                bg.draw(canvas)
-            } else {
-                canvas.drawColor(0xFFEAF3FF.toInt())
+            var drewAny = false
+            val pairs = listOf(
+                preset.bgRes to 0xFFEAF3FF.toInt(),
+                preset.fgRes to 0,
+            )
+            pairs.forEach { (res, fallbackColor) ->
+                val layer = if (res != 0) ContextCompat.getDrawable(context, res) else null
+                if (layer != null) {
+                    layer.setBounds(0, 0, sizePx, sizePx)
+                    layer.draw(canvas)
+                    drewAny = true
+                } else if (fallbackColor != 0) {
+                    canvas.drawColor(fallbackColor)
+                    drewAny = true
+                }
             }
-            val fg = ContextCompat.getDrawable(context, R.drawable.ic_launcher_fg_liquid_glass)
-            if (fg != null) {
-                fg.setBounds(0, 0, size, size)
-                fg.draw(canvas)
-            }
-            Icon.createWithBitmap(bmp)
+            if (drewAny) bmp else null
         }.getOrNull()
-        return bitmap ?: Icon.createWithResource(context, R.mipmap.ic_launcher_liquid_glass)
+        return bitmap?.let { Icon.createWithBitmap(it) }
+            ?: Icon.createWithResource(context, preset.mipmapRes)
     }
 
     /**
@@ -74,6 +91,25 @@ internal object AppIconManager {
      * 保留圆形白本身，不再套深色容器。
      */
     fun circularNotificationSmallIcon(context: Context): Icon {
+        val bitmap = runCatching {
+            val drawable = ContextCompat.getDrawable(context, R.drawable.ic_notification) ?: return@runCatching null
+            val sizePx = 144
+            val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            drawable.setBounds(0, 0, sizePx, sizePx)
+            drawable.draw(canvas)
+            bmp
+        }.getOrNull()
+        return if (bitmap != null) Icon.createWithBitmap(bitmap) else Icon.createWithResource(context, R.drawable.ic_notification)
+    }
+
+    /**
+     * 固定圆形白大图标：运行中 / 思考中（AgentExecutionService status != null）专用。
+     * 1.6.12 从 1.6.7 的 f89e564 实现恢复；1.6.8 曾把 largeIcon 整体删掉，结果
+     * HyperOS 回退显示 AndroidManifest 里固定的 application icon（琥珀色 sunset），
+     * 卡片左侧就固定成琥珀方块。显式给位图后不会再回退。
+     */
+    fun circularNotificationLargeIcon(context: Context): Icon {
         val bitmap = runCatching {
             val drawable = ContextCompat.getDrawable(context, R.drawable.ic_notification) ?: return@runCatching null
             val sizePx = 144
