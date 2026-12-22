@@ -118,7 +118,6 @@ internal fun DataBackupScreen(
     var showAutoPage by remember { mutableStateOf(false) }
     var showRecordsPage by remember { mutableStateOf(false) }
     var showLegacySection by remember { mutableStateOf(false) }
-    var showWarningDialog by remember { mutableStateOf(false) }
     var autoBackups by remember { mutableStateOf<List<AutoBackupFile>>(emptyList()) }
     fun applyAuto(transform: (AutoBackupSettings) -> AutoBackupSettings) {
         scope.launch {
@@ -704,49 +703,41 @@ internal fun DataBackupScreen(
                     }
                     CouiPreferenceGroup {
                         item {
-                            CouiPreference(
-                                title = stringResource(R.string.data_backup_warning_title),
-                                summary = null,
-                                showChevron = false,
-                                onClick = { showWarningDialog = true },
-                            )
-                        }
-                        item {
-                            CouiPreference(
-                                title = stringResource(R.string.backup_module_export),
-                                summary = if (busy) {
-                                    stringResource(R.string.data_backup_working)
-                                } else {
-                                    null
-                                },
-                                enabled = !busy,
-                                onClick = openModuleExport,
-                            )
-                        }
-                        item {
-                            CouiPreference(
-                                title = stringResource(R.string.backup_module_restore),
-                                enabled = !busy,
-                                onClick = openModuleRestore,
-                            )
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                CouiPreference(
+                                    title = stringResource(R.string.backup_module_export),
+                                    summary = if (busy) {
+                                        stringResource(R.string.data_backup_working)
+                                    } else {
+                                        null
+                                    },
+                                    enabled = !busy,
+                                    onClick = openModuleExport,
+                                )
+                                CouiPreference(
+                                    title = stringResource(R.string.backup_module_restore),
+                                    enabled = !busy,
+                                    onClick = openModuleRestore,
+                                )
+                            }
                         }
                     }
                     CouiPreferenceGroup {
                         item {
-                            CouiSwitchPreference(
-                                title = "自动备份",
-                                summary = autoSummaryText,
-                                checked = autoSettings.enabled,
-                                enabled = !autoBusy,
-                                onCheckedChange = { value -> applyAuto { it.copy(enabled = value) } },
-                            )
-                        }
-                        item {
-                            CouiPreference(
-                                title = "自动备份设置",
-                                summary = "间隔 · 份数 · 格式 · 保存位置",
-                                onClick = { showAutoPage = true },
-                            )
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                CouiSwitchPreference(
+                                    title = "自动备份",
+                                    summary = autoSummaryText,
+                                    checked = autoSettings.enabled,
+                                    enabled = !autoBusy,
+                                    onCheckedChange = { value -> applyAuto { it.copy(enabled = value) } },
+                                )
+                                CouiPreference(
+                                    title = "自动备份设置",
+                                    summary = "间隔 · 份数 · 格式 · 保存位置",
+                                    onClick = { showAutoPage = true },
+                                )
+                            }
                         }
                     }
                     CouiPreferenceGroup {
@@ -841,19 +832,6 @@ internal fun DataBackupScreen(
                                 title = "自动备份",
                                 summary = autoSummaryText,
                                 onClick = { showAutoPage = true },
-                            )
-                        }
-                    }
-                    item(key = "warning") {
-                        Card(
-                            modifier = Modifier
-                                .padding(horizontal = 12.dp)
-                                .padding(bottom = 12.dp),
-                        ) {
-                            ArrowPreference(
-                                title = stringResource(R.string.data_backup_warning_title),
-                                endActions = { Text("详情") },
-                                onClick = { showWarningDialog = true },
                             )
                         }
                     }
@@ -1047,31 +1025,6 @@ internal fun DataBackupScreen(
                 .getOrDefault(emptyList())
         },
     )
-
-    // ---- 警告详情弹窗 ----
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> CouiNoticeDialog(
-            visible = showWarningDialog,
-            title = stringResource(R.string.data_backup_warning_title),
-            message = stringResource(R.string.data_backup_warning_summary),
-            confirmText = stringResource(R.string.action_close),
-            onDismissRequest = { showWarningDialog = false },
-        )
-
-        AppearanceUiStyle.MIUIX -> GlassDialog(
-            show = showWarningDialog,
-            backdrop = currentGlassOverlayBackdrop(),
-            title = stringResource(R.string.data_backup_warning_title),
-            summary = stringResource(R.string.data_backup_warning_summary),
-            onDismissRequest = { showWarningDialog = false },
-        ) {
-            MiuixDialogActions(
-                confirmText = stringResource(R.string.action_close),
-                onCancel = { showWarningDialog = false },
-                onConfirm = { showWarningDialog = false },
-            )
-        }
-    }
 }
 
 /** 自定义数值输入：预设档位之外的任意值，越界时按区间夹紧。 */
