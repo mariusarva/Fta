@@ -90,4 +90,41 @@ class AgentOrchestratorTest {
         assertTrue(guidance.contains("规划层"))
         assertTrue(guidance.contains("直接回答"))
     }
+
+    @Test
+    fun roundToolCatalogListsToolsAndPhaseRule() {
+        val planner = AgentOrchestrator.roundToolCatalog(setOf("read_file", "get_current_context"), "planner")
+        assertTrue(planner.startsWith(AgentOrchestrator.ROUND_CATALOG_START))
+        assertTrue(planner.contains("本轮可用工具：get_current_context, read_file"))
+        assertTrue(planner.contains(AgentOrchestrator.HANDOFF_TOOL_NAME))
+        assertFalse(planner.contains("terminal"))
+
+        val executor = AgentOrchestrator.roundToolCatalog(setOf("terminal", "write_file"), "executor")
+        assertTrue(executor.contains("本轮可用工具：terminal, write_file"))
+        assertTrue(executor.contains(AgentOrchestrator.REPORT_TOOL_NAME))
+    }
+
+    @Test
+    fun unavailableToolMessageKeepsCodeAndCarriesAvailableListAndNextStep() {
+        val message = AgentOrchestrator.unavailableToolMessage(
+            toolName = "terminal",
+            code = "TOOL_NOT_AVAILABLE",
+            availableNames = setOf("read_file", "get_current_context"),
+            consolidationHint = "「tap」已合并到 pointer（action=tap）；",
+            mode = "planner",
+        )
+        assertTrue(message.contains("code=TOOL_NOT_AVAILABLE"))
+        assertTrue(message.contains("tool=terminal"))
+        assertTrue(message.contains("本轮可用：get_current_context, read_file"))
+        assertTrue(message.contains(AgentOrchestrator.HANDOFF_TOOL_NAME))
+        assertTrue(message.contains("pointer（action=tap）"))
+
+        val executor = AgentOrchestrator.unavailableToolMessage(
+            toolName = "terminal",
+            code = "TOOL_NOT_AVAILABLE",
+            availableNames = setOf("report_to_planner"),
+            mode = "executor",
+        )
+        assertTrue(executor.contains(AgentOrchestrator.REPORT_TOOL_NAME))
+    }
 }

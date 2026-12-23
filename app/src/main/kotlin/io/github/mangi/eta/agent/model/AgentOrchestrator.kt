@@ -105,6 +105,47 @@ internal object AgentOrchestrator {
             .put("required", JSONArray().put("status").put("summary")),
     )
 
+    const val ROUND_CATALOG_START = "<round_tool_catalog>"
+    const val ROUND_CATALOG_END = "</round_tool_catalog>"
+
+    /**
+     * 每轮注入系统提示的「本轮可用工具」目录块：模型只能看到本轮真正可调用的名字，
+     * 与 tools 数组同源（都由 roundTools 推导），避免规划层直接发 terminal/写文件再去硬碰错误码。
+     */
+    fun roundToolCatalog(toolNames: Collection<String>, mode: String): String {
+        val names = toolNames.sorted().joinToString(", ")
+        val rule = when (mode) {
+            "planner" ->
+                "只能调用该列表中的工具；需要终端、写文件或操作手机等执行动作时，先调用 $HANDOFF_TOOL_NAME 把冻结方案交给执行层。"
+            "executor" ->
+                "只能调用该列表中的工具；执行完成后调用 $REPORT_TOOL_NAME 汇报 status 与 summary。"
+            else -> "只能调用该列表中的工具；调用列表外的工具会返回 code=TOOL_NOT_AVAILABLE 且本轮不会中断。"
+        }
+        return buildString {
+            appendLine(ROUND_CATALOG_START)
+            appendLine("本轮可用工具：$names")
+            appendLine("规则：$rule")
+            appendLine(ROUND_CATALOG_END)
+        }.trim()
+    }
+
+    /** 不在本轮目录里的工具调用统一走这条可恢复文案：保留兼容 code，同时给出可用列表与下一步动作。 */
+    fun unavailableToolMessage(
+        toolName: String,
+        code: String,
+        availableNames: Collection<String>,
+        consolidationHint: String = "",
+        mode: String = "off",
+    ): String {
+        val available = availableNames.sorted().joinToString(", ")
+        val next = when (mode) {
+            "planner" -> "本轮为规划层（只读），如需写文件、运行命令或操作手机，请调用 $HANDOFF_TOOL_NAME 把方案交给执行层。"
+            "executor" -> "本轮为执行层，请改用列表内的工具；完成后调用 $REPORT_TOOL_NAME 汇报。"
+            else -> "请改用本轮可用工具重新发起调用。"
+        }
+        return "${consolidationHint}该工具本轮不可用（code=$code，tool=$toolName）。本轮可用：$available。$next"
+    }
+
     private fun toolName(obj: JSONObject): String? =
         obj.optJSONObject("function")?.optString("name")?.takeIf { it.isNotBlank() }
 

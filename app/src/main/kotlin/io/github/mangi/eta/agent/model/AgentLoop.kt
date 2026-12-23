@@ -271,6 +271,7 @@ internal class AgentLoop(
             availableToolNames = (0 until roundTools.length()).mapNotNullTo(mutableSetOf()) { index ->
                 roundTools.optJSONObject(index)?.optJSONObject("function")?.optString("name")
             }
+            applyRoundToolCatalog()
             publishTranscript()
             if (purpose.allowsTools && orchestratorMode != "executor") {
                 // 主动压缩失败不终止本轮：会话已发失败事件且保留原上下文，后续请求可重试或走溢出自救。
@@ -584,7 +585,7 @@ internal class AgentLoop(
                                         content = JSONObject()
                                             .put("ok", false)
                                             .put("code", "HANDOFF_TAKEOVER")
-                                            .put("message", "已交给执行层接管，本次调用未执行")
+                                            .put("message", "已交给执行层接管（code=HANDOFF_TAKEOVER），本次调用未执行；本轮工具目录已切换为执行层全量工具，请按冻结方案继续。")
                                             .toString(),
                                     ),
                                 )
@@ -1134,12 +1135,17 @@ internal class AgentLoop(
             val consolidationHint = CONSOLIDATED_NAME_HINTS[toolCall.name]?.let {
                 "「${toolCall.name}」已合并到 $it；"
             }.orEmpty()
-            val available = availableToolNames.sorted().joinToString(", ")
             return rejectedToolOutcome(
                 round = round,
                 toolCall = toolCall,
                 code = "TOOL_NOT_AVAILABLE",
-                message = "${consolidationHint}工具未在本轮能力目录中提供。本轮可用工具：$available",
+                message = AgentOrchestrator.unavailableToolMessage(
+                    toolName = toolCall.name,
+                    code = "TOOL_NOT_AVAILABLE",
+                    availableNames = availableToolNames,
+                    consolidationHint = consolidationHint,
+                    mode = orchestratorMode,
+                ),
             )
         }
         val roundCall = if (toolCall.round == round) toolCall else toolCall.copy(round = round)
@@ -1202,6 +1208,34 @@ internal class AgentLoop(
         if (result.sensitive) sensitiveToolCallIds += toolCall.id
         emitToolFinished(round, toolCall, result)
         return ToolOutcome(toolCall, result)
+    }
+
+    /**
+     * 把「本轮可用工具」目录块写进最后一条系统消息（贴在 systemCount 内，不新增消息，
+     * 不破坏 systemCount 语义与缓存前缀）。目录没变时文本逐字节稳定。
+     */
+    private fun applyRoundToolCatalog() {
+        if (!purpose.allowsTools || systemCount <= 0 || messages.length() == 0) return
+        val index = (systemCount - 1).coerceAtMost(messages.length() - 1)
+        if (index < 0) return
+        val message = messages.optJSONObject(index) ?: return
+        if (message.optString("role") != "system") return
+        val content = stripRoundToolCatalog(message.optString("content"))
+        if (availableToolNames.isEmpty()) {
+            message.put("content", content)
+            return
+        }
+        val block = AgentOrchestrator.roundToolCatalog(availableToolNames, orchestratorMode)
+        message.put("content", if (content.isBlank()) block else "$content\n\n$block")
+    }
+
+    private fun stripRoundToolCatalog(content: String): String {
+        val start = content.indexOf(AgentOrchestrator.ROUND_CATALOG_START)
+        if (start < 0) return content
+        val end = content.indexOf(AgentOrchestrator.ROUND_CATALOG_END, start)
+        if (end < 0) return content
+        return (content.substring(0, start) + content.substring(end + AgentOrchestrator.ROUND_CATALOG_END.length))
+            .trim()
     }
 
     /** 把冻结方案的 steps 同步到实时任务清单（驱动底部 TaskProgressBar）。 */

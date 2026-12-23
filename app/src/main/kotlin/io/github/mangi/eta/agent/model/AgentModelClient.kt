@@ -267,11 +267,23 @@ internal object AgentModelClient {
             toolExecutor = AgentModelClient.ToolExecutor { call ->
                 // 执行侧再复核一次白名单：模型可能从历史或复述里拼出未授权工具调用，
                 // 仅靠请求侧过滤挡不住。
+                val visibleNames = toolNames(publishedTools)
                 if (!toolPolicy.allows(call.name)) {
                     ToolResult(
                         JSONObject().put("ok", false)
                             .put("code", "TOOL_NOT_ALLOWED_BY_POLICY")
-                            .put("message", "该工具不在本次工具白名单中，未执行").toString(),
+                            .put(
+                                "message",
+                                AgentOrchestrator.unavailableToolMessage(
+                                    toolName = call.name,
+                                    code = "TOOL_NOT_ALLOWED_BY_POLICY",
+                                    availableNames = visibleNames,
+                                ),
+                            )
+                            .put(
+                                "hint",
+                                "该工具被工具白名单禁用，改从本轮可用工具里选择；需要该能力请由用户在设置里开启。",
+                            ).toString(),
                     )
                 } else {
                 val unavailable = AgentToolRequirements.find(call.name)
@@ -281,7 +293,14 @@ internal object AgentModelClient {
                 } else {
                     ToolResult(
                         JSONObject().put("ok", false).put("code", unavailable)
-                            .put("message", "该工具当前不可用（$unavailable），本次未执行").toString(),
+                            .put(
+                                "message",
+                                AgentOrchestrator.unavailableToolMessage(
+                                    toolName = call.name,
+                                    code = unavailable,
+                                    availableNames = visibleNames,
+                                ),
+                            ).toString(),
                     )
                 }
                 }
