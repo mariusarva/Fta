@@ -16,6 +16,7 @@ fun normalizeAppearanceDensityScale(value: Float): Float {
 const val MIN_INTERFACE_SCALE = 0.75f
 const val MAX_INTERFACE_SCALE = 1.20f
 const val DEFAULT_INTERFACE_SCALE = 1.0f
+const val MIN_MESSAGE_MENU_ALPHA = 0.4f
 
 fun normalizeInterfaceScale(value: Float): Float =
     if (value.isFinite()) {
@@ -92,6 +93,8 @@ data class AppearanceSettings(
     val hideEmptyStateGreeting: Boolean = false,
     /** 每日 Token 预算（0 表示不限额），供 Token 用量页设置。 */
     val dailyTokenBudget: Long = 0L,
+    /** 长按菜单面板背景透明度：0.4–1.0，只影响面板背景，不影响文字与图标。 */
+    val messageMenuAlpha: Float = 1f,
     /** 聊天自定义背景与消息材质（移植 eta-flat）。 */
     val chatBackground: ChatBackgroundSettings = ChatBackgroundSettings(),
 ) {
@@ -99,6 +102,7 @@ data class AppearanceSettings(
         interfaceScale = normalizeInterfaceScale(interfaceScale),
         densityScale = normalizeAppearanceDensityScale(densityScale),
         dailyTokenBudget = dailyTokenBudget.coerceAtLeast(0L),
+        messageMenuAlpha = messageMenuAlpha.coerceIn(MIN_MESSAGE_MENU_ALPHA, 1f),
     )
 }
 

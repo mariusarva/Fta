@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -25,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
@@ -46,7 +48,9 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.data.model.AppearanceUiStyle
+import io.github.mangi.eta.data.model.MIN_MESSAGE_MENU_ALPHA
 import io.github.mangi.eta.ui.app.LocalUiStyle
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.components.coui.LocalCouiPageBackdrop
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.components.DemandSceneBackdrop
@@ -91,6 +95,7 @@ internal fun CustomMessageMenuDialog(
     val menuBackground = if (menuDark) Color(0xFF23262E) else Color(0xFFF4F4F7)
     val menuForeground = if (menuDark) Color(0xFFE9E9EC) else Color(0xFF202020)
     val menuShape = remember { RoundedCornerShape(24.dp) }
+    val menuAlpha = LocalAppearanceSettings.current.messageMenuAlpha.coerceIn(MIN_MESSAGE_MENU_ALPHA, 1f)
     // 模糊材质：两个主题都从各自的页面 backdrop 采样。
     // 这是临时浮层、弹出时页面静止，不会有输入框那种「切页时旧采样残留」的重影；
     // 采样后端不可用时回退到不透明纯色卡片（窗口级 FLAG_BLUR_BEHIND 仍在兜底）。
@@ -152,7 +157,7 @@ internal fun CustomMessageMenuDialog(
                     shape = menuShape,
                 )
             } else {
-                Modifier.background(menuBackground, menuShape)
+                Modifier.background(menuBackground.copy(alpha = menuBackground.alpha * menuAlpha), menuShape)
             }
         } else {
             if (miuixBackdrop != null && isRuntimeShaderSupported()) {
@@ -168,32 +173,39 @@ internal fun CustomMessageMenuDialog(
                     ),
                     shadow = GlassShadows.Regular,
                     shading = false,
-                    fallback = Modifier.background(menuBackground, menuShape),
+                    fallback = Modifier.background(menuBackground.copy(alpha = menuBackground.alpha * menuAlpha), menuShape),
                 )
             } else {
-                Modifier.background(menuBackground, menuShape)
+                Modifier.background(menuBackground.copy(alpha = menuBackground.alpha * menuAlpha), menuShape)
             }
         }
-        Column(
+        Box(
             modifier = Modifier.width(width)
-                .heightIn(max = (configuration.screenHeightDp * 0.75f).dp)
-                .then(
-                    if (!hasMaterial) {
-                        Modifier.shadow(
-                            8.dp,
-                            menuShape,
-                            ambientColor = if (menuDark) Color.Black.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.18f),
-                            spotColor = if (menuDark) Color.Black.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.18f),
-                        ).clip(menuShape)
-                    } else {
-                        Modifier
-                    },
-                )
-                .then(surfaceModifier)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+                .heightIn(max = (configuration.screenHeightDp * 0.75f).dp),
         ) {
+            Box(
+                Modifier.matchParentSize()
+                    .then(
+                        if (!hasMaterial) {
+                            Modifier.shadow(
+                                8.dp,
+                                menuShape,
+                                ambientColor = if (menuDark) Color.Black.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.18f),
+                                spotColor = if (menuDark) Color.Black.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.18f),
+                            ).clip(menuShape)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .then(surfaceModifier)
+                    .graphicsLayer { this.alpha = menuAlpha },
+            )
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
             actions.forEach { action ->
                 val tint = menuForeground.copy(alpha = if (action.unavailable == null) 1f else 0.45f)
                 Row(
@@ -211,6 +223,7 @@ internal fun CustomMessageMenuDialog(
                     Icon(action.icon, null, Modifier.size(16.dp), tint)
                     Text(action.title, style = textStyle, color = tint)
                 }
+            }
             }
         }
     }
