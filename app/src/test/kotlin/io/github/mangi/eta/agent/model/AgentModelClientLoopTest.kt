@@ -797,6 +797,74 @@ class AgentModelClientLoopTest {
     }
 
     @Test
+    fun orchestratorPlannerExcludesTerminalAndUnavailableCallStaysRecoverable() {
+        val provider = ScriptedProvider(listOf(
+            { request, _ ->
+                assertFalse(request.tools.toString().contains("\"terminal\""))
+                assertFalse(request.tools.toString().contains("\"write_file\""))
+                assertTrue(request.tools.toString().contains("\"read_file\""))
+                assertTrue(request.tools.toString().contains(AgentOrchestrator.HANDOFF_TOOL_NAME))
+                assertTrue(request.messages.toString().contains("本轮可用工具："))
+                assertTrue(request.messages.toString().contains(AgentOrchestrator.HANDOFF_TOOL_NAME))
+                assistant(finishReason = "tool_calls", toolCalls = listOf(toolCall("try-terminal", "terminal", "{}")))
+            },
+            { request, _ ->
+                assertTrue(request.messages.toString().contains("TOOL_NOT_AVAILABLE"))
+                assertTrue(request.messages.toString().contains("tool=terminal"))
+                val toolPayload = request.messages.toString()
+                assertTrue(toolPayload.contains("本轮可用："))
+                assertTrue(toolPayload.contains(AgentOrchestrator.HANDOFF_TOOL_NAME))
+                assistant(
+                    finishReason = "tool_calls",
+                    toolCalls = listOf(
+                        toolCall(
+                            "handoff",
+                            AgentOrchestrator.HANDOFF_TOOL_NAME,
+                            """{"goal":"改代码","plan":"先改再静态自查","steps":["改 A.kt"]}""",
+                        ),
+                    ),
+                )
+            },
+            { request, _ ->
+                assertTrue(request.tools.toString().contains("\"terminal\""))
+                assertTrue(request.tools.toString().contains("\"write_file\""))
+                assertTrue(request.tools.toString().contains(AgentOrchestrator.REPORT_TOOL_NAME))
+                assertTrue(request.messages.toString().contains("本轮可用工具："))
+                assistant(finishReason = "tool_calls", toolCalls = listOf(
+                    toolCall("exec", "terminal", """{"command":"id -u"}"""),
+                ))
+            },
+            { _, _ ->
+                assistant(finishReason = "tool_calls", toolCalls = listOf(
+                    toolCall("report", AgentOrchestrator.REPORT_TOOL_NAME, """{"status":"done","summary":"已改"}"""),
+                ))
+            },
+            { _, _ -> assistant(content = "已交付", finishReason = "stop") },
+        ))
+        val executed = mutableListOf<String>()
+        val messages = JSONArray()
+            .put(JSONObject().put("role", "system").put("content", "基础系统提示"))
+            .put(AgentConversationCodec.userTextMessage("修一下"))
+        val result = AgentLoop(
+            config = modelConfig(),
+            messages = messages,
+            tools = AgentToolCatalog.build(terminalTools = true, browserTools = false),
+            provider = provider,
+            toolExecutor = AgentModelClient.ToolExecutor { call ->
+                executed += call.name
+                AgentModelClient.ToolResult("""{"ok":true}""")
+            },
+            runController = AgentRunController(),
+            traceFormatter = AgentTraceFormatter(),
+            onEvent = {},
+            systemCount = 1,
+            orchestratorEnabled = true,
+        ).run()
+        assertEquals(listOf("update_task_list", "terminal", "update_task_list"), executed)
+        assertEquals("已交付", result.content)
+    }
+
+    @Test
     fun loopContinuesPastFormerLocalLimitsUntilProviderFinishes() {
         val toolRounds = 257
         val responses = List<(ProviderRequest, AgentRunController) -> JSONObject>(toolRounds) { index ->
