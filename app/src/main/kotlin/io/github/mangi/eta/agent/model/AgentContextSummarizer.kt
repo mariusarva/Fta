@@ -174,10 +174,7 @@ internal class AgentContextSummarizer(
         appendLine("### 已完成进展与真实结果")
         appendLine("- 按事实记录已完成的操作、改动与实际验证结果；不得把未验证的尝试写成成功或编造事实")
         appendLine("### 待解决与下一步")
-        appendLine("- 未完成项清单：逐条用「[ ] 未完成 / [x] 已完成」标注")
-        appendLine("- 下一步第一条具体动作：写明工具名 + 关键参数或可直接执行的命令；已完成则写“无”")
-        appendLine("- 尚未确认的事实、阻塞问题")
-        appendLine("禁止使用“可以/视情况/建议/酌情/按需”等模糊表述，每一项都要能直接执行。")
+        appendLine("- 尚未确认的事实、阻塞问题及下一步行动")
         appendLine("### 关键实体与线索")
         appendLine("- 精确保留关键文件路径、符号/命令、包名/控件/ID、错误码与具体数值，便于后续按需检索原文")
         if (roleplay) {

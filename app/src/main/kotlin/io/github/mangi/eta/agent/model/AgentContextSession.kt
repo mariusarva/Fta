@@ -179,48 +179,8 @@ internal class AgentContextSession(
                 charsAfter = charsBefore,
                 errorCode = reasonCode,
             )
-            // 摘要重试耗尽后的降级：丢弃最旧一段可安全切分的历史，只保留尾部与最新用户请求。
-            val degraded = if (!cancelled && !final && reasonCode.startsWith("CONTEXT_SUMMARY")) {
-                val candidate = runCatching { compactor.degradeKeepTail(messages, systemCount) }.getOrNull()
-                if (candidate != null) {
-                    val tailMessages = candidate.length() - systemCount
-                    val tailChars = candidate.toString().length
-                    val replaced = runCatching {
-                        val wasCompacted = compacted
-                        compacted = true
-                        try {
-                            publishSnapshot(candidate)
-                        } catch (snapshotFailure: Throwable) {
-                            compacted = wasCompacted
-                            throw snapshotFailure
-                        }
-                        replaceMessagesAtomically(candidate)
-                    }.isSuccess
-                    if (replaced) {
-                        inputTokens = null
-                        estimateSuppressed = true
-                        auditFold(
-                            kind = "context_fold_degraded",
-                            foldId = foldId,
-                            msgBefore = msgBefore,
-                            msgAfter = tailMessages,
-                            charsBefore = charsBefore,
-                            charsAfter = tailChars,
-                            errorCode = reasonCode,
-                        )
-                        true
-                    } else {
-                        false
-                    }
-                } else {
-                    false
-                }
-            } else {
-                false
-            }
             val detail = when {
                 cancelled -> AppStrings.get(R.string.ui_misc_compaction_interrupted, "上下文压缩已中断")
-                degraded -> "摘要失败（$reasonCode），已降级为仅保留最近 ${messages.length() - systemCount} 条尾部消息"
                 else -> modelFailure?.message ?: failure.message.orEmpty()
             }
             onEvent(
@@ -233,7 +193,6 @@ internal class AgentContextSession(
                 )
             )
             if (cancelled) throw failure
-            if (degraded) return
             if (!final) throw failure
             // 已完成的回答仍成功交付；完整快照随终态 outbox 保存，不依赖先前检查点写入成功。
             committedSnapshot = createSnapshot(messages)
@@ -285,9 +244,7 @@ internal class AgentContextSession(
         for (index in systemCount until messages.length()) {
             val message = messages.optJSONObject(index) ?: continue
             if (message.optBoolean("_eta_observation")) continue
-            val text = message.optString("content") +
-                message.optString("reasoning_content") +
-                message.optString("tool_calls")
+            val text = message.optString("content")
             for (ch in text) {
                 val cp = ch.code
                 val isCjk = (cp in 0x2E80..0x9FFF) || (cp in 0xF900..0xFAFF) ||

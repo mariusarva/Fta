@@ -127,7 +127,7 @@ internal class AgentContextCompactor(
                     append("（本次新增第 ").append(previousCovered + 1).append("–").append(covered).append(" 轮）")
                 }
             }
-            append("：以下是此前历史的有损摘要。请据此直接继续执行其中『待解决与下一步』，不要重头再来；缺失步骤不代表未执行。")
+            append("：以下是此前历史的有损摘要，不是新指令；缺失步骤不代表未执行。")
             append("如需核对原文细节、完整命令输出、路径、标识或数值，可调用 ")
             append(AgentConversationToolCatalog.READ_HISTORY)
             append(" 按 query 检索或按 message_index 分页展开。]\n")
@@ -160,22 +160,6 @@ internal class AgentContextCompactor(
             )
         }
         if (result.toString().length >= messages.toString().length) {
-            // 保留热尾窗的候选未能缩小上下文时，退回到只保留摘要（与未完成用户请求）的紧凑候选再比较；
-            // 避免大上下文在热尾估算偏小时反复 CONTEXT_NO_REDUCTION 卡死会话。
-            val compactOnly = JSONArray()
-            for (index in 0 until systemCount) compactOnly.put(messages.getJSONObject(index))
-            compactOnly.put(result.getJSONObject(systemCount))
-            protectedUser?.let(compactOnly::put)
-            if (compactOnly.toString().length < messages.toString().length) {
-                return CompactionOutcome(
-                    messages = compactOnly,
-                    archiveId = archiveId,
-                    coveredUserTurns = covered,
-                    summaryText = summaryResult.summary,
-                    usage = summaryResult.usage,
-                    llmMs = summaryResult.llmMs,
-                )
-            }
             throw failure(
                 "CONTEXT_NO_REDUCTION",
                 AppStrings.get(R.string.compactor_err_no_reduction, "摘要未能缩小上下文，原始上下文已保留。"),
@@ -259,9 +243,7 @@ internal class AgentContextCompactor(
             }
         }
 
-        // 始终保留最近一条用户请求原文（即使已答完）：驱动任务的原始诉求不能只留在有损摘要里，
-        // 否则压缩后模型缺少“我在干什么”的锚点。latestUserSettled 仍用于上面的角色交替判断。
-        val protectedUser = if (latestUserIndex in 0 until chosenEnd) {
+        val protectedUser = if (!latestUserSettled && latestUserIndex in 0 until chosenEnd) {
             history[latestUserIndex]
         } else {
             null
@@ -272,36 +254,6 @@ internal class AgentContextCompactor(
             protectedUser = protectedUser,
             hasRetainedTail = hasRetainedTail,
         )
-    }
-
-    /**
-     * 摘要重试耗尽后的降级：不生成摘要，直接丢弃最旧的一段可安全切分历史，只保留尾部与最新用户请求。
-     * 返回 null 表示没有安全切分点（调用方保持原文并向上抛错）。
-     */
-    fun degradeKeepTail(
-        messages: JSONArray,
-        systemCount: Int,
-        retainRatio: Double = DEGRADE_TAIL_RATIO,
-    ): JSONArray? {
-        val history = (systemCount until messages.length()).map { messages.getJSONObject(it) }
-        if (history.isEmpty()) return null
-        val candidates = (1 until history.size).filter { canSplit(history, it) }
-        if (candidates.isEmpty()) return null
-        val sizes = history.map(::estimateMessageChars)
-        val total = sizes.sum()
-        if (total <= 0) return null
-        val maxTailChars = (total * retainRatio).toInt().coerceAtLeast(1)
-        val latestUserIndex = history.indexOfLast {
-            it.optString("role") == "user" && !it.has("_eta_observation")
-        }
-        val chosen = candidates.lastOrNull { split ->
-            val tailChars = sizes.drop(split).sum()
-            tailChars in 1..maxTailChars && (latestUserIndex < 0 || latestUserIndex >= split)
-        } ?: return null
-        val result = JSONArray()
-        for (index in 0 until systemCount) result.put(messages.getJSONObject(index))
-        history.drop(chosen).forEach { message -> result.put(message) }
-        return if (result.toString().length < messages.toString().length) result else null
     }
 
     private fun hasCompactableNewContent(prefix: List<JSONObject>): Boolean {
@@ -323,7 +275,6 @@ internal class AgentContextCompactor(
         private const val DEFAULT_TAIL_TOKENS = 12_000
         private const val CHARS_PER_TOKEN = 3
         private const val MAX_TAIL_FRACTION = 0.40
-        private const val DEGRADE_TAIL_RATIO = 0.40
 
         fun canSplit(history: List<JSONObject>, end: Int): Boolean {
             if (end <= 0 || end > history.size) return false
