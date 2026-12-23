@@ -13,7 +13,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.TtsProvider
 import io.github.mangi.eta.data.provider.SpeechModelCatalog
 import io.github.mangi.eta.data.provider.SpeechVoiceCatalog
-import io.github.mangi.eta.ui.components.GlassSpinnerPreference
+import io.github.mangi.eta.ui.components.EtaGlassSpinnerPreference
 import io.github.mangi.eta.ui.components.SettingsTextField
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -48,7 +48,7 @@ internal fun SpeechVoiceSection(store: SpeechSettingsStore) {
     Column {
         SpeechGroupCard(title = stringResource(R.string.speech_group_voice)) {
             if (presets.isNotEmpty()) {
-                GlassSpinnerPreference(
+                EtaGlassSpinnerPreference(
                     title = stringResource(R.string.speech_voice),
                     items = presets.map { preset ->
                         DropdownItem(

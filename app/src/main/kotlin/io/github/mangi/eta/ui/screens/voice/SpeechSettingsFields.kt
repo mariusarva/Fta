@@ -16,6 +16,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.AsrProvider
 import io.github.mangi.eta.data.model.TtsProvider
 import io.github.mangi.eta.ui.components.ListEmptyState
+import io.github.mangi.eta.ui.components.rememberSymbolVector
 import io.github.mangi.eta.ui.components.StatusError
 import io.github.mangi.eta.ui.components.StatusSuccess
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -89,7 +90,7 @@ internal fun SpeechNote(text: String, modifier: Modifier = Modifier) {
 @Composable
 internal fun SpeechLoadingState(failure: String?) {
     if (failure != null) {
-        ListEmptyState(title = failure, icon = MiuixIcons.Symbol.Error2)
+        ListEmptyState(title = failure, icon = rememberSymbolVector(MiuixIcons.Symbol.Error2))
     } else {
         Box(
             modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
