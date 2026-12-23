@@ -62,7 +62,6 @@ import io.github.mangi.eta.data.model.DEFAULT_INTERFACE_SCALE
 import io.github.mangi.eta.data.model.normalizeAppearanceDensityScale
 import io.github.mangi.eta.data.model.MAX_INTERFACE_SCALE
 import io.github.mangi.eta.data.model.MIN_INTERFACE_SCALE
-import io.github.mangi.eta.data.model.MIN_MESSAGE_MENU_ALPHA
 import io.github.mangi.eta.data.model.normalizeInterfaceScale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -498,13 +497,6 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                                 update { current -> current.copy(densityScale = scale) }
                             },
                         )
-                        MessageMenuAlphaPreferenceItem(
-                            label = stringResource(R.string.appearance_message_menu_alpha_label),
-                            value = appearance.messageMenuAlpha,
-                            onValueChange = { v ->
-                                update { current -> current.copy(messageMenuAlpha = v.coerceIn(MIN_MESSAGE_MENU_ALPHA, 1f)) }
-                            },
-                        )
                         SwitchPreference(
                             title = stringResource(R.string.appearance_message_timestamp),
                             summary = stringResource(R.string.appearance_message_timestamp_summary),
@@ -769,117 +761,6 @@ private fun DensityScalePreferenceItem(
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun MessageMenuAlphaPreferenceItem(
-    label: String,
-    value: Float,
-    onValueChange: (Float) -> Unit,
-) {
-    val persisted = value.coerceIn(MIN_MESSAGE_MENU_ALPHA, 1f)
-    var draft by remember { mutableFloatStateOf(persisted) }
-    LaunchedEffect(persisted) {
-        draft = persisted
-    }
-    val latestPersisted by rememberUpdatedState(persisted)
-    val currentCommit by rememberUpdatedState(onValueChange)
-    val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
-    val primary = MiuixTheme.colorScheme.primary
-    val secondaryInk = MiuixTheme.colorScheme.onSurfaceVariantSummary
-    val primaryInk = MiuixTheme.colorScheme.onSurface
-    val trackBg = if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.10f)
-    val knobCore = if (isDark) Color(0xFF1E1F22) else Color.White
-    val density = LocalDensity.current
-    val trackHeight = with(density) { 5.dp.toPx() }
-    val knobRadius = with(density) { 9.dp.toPx() }
-    val span = 1f - MIN_MESSAGE_MENU_ALPHA
-    fun resolveAt(x: Float, width: Float): Float {
-        if (width <= 0f) return draft
-        val raw = MIN_MESSAGE_MENU_ALPHA + (x / width).coerceIn(0f, 1f) * span
-        return raw.coerceIn(MIN_MESSAGE_MENU_ALPHA, 1f)
-    }
-    val fraction = ((draft - MIN_MESSAGE_MENU_ALPHA) / span).coerceIn(0f, 1f)
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = label,
-                style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
-                color = primaryInk,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = "${(draft * 100f).roundToInt()}%",
-                style = MiuixTheme.textStyles.body2.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                ),
-                color = primary,
-            )
-        }
-
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(28.dp)
-                .pointerInput(Unit) {
-                    detectTapGestures { offset ->
-                        val next = resolveAt(offset.x, size.width.toFloat())
-                        draft = next
-                        currentCommit(next)
-                    }
-                }
-                .pointerInput(Unit) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { offset ->
-                            draft = resolveAt(offset.x, size.width.toFloat())
-                        },
-                        onHorizontalDrag = { change, _ ->
-                            change.consume()
-                            draft = resolveAt(change.position.x, size.width.toFloat())
-                        },
-                        onDragEnd = {
-                            currentCommit(draft)
-                        },
-                        onDragCancel = {
-                            draft = latestPersisted
-                        },
-                    )
-                },
-        ) {
-            val centerY = size.height / 2f
-            val usable = (size.width - knobRadius * 2f).coerceAtLeast(1f)
-            val startX = knobRadius
-            val knobX = startX + usable * fraction
-            val top = centerY - trackHeight / 2f
-            drawRoundRect(
-                color = trackBg,
-                topLeft = Offset(startX, top),
-                size = Size(usable, trackHeight),
-                cornerRadius = CornerRadius(trackHeight / 2f, trackHeight / 2f),
-            )
-            if (fraction > 0f) {
-                drawRoundRect(
-                    color = primary,
-                    topLeft = Offset(startX, top),
-                    size = Size(usable * fraction, trackHeight),
-                    cornerRadius = CornerRadius(trackHeight / 2f, trackHeight / 2f),
-                )
-            }
-            drawCircle(color = primary, radius = knobRadius, center = Offset(knobX, centerY))
-            drawCircle(color = knobCore, radius = knobRadius * 0.52f, center = Offset(knobX, centerY))
         }
     }
 }

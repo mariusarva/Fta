@@ -1521,7 +1521,6 @@
   <!-- 外觀：訊息時間顯示開關 -->
   <string name="appearance_message_timestamp">訊息時間</string>
   <string name="appearance_message_timestamp_summary">在每則訊息氣泡下方顯示傳送時間。</string>
-  <string name="appearance_message_menu_alpha_label">長按選單透明度</string>
 
     <!-- 文件活动卡片（移植自 eta-flat） -->
     <string name="file_activity_kind_file">文件</string>
