@@ -2007,7 +2007,6 @@
   <!-- 外观：消息时间显示开关 -->
   <string name="appearance_message_timestamp">消息时间</string>
   <string name="appearance_message_timestamp_summary">在每条消息气泡下方显示发送时间。</string>
-  <string name="appearance_message_menu_alpha_label">长按菜单透明度</string>
 
   <!-- 桌面图标与快捷方式 -->
   <string name="app_icon_settings_title">应用图标与快捷方式</string>
