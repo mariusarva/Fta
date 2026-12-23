@@ -25,8 +25,8 @@ import kotlinx.coroutines.launch
  *   那样停止命令没跑完就被掐断，策略等于没生效；
  * - 因此 onDestroy 不再 cancel，改由协程跑完后自己 [stopSelf]。
  *
- * 通知小图标固定圆形白（与思考中/运行中一致），不再跟随桌面图标样式切换；
- * [onAppIconChanged] 保留为空操作刷新入口。
+ * 通知小图标跟随「桌面图标样式」当前启用的 activity-alias 图标（[AppIconCatalog]），
+ * 切换桌面图标后由 [onAppIconChanged] 立即刷新常驻通知。
  */
 internal class MagpieExitService : Service() {
 
@@ -54,7 +54,7 @@ internal class MagpieExitService : Service() {
         return Notification.Builder(this, CHANNEL)
             .setContentTitle("Magpie 网关守护")
             .setContentText("Fta 退出时会自动停止网关")
-            .setSmallIcon(AppIconManager.circularNotificationSmallIcon(this))
+            .setSmallIcon(AppIconManager.squareNotificationSmallIcon(this))
             .setColor(0xFFFFFFFF.toInt())
             .build()
     }

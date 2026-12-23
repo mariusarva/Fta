@@ -65,7 +65,7 @@ internal object AppIconManager {
     }
 
     /**
-     * 固定圆形白：思考中 / 运行中 (AgentExecutionService status != null)、Magpie 网关守护 与 MCP 四处专用。
+     * 固定圆形白：思考中 / 运行中 (AgentExecutionService status != null) 与 MCP 四处专用。
      * 1.6.11 恢复 1.6.9 验证正确的实现。
      *
      * 必须用位图：`ic_notification` 是纯白 vector，走 `Icon.createWithResource` 时
