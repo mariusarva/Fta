@@ -1362,6 +1362,8 @@
   <string name="connector_center_auth_none">公開存取</string>
   <string name="connector_center_auth_header_badge">標頭驗證</string>
   <string name="connector_center_auth_cookie_badge">網頁登入態</string>
+  <string name="connector_center_login_state_in">已登入</string>
+  <string name="connector_center_login_state_out">未登入</string>
   <string name="connector_center_removed">已移除</string>
   <string name="connector_center_enabled_toast">已啟用</string>
   <string name="connector_center_login_hint">在內建瀏覽器完成登入後返回，再呼叫連接器工具即可帶上登入態。</string>

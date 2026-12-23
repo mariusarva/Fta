@@ -1492,6 +1492,8 @@
   <string name="connector_center_auth_none">Public</string>
   <string name="connector_center_auth_header_badge">Header auth</string>
   <string name="connector_center_auth_cookie_badge">Web login session</string>
+  <string name="connector_center_login_state_in">Signed in</string>
+  <string name="connector_center_login_state_out">Not signed in</string>
   <string name="connector_center_removed">Removed</string>
   <string name="connector_center_enabled_toast">Enabled</string>
   <string name="connector_center_login_hint">Finish login in the in-app browser, then come back and call the connector tools.</string>

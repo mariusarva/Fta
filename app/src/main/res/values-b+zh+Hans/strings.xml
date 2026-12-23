@@ -1466,6 +1466,8 @@
   <string name="connector_center_auth_none">公开访问</string>
   <string name="connector_center_auth_header_badge">请求头鉴权</string>
   <string name="connector_center_auth_cookie_badge">网页登录态</string>
+  <string name="connector_center_login_state_in">已登录</string>
+  <string name="connector_center_login_state_out">未登录</string>
   <string name="connector_center_removed">已移除</string>
   <string name="connector_center_enabled_toast">已启用</string>
   <string name="connector_center_login_hint">在内置浏览器里完成登录后返回，再调用连接器工具即可带上登录态。</string>

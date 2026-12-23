@@ -23,6 +23,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.browser.BrowserSessionRegistry
 import io.github.mangi.eta.agent.connector.BuiltinConnectors
 import io.github.mangi.eta.agent.connector.ConnectorRegistry
+import io.github.mangi.eta.agent.connector.ConnectorTools
 import io.github.mangi.eta.agent.connector.CustomWebConnectorGenerator
 import io.github.mangi.eta.ui.components.MiuixDialogActions
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
@@ -178,7 +179,7 @@ internal fun ConnectorCenterScreen(onBack: () -> Unit) {
                 ) {
                     BasicComponent(
                         title = connector.name,
-                        summary = connectorSummary(connector),
+                        summary = connectorSummary(context, connector),
                         endActions = {
                             if (connector.loginUrl.isNotBlank()) {
                                 TextButton(
@@ -284,8 +285,9 @@ internal fun ConnectorCenterScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun connectorSummary(connector: ConnectorRegistry.Connector): String {
-    val auth = when (ConnectorRegistry.authModeOf(connector)) {
+private fun connectorSummary(context: Context, connector: ConnectorRegistry.Connector): String {
+    val authMode = ConnectorRegistry.authModeOf(connector)
+    val auth = when (authMode) {
         ConnectorRegistry.AUTH_COOKIE -> stringResource(R.string.connector_center_auth_cookie_badge)
         ConnectorRegistry.AUTH_HEADER -> stringResource(R.string.connector_center_auth_header_badge)
         else -> stringResource(R.string.connector_center_auth_none)
@@ -296,6 +298,18 @@ private fun connectorSummary(connector: ConnectorRegistry.Connector): String {
         append(connector.operations.size)
         append(" 个操作 · ")
         append(auth)
+        if (authMode == ConnectorRegistry.AUTH_COOKIE) {
+            append(" · ")
+            append(
+                context.getString(
+                    if (ConnectorTools.cookiePresent(context, connector)) {
+                        R.string.connector_center_login_state_in
+                    } else {
+                        R.string.connector_center_login_state_out
+                    },
+                ),
+            )
+        }
     }
 }
 
