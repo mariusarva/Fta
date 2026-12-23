@@ -185,6 +185,7 @@ internal fun CustomMessageMenuDialog(
         ) {
             Box(
                 Modifier.matchParentSize()
+                    .graphicsLayer { this.alpha = menuAlpha }
                     .then(
                         if (!hasMaterial) {
                             Modifier.shadow(
@@ -197,8 +198,7 @@ internal fun CustomMessageMenuDialog(
                             Modifier
                         },
                     )
-                    .then(surfaceModifier)
-                    .graphicsLayer { this.alpha = menuAlpha },
+                    .then(surfaceModifier),
             )
             Column(
                 modifier = Modifier
