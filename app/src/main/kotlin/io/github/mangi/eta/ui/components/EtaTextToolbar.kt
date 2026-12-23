@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import io.github.mangi.eta.R
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatPopoverCardAlpha
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -111,7 +113,12 @@ private fun EtaTextSelectionMenuPopup(menu: EtaTextSelectionMenu, onDismiss: () 
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .offset { androidx.compose.ui.unit.IntOffset(offsetX, offsetY) }
-                    .background(opaqueThemedSurface(MiuixTheme.colorScheme.surfaceContainerHigh), RoundedCornerShape(12.dp))
+                    .background(
+                        opaqueThemedSurface(MiuixTheme.colorScheme.surfaceContainerHigh).copy(
+                            alpha = resolveChatPopoverCardAlpha(LocalAppearanceSettings.current.chatBackground),
+                        ),
+                        RoundedCornerShape(12.dp),
+                    )
                     .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
