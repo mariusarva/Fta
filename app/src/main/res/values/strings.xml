@@ -295,6 +295,8 @@
   <string name="tool_search_apps">Search apps</string>
   <string name="tool_launch_app">Launch app</string>
   <string name="tool_open_uri">Open with app</string>
+  <string name="tool_app_functions">AppFunctions</string>
+  <string name="tool_app_functions_description">Discover and call structured Android AppFunctions exposed by installed apps</string>
   <string name="tool_browser_use">Browse web</string>
   <string name="tool_subagent">Run subagent</string>
   <string name="tool_subagent_profile">Manage subagent</string>
@@ -2060,4 +2062,24 @@
   <string name="backup_unit_ui_prefs">UI preferences</string>
   <string name="backup_unit_diagnostics">Diagnostics &amp; logs</string>
   <string name="backup_unit_credentials">Credentials (secrets)</string>
+
+  <string name="speech_asr_fish">Fish Audio</string>
+  <string name="speech_tts_fish">Fish Audio</string>
+  <string name="speech_asr_note_fish">录音结束后上传整段音频返回文字，不提供实时预览或停顿自动发送。</string>
+  <string name="speech_fish_asr_connection_note">使用 Fish Audio 控制台的 API Key，识别凭据独立保存。自定义地址填写 https://api.fish.audio 形式的基础地址，不附加接口路径。</string>
+  <string name="speech_fish_tts_connection_note">使用 Fish Audio 控制台的 API Key，播报凭据独立保存。自定义地址填写 https://api.fish.audio 形式的基础地址，不附加接口路径。</string>
+  <string name="speech_fish_voice_note">音色填写 Fish 控制台音色模型的 reference_id，留空时使用默认音色。</string>
+  <string name="speech_model_fish_transcribe_2_pro">transcribe-2-pro</string>
+  <string name="speech_model_fish_transcribe_1_pro">transcribe-1-pro</string>
+  <string name="speech_model_fish_transcribe_1">transcribe-1</string>
+  <string name="speech_model_fish_s3_pro_free">s3-pro-free</string>
+  <string name="speech_model_fish_s3_pro">s3-pro</string>
+  <string name="speech_model_fish_s2_1_pro">s2.1-pro</string>
+  <string name="speech_model_fish_s2_1_pro_free">s2.1-pro-free</string>
+  <string name="speech_model_fish_drama_3">drama-3</string>
+  <string name="speech_model_fish_s2_pro">s2-pro</string>
+  <string name="speech_model_fish_s1">s1</string>
+  <string name="speech_model_summary_free_tier">免费开发者档</string>
+  <string name="speech_model_summary_style_control">风格控制增强</string>
+  <string name="speech_model_summary_legacy">旧模型，后续停用</string>
 </resources>

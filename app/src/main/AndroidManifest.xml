@@ -36,6 +36,16 @@
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
+    <!-- Android 16/17 AppFunctions：授予默认数字助理角色或特权时用于原生发现与执行第三方应用函数。 -->
+    <uses-permission
+        android:name="android.permission.DISCOVER_APP_FUNCTIONS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission
+        android:name="android.permission.EXECUTE_APP_FUNCTIONS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission
+        android:name="android.permission.EXECUTE_APP_FUNCTIONS_SYSTEM"
+        tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <permission
@@ -52,6 +62,9 @@
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.app.appfunctions.AppFunctionService" />
         </intent>
     </queries>
 
@@ -350,9 +363,6 @@
             </intent-filter>
         </receiver>
 
-        <!-- 离线语音：独立进程，避免 native 崩溃影响主进程。 -->
-        <service android:name=".agent.voice.local.LocalSpeechService"
-            android:exported="false" android:process=":local_speech" />
 
         <!-- Magpie App 模式开机自启；进程守护在 App 主进程里常驻。 -->
         <receiver

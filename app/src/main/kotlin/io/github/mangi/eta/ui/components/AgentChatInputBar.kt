@@ -117,9 +117,9 @@ import io.github.mangi.eta.ui.model.PendingFileReferenceUi
 import io.github.mangi.eta.ui.model.PendingImageUi
 import io.github.mangi.eta.ui.model.QueuedMessageUi
 import io.github.mangi.eta.ui.model.TokenUsageUi
-import io.github.mangi.eta.ui.voice.SpeechDictationButton
-import io.github.mangi.eta.ui.voice.SpeechInputFeedback
-import io.github.mangi.eta.ui.voice.rememberSpeechInput
+import io.github.mangi.eta.ui.components.SpeechDictationButton
+import io.github.mangi.eta.ui.components.SpeechInputFeedback
+import io.github.mangi.eta.ui.components.rememberSpeechInput
 import io.github.suqi8.coui.kmp.blur.ViewBlurDefaults
 import io.github.suqi8.coui.kmp.blur.couiViewBlur
 import top.yukonga.miuix.kmp.basic.Icon
@@ -304,7 +304,7 @@ internal fun AgentChatInputBar(
     var holdCancelling by remember { mutableStateOf(false) }
     val isHoldingSpeech =
         dictationState.active && dictationState.holdToTalk &&
-            dictationState.phase != io.github.mangi.eta.agent.voice.EtaSpeechPhase.RECOGNIZING
+            dictationState.phase != io.github.mangi.eta.agent.voice.ui.EtaSpeechPhase.RECOGNIZING
     LaunchedEffect(isHoldingSpeech) {
         if (!isHoldingSpeech) holdCancelling = false
     }

@@ -42,6 +42,7 @@ internal fun buildToolsState(context: Context): AgentToolsUiState =
                 tools = listOf(
                     ToolItemUi("app", context.getString(R.string.tool_ui_open_app_7c65e7), context.getString(R.string.tool_ui_start_the_specified_package_name_or_application__beabff)),
                     ToolItemUi("get_current_context", context.getString(R.string.tool_ui_time_and_location_693893), context.getString(R.string.tool_ui_read_system_time_and_recent_location_b9f4ae)),
+                    ToolItemUi("app_functions", context.getString(R.string.tool_app_functions), context.getString(R.string.tool_app_functions_description)),
                 ),
             ),
             ToolGroupUi(

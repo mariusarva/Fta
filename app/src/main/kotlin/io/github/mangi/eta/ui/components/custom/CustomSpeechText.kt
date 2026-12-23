@@ -1,6 +1,6 @@
 package io.github.mangi.eta.ui.components.custom
 
-import io.github.mangi.eta.agent.voice.SpeechText
+import io.github.mangi.eta.agent.voice.tts.SpeechText
 
 /** Reuse the official semantic Markdown formatter (links keep labels; URLs/tables/code skip).
  * Rows here are speech locations, never replacement text for the original selection UI.

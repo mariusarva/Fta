@@ -1,6 +1,5 @@
 package io.github.mangi.eta.agent.voice
 
-import io.github.mangi.eta.ui.icon.AppIconManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -71,8 +70,8 @@ internal class ReadAloudPlaybackService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(AppIconManager.currentNotificationSmallIcon(this))
-            .setColor(0xFFFFFFFF.toInt())
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(0xFF4285F4.toInt())
             .setContentTitle(getString(R.string.read_aloud_notification_title))
             .setContentIntent(open)
             .setOngoing(true)
@@ -103,8 +102,8 @@ internal class ReadAloudPlaybackService : Service() {
         }
 
         /**
-         * stopService 会无视尚未送达的 startForegroundService，在服务进入前台前把它销毁，
-         * 系统随即判定 startForeground 超时并崩溃。改为按 startId 停止，由服务自己退出。
+         * stopService 会无视尚未送达的 startForegroundService，在服务调用 startForeground 前将其销毁并触发系统超时崩溃；
+         * 改为按 startId 停止，尚未创建的服务由其 onStartCommand 在进入前台后自行退出。
          */
         fun stop() {
             onStopRequested = null

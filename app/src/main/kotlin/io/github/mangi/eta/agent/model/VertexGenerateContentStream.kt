@@ -177,7 +177,7 @@ internal class VertexGenerateContentStream(
     private fun closeActiveThinking() {
         val index = activeThinkingIndex ?: return
         val content = activeThinkingBuilder.toString()
-        if (content.isNotEmpty()) thoughtChunks += content
+        if (content.isNotBlank()) thoughtChunks += content
         onEvent(ProviderEvent.BlockEnd(AssistantBlockKind.THINKING, index, content = content))
         activeThinkingIndex = null
         activeThinkingBuilder = StringBuilder()
@@ -224,7 +224,7 @@ internal class VertexGenerateContentStream(
             .put("role", "assistant")
             .put("content", textBlocks.joinToString("\n") { it.content.toString() })
             .put("finish_reason", reason)
-        if (thoughtChunks.any(String::isNotEmpty)) {
+        if (thoughtChunks.any(String::isNotBlank)) {
             result.put("reasoning_content", thoughtChunks.joinToString("\n"))
         }
         if (calls.isNotEmpty()) {

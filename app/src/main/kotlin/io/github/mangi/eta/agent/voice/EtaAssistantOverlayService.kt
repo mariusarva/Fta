@@ -3,10 +3,10 @@ package io.github.mangi.eta.agent.voice
 import io.github.mangi.eta.data.model.TtsProvider
 import io.github.mangi.eta.data.model.SpeechSettings
 import io.github.mangi.eta.data.repository.SpeechSettingsRepository
-import io.github.mangi.eta.ui.voice.openSpeechSettings
-import io.github.mangi.eta.ui.voice.SpeechPlaybackErrors
-import io.github.mangi.eta.ui.voice.LocalSpeechPlayback
-import io.github.mangi.eta.ui.voice.LocalSpeechPlaybackEnabled
+import io.github.mangi.eta.ui.components.openSpeechSettings
+import io.github.mangi.eta.ui.components.SpeechPlaybackErrors
+import io.github.mangi.eta.ui.components.LocalSpeechPlayback
+import io.github.mangi.eta.ui.components.LocalSpeechPlaybackEnabled
 import android.os.PowerManager
 import android.Manifest
 import android.app.ActivityOptions
@@ -34,12 +34,10 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.Lifecycle
@@ -51,20 +49,20 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.mangi.eta.R
-import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.overlay.AgentOverlayVisibilityPolicy
-import io.github.mangi.eta.agent.runtime.AgentEvent
-import io.github.mangi.eta.agent.runtime.AgentExternalArchivePayload
-import io.github.mangi.eta.agent.runtime.AgentRuntimeClient
-import io.github.mangi.eta.agent.runtime.AgentRuntimeWire
+import io.github.mangi.eta.agent.runtime.ipc.AgentEvent
+import io.github.mangi.eta.agent.runtime.archive.AgentExternalArchivePayload
+import io.github.mangi.eta.agent.runtime.ipc.AgentRuntimeClient
+import io.github.mangi.eta.agent.runtime.ipc.AgentRuntimeWire
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.data.model.AppearanceSettings
 import io.github.mangi.eta.data.repository.AppearanceSettingsRepository
 import io.github.mangi.eta.ui.MainActivity
 import io.github.mangi.eta.ui.conversationHandoffStartMode
 import io.github.mangi.eta.ui.app.AgentAppTheme
-import io.github.mangi.eta.ui.app.AgentRunEventCoalescer
-import io.github.mangi.eta.ui.app.AgentRunMessageProjector
+import io.github.mangi.eta.ui.state.AgentRunEventCoalescer
+import io.github.mangi.eta.ui.state.AgentRunMessageProjector
 import io.github.mangi.eta.ui.model.AgentChatMessageUi
 import io.github.mangi.eta.ui.model.AgentMessageUi
 import io.github.mangi.eta.ui.model.SystemNoticeCode
@@ -83,9 +81,18 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.squircle.LocalSquircleEnabled
+import io.github.mangi.eta.agent.voice.ui.EtaSpeechPhase
+import io.github.mangi.eta.agent.voice.ui.EtaSpeechState
+import io.github.mangi.eta.agent.voice.ui.EtaVoicePanel
+import io.github.mangi.eta.agent.voice.ui.EtaVoicePhase
+import io.github.mangi.eta.agent.voice.ui.EtaVoiceUiState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import io.github.mangi.eta.agent.voice.asr.SpeechInputController
+import io.github.mangi.eta.agent.voice.tts.SpeechPlaybackController
 
 /**
- * Fta 数字助理的用户界面窗口。
+ * Eta 数字助理的用户界面窗口。
  *
  * 系统助理会话承接电源键入口并采集上下文；这里固定使用全屏 TYPE_APPLICATION_OVERLAY，
  * 让输入法、动画和厂商助手式浮窗拥有同一个窗口生命周期。
@@ -221,7 +228,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         if (!Settings.canDrawOverlays(this)) {
             EtaAssistantScreenContexts.release(screenContextId)
             AndroidAgentLogger.warnThrottled("eta_assistant_overlay_permission_missing") {
-                "Fta assistant overlay permission is missing"
+                "Eta assistant overlay permission is missing"
             }
             stopSelf()
             return
@@ -349,10 +356,10 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         val wm = getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
         val view = createComposeView {
             val appearance by AppearanceSettingsRepository.settingsFlow()
-                .collectAsState(initial = AppearanceSettings())
+                .collectAsStateWithLifecycle(initialValue = AppearanceSettings())
             AgentAppTheme(
                 appearance = appearance,
-                systemOverlay = true,
+                applyDensityScale = false,
             ) {
                 // ColorOS 在 Overlay 窗口切换期间可能短暂使用软件画布；RuntimeShader
                 // 无法在该画布绘制，因此浮窗统一使用 Miuix 的圆角回退路径。
@@ -440,7 +447,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         }
         runCatching { wm.addView(view, params) }.onFailure { throwable ->
             AndroidAgentLogger.warnThrottled("eta_assistant_overlay_add_failed") {
-                "Fta assistant overlay addView failed: type=${throwable.javaClass.simpleName}"
+                "Eta assistant overlay addView failed: type=${throwable.javaClass.simpleName}"
             }
             return
         }
@@ -465,7 +472,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         unregisterSystemBackCallback()
         val dispatcher = view.findOnBackInvokedDispatcher()
         if (dispatcher == null) {
-            AndroidAgentLogger.warn("Fta assistant overlay back dispatcher unavailable")
+            AndroidAgentLogger.warn("Eta assistant overlay back dispatcher unavailable")
             return
         }
         val callback = OnBackInvokedCallback(::dismissAndStop)
@@ -519,7 +526,6 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             messages = uiState.messages + UserMessageUi(
                 id = "user-$runId",
                 content = normalized,
-                createdAtMillis = System.currentTimeMillis(),
             ),
         )
         updateSoftInput(visible = false)
@@ -642,7 +648,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             is AgentEvent.UserSupplementReceived -> {
                 val id = "user-$runId-supplement-${event.index}"
                 if (messages.none { it.id == id }) {
-                    messages = messages + UserMessageUi(id = id, content = event.text, createdAtMillis = System.currentTimeMillis())
+                    messages = messages + UserMessageUi(id = id, content = event.text)
                 }
             }
             is AgentEvent.RunFailed -> phase = EtaVoicePhase.ERROR
@@ -793,7 +799,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         }.getOrElse { throwable ->
             view.removeOnAttachStateChangeListener(attachListener)
             AndroidAgentLogger.warnThrottled("eta_assistant_overlay_remove_failed") {
-                "Fta assistant overlay removeView failed: type=${throwable.javaClass.simpleName}"
+                "Eta assistant overlay removeView failed: type=${throwable.javaClass.simpleName}"
             }
             false
         }
@@ -835,7 +841,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     private fun openConversation() {
         if (handoffInProgress || activeRunId != null || uiState.messages.isEmpty()) return
         handoffInProgress = true
-        AndroidAgentLogger.info("Fta assistant handoff requested")
+        AndroidAgentLogger.info("Eta assistant handoff requested")
         updateSoftInput(visible = false)
         val intent = Intent(this, MainActivity::class.java)
             .setAction(ACTION_OPEN_CONVERSATION)
@@ -864,13 +870,13 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         runCatching { pendingIntent.send(this, 0, null, null, null, null, senderOptions.toBundle()) }
             .onFailure {
                 handoffInProgress = false
-                AndroidAgentLogger.warn("Fta assistant handoff activity launch failed")
+                AndroidAgentLogger.warn("Eta assistant handoff activity launch failed")
                 return
             }
         scope.launch(Dispatchers.Main.immediate) {
             delay(HANDOFF_TIMEOUT_MS)
             if (handoffInProgress) {
-                AndroidAgentLogger.warn("Fta assistant handoff timed out waiting for chat")
+                AndroidAgentLogger.warn("Eta assistant handoff timed out waiting for chat")
                 handoffInProgress = false
             }
         }
@@ -879,7 +885,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     private fun finishHandoff() {
         if (!handoffInProgress) return
         if (handoffExitRequested) return
-        AndroidAgentLogger.info("Fta assistant handoff chat ready")
+        AndroidAgentLogger.info("Eta assistant handoff chat ready")
         handoffExitRequested = true
         scope.launch(Dispatchers.Main.immediate) {
             delay(HANDOFF_EXIT_DURATION_MS)
@@ -932,7 +938,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         }
 
         /**
-         * Fta 自己拥有入口浮层，直接关闭并等待具体 View detach；不能按包名猜测，
+         * Eta 自己拥有入口浮层，直接关闭并等待具体 View detach；不能按包名猜测，
          * 因为入口、Runtime 与结果浮层都属于同一个包。
          */
         fun dismissForForegroundOperation(context: Context): Boolean {

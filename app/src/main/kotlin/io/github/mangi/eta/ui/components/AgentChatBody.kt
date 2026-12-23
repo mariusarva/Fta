@@ -131,8 +131,8 @@ import io.github.mangi.eta.ui.model.ToolSummaryMessageUi
 import io.github.mangi.eta.ui.model.UserMessageUi
 import io.github.mangi.eta.ui.model.branchMessageOutline
 import io.github.mangi.eta.ui.model.latestContextUsage
-import io.github.mangi.eta.ui.voice.SpeechAutoReadAloud
-import io.github.mangi.eta.ui.voice.SpeechPlaybackHost
+import io.github.mangi.eta.ui.components.SpeechAutoReadAloud
+import io.github.mangi.eta.ui.components.SpeechPlaybackHost
 import io.github.suqi8.coui.kmp.blur.layerBackdrop
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -1532,6 +1532,9 @@ internal fun List<AgentChatMessageUi>.toTimelineEntries(
     }
 
     this@toTimelineEntries.forEach { message ->
+        if (message is ThinkingMessageUi && !message.isVisible) {
+            return@forEach
+        }
         if (message.isWorkProcessMessage()) {
             workMessages += message
         } else {

@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,18 +45,16 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalContext
-import io.github.mangi.eta.agent.voice.SystemTtsVoiceOption
-import io.github.mangi.eta.agent.voice.listSystemTtsVoices
 import io.github.mangi.eta.ui.components.EtaGlassSpinnerPreference
 import io.github.mangi.eta.ui.components.coui.CouiDropdownPreference
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import androidx.compose.runtime.collectAsState
+import io.github.mangi.eta.data.model.SpeechSettings
 import io.github.mangi.eta.data.model.TtsProvider
+import io.github.mangi.eta.data.provider.SpeechModelCatalog
+import io.github.mangi.eta.data.provider.SpeechVoiceCatalog
 import io.github.mangi.eta.data.repository.SpeechSettingsRepository
-import io.github.mangi.eta.ui.voice.SpeechVoicePresets
-import io.github.mangi.eta.ui.voice.label
+import io.github.mangi.eta.ui.screens.voice.label
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.symbol.Close1
@@ -313,7 +310,6 @@ internal fun CharacterTextField(
 @Composable
 internal fun CharacterVoiceField(store: CharacterLibraryStore) {
     val card = store.draft ?: return
-    val context = LocalContext.current
     val voice = card.voiceId.orEmpty()
     // 未设服务商时按全局当前服务商显示，符合「跟随全局」的直觉。
     val globalSettings by remember { SpeechSettingsRepository.settingsFlow() }.collectAsState(initial = null)
@@ -353,41 +349,19 @@ internal fun CharacterVoiceField(store: CharacterLibraryStore) {
         )
     }
 
-    // 该服务商下的音色候选：系统 TTS 枚举引擎音色，其余用设置页同一套预设列表。
-    var systemVoices by remember { mutableStateOf<List<SystemTtsVoiceOption>>(emptyList()) }
-    var loading by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(provider) {
-        if (provider != TtsProvider.SYSTEM) {
-            systemVoices = emptyList()
-            loading = false
-            failed = false
-            return@LaunchedEffect
-        }
-        loading = true
-        failed = false
-        systemVoices = runCatching { listSystemTtsVoices(context) }
-            .onFailure { failed = true }
-            .getOrDefault(emptyList())
-        loading = false
-    }
+    // 该服务商下的音色候选：与设置页同一套预设列表（模型目录决定音色分组）。
     val presetIds: List<Pair<String, String>> = when (provider) {
         null, TtsProvider.NONE -> emptyList()
-        TtsProvider.SYSTEM -> systemVoices.map { it.name to it.label }
-        else -> SpeechVoicePresets.forProvider(provider).map { it.id to stringResource(it.name) }
+        else -> {
+            val group = SpeechModelCatalog.resolveTts(
+                SpeechSettings(tts = provider),
+            ).voiceGroup
+            SpeechVoiceCatalog.presetsForGroup(group).map { it.id to stringResource(it.name) }
+        }
     }
     when {
         provider == null || provider == TtsProvider.NONE -> CharacterPageMessage(
             stringResource(R.string.character_voice_follow_global_hint),
-        )
-        provider == TtsProvider.SYSTEM && loading -> CharacterPageMessage(
-            stringResource(R.string.character_voice_loading),
-        )
-        provider == TtsProvider.SYSTEM && failed -> CharacterPageMessage(
-            stringResource(R.string.character_voice_load_failed),
-        )
-        provider == TtsProvider.SYSTEM && systemVoices.isEmpty() -> CharacterPageMessage(
-            stringResource(R.string.character_voice_empty),
         )
         else -> {
             val customLabel = stringResource(R.string.character_voice_custom)

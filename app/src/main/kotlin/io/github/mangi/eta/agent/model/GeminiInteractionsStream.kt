@@ -274,7 +274,7 @@ internal class GeminiInteractionsStream(
         }
         val result = JSONObject().put("role", "assistant").put("content", texts.joinToString("\n"))
             .put("finish_reason", reason)
-        if (thoughts.any(String::isNotEmpty)) result.put("reasoning_content", thoughts.joinToString("\n"))
+        if (thoughts.any(String::isNotBlank)) result.put("reasoning_content", thoughts.joinToString("\n"))
         if (calls.isNotEmpty()) {
             result.put("tool_calls", JSONArray().also { target ->
                 calls.forEach { call -> target.put(JSONObject()

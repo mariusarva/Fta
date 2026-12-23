@@ -86,10 +86,10 @@ import io.github.mangi.eta.ui.screens.terminal.SharedFoldersScreen
 import io.github.mangi.eta.ui.screens.terminal.WorkspaceScreen
 import io.github.mangi.eta.ui.screens.tools.AgentToolsScreen
 import io.github.mangi.eta.ui.screens.tools.WebToolsSettingsScreen
-import io.github.mangi.eta.ui.voice.SpeechOssScreen
-import io.github.mangi.eta.ui.voice.SpeechRecognitionScreen
-import io.github.mangi.eta.ui.voice.SpeechSettingsScreen
-import io.github.mangi.eta.ui.voice.SpeechSynthesisScreen
+import io.github.mangi.eta.ui.screens.voice.SpeechOssScreen
+import io.github.mangi.eta.ui.screens.voice.SpeechRecognitionScreen
+import io.github.mangi.eta.ui.screens.voice.SpeechSettingsScreen
+import io.github.mangi.eta.ui.screens.voice.SpeechSynthesisScreen
 import java.time.Duration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

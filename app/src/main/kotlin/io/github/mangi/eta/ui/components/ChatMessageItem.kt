@@ -48,8 +48,6 @@ import io.github.mangi.eta.data.repository.AgentMemoryRepository
 import kotlinx.coroutines.launch
 import io.github.mangi.eta.ui.components.custom.CustomMessageActionsHost
 import io.github.mangi.eta.ui.components.custom.CustomMessageSelection
-import io.github.mangi.eta.ui.voice.LocalSpeechPlayback
-import io.github.mangi.eta.ui.voice.LocalSpeechPlaybackEnabled
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -120,7 +118,7 @@ import io.github.mangi.eta.ui.model.ThinkingMessageUi
 import io.github.mangi.eta.ui.model.ToolActivityMessageUi
 import io.github.mangi.eta.ui.model.ToolSummaryMessageUi
 import io.github.mangi.eta.ui.model.UserMessageUi
-import io.github.mangi.eta.ui.voice.SpeechReadAloudButton
+import io.github.mangi.eta.ui.components.SpeechReadAloudButton
 import io.github.suqi8.coui.kmp.squircle.SquircleShape as CouiShape
 import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import kotlinx.coroutines.Dispatchers
