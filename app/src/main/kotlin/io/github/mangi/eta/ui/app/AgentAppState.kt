@@ -854,7 +854,7 @@ internal class AgentAppState(
         val restored = if (operation == AgentRuntimeWire.OP_REWRITE_REPLY) {
             RoleplayConversationReducer.restorePendingRewrite(existing, runId, rewriteTargetMessageId)
         } else existing
-        updateConversation(conversationId, restored.copy(isStreaming = true, isCompacting = operation == AgentRuntimeWire.OP_COMPACT))
+        updateConversation(conversationId, restored.copy(isStreaming = true, isCompacting = operation == AgentRuntimeWire.OP_COMPACT), updateTimestamp = false)
         refreshConversationSummaries()
         val observationJob = scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
             val client = AgentRuntimeClient(appContext, AndroidAgentLogger)
@@ -3454,9 +3454,9 @@ internal class AgentAppState(
             -> updateMessages(runId, updateTimestamp = false) { messages ->
                 runMessageProjector.applyEvent(runId, event, messages, replayEpochMs = replayEpochMs)
             }
-            else -> updateRunTrace(runId) { messages ->
+            else -> if (updateMessages(runId, updateTimestamp = false) { messages ->
                 runMessageProjector.applyEvent(runId, event, messages, replayEpochMs = replayEpochMs)
-            }
+            }) refreshConversationSummaries()
         }
     }
 
@@ -3501,7 +3501,7 @@ internal class AgentAppState(
         }
         when {
             result.operation == AgentRuntimeWire.OP_COMPACT ||
-                conversationsById[conversationIdForRun(runId)]?.isCompacting == true -> updateMessages(runId) { messages ->
+                conversationsById[conversationIdForRun(runId)]?.isCompacting == true -> updateMessages(runId, updateTimestamp = false) { messages ->
                     AgentRunMessageProjector.mergeCompactionResultNotice(
                         runId = runId,
                         messages = messages,
@@ -3521,7 +3521,7 @@ internal class AgentAppState(
                         SystemNoticeCode.Stopped
                     else -> SystemNoticeCode.RuntimeFailed
                 }
-                updateMessages(runId) { messages ->
+                updateMessages(runId, updateTimestamp = false) { messages ->
                     AgentRunMessageProjector.applyResult(
                         runId, messages, result.content, notice,
                         detail = result.error.takeIf { notice == SystemNoticeCode.RuntimeFailed },
@@ -3709,7 +3709,7 @@ internal class AgentAppState(
         runId: String,
         transform: (List<AgentChatMessageUi>) -> List<AgentChatMessageUi>,
     ) {
-        if (updateMessages(runId, transform = transform)) refreshConversationSummaries()
+        if (updateMessages(runId, updateTimestamp = false, transform = transform)) refreshConversationSummaries()
     }
 
     private fun insertSupplementMessage(
@@ -3814,7 +3814,7 @@ internal class AgentAppState(
     private fun setConversationStreaming(runId: String, isStreaming: Boolean) {
         val conversationId = conversationIdForRun(runId) ?: return
         val state = conversationsById[conversationId] ?: return
-        updateConversation(conversationId, state.copy(isStreaming = isStreaming, isCompacting = state.isCompacting && isStreaming))
+        updateConversation(conversationId, state.copy(isStreaming = isStreaming, isCompacting = state.isCompacting && isStreaming), updateTimestamp = false)
     }
 
     private fun conversationIdForRun(runId: String): String? = runStore.conversationId(runId)
@@ -3831,7 +3831,7 @@ internal class AgentAppState(
                     id in conversationPinnedIds
                 }.thenByDescending { (id, _) ->
                     conversationUpdatedAt[id] ?: 0L
-                }
+                }.thenBy { (id, _) -> id }
             )
             .map { (id, state) ->
                 val lastMessage = state.messages.lastOrNull()

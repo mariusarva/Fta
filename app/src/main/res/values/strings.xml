@@ -1733,6 +1733,7 @@
   <!-- 外观：消息时间显示开关 -->
   <string name="appearance_message_timestamp">Message timestamps</string>
   <string name="appearance_message_timestamp_summary">Show the send time under each message bubble.</string>
+  <string name="appearance_message_menu_alpha_label">Long-press menu opacity</string>
 
   <!-- 桌面图标与快捷方式 -->
   <string name="app_icon_settings_title">App Icon &amp; Shortcut</string>

@@ -2109,7 +2109,7 @@ private fun appendTimeSections(
 
 private fun ConversationSummaryUi.drawerSection(): ConversationDrawerSection = when {
     isPinned -> ConversationDrawerSection.Pinned
-    isActiveRun || isUpdatedToday(updatedAtMillis) -> ConversationDrawerSection.Today
+    isUpdatedToday(updatedAtMillis) -> ConversationDrawerSection.Today
     else -> ConversationDrawerSection.Dated(timeLabel)
 }
 
