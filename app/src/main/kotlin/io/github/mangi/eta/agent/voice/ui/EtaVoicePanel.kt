@@ -77,7 +77,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
-import io.github.mangi.eta.ui.components.chat.AgentConversationMessages
+import io.github.mangi.eta.ui.components.AgentConversationMessages
 import io.github.mangi.eta.ui.model.AgentChatMessageUi
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -731,7 +731,6 @@ private fun BoxScope.AssistantPanel(
                             keepBottomAnchored = keepBottomAnchored,
                             onBottomAnchorChanged = { keepBottomAnchored = it },
                             assistantOverlay = true,
-                            modifier = Modifier.fillMaxSize(),
                         )
                     }
                 }

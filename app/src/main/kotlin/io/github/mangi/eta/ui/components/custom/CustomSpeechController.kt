@@ -99,14 +99,15 @@ internal class CustomSpeechController(context: Context, private val scope: Corou
                         val tts = checkNotNull(engine)
                         // Never fall back to a network voice or trigger voice-data installation.
                         val voices = tts.voices.orEmpty()
-                        val locale = io.github.mangi.eta.agent.voice.systemTtsLocale(Locale.getDefault().toLanguageTag())
                         val engineName = tts.defaultEngine
-                        val voice = io.github.mangi.eta.agent.voice.chooseOfflineSystemVoice(
-                            voices, locale, tts.defaultVoice?.name, engineName,
-                        ) ?: error(if (voices.isEmpty()) {
-                            // This MediaPlayer entry remains strict and does not read global TTS policy.
-                            "引擎未提供音色元数据，无法确认离线；此朗读入口仅使用可确认的离线音色，请检查系统文字转语音设置"
-                        } else io.github.mangi.eta.agent.voice.offlineSystemVoiceFailure(voices, locale, engineName))
+                        if (voices.isEmpty()) {
+                            error("引擎未提供音色元数据，无法确认离线；此朗读入口仅使用可确认的离线音色，请检查系统文字转语音设置")
+                        }
+                        // fork 已移除系统 TTS 离线音色选型（systemTtsLocale/chooseOfflineSystemVoice）。
+                        // 此入口只保留引擎默认音色，缺元数据即失败，不发起联网语音数据下载。
+                        val voice = tts.defaultVoice ?: error(
+                            "引擎未提供音色元数据，无法确认离线；此朗读入口仅使用可确认的离线音色，请检查系统文字转语音设置",
+                        )
                         check(tts.setVoice(voice) == TextToSpeech.SUCCESS) { "无法启用系统离线音色" }
                         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                             override fun onStart(utteranceId: String?) = Unit

@@ -1,15 +1,14 @@
 package io.github.mangi.eta.agent.voice.asr
 
 import io.github.mangi.eta.R
-import io.github.mangi.eta.agent.model.AgentMessage
-import io.github.mangi.eta.agent.model.provider.AgentModelClient
-import io.github.mangi.eta.agent.model.provider.AgentProviderClient
-import io.github.mangi.eta.agent.model.provider.AssistantBlockKind
-import io.github.mangi.eta.agent.model.provider.AssistantStopReason
-import io.github.mangi.eta.agent.model.provider.ProviderClientFactory
-import io.github.mangi.eta.agent.model.provider.ProviderEvent
-import io.github.mangi.eta.agent.model.provider.ProviderRequest
-import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
+import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.AgentProviderClient
+import io.github.mangi.eta.agent.model.AssistantBlockKind
+import io.github.mangi.eta.agent.model.AssistantStopReason
+import io.github.mangi.eta.agent.model.ProviderClientFactory
+import io.github.mangi.eta.agent.model.ProviderEvent
+import io.github.mangi.eta.agent.model.ProviderRequest
+import io.github.mangi.eta.agent.model.ProviderRequestPurpose
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.data.model.ReasoningEffort
@@ -45,8 +44,8 @@ internal class SpeechTranscriptRefiner(
     private suspend fun request(config: AgentModelClient.ModelConfig, input: String): String = coroutineScope {
         val controller = AgentRunController()
         val messages = listOf(
-            AgentMessage.system(SYSTEM_PROMPT),
-            AgentMessage.userText(input),
+            ProviderMessage(role = "system", content = SYSTEM_PROMPT),
+            ProviderMessage(role = "user", content = input),
         )
         // Provider 调用阻塞在 HTTP 上，不响应协程取消；等待方被取消或超时时由这里取消底层调用。
         val work = async(Dispatchers.IO) {
