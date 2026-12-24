@@ -48,6 +48,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.ui.components.chatGlassPopupVisuals
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.model.AgentOrchestrator
+import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.data.model.AppearanceThemeMode
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.TtsProvider
@@ -435,6 +437,9 @@ private fun CouiTopBarOverflowMenu(
 ) {
     var showMenu by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    var orchestratorEnabled by remember {
+        mutableStateOf(Prefs.localAgentPreferences()?.getBoolean(AgentOrchestrator.PREF_KEY, false) == true)
+    }
     val speechSettings by remember { SpeechSettingsRepository.settingsFlow() }.collectAsState(initial = null)
     val hasSpeechPlayback = speechSettings?.let { it.tts != TtsProvider.NONE } == true
     val autoReadEnabled = speechSettings?.chatAutoSpeak == true
@@ -458,6 +463,8 @@ private fun CouiTopBarOverflowMenu(
     val deleteCurrentText = stringResource(R.string.action_delete_current_conversation)
     val openTerminalText = stringResource(R.string.action_open_terminal)
     val openBrowserText = stringResource(R.string.action_open_browser)
+    val twoPhaseText = stringResource(R.string.action_two_phase_orchestrator) +
+        if (orchestratorEnabled) "：开" else "：关"
     val autoReadText = stringResource(
         if (autoReadEnabled) R.string.speech_disable_auto_read else R.string.speech_enable_auto_read,
     )
@@ -465,6 +472,7 @@ private fun CouiTopBarOverflowMenu(
     val chatOnlyIcon = rememberSymbolVector(MiuixIcons.Symbol.Messages)
     val deleteCurrentIcon = rememberSymbolVector(MiuixIcons.Symbol.Delete)
     val openTerminalIcon = rememberSymbolVector(MiuixIcons.Symbol.Computer)
+    val twoPhaseIcon = rememberSymbolVector(MiuixIcons.Symbol.Tune)
     val autoReadIcon = if (autoReadEnabled) {
         rememberSymbolVector(MiuixIcons.Symbol.VolumeUp)
     } else {
@@ -477,6 +485,8 @@ private fun CouiTopBarOverflowMenu(
         deleteCurrentText,
         openTerminalText,
         openBrowserText,
+        twoPhaseText,
+        orchestratorEnabled,
         autoReadText,
         themeModeText,
         themeModeIcon,
@@ -486,6 +496,7 @@ private fun CouiTopBarOverflowMenu(
         chatOnlyIcon,
         deleteCurrentIcon,
         openTerminalIcon,
+        twoPhaseIcon,
         autoReadIcon,
         openBrowserIcon,
     ) {
@@ -496,6 +507,7 @@ private fun CouiTopBarOverflowMenu(
             // 删除当前对话：放在「打开终端」之前。
             add(CouiMenuItem(value = 6, text = deleteCurrentText, icon = deleteCurrentIcon))
             add(CouiMenuItem(value = 1, text = openTerminalText, icon = openTerminalIcon))
+            add(CouiMenuItem(value = 7, text = twoPhaseText, icon = twoPhaseIcon))
             if (hasSpeechPlayback) {
                 add(
                     CouiMenuItem(
@@ -519,6 +531,8 @@ private fun CouiTopBarOverflowMenu(
             dark = dark,
             colors = colors,
             onClick = {
+                orchestratorEnabled =
+                    Prefs.localAgentPreferences()?.getBoolean(AgentOrchestrator.PREF_KEY, false) == true
                 anchor.open { showMenu = true }
             },
         )
@@ -533,6 +547,12 @@ private fun CouiTopBarOverflowMenu(
                     4 -> onNewChatOnlyConversation()
                     6 -> onDeleteCurrentConversation()
                     1 -> onOpenTerminal()
+                    7 -> {
+                        val next = !orchestratorEnabled
+                        orchestratorEnabled = next
+                        Prefs.localAgentPreferences()?.edit()
+                            ?.putBoolean(AgentOrchestrator.PREF_KEY, next)?.apply()
+                    }
                     2 -> onOpenBrowser()
                     3 -> speechSettings?.let { current ->
                         scope.launch {
@@ -799,6 +819,9 @@ private fun TopBarOverflowMenu(
     flat: Boolean = false,
 ) {
     var showMenu by remember { mutableStateOf(false) }
+    var orchestratorEnabled by remember {
+        mutableStateOf(Prefs.localAgentPreferences()?.getBoolean(AgentOrchestrator.PREF_KEY, false) == true)
+    }
     LaunchedEffect(isCurrentRoute) {
         if (!isCurrentRoute) showMenu = false
     }
@@ -825,6 +848,8 @@ private fun TopBarOverflowMenu(
     val deleteCurrentText = stringResource(R.string.action_delete_current_conversation)
     val openTerminalText = stringResource(R.string.action_open_terminal)
     val openBrowserText = stringResource(R.string.action_open_browser)
+    val twoPhaseText = stringResource(R.string.action_two_phase_orchestrator) +
+        if (orchestratorEnabled) "：开" else "：关"
     val autoReadText = stringResource(
         if (autoReadEnabled) R.string.speech_disable_auto_read else R.string.speech_enable_auto_read,
     )
@@ -843,7 +868,11 @@ private fun TopBarOverflowMenu(
     if (flat) {
         val flatPalette = rememberFlatChatPalette()
         FlatCircleIconButton(
-            onClick = { showMenu = true },
+            onClick = {
+                orchestratorEnabled =
+                    Prefs.localAgentPreferences()?.getBoolean(AgentOrchestrator.PREF_KEY, false) == true
+                showMenu = true
+            },
             modifier = Modifier.glassPopupAnchor(
                 anchor = moreAnchor,
                 cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
@@ -863,7 +892,11 @@ private fun TopBarOverflowMenu(
         }
     } else {
         GlassIconButton(
-            onClick = { showMenu = true },
+            onClick = {
+                orchestratorEnabled =
+                    Prefs.localAgentPreferences()?.getBoolean(AgentOrchestrator.PREF_KEY, false) == true
+                showMenu = true
+            },
             backdrop = backdrop,
             modifier = Modifier.glassPopupAnchor(
                 anchor = moreAnchor,
@@ -938,6 +971,17 @@ private fun TopBarOverflowMenu(
                         },
                     )
                 }
+                GlassPopupItem(
+                    text = twoPhaseText,
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.Tune),
+                    onClick = {
+                        showMenu = false
+                        val next = !orchestratorEnabled
+                        orchestratorEnabled = next
+                        Prefs.localAgentPreferences()?.edit()
+                            ?.putBoolean(AgentOrchestrator.PREF_KEY, next)?.apply()
+                    },
+                )
                 GlassPopupItem(
                     text = themeModeText,
                     icon = rememberSymbolVector(

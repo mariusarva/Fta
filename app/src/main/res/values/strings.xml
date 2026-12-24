@@ -57,6 +57,7 @@
   <string name="action_conversation_history">Conversation history</string>
   <string name="action_more">More options</string>
   <string name="action_open_terminal">Open terminal</string>
+  <string name="action_two_phase_orchestrator">Two-phase orchestration</string>
   <string name="action_delete_current_conversation">Delete current conversation</string>
   <string name="action_open_browser">Open browser</string>
   <string name="route_tools">Tools</string>
