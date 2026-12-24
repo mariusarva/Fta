@@ -159,10 +159,10 @@ internal class AgentContextCompactor(
                 ),
             )
         }
-        val before = messages.toString().length
-        val after = result.toString().length
-        // 只省几个字符等于没省：下一次必然又是 NO_REDUCTION，直接判不可压缩更诚实。
-        if (after >= before || after > before * MIN_REDUCTION_RATIO) {
+        val beforeChars = messages.toString().length
+        val afterChars = result.toString().length
+        val minSaving = maxOf(MIN_SAVING_CHARS, beforeChars / 1_000 * MIN_SAVING_PERMILLE)
+        if (afterChars >= beforeChars || beforeChars - afterChars < minSaving) {
             throw failure(
                 "CONTEXT_NO_REDUCTION",
                 AppStrings.get(R.string.compactor_err_no_reduction, "摘要未能缩小上下文，原始上下文已保留。"),
@@ -319,15 +319,25 @@ internal class AgentContextCompactor(
         private const val CHARS_PER_TOKEN = 3
         private const val MAX_TAIL_FRACTION = 0.40
         private const val DEGRADE_TAIL_RATIO = 0.40
-        private const val MIN_REDUCTION_RATIO = 0.90
+        // 只省几个字符等于没省，但用比例阈值又会误杀「大历史里省 5%」的有效折叠，故按绝对收益判定。
+        private const val MIN_SAVING_CHARS = 4_096
+        private const val MIN_SAVING_PERMILLE = 5
 
         fun canSplit(history: List<JSONObject>, end: Int): Boolean {
             if (end <= 0 || end > history.size) return false
             val last = history[end - 1]
             if (last.optString("role") == "user" || history.getOrNull(end)?.optString("role") == "tool") return false
+            // 编排层 handoff_to_executor 等调用的 tool_calls 在持久历史里永远没有配对 tool 消息；
+            // 孤儿调用不能参与 open 集，否则切分点从第 1 条之后全部失效，压缩只能退化成重摘要旧摘要。
+            val answeredIds = history.asSequence()
+                .filter { it.optString("role") == "tool" }
+                .mapNotNull { it.optString("tool_call_id").takeIf(String::isNotBlank) }
+                .toHashSet()
             val open = linkedSetOf<String>()
             history.take(end).forEach { message ->
-                AgentConversationCodec.parseToolCalls(message).forEach { open += it.id }
+                AgentConversationCodec.parseToolCalls(message).forEach { call ->
+                    if (call.id in answeredIds) open += call.id
+                }
                 if (message.optString("role") == "tool") open.remove(message.optString("tool_call_id"))
             }
             return open.isEmpty()

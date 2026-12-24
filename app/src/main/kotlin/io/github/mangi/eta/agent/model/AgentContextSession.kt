@@ -30,6 +30,7 @@ internal class AgentContextSession(
     private val contextWindow = config.knownContextWindow
     private var inputTokens: Int? = null
     private var compacted = false
+    private var compactedInThisRun = false
     private var consumedSupplementCount = 0
     private var consumedUserTurns = (systemCount until messages.length()).sumOf {
         val message = messages.getJSONObject(it)
@@ -38,17 +39,24 @@ internal class AgentContextSession(
     private var committedSnapshot: AgentContextSnapshot? = null
     /** 成功压缩后抑制字符估算，等待下一次真实 usage 再判断，避免每轮重复压缩。 */
     private var estimateSuppressed = false
+    /** 抑制生效时的消息条数基准：消息一变（新用户轮/新工具结果）就解除抑制，避免永久失效。 */
+    private var estimateSuppressedAtCount = -1
 
     fun snapshot(): AgentContextSnapshot? = committedSnapshot
 
     fun observeInputTokens(tokens: Int?) {
         inputTokens = tokens?.takeIf { it >= 0 }
-        if (inputTokens != null) estimateSuppressed = false
+        if (inputTokens != null) {
+            estimateSuppressed = false
+            estimateSuppressedAtCount = -1
+        }
     }
 
     fun userAppended() {
         consumedUserTurns++
         consumedSupplementCount++
+        // 新的用户输入等于新的上下文，同 run 内也允许重新按阈值判定压缩。
+        compactedInThisRun = false
     }
 
     private fun publishSnapshot(candidate: JSONArray = messages) {
@@ -73,14 +81,18 @@ internal class AgentContextSession(
 
     fun compact(force: Boolean = false, final: Boolean = false, retainRecentTail: Boolean = true) {
         val before = inputTokens
-        // 上一轮刚折完还没观测到真实 usage 时再折，输入未变、切分点未变，只会重复失败或白折。
-        if (!force && compacted && inputTokens == null) return
+        // 同一轮里刚压完再压：输入没变、切分点没变，只会重跑一次必然失败的折叠。
+        if (!force && compactedInThisRun) return
+        // 上一次折叠后还没观测到真实 usage：消息没变就别重复折；消息变了（新轮次/新工具结果）恢复阈值判定。
+        if (!force && compacted && inputTokens == null && estimateSuppressedAtCount == messages.length()) return
         if (SignedToolContext.hasPendingResponse(messages)) {
             if (force) {
                 throw SignedToolContext.compactionFailure(messages)
             }
             return
         }
+        // 抑制只覆盖「刚折完、消息未变」的那一次输入；一旦追加了新消息就恢复估算，避免永久不触发。
+        if (estimateSuppressed && estimateSuppressedAtCount != messages.length()) estimateSuppressed = false
         // 恢复后的会话还没有观测到 inputTokens：按字符数保守估算，避免带着超大历史直接请求撞 400。
         val estimatedTokens = before ?: if (estimateSuppressed) null else estimateTokensFromMessages()
         val triggerRatio = Prefs.compactionTriggerRatioPercent().coerceIn(50, 98) / 100.0
@@ -140,8 +152,10 @@ internal class AgentContextSession(
             }
             // 原子替换：先保留旧内容，再整体写入；中途异常立即还原旧消息。
             replaceMessagesAtomically(candidate)
+            compactedInThisRun = true
             inputTokens = null
             estimateSuppressed = true
+            estimateSuppressedAtCount = messages.length()
             onEvent(
                 AgentEvent.ContextCompaction(
                     operationId = operation,
@@ -199,8 +213,10 @@ internal class AgentContextSession(
                         replaceMessagesAtomically(candidate)
                     }.isSuccess
                     if (replaced) {
+                        compactedInThisRun = true
                         inputTokens = null
                         estimateSuppressed = true
+                        estimateSuppressedAtCount = messages.length()
                         auditFold(
                             kind = "context_fold_degraded",
                             foldId = foldId,
