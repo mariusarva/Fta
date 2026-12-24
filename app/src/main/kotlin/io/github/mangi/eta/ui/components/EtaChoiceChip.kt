@@ -2,27 +2,17 @@ package io.github.mangi.eta.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import io.github.mangi.eta.data.model.AppearanceUiStyle
-import io.github.mangi.eta.ui.app.LocalUiStyle
-import io.github.mangi.eta.ui.components.coui.couiButtonFeedback
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -54,4 +44,21 @@ internal fun EtaChoiceChip(
         targetValue = when {
             !enabled -> MiuixTheme.colorScheme.disabledOnSecondaryVariant
             selected -> MiuixTheme.colorScheme.primary
+            else -> MiuixTheme.colorScheme.onSurfaceSecondary
+        },
+        animationSpec = tween(durationMillis = 160),
+        label = "choice_chip_content",
+    )
+    Text(
+        text = text,
+        style = MiuixTheme.textStyles.footnote1,
+        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+        color = content,
+        maxLines = 1,
+        modifier = modifier
+            .semantics { this.selected = selected }
+            .squircleSurface(color = container, cornerRadius = 16.dp)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+    )
 }
