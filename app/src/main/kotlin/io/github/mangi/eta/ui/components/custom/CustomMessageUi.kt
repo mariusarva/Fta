@@ -120,8 +120,10 @@ internal fun CustomMessageMenuDialog(
         fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal,
         platformStyle = PlatformTextStyle(includeFontPadding = false),
     )
-    val textWidth = actions.maxOfOrNull { measurer.measure(it.title, textStyle).size.width } ?: 0
-    val width = with(density) { textWidth.toDp() + 56.dp }
+    val textWidth = actions.maxOfOrNull {
+        measurer.measure(it.title, textStyle, softWrap = false, maxLines = 1).size.width
+    } ?: 0
+    val width = with(density) { textWidth.toDp() + 60.dp }
         .coerceAtMost((configuration.screenWidthDp.dp - 32.dp).coerceAtLeast(1.dp))
     Dialog(
         onDismissRequest = onDismiss,
@@ -221,7 +223,7 @@ internal fun CustomMessageMenuDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(action.icon, null, Modifier.size(16.dp), tint)
-                    Text(action.title, style = textStyle, color = tint)
+                    Text(action.title, style = textStyle, color = tint, maxLines = 1, softWrap = false)
                 }
             }
             }
