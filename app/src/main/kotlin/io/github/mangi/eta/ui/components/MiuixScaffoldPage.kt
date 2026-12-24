@@ -72,7 +72,7 @@ fun MiuixScaffoldPage(
         derivedStateOf { listState.canScrollBackward }
     }
     val expandable = !compactTitle && !rememberIsWideScreen()
-    // 键盘弹起时让列表内容避让（chroot/COUI 骨架已在 CouiScaffoldPage 内做过同样处理）。
+    // 键盘弹起时让列表内容避让。
     val imeAware = LocalWindowInfo.current.isWindowFocused
     val scrollState = scrollBehavior.state
     val isTopBarGlassActive by remember(listState, scrollState) {

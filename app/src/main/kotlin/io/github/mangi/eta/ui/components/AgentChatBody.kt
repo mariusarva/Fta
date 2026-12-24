@@ -1322,7 +1322,10 @@ internal fun AgentConversationMessages(
                     contentDescription = stringResource(R.string.work_collapse_steps),
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(end = 24.dp, bottom = bottomInset + 96.dp),
+                        // 右移对齐：气泡右缘距屏幕右边 20dp（ChatMessageItem Row 的 end = 20dp，
+                        // LazyColumn contentPadding 与 itemModifier 水平均 0）；滚动条展开态占右缘
+                        // 21dp（13dp 缩进 + 8dp 宽），故取 21dp —— 圆钮右缘略超气泡 1dp，换不压滑块。
+                        .padding(end = 21.dp, bottom = bottomInset + 96.dp),
                 )
             }
         }

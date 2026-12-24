@@ -37,7 +37,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Search
 /**
  * MIUIX 样式下的设置搜索框。
  *
- * 与 COUI 版同源的紧凑搜索条：
+ * 紧凑搜索条设计要点：
  * - 圆角沿用设置卡片 `CardDefaults.CornerRadius`（MIUIX 卡片同款 squircle）；
  * - 高度固定 40.dp，避免上下过宽；
  * - 左搜索图标、右清除按钮，输入态用 `BasicTextField(state)` 保留草稿同步。
