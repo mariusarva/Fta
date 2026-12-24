@@ -51,7 +51,11 @@ private val ChatScrollRailWidth = 22.dp
 private const val ChatScrollRailVisibleFraction = 0.55f
 /** 半隐藏位移：22dp / 2，恰好一半在屏幕外。只作用视觉层，不作用热区。 */
 private val ChatScrollRailHiddenOffset = 11.dp
-private val ChatScrollThumbHeight = 44.dp
+/** 滑块高度下限。 */
+private val ChatScrollThumbMinHeight = 88.dp
+/** 滑块高度占视觉轨道高度的比例。 */
+private const val ChatScrollThumbHeightFraction = 0.26f
+private const val ChatScrollThumbMaxFraction = 0.55f
 private val ChatScrollThumbWidth = 4.dp
 private val ChatScrollThumbExpandedWidth = 8.dp
 private const val ChatScrollRailHiddenAlpha = 0.35f
@@ -66,6 +70,9 @@ private const val ChatScrollRailCollapseDelayMs = 1200L
  * 手势为「抓点保持」：按下时不再重算 ratio，手指位移多少像素拇指就位移多少像素；松手后 1200ms 内显示比例仍用
  * dragRatio，不跳回整数索引落点。拖动期间用 [onUserDragChange] 通知宿主挂起自动跟底。
  * 索引映射按 `scrollState.layoutInfo.reverseLayout` 判定；本仓库列表 reverseLayout = false（正向映射）。
+ * 根因备忘：拇指必须 TopStart 对齐。CenterStart 会先把拇指摆到轨道垂直居中，再叠加 offset，
+ * ratio = 1 时 top = 1.5(R - t) 直接冲出轨道与屏幕。
+ * 滑块高度按视觉轨道高度 26% 计算，下限 88dp，上限 55%。
  */
 @Composable
 internal fun ChatScrollRail(
@@ -84,7 +91,6 @@ internal fun ChatScrollRail(
 
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val thumbHeightPx = with(density) { ChatScrollThumbHeight.toPx() }
     val maxIndex = (totalItems - 1).coerceAtLeast(1)
     var hotHeightPx by remember { mutableIntStateOf(0) }
     var dragRatio by remember { mutableFloatStateOf(-1f) }
@@ -95,6 +101,11 @@ internal fun ChatScrollRail(
     // 视觉轨道在热区内垂直居中。
     val railVisibleHeightPx = hotHeightPx * ChatScrollRailVisibleFraction
     val railOffsetYPx = ((hotHeightPx - railVisibleHeightPx) / 2f).coerceAtLeast(0f)
+    val minThumbPx = with(density) { ChatScrollThumbMinHeight.toPx() }
+    val thumbHeightPx = if (railVisibleHeightPx <= 0f) minThumbPx else
+        (railVisibleHeightPx * ChatScrollThumbHeightFraction)
+            .coerceAtLeast(minThumbPx)
+            .coerceAtMost((railVisibleHeightPx * ChatScrollThumbMaxFraction).coerceAtLeast(minThumbPx))
     val dragRangePx = (railVisibleHeightPx - thumbHeightPx).coerceAtLeast(0f)
     val thumbOffsetPx = (dragRangePx * ratio).roundToInt()
 
@@ -129,6 +140,7 @@ internal fun ChatScrollRail(
     val latestVisibleRatio by rememberUpdatedState(visibleRatio)
     val latestDragRangePx by rememberUpdatedState(dragRangePx)
     val latestRailVisibleHeightPx by rememberUpdatedState(railVisibleHeightPx)
+    val latestThumbHeightPx by rememberUpdatedState(thumbHeightPx)
     val latestRailOffsetYPx by rememberUpdatedState(railOffsetYPx)
     val latestMaxIndex by rememberUpdatedState(maxIndex)
     val latestReversed by rememberUpdatedState(reversed)
@@ -176,8 +188,8 @@ internal fun ChatScrollRail(
                     } else {
                         // 未拖动即抬手：按点在视觉轨道的位置跳转（点处对准拇指中心）。
                         val railY = downY - latestRailOffsetYPx
-                        val tapRange = (latestRailVisibleHeightPx - thumbHeightPx).coerceAtLeast(1f)
-                        val tapRatio = ((railY - thumbHeightPx / 2f) / tapRange).coerceIn(0f, 1f)
+                        val tapRange = (latestRailVisibleHeightPx - latestThumbHeightPx).coerceAtLeast(1f)
+                        val tapRatio = ((railY - latestThumbHeightPx / 2f) / tapRange).coerceIn(0f, 1f)
                         dragRatio = -1f
                         expanded = true
                         collapseTick += 1
@@ -205,12 +217,12 @@ internal fun ChatScrollRail(
             )
             Box(
                 modifier = Modifier
-                    .align(Alignment.CenterStart)
+                    .align(Alignment.TopStart)
                     .padding(start = contentInset)
                     .offset { IntOffset(0, thumbOffsetPx) }
                     .width(thumbWidth)
-                    .height(ChatScrollThumbHeight)
-                    .background(onSurface.copy(alpha = 0.42f), RoundedCornerShape(2.dp)),
+                    .height(with(density) { thumbHeightPx.toDp() })
+                    .background(onSurface.copy(alpha = 0.42f), RoundedCornerShape(4.dp)),
             )
         }
     }

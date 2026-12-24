@@ -1322,7 +1322,7 @@ internal fun AgentConversationMessages(
                     contentDescription = stringResource(R.string.work_collapse_steps),
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(bottom = bottomInset + 96.dp),
+                        .padding(end = 32.dp, bottom = bottomInset + 96.dp),
                 )
             }
         }
