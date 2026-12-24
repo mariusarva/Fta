@@ -92,15 +92,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.imagegen.ImageGenToolCatalog
 import io.github.mangi.eta.agent.model.AgentFileReferencePromptCodec
 import io.github.mangi.eta.agent.overlay.toolDisplayName
-import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.ChatMessageSurfaceStyle
-import io.github.mangi.eta.ui.app.LocalUiStyle
-import io.github.mangi.eta.ui.components.coui.CouiMenu
-import io.github.mangi.eta.ui.components.coui.CouiMenuItem
-import io.github.mangi.eta.ui.components.coui.CouiPageDefaults
-import io.github.mangi.eta.ui.components.coui.couiButtonFeedback
-import io.github.mangi.eta.ui.components.coui.couiMenuAnchor
-import io.github.mangi.eta.ui.components.coui.rememberCouiMenuAnchor
 import io.github.mangi.eta.ui.markdown.EditorialLineHeightStyle
 import io.github.mangi.eta.ui.markdown.MarkdownTone
 import io.github.mangi.eta.ui.markdown.StaticMarkdown
@@ -118,8 +110,6 @@ import io.github.mangi.eta.ui.model.ToolActivityMessageUi
 import io.github.mangi.eta.ui.model.ToolSummaryMessageUi
 import io.github.mangi.eta.ui.model.UserMessageUi
 import io.github.mangi.eta.ui.components.SpeechReadAloudButton
-import io.github.suqi8.coui.kmp.squircle.SquircleShape as CouiShape
-import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -502,12 +492,9 @@ private fun UserMessageBubble(
     val clipboardManager = LocalClipboardManager.current
     val tooltipState = rememberTooltipState(isPersistent = true)
     val haptic = LocalHapticFeedback.current
-    var showCouiMenu by remember { mutableStateOf(false) }
-    val couiAnchor = rememberCouiMenuAnchor()
     LaunchedEffect(actionsEnabled) {
         if (!actionsEnabled) {
             tooltipState.dismiss()
-            showCouiMenu = false
         }
     }
     LaunchedEffect(tooltipState) {
@@ -520,14 +507,8 @@ private fun UserMessageBubble(
     }
     val showTimestamp = LocalAppearanceSettings.current.showMessageTimestamp
     val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
-    val uiStyle = LocalUiStyle.current
     val chatBg = LocalAppearanceSettings.current.chatBackground
-    val overlayBubbleColor = when {
-        uiStyle == AppearanceUiStyle.COUI && isDark -> Color(0xFF21293A)
-        uiStyle == AppearanceUiStyle.COUI -> Color(0xFFEAF0FC)
-        isDark -> Color(0xFF37393D)
-        else -> Color(0xFFE5E7EA)
-    }
+    val overlayBubbleColor = if (isDark) Color(0xFF37393D) else Color(0xFFE5E7EA)
     val imagePreviewer = LocalChatImagePreviewer.current
     val hasTextBubble = visiblePrompt.references.isNotEmpty() || visiblePrompt.request.isNotBlank()
     val canCopy = message.content.isNotBlank()
@@ -613,255 +594,123 @@ private fun UserMessageBubble(
             ),
         horizontalArrangement = Arrangement.End,
     ) {
-        if (uiStyle == AppearanceUiStyle.COUI && !assistantOverlay) {
-            val couiDark = CouiTheme.isDark
-            val couiColors = CouiPageDefaults.themeColors()
-            // 用户气泡底色：
-            // - 浅色：向 accent 混一点，拿到淡淡的主色调，和纯白背景拉开；
-            // - 深色：**不混 accent**，改向白色混。深色背景本来就深，混主题色会变成一块
-            //   突兀的蓝紫（截图反馈「不搭配」），向白混得到中性深灰，观感统一。
-            val couiNoBubbleBg = chatBg.surfaceStyle == ChatMessageSurfaceStyle.TRANSPARENT
-            val couiBubbleBg = when {
-                couiNoBubbleBg -> Color.Transparent
-                couiDark -> lerp(CouiTheme.colorScheme.cardBackground, Color.White, 0.10f)
-                else -> lerp(CouiTheme.colorScheme.cardBackground, couiColors.accent, 0.16f)
-            }
-            val destructiveColor = CouiTheme.colorScheme.error
-            val copyText = stringResource(R.string.ui_copy_4edd1d)
-            val editText = stringResource(R.string.ui_edit_a7f814)
-            val deleteText = stringResource(R.string.ui_delete_3755f5)
-            val copyIcon = rememberSymbolVector(MiuixIcons.Symbol.Copy)
-            val editIcon = rememberSymbolVector(MiuixIcons.Symbol.Edit)
-            val deleteIcon = rememberSymbolVector(MiuixIcons.Symbol.Delete)
-            val menuItems = remember(canCopy, copyText, editText, deleteText, destructiveColor, copyIcon, editIcon, deleteIcon) {
-                buildList {
-                    if (canCopy) {
-                        add(CouiMenuItem(value = 0, text = copyText, icon = copyIcon))
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                positioning = TooltipAnchorPosition.Below,
+            ),
+            tooltip = {
+                RichTooltip(insideMargin = PaddingValues(horizontal = 8.dp, vertical = 6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        if (canCopy) {
+                            MessageTooltipAction(
+                                icon = rememberSymbolVector(MiuixIcons.Symbol.Copy),
+                                label = stringResource(R.string.ui_copy_4edd1d),
+                                onClick = {
+                                    @Suppress("DEPRECATION")
+                                    clipboardManager.setText(AnnotatedString(message.content))
+                                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                    tooltipState.dismiss()
+                                },
+                            )
+                        }
+                        MessageTooltipAction(
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Edit),
+                            label = stringResource(R.string.ui_edit_a7f814),
+                            onClick = {
+                                tooltipState.dismiss()
+                                onEdit()
+                            },
+                        )
+                        MessageTooltipAction(
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
+                            label = stringResource(R.string.ui_delete_3755f5),
+                            onClick = {
+                                tooltipState.dismiss()
+                                onDelete()
+                            },
+                        )
                     }
-                    add(CouiMenuItem(value = 1, text = editText, icon = editIcon))
-                    add(
-                        CouiMenuItem(
-                            value = 2,
-                            text = deleteText,
-                            icon = deleteIcon,
-                            iconTint = destructiveColor,
-                            dividerBefore = true,
-                        ),
+                }
+            },
+            state = tooltipState,
+            focusable = true,
+            enableUserInput = longPressEnabled,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (message.images.isNotEmpty()) {
+                    UserMessageImages(
+                        messageId = message.id,
+                        images = message.images,
+                        assistantOverlay = assistantOverlay,
+                        highlightBorder = isEditing && !hasTextBubble,
+                        highlightColor = MiuixTheme.colorScheme.primary,
+                        previewer = imagePreviewer.takeUnless { assistantOverlay },
+                        onLongClick = null,
                     )
                 }
-            }
-            // 长按统一交给上层：CustomMessageActionsHost 提供 openMenu，弹出十项快捷菜单。
-            val openCouiMenu: (() -> Unit)? = if (longPressEnabled && onLongClick != null) {
-                {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onLongClick?.invoke()
-                }
-            } else {
-                null
-            }
-            Box {
-                Column(
-                    modifier = Modifier.couiMenuAnchor(couiAnchor),
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (message.images.isNotEmpty()) {
-                        UserMessageImages(
-                            messageId = message.id,
-                            images = message.images,
-                            assistantOverlay = false,
-                            isCoui = true,
-                            couiDark = couiDark,
-                            highlightBorder = isEditing && !hasTextBubble,
-                            highlightColor = couiColors.accent,
-                            previewer = imagePreviewer,
-                            onLongClick = openCouiMenu,
-                        )
-                    }
-                    if (hasTextBubble) {
-                        Column(
-                            modifier = Modifier
-                                .widthIn(max = 316.dp)
-                                .clip(UserBubbleShape)
-                                .background(couiBubbleBg, UserBubbleShape)
-                                .then(
-                                    when {
-                                        isEditing -> Modifier.border(1.dp, couiColors.accent, UserBubbleShape)
-                                        couiNoBubbleBg -> Modifier
-                                        else -> Modifier.border(
-                                            width = 1.dp,
-                                            color = if (couiDark) {
-                                                // 深色下描边只用中性白，避免整条气泡泛蓝。
-                                                Color.White.copy(alpha = 0.14f)
-                                            } else {
-                                                couiColors.accent.copy(alpha = 0.30f)
-                                            },
-                                            shape = UserBubbleShape,
-                                        )
-                                    },
-                                )
-                                .combinedClickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    onClick = {},
-                                    onLongClick = openCouiMenu,
-                                )
-                                .padding(horizontal = 16.dp, vertical = 10.5.dp),
-                        ) {
-                            bubbleContent()
-                        }
-                    } else if (message.isEdited) {
-                        Text(
-                            text = stringResource(R.string.ui_edited_c36776),
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
-                }
-                CouiMenu(
-                    expanded = showCouiMenu && longPressEnabled,
-                    onDismissRequest = { showCouiMenu = false },
-                    items = menuItems,
-                    onItemClick = { item ->
-                        showCouiMenu = false
-                        when (item.value) {
-                            0 -> {
-                                @Suppress("DEPRECATION")
-                                clipboardManager.setText(AnnotatedString(message.content))
-                                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            }
-                            1 -> onEdit()
-                            2 -> onDelete()
-                        }
-                    },
-                    anchor = couiAnchor,
-                )
-            }
-        } else {
-            TooltipBox(
-                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-                    positioning = TooltipAnchorPosition.Below,
-                ),
-                tooltip = {
-                    RichTooltip(insideMargin = PaddingValues(horizontal = 8.dp, vertical = 6.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            if (canCopy) {
-                                MessageTooltipAction(
-                                    icon = rememberSymbolVector(MiuixIcons.Symbol.Copy),
-                                    label = stringResource(R.string.ui_copy_4edd1d),
-                                    onClick = {
-                                        @Suppress("DEPRECATION")
-                                        clipboardManager.setText(AnnotatedString(message.content))
-                                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                        tooltipState.dismiss()
-                                    },
-                                )
-                            }
-                            MessageTooltipAction(
-                                icon = rememberSymbolVector(MiuixIcons.Symbol.Edit),
-                                label = stringResource(R.string.ui_edit_a7f814),
-                                onClick = {
-                                    tooltipState.dismiss()
-                                    onEdit()
+                if (hasTextBubble) {
+                    val bubbleShape = if (assistantOverlay) OverlayUserBubbleShape else UserBubbleShape
+                    val miuixNoBubbleBg = !assistantOverlay &&
+                        chatBg.surfaceStyle == ChatMessageSurfaceStyle.TRANSPARENT
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = 316.dp)
+                            .clip(bubbleShape)
+                            .background(
+                                color = if (assistantOverlay) {
+                                    overlayBubbleColor
+                                } else if (miuixNoBubbleBg) {
+                                    Color.Transparent
+                                } else {
+                                    resolveChatMessageCardSurface(chatBg, isDark)?.let { card ->
+                                        if (isDark) Color(0xFF282B33).copy(alpha = card.alpha)
+                                        else Color(0xFFF0F2F6).copy(alpha = card.alpha)
+                                    } ?: miuixUserBubbleColor(isDark)
+                                },
+                                shape = bubbleShape,
+                            )
+                            .then(
+                                if (!assistantOverlay && !isEditing && !miuixNoBubbleBg) {
+                                    Modifier.border(
+                                        width = 1.dp,
+                                        color = if (isDark) {
+                                            Color.White.copy(alpha = 0.13f)
+                                        } else {
+                                            MiuixTheme.colorScheme.primary.copy(alpha = 0.28f)
+                                        },
+                                        shape = bubbleShape,
+                                    )
+                                } else {
+                                    Modifier
                                 },
                             )
-                            MessageTooltipAction(
-                                icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
-                                label = stringResource(R.string.ui_delete_3755f5),
-                                onClick = {
-                                    tooltipState.dismiss()
-                                    onDelete()
+                            .then(
+                                if (isEditing) {
+                                    Modifier.border(
+                                        width = 1.dp,
+                                        color = MiuixTheme.colorScheme.primary,
+                                        shape = bubbleShape,
+                                    )
+                                } else {
+                                    Modifier
                                 },
                             )
-                        }
+                            .padding(
+                                horizontal = if (assistantOverlay) 14.dp else 16.dp,
+                                vertical = if (assistantOverlay) 9.dp else 10.5.dp,
+                            ),
+                    ) {
+                        bubbleContent()
                     }
-                },
-                state = tooltipState,
-                focusable = true,
-                enableUserInput = longPressEnabled,
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (message.images.isNotEmpty()) {
-                        UserMessageImages(
-                            messageId = message.id,
-                            images = message.images,
-                            assistantOverlay = assistantOverlay,
-                            isCoui = false,
-                            couiDark = false,
-                            highlightBorder = isEditing && !hasTextBubble,
-                            highlightColor = MiuixTheme.colorScheme.primary,
-                            previewer = imagePreviewer.takeUnless { assistantOverlay },
-                            onLongClick = null,
-                        )
-                    }
-                    if (hasTextBubble) {
-                        val bubbleShape = when {
-                            assistantOverlay && uiStyle == AppearanceUiStyle.COUI -> OverlayCouiUserBubbleShape
-                            assistantOverlay -> OverlayUserBubbleShape
-                            else -> UserBubbleShape
-                        }
-                        val miuixNoBubbleBg = !assistantOverlay &&
-                            chatBg.surfaceStyle == ChatMessageSurfaceStyle.TRANSPARENT
-                        Column(
-                            modifier = Modifier
-                                .widthIn(max = 316.dp)
-                                .clip(bubbleShape)
-                                .background(
-                                    color = if (assistantOverlay) {
-                                        overlayBubbleColor
-                                    } else if (miuixNoBubbleBg) {
-                                        Color.Transparent
-                                    } else {
-                                        resolveChatMessageCardSurface(chatBg, isDark)?.let { card ->
-                                            if (isDark) Color(0xFF282B33).copy(alpha = card.alpha)
-                                            else Color(0xFFF0F2F6).copy(alpha = card.alpha)
-                                        } ?: miuixUserBubbleColor(isDark)
-                                    },
-                                    shape = bubbleShape,
-                                )
-                                .then(
-                                    if (!assistantOverlay && !isEditing && !miuixNoBubbleBg) {
-                                        Modifier.border(
-                                            width = 1.dp,
-                                            color = if (isDark) {
-                                                Color.White.copy(alpha = 0.13f)
-                                            } else {
-                                                MiuixTheme.colorScheme.primary.copy(alpha = 0.28f)
-                                            },
-                                            shape = bubbleShape,
-                                        )
-                                    } else {
-                                        Modifier
-                                    },
-                                )
-                                .then(
-                                    if (isEditing) {
-                                        Modifier.border(
-                                            width = 1.dp,
-                                            color = MiuixTheme.colorScheme.primary,
-                                            shape = bubbleShape,
-                                        )
-                                    } else {
-                                        Modifier
-                                    },
-                                )
-                                .padding(
-                                    horizontal = if (assistantOverlay) 14.dp else 16.dp,
-                                    vertical = if (assistantOverlay) 9.dp else 10.5.dp,
-                                ),
-                        ) {
-                            bubbleContent()
-                        }
-                    } else if (message.isEdited) {
-                        Text(
-                            text = stringResource(R.string.ui_edited_c36776),
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
+                } else if (message.isEdited) {
+                    Text(
+                        text = stringResource(R.string.ui_edited_c36776),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
                 }
             }
         }
@@ -900,13 +749,6 @@ private val OverlayUserBubbleShape = RoundedCornerShape(
     bottomStart = 14.dp,
 )
 
-private val OverlayCouiUserBubbleShape = RoundedCornerShape(
-    topStart = 20.dp,
-    topEnd = 20.dp,
-    bottomEnd = 5.dp,
-    bottomStart = 20.dp,
-)
-
 /**
  * 用户消息的图片附件独立于文字气泡右对齐排布，避免单张缩略图撑在宽文字气泡左上角留出大片空白。
  * 单图按原图比例自适应尺寸，多图采用紧凑圆角图组，点击进入全屏预览。
@@ -917,8 +759,6 @@ private fun UserMessageImages(
     messageId: String,
     images: List<String>,
     assistantOverlay: Boolean,
-    isCoui: Boolean,
-    couiDark: Boolean,
     highlightBorder: Boolean,
     highlightColor: Color,
     previewer: ChatImagePreviewer?,
@@ -957,8 +797,6 @@ private fun UserMessageImages(
             height = cardH,
             cornerRadius = cornerRadius,
             assistantOverlay = assistantOverlay,
-            isCoui = isCoui,
-            couiDark = couiDark,
             borderWidth = borderWidth,
             borderColor = borderColor,
             isHiddenInViewer = { previewer?.isPresenting(messageId, 0) == true },
@@ -1013,8 +851,6 @@ private fun UserMessageImages(
                 height = cardH,
                 cornerRadius = cornerRadius,
                 assistantOverlay = assistantOverlay,
-                isCoui = isCoui,
-                couiDark = couiDark,
                 borderWidth = borderWidth,
                 borderColor = borderColor,
                 isHiddenInViewer = { previewer?.isPresenting(messageId, index) == true },
@@ -1044,8 +880,6 @@ private fun UserMessageImageCard(
     height: Dp,
     cornerRadius: Dp,
     assistantOverlay: Boolean,
-    isCoui: Boolean,
-    couiDark: Boolean,
     borderWidth: Dp,
     borderColor: Color,
     isHiddenInViewer: () -> Boolean,
@@ -1064,7 +898,7 @@ private fun UserMessageImageCard(
         MiuixTheme.colorScheme.surfaceContainer.copy(alpha = imageBgAlpha)
     }
     val clickModifier = when {
-        onLongClick != null || (isCoui && onClick != null) -> Modifier.combinedClickable(
+        onLongClick != null || onClick != null -> Modifier.combinedClickable(
             interactionSource = interactionSource,
             indication = null,
             onClick = { onClick?.invoke() },
@@ -1091,20 +925,6 @@ private fun UserMessageImageCard(
                             .background(imageBg, shape)
                             .border(borderWidth, borderColor, shape)
                     }
-                    isCoui -> {
-                        val shape = CouiShape(cornerRadius, 2.2f)
-                        Modifier
-                            .then(
-                                if (onClick != null) {
-                                    Modifier.couiButtonFeedback(couiDark, interactionSource, enabled = true)
-                                } else {
-                                    Modifier
-                                },
-                            )
-                            .clip(shape)
-                            .background(imageBg, shape)
-                            .border(borderWidth, borderColor, shape)
-                    }
                     else -> Modifier.squircleSurface(
                         color = imageBg,
                         cornerRadius = cornerRadius,
@@ -1121,7 +941,7 @@ private fun UserMessageImageCard(
             contentScale = ContentScale.Crop,
             modifier = Modifier.matchParentSize(),
         )
-        if (!assistantOverlay && !isCoui) {
+        if ((!assistantOverlay)) {
             // squircleBorder 在 onDrawBehind 中绘制，置于前景层才能叠在位图之上收边。
             Box(
                 modifier = Modifier
@@ -1465,19 +1285,13 @@ internal fun AnswerActionButton(
     enabled: Boolean = true,
     tint: Color? = null,
 ) {
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
-    val couiDark = CouiTheme.isDark
     val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
             .size(AnswerActionSize)
             .clip(RoundedCornerShape(8.dp))
             .then(
-                if (isCoui) {
-                    Modifier.couiButtonFeedback(couiDark, interactionSource, enabled = enabled)
-                } else {
-                    Modifier
-                },
+                Modifier
             )
             .clickable(
                 interactionSource = interactionSource,

@@ -66,18 +66,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastRoundToInt
 import io.github.mangi.eta.R
-import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
-import io.github.mangi.eta.ui.app.LocalUiStyle
-import io.github.mangi.eta.ui.components.coui.CouiFixedTopBar
-import io.github.mangi.eta.ui.components.coui.CouiIcon
-import io.github.mangi.eta.ui.components.coui.CouiPageDefaults
-import io.github.mangi.eta.ui.components.coui.CouiText
-import io.github.mangi.eta.ui.components.coui.CouiTextKind
-import io.github.mangi.eta.ui.components.coui.ProvideCouiMaterial
 import io.github.mangi.eta.ui.layout.rememberFloatingBottomBarInsets
-import io.github.suqi8.coui.kmp.anim.couiSpring
-import io.github.suqi8.coui.kmp.basic.CancelButton
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -95,11 +85,6 @@ import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import io.github.suqi8.coui.kmp.basic.IconButton as CouiIconButton
-import io.github.suqi8.coui.kmp.basic.InputField as CouiInputField
-import io.github.suqi8.coui.kmp.basic.SearchBar as CouiSearchBar
-import io.github.suqi8.coui.kmp.blur.LayerBackdrop as CouiBackdrop
-import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import top.yukonga.miuix.kmp.basic.InputField as MiuixInputField
 import top.yukonga.miuix.kmp.basic.SearchBar as MiuixSearchBar
 import top.yukonga.miuix.kmp.icon.symbol.Close1
@@ -160,16 +145,12 @@ internal object ConversationPanelMetrics {
 /**
  * 侧栏与外层推移容器共用的背景色。
  *
- * 浅色下保持与各自系统设置页一致的温和浅底（COUI backgroundWithCard / Miuix surface），使卡片层次分明；
- * 深色下使用抬升表面色（COUI backgroundElevatedWithCard / Miuix surface-surfaceContainer 插值），
+ * 浅色下保持与系统设置页一致的温和浅底（Miuix surface），使卡片层次分明；
+ * 深色下使用抬升表面色（Miuix surface-surfaceContainer 插值），
  * 确保侧栏与右侧聊天黑底之间边界清晰。
  */
 @Composable
 internal fun conversationPaneContainerColor(): Color {
-    if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
-        val scheme = CouiTheme.colorScheme
-        return if (scheme.isDark) scheme.backgroundElevatedWithCard else scheme.backgroundWithCard
-    }
     val colors = MiuixTheme.colorScheme
     return if (colors.surface.luminance() > 0.5f) {
         colors.surface
@@ -182,24 +163,17 @@ internal fun conversationPaneContainerColor(): Color {
 
 @Composable
 internal fun conversationPaneCardColor(): Color {
-    if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
-        return CouiTheme.colorScheme.cardBackground
-    }
     return MiuixTheme.colorScheme.surfaceContainer
 }
 
 @Composable
 internal fun conversationPaneEdgeBorderColor(): Color {
-    if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
-        return CouiTheme.colorScheme.divider
-    }
     return MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.42f)
 }
 
 @Composable
 internal fun ConversationPaneTopBar(
     containerColor: Color,
-    couiBackdrop: CouiBackdrop?,
     miuixBackdrop: LayerBackdrop?,
     onNewConversation: () -> Unit,
     modifier: Modifier = Modifier,
@@ -224,52 +198,42 @@ internal fun ConversationPaneTopBar(
             PaneBrandHeader(modifier = Modifier.weight(1f))
             // 角色键在多选键左侧：角色是常用入口，多选是低频操作，靠右更顺手。
             // 三个按钮（角色 / 多选 / 新建）共用同一圆形容器，尺寸与材质完全一致；
-            // COUI 下与底部设置键一样走 CouiIconButton 的材质体系（由顶栏 backdrop 提供）。
-            val hasCouiMaterial = LocalUiStyle.current == AppearanceUiStyle.COUI && couiBackdrop != null
             if (onPickCharacterForNewConversation != null) {
                 PaneSelectedCharacterButton(
                     character = selectedCharacter,
-                    hasCouiMaterial = hasCouiMaterial,
                     onClick = onPickCharacterForNewConversation,
                 )
                 Spacer(Modifier.width(6.dp))
             }
             PaneSelectionButton(
                 active = isSelecting,
-                hasCouiMaterial = hasCouiMaterial,
                 onClick = onToggleSelecting,
             )
             Spacer(Modifier.width(6.dp))
-            PaneNewChatButton(hasCouiMaterial = hasCouiMaterial, onClick = onNewConversation)
+            PaneNewChatButton(onClick = onNewConversation)
         }
     }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> CouiFixedTopBar(couiBackdrop, containerColor, modifier, barContent)
-        AppearanceUiStyle.MIUIX -> {
-            val fallbackBandBrush = remember(containerColor) {
-                Brush.verticalGradient(
-                    0.0f to containerColor,
-                    0.8f to containerColor.copy(alpha = 0.94f),
-                    1.0f to Color.Transparent,
-                )
-            }
-            MiuixTopBarBackdrop(
-                progressiveBackdrop = miuixProgressiveTopBarBackdrop(miuixBackdrop),
-                backgroundColor = containerColor,
-                fallbackBrush = fallbackBandBrush,
-                modifier = modifier.fillMaxWidth(),
-                content = barContent,
-            )
-        }
+    val fallbackBandBrush = remember(containerColor) {
+        Brush.verticalGradient(
+            0.0f to containerColor,
+            0.8f to containerColor.copy(alpha = 0.94f),
+            1.0f to Color.Transparent,
+        )
     }
+    MiuixTopBarBackdrop(
+        progressiveBackdrop = miuixProgressiveTopBarBackdrop(miuixBackdrop),
+        backgroundColor = containerColor,
+        fallbackBrush = fallbackBandBrush,
+        modifier = modifier.fillMaxWidth(),
+        content = barContent,
+    )
 }
 
 @Composable
 private fun PaneBrandHeader(modifier: Modifier = Modifier) {
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
-    val dark = if (isCoui) CouiTheme.isDark else MiuixTheme.colorScheme.surface.luminance() < 0.5f
-    val accent = if (isCoui) CouiTheme.colorScheme.primary else MiuixTheme.colorScheme.primary
+    val dark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val accent = MiuixTheme.colorScheme.primary
     val badgeBrush = remember(accent, dark) {
         Brush.linearGradient(
             colors = listOf(
@@ -298,24 +262,14 @@ private fun PaneBrandHeader(modifier: Modifier = Modifier) {
             )
         }
         Spacer(Modifier.width(10.dp))
-        if (isCoui) {
-            CouiText(
-                text = stringResource(R.string.app_name),
-                kind = CouiTextKind.TopBar,
-                color = CouiPageDefaults.themeColors().title,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        } else {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MiuixTheme.textStyles.title3,
-                fontWeight = FontWeight.SemiBold,
-                color = MiuixTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Text(
+            text = stringResource(R.string.app_name),
+            style = MiuixTheme.textStyles.title3,
+            fontWeight = FontWeight.SemiBold,
+            color = MiuixTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -328,40 +282,20 @@ private fun PaneBrandHeader(modifier: Modifier = Modifier) {
 private fun PaneTopBarCircleButton(
     description: String,
     onClick: () -> Unit,
-    hasCouiMaterial: Boolean,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
-    if (isCoui) {
-        // 与底部设置键同一套 COUI 材质：有 backdrop 时走 CouiIconButton 的材质体系，
-        // 由顶栏 ProvideCouiMaterial 提供，视觉与下方按钮一致；无 backdrop 时退回不透明实色。
-        CouiIconButton(
-            onClick = onClick,
-            modifier = modifier
-                .size(34.dp)
-                .semantics { contentDescription = description },
-            enabled = true,
-            material = hasCouiMaterial,
-            backgroundColor = if (hasCouiMaterial) Color.Unspecified else CouiTheme.colorScheme.surface,
-            minWidth = 34.dp,
-            minHeight = 34.dp,
-        ) {
-            content()
-        }
-    } else {
-        val background = opaqueThemedSurface(MiuixTheme.colorScheme.surfaceContainerHigh)
-        Box(
-            modifier = modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(background)
-                .clickable(role = Role.Button, onClickLabel = description, onClick = onClick)
-                .semantics { contentDescription = description },
-            contentAlignment = Alignment.Center,
-        ) {
-            content()
-        }
+    val background = opaqueThemedSurface(MiuixTheme.colorScheme.surfaceContainerHigh)
+    Box(
+        modifier = modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .background(background)
+            .clickable(role = Role.Button, onClickLabel = description, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
     }
 }
 
@@ -371,21 +305,15 @@ private fun PaneTopBarActionButton(
     icon: ImageVector,
     description: String,
     onClick: () -> Unit,
-    hasCouiMaterial: Boolean,
     active: Boolean = false,
 ) {
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
-    val colors = CouiPageDefaults.themeColors()
     val tint = when {
-        active && isCoui -> colors.accent
         active -> MiuixTheme.colorScheme.primary
-        isCoui -> colors.title
         else -> MiuixTheme.colorScheme.onSurface
     }
     PaneTopBarCircleButton(
         description = description,
         onClick = onClick,
-        hasCouiMaterial = hasCouiMaterial,
     ) {
         Icon(
             imageVector = icon,
@@ -403,7 +331,6 @@ private fun PaneTopBarActionButton(
 @Composable
 private fun PaneSelectedCharacterButton(
     character: RoleplayChatUi?,
-    hasCouiMaterial: Boolean,
     onClick: () -> Unit,
 ) {
     val description = if (character != null) {
@@ -414,7 +341,6 @@ private fun PaneSelectedCharacterButton(
     PaneTopBarCircleButton(
         description = description,
         onClick = onClick,
-        hasCouiMaterial = hasCouiMaterial,
     ) {
         if (character != null) {
             CharacterAvatar(
@@ -424,13 +350,11 @@ private fun PaneSelectedCharacterButton(
                 shape = CircleShape,
             )
         } else {
-            val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
-            val colors = CouiPageDefaults.themeColors()
-            Icon(
+                    Icon(
                 imageVector = rememberSymbolVector(MiuixIcons.Symbol.Profile),
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
-                tint = if (isCoui) colors.title else MiuixTheme.colorScheme.onSurface,
+                tint = MiuixTheme.colorScheme.onSurface,
             )
         }
     }
@@ -439,14 +363,12 @@ private fun PaneSelectedCharacterButton(
 /** 顶栏的分类管理入口：新建、改名、排序、删除都在那个对话框里。 */
 @Composable
 private fun PaneManageCategoriesButton(
-    hasCouiMaterial: Boolean,
     onClick: () -> Unit,
 ) {
     PaneTopBarActionButton(
         icon = rememberSymbolVector(MiuixIcons.Symbol.Folder),
         description = "管理分类",
         onClick = onClick,
-        hasCouiMaterial = hasCouiMaterial,
     )
 }
 
@@ -454,14 +376,12 @@ private fun PaneManageCategoriesButton(
 @Composable
 private fun PaneSelectionButton(
     active: Boolean,
-    hasCouiMaterial: Boolean,
     onClick: () -> Unit,
 ) {
     PaneTopBarActionButton(
         icon = rememberSymbolVector(MiuixIcons.Symbol.MultiSelect),
         description = if (active) "退出多选" else "多选会话",
         onClick = onClick,
-        hasCouiMaterial = hasCouiMaterial,
         active = active,
     )
 }
@@ -469,7 +389,6 @@ private fun PaneSelectionButton(
 /** 顶栏的新建会话入口：与角色、多选共用同一个圆形容器。 */
 @Composable
 private fun PaneNewChatButton(
-    hasCouiMaterial: Boolean,
     onClick: () -> Unit,
 ) {
     val description = stringResource(R.string.action_new_conversation)
@@ -477,7 +396,6 @@ private fun PaneNewChatButton(
         icon = rememberSymbolVector(MiuixIcons.Symbol.Location),
         description = description,
         onClick = onClick,
-        hasCouiMaterial = hasCouiMaterial,
     )
 }
 
@@ -487,7 +405,6 @@ internal fun ConversationPaneBottomDock(
     isRevealed: Boolean,
     hasPermissionAttention: Boolean,
     containerColor: Color,
-    couiBackdrop: CouiBackdrop?,
     miuixBackdrop: LayerBackdrop?,
     onSearchChange: (String) -> Unit,
     onOpenPermissions: () -> Unit,
@@ -501,16 +418,13 @@ internal fun ConversationPaneBottomDock(
         fixedBottomPadding = ConversationPanelMetrics.BottomDockVerticalPadding,
     )
     val dockInsets = if (applyIme) safeDockInsets.union(WindowInsets.ime) else safeDockInsets
-
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     val progressiveBlurEnabled = LocalAppearanceSettings.current.progressiveBlurEnabled
-    val activeMiuixBackdrop = if (!isCoui && isRuntimeShaderSupported()) {
+    val activeMiuixBackdrop = if (isRuntimeShaderSupported()) {
         miuixBackdrop
     } else {
         null
     }
     val progressiveMiuixBackdrop = if (progressiveBlurEnabled) activeMiuixBackdrop else null
-    val activeCouiBackdrop = if (isCoui) couiBackdrop else null
 
     val bottomScrimBrush = remember(containerColor) {
         Brush.verticalGradient(
@@ -593,15 +507,7 @@ internal fun ConversationPaneBottomDock(
 
     val buttonsProgress by animateFloatAsState(
         targetValue = if (searchExpanded) 0f else 1f,
-        animationSpec = if (isCoui) {
-            if (searchExpanded) {
-                couiSpring(response = 0.35f, bounce = 0f)
-            } else {
-                couiSpring(response = 0.4f, bounce = 0.3f)
-            }
-        } else {
-            spring(dampingRatio = 0.88f, stiffness = 360f)
-        },
+        animationSpec = spring(dampingRatio = 0.88f, stiffness = 360f),
         label = "PaneDockButtonsProgress",
     )
 
@@ -619,170 +525,115 @@ internal fun ConversationPaneBottomDock(
                     bottom = ConversationPanelMetrics.BottomDockVerticalPadding,
                 ),
         ) {
-            when (LocalUiStyle.current) {
-                AppearanceUiStyle.COUI -> {
-                    ProvideCouiMaterial(activeCouiBackdrop) {
-                        CoordinatedDockSearchLayout(
-                            searchExpanded = searchExpanded,
-                            buttonsProgress = { buttonsProgress },
-                            horizontalMargin = ConversationPanelMetrics.PaneHorizontalPadding,
-                            buttonGap = ConversationPanelMetrics.BottomDockGap,
-                            searchBar = {
-                                CouiSearchBar(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    insideMargin = DpSize(0.dp, 0.dp),
-                                    expanded = searchExpanded,
-                                    onExpandedChange = setSearchExpanded,
-                                    inputField = {
-                                        CouiInputField(
-                                            query = query,
-                                            onQueryChange = onSearchChange,
-                                            onSearch = {
-                                                keyboard?.hide()
-                                                focusManager.clearFocus()
-                                            },
-                                            expanded = searchExpanded,
-                                            onExpandedChange = setSearchExpanded,
-                                            label = placeholder,
-                                        )
-                                    },
-                                    outsideEndAction = {
-                                        CancelButton(
-                                            onClick = { setSearchExpanded(false) },
-                                            text = cancelText,
-                                        )
-                                    },
-                                    content = {},
-                                )
-                            },
-                            trailingButtons = {
-                                PaneDockActionButtons(
-                                    enabled = !searchExpanded,
-                                    hasPermissionAttention = hasPermissionAttention,
-                                    permissionsDesc = permissionsDesc,
-                                    settingsDesc = settingsDesc,
-                                    couiBackdrop = activeCouiBackdrop,
-                                    miuixBackdrop = null,
-                                    onOpenPermissions = onOpenPermissions,
-                                    onOpenSettings = onOpenSettings,
-                                )
-                            },
-                        )
-                    }
-                }
-                AppearanceUiStyle.MIUIX -> {
-                    val miuixColors = MiuixTheme.colorScheme
-                    val miuixDark = miuixColors.surface.luminance() < 0.5f
-                    val pillShape = remember { GlassShape(ConversationPanelMetrics.BottomDockHeight / 2) }
-                    val fallbackBg = GlassTopAppBarDefaults.buttonFill()
-                    CoordinatedDockSearchLayout(
-                        searchExpanded = searchExpanded,
-                        buttonsProgress = { buttonsProgress },
-                        horizontalMargin = ConversationPanelMetrics.PaneHorizontalPadding,
-                        buttonGap = ConversationPanelMetrics.BottomDockGap,
-                        searchBar = {
-                            MiuixSearchBar(
-                                modifier = Modifier.fillMaxWidth(),
-                                insideMargin = DpSize(0.dp, 0.dp),
+            val miuixColors = MiuixTheme.colorScheme
+            val miuixDark = miuixColors.surface.luminance() < 0.5f
+            val pillShape = remember { GlassShape(ConversationPanelMetrics.BottomDockHeight / 2) }
+            val fallbackBg = GlassTopAppBarDefaults.buttonFill()
+            CoordinatedDockSearchLayout(
+                searchExpanded = searchExpanded,
+                buttonsProgress = { buttonsProgress },
+                horizontalMargin = ConversationPanelMetrics.PaneHorizontalPadding,
+                buttonGap = ConversationPanelMetrics.BottomDockGap,
+                searchBar = {
+                    MiuixSearchBar(
+                        modifier = Modifier.fillMaxWidth(),
+                        insideMargin = DpSize(0.dp, 0.dp),
+                        expanded = searchExpanded,
+                        onExpandedChange = setSearchExpanded,
+                        inputField = {
+                            MiuixInputField(
+                                query = query,
+                                onQueryChange = onSearchChange,
+                                onSearch = {
+                                    keyboard?.hide()
+                                    focusManager.clearFocus()
+                                },
                                 expanded = searchExpanded,
                                 onExpandedChange = setSearchExpanded,
-                                inputField = {
-                                    MiuixInputField(
-                                        query = query,
-                                        onQueryChange = onSearchChange,
-                                        onSearch = {
-                                            keyboard?.hide()
-                                            focusManager.clearFocus()
-                                        },
-                                        expanded = searchExpanded,
-                                        onExpandedChange = setSearchExpanded,
-                                        label = placeholder,
-                                        color = Color.Transparent,
-                                        textStyle = MiuixTheme.textStyles.body1.copy(fontSize = 15.sp),
+                                label = placeholder,
+                                color = Color.Transparent,
+                                textStyle = MiuixTheme.textStyles.body1.copy(fontSize = 15.sp),
+                                modifier = Modifier
+                                    .height(ConversationPanelMetrics.BottomDockHeight)
+                                    .glassPanel(
+                                        backdrop = activeMiuixBackdrop,
+                                        shape = pillShape,
+                                        style = GlassDefaults.style(miuixDark),
+                                        material = GlassTopAppBarDefaults.buttonMaterial(),
+                                        stroke = GlassTopAppBarDefaults.buttonStroke(),
+                                        shadow = GlassShadows.Regular,
+                                        shading = false,
+                                        fallback = Modifier
+                                            .clip(CircleShape)
+                                            .background(fallbackBg),
+                                    ),
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Search),
+                                        contentDescription = null,
                                         modifier = Modifier
-                                            .height(ConversationPanelMetrics.BottomDockHeight)
-                                            .glassPanel(
-                                                backdrop = activeMiuixBackdrop,
-                                                shape = pillShape,
-                                                style = GlassDefaults.style(miuixDark),
-                                                material = GlassTopAppBarDefaults.buttonMaterial(),
-                                                stroke = GlassTopAppBarDefaults.buttonStroke(),
-                                                shadow = GlassShadows.Regular,
-                                                shading = false,
-                                                fallback = Modifier
-                                                    .clip(CircleShape)
-                                                    .background(fallbackBg),
-                                            ),
-                                        leadingIcon = {
-                                            Icon(
-                                                imageVector = rememberSymbolVector(MiuixIcons.Symbol.Search),
-                                                contentDescription = null,
-                                                modifier = Modifier
-                                                    .padding(start = 14.dp, end = 8.dp)
-                                                    .size(20.dp),
-                                                tint = if (searchExpanded) miuixColors.primary else miuixColors.onSurfaceVariantSummary,
-                                            )
-                                        },
-                                        trailingIcon = {
-                                            AnimatedVisibility(
-                                                visible = query.isNotEmpty(),
-                                                enter = fadeIn() + scaleIn(initialScale = 0.8f),
-                                                exit = fadeOut() + scaleOut(targetScale = 0.8f),
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .padding(end = 8.dp)
-                                                        .size(28.dp)
-                                                        .clip(CircleShape)
-                                                        .semantics { contentDescription = clearDescription }
-                                                        .clickable(role = Role.Button) { onSearchChange("") },
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    Icon(
-                                                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.SearchBoxClear),
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(18.dp),
-                                                        tint = miuixColors.onSurfaceVariantActions,
-                                                    )
-                                                }
-                                            }
-                                        },
+                                            .padding(start = 14.dp, end = 8.dp)
+                                            .size(20.dp),
+                                        tint = if (searchExpanded) miuixColors.primary else miuixColors.onSurfaceVariantSummary,
                                     )
                                 },
-                                outsideEndAction = {
-                                    Box(modifier = Modifier.padding(start = ConversationPanelMetrics.BottomDockGap)) {
-                                        GlassIconButton(
-                                            onClick = { setSearchExpanded(false) },
-                                            backdrop = activeMiuixBackdrop,
-                                            size = ConversationPanelMetrics.DockButtonSize,
+                                trailingIcon = {
+                                    AnimatedVisibility(
+                                        visible = query.isNotEmpty(),
+                                        enter = fadeIn() + scaleIn(initialScale = 0.8f),
+                                        exit = fadeOut() + scaleOut(targetScale = 0.8f),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(end = 8.dp)
+                                                .size(28.dp)
+                                                .clip(CircleShape)
+                                                .semantics { contentDescription = clearDescription }
+                                                .clickable(role = Role.Button) { onSearchChange("") },
+                                            contentAlignment = Alignment.Center,
                                         ) {
                                             Icon(
-                                                imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
-                                                contentDescription = cancelText,
-                                                modifier = Modifier.size(24.dp),
-                                                tint = miuixColors.onSurface,
+                                                imageVector = rememberSymbolVector(MiuixIcons.Symbol.SearchBoxClear),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp),
+                                                tint = miuixColors.onSurfaceVariantActions,
                                             )
                                         }
                                     }
                                 },
-                                content = {},
                             )
                         },
-                        trailingButtons = {
-                            PaneDockActionButtons(
-                                enabled = !searchExpanded,
-                                hasPermissionAttention = hasPermissionAttention,
-                                permissionsDesc = permissionsDesc,
-                                settingsDesc = settingsDesc,
-                                couiBackdrop = null,
-                                miuixBackdrop = activeMiuixBackdrop,
-                                onOpenPermissions = onOpenPermissions,
-                                onOpenSettings = onOpenSettings,
-                            )
+                        outsideEndAction = {
+                            Box(modifier = Modifier.padding(start = ConversationPanelMetrics.BottomDockGap)) {
+                                GlassIconButton(
+                                    onClick = { setSearchExpanded(false) },
+                                    backdrop = activeMiuixBackdrop,
+                                    size = ConversationPanelMetrics.DockButtonSize,
+                                ) {
+                                    Icon(
+                                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
+                                        contentDescription = cancelText,
+                                        modifier = Modifier.size(24.dp),
+                                        tint = miuixColors.onSurface,
+                                    )
+                                }
+                            }
                         },
+                        content = {},
                     )
-                }
-            }
+                },
+                trailingButtons = {
+                    PaneDockActionButtons(
+                        enabled = !searchExpanded,
+                        hasPermissionAttention = hasPermissionAttention,
+                        permissionsDesc = permissionsDesc,
+                        settingsDesc = settingsDesc,
+                        miuixBackdrop = activeMiuixBackdrop,
+                        onOpenPermissions = onOpenPermissions,
+                        onOpenSettings = onOpenSettings,
+                    )
+                },
+            )
         }
     }
 }
@@ -856,21 +707,18 @@ private fun PaneDockActionButtons(
     hasPermissionAttention: Boolean,
     permissionsDesc: String,
     settingsDesc: String,
-    couiBackdrop: CouiBackdrop?,
     miuixBackdrop: Backdrop?,
     onOpenPermissions: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
-    val permissionsIcon = if (isCoui) ConversationPaneIcons.Permissions else rememberSymbolVector(MiuixIcons.Symbol.SecurityStatus)
-    val settingsIcon = if (isCoui) ConversationPaneIcons.Settings else rememberSymbolVector(MiuixIcons.Symbol.Settings)
+    val permissionsIcon = rememberSymbolVector(MiuixIcons.Symbol.SecurityStatus)
+    val settingsIcon = rememberSymbolVector(MiuixIcons.Symbol.Settings)
     Row(verticalAlignment = Alignment.CenterVertically) {
         PaneDockCircleButton(
             icon = permissionsIcon,
             contentDescription = permissionsDesc,
             showBadge = hasPermissionAttention,
             enabled = enabled,
-            couiBackdrop = couiBackdrop,
             miuixBackdrop = miuixBackdrop,
             onClick = onOpenPermissions,
         )
@@ -880,7 +728,6 @@ private fun PaneDockActionButtons(
             contentDescription = settingsDesc,
             showBadge = false,
             enabled = enabled,
-            couiBackdrop = couiBackdrop,
             miuixBackdrop = miuixBackdrop,
             onClick = onOpenSettings,
         )
@@ -893,66 +740,35 @@ private fun PaneDockCircleButton(
     contentDescription: String,
     showBadge: Boolean,
     enabled: Boolean,
-    couiBackdrop: CouiBackdrop?,
     miuixBackdrop: Backdrop? = null,
     onClick: () -> Unit,
 ) {
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     val miuixColors = MiuixTheme.colorScheme
 
-    val iconTint = if (isCoui) {
-        CouiPageDefaults.themeColors().title
-    } else {
-        miuixColors.onSurface
-    }
-    val badgeBorderColor = if (isCoui) {
-        CouiTheme.colorScheme.surface
-    } else {
-        GlassTopAppBarDefaults.buttonFill()
-    }
+    val iconTint = miuixColors.onSurface
+    val badgeBorderColor = GlassTopAppBarDefaults.buttonFill()
 
-    val buttonSize = if (isCoui) 40.dp else ConversationPanelMetrics.DockButtonSize
+    val buttonSize = ConversationPanelMetrics.DockButtonSize
     Box(modifier = Modifier.size(buttonSize)) {
-        if (isCoui) {
-            CouiIconButton(
-                onClick = onClick,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .semantics { this.contentDescription = contentDescription },
-                enabled = enabled,
-                material = couiBackdrop != null,
-                backgroundColor = if (couiBackdrop == null) CouiTheme.colorScheme.surface else Color.Unspecified,
-                minWidth = 40.dp,
-                minHeight = 40.dp,
-            ) {
-                CouiIcon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(ConversationPanelMetrics.DockIconSize),
-                    tint = iconTint,
-                )
-            }
-        } else {
-            GlassIconButton(
-                onClick = { if (enabled) onClick() },
-                backdrop = miuixBackdrop,
-                size = ConversationPanelMetrics.DockButtonSize,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = contentDescription,
-                    modifier = Modifier.size(28.dp),
-                    tint = iconTint,
-                )
-            }
+        GlassIconButton(
+            onClick = { if (enabled) onClick() },
+            backdrop = miuixBackdrop,
+            size = ConversationPanelMetrics.DockButtonSize,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                modifier = Modifier.size(28.dp),
+                tint = iconTint,
+            )
         }
 
         if (showBadge) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = if (isCoui) 6.dp else 7.dp, end = if (isCoui) 6.dp else 7.dp)
+                    .padding(top = 7.dp, end = 7.dp)
                     .size(9.dp)
                     .clip(CircleShape)
                     .background(badgeBorderColor)

@@ -30,13 +30,6 @@ import io.github.mangi.eta.data.repository.EtaModuleUnitOption
 import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.MiuixDialogActions
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
-import io.github.mangi.eta.ui.components.coui.CouiConfirmDialog
-import io.github.mangi.eta.ui.components.coui.CouiPageBottomSpacer
-import io.github.mangi.eta.ui.components.coui.CouiPreference
-import io.github.mangi.eta.ui.components.coui.CouiPreferenceGroup
-import io.github.mangi.eta.ui.components.coui.CouiScaffoldPage
-import io.github.mangi.eta.ui.components.coui.CouiText
-import io.github.mangi.eta.ui.components.coui.CouiTextKind
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import java.io.InputStream
 import java.io.OutputStream
@@ -58,9 +51,6 @@ import io.github.mangi.eta.data.repository.BackupReports
 import io.github.mangi.eta.data.repository.AutoBackupResult
 import io.github.mangi.eta.data.repository.AutoBackupFile
 import io.github.mangi.eta.data.datastore.SettingsDataStore
-import io.github.mangi.eta.ui.components.coui.CouiSwitchPreference
-import io.github.mangi.eta.ui.components.coui.CouiNoticeDialog
-import io.github.suqi8.coui.kmp.theme.COUITheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -488,443 +478,216 @@ internal fun DataBackupScreen(
         " · " + autoLocation
 
     if (showAutoPage) {
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
-                CouiScaffoldPage(
-                    title = "自动备份",
-                    onBack = { showAutoPage = false },
-                    overlay = {},
+        MiuixScaffoldPage(
+            title = "自动备份",
+            onBack = { showAutoPage = false },
+            overlay = {},
+        ) {
+            item(key = "auto_settings") {
+                Card(
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp)
+                        .padding(top = 8.dp, bottom = 12.dp),
                 ) {
-                    CouiPreferenceGroup(title = "自动备份") {
-                        item {
-                            CouiSwitchPreference(
-                                title = "启用自动备份",
-                                summary = if (autoBusy) stringResource(R.string.data_backup_working) else autoStatusText,
-                                checked = autoSettings.enabled,
-                                enabled = !autoBusy,
-                                onCheckedChange = { value -> applyAuto { it.copy(enabled = value) } },
+                    SwitchPreference(
+                        title = "启用自动备份",
+                        summary = if (autoBusy) {
+                            stringResource(R.string.data_backup_working)
+                        } else {
+                            autoStatusText
+                        },
+                        checked = autoSettings.enabled,
+                        enabled = !autoBusy,
+                        onCheckedChange = { value -> applyAuto { it.copy(enabled = value) } },
+                    )
+                    ArrowPreference(
+                        title = "备份间隔",
+                        endActions = { Text("${autoSettings.intervalHours} 小时") },
+                        onClick = { showIntervalDialog = true },
+                    )
+                    ArrowPreference(
+                        title = "保留份数",
+                        endActions = { Text("${autoSettings.keepCount} 份") },
+                        onClick = { showKeepDialog = true },
+                    )
+                    ArrowPreference(
+                        title = "备份格式",
+                        endActions = {
+                            Text(
+                                if (autoSettings.format == AutoBackupSettings.FORMAT_FULL) "全量 zip" else "仅数据 JSON"
                             )
-                        }
-                        item {
-                            CouiPreference(
-                                title = "备份间隔",
-                                value = "${autoSettings.intervalHours} 小时",
-                                onClick = { showIntervalDialog = true },
-                            )
-                        }
-                        item {
-                            CouiPreference(
-                                title = "保留份数",
-                                value = "${autoSettings.keepCount} 份",
-                                onClick = { showKeepDialog = true },
-                            )
-                        }
-                        item {
-                            CouiPreference(
-                                title = "备份格式",
-                                value = if (autoSettings.format == AutoBackupSettings.FORMAT_FULL) "全量 zip" else "仅数据 JSON",
-                                onClick = { showFormatDialog = true },
-                            )
-                        }
-                        item {
-                            CouiPreference(
-                                title = "保存位置",
-                                summary = autoLocation,
-                                onClick = { directoryPicker.launch(null) },
-                            )
-                        }
-                        item {
-                            CouiPreference(
-                                title = "立即备份一次",
-                                enabled = !autoBusy,
-                                onClick = { runAutoNow() },
-                            )
-                        }
-                    }
-                    CouiPageBottomSpacer()
-                }
-            }
-
-            AppearanceUiStyle.MIUIX -> {
-                MiuixScaffoldPage(
-                    title = "自动备份",
-                    onBack = { showAutoPage = false },
-                    overlay = {},
-                ) {
-                    item(key = "auto_settings") {
-                        Card(
-                            modifier = Modifier
-                                .padding(horizontal = 12.dp)
-                                .padding(top = 8.dp, bottom = 12.dp),
-                        ) {
-                            SwitchPreference(
-                                title = "启用自动备份",
-                                summary = if (autoBusy) {
-                                    stringResource(R.string.data_backup_working)
-                                } else {
-                                    autoStatusText
-                                },
-                                checked = autoSettings.enabled,
-                                enabled = !autoBusy,
-                                onCheckedChange = { value -> applyAuto { it.copy(enabled = value) } },
-                            )
-                            ArrowPreference(
-                                title = "备份间隔",
-                                endActions = { Text("${autoSettings.intervalHours} 小时") },
-                                onClick = { showIntervalDialog = true },
-                            )
-                            ArrowPreference(
-                                title = "保留份数",
-                                endActions = { Text("${autoSettings.keepCount} 份") },
-                                onClick = { showKeepDialog = true },
-                            )
-                            ArrowPreference(
-                                title = "备份格式",
-                                endActions = {
-                                    Text(
-                                        if (autoSettings.format == AutoBackupSettings.FORMAT_FULL) "全量 zip" else "仅数据 JSON"
-                                    )
-                                },
-                                onClick = { showFormatDialog = true },
-                            )
-                            ArrowPreference(
-                                title = "保存位置",
-                                summary = autoLocation,
-                                onClick = { directoryPicker.launch(null) },
-                            )
-                            ArrowPreference(
-                                title = "立即备份一次",
-                                enabled = !autoBusy,
-                                onClick = { runAutoNow() },
-                            )
-                        }
-                    }
+                        },
+                        onClick = { showFormatDialog = true },
+                    )
+                    ArrowPreference(
+                        title = "保存位置",
+                        summary = autoLocation,
+                        onClick = { directoryPicker.launch(null) },
+                    )
+                    ArrowPreference(
+                        title = "立即备份一次",
+                        enabled = !autoBusy,
+                        onClick = { runAutoNow() },
+                    )
                 }
             }
         }
     } else if (showRecordsPage) {
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
-                CouiScaffoldPage(
-                    title = "备份记录",
-                    onBack = { showRecordsPage = false },
-                    overlay = {},
+        MiuixScaffoldPage(
+            title = "备份记录",
+            onBack = { showRecordsPage = false },
+            overlay = {},
+        ) {
+            item(key = "records") {
+                Card(
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp)
+                        .padding(top = 8.dp, bottom = 12.dp),
                 ) {
-                    CouiPreferenceGroup(title = "备份记录") {
-                        item {
-                            CouiPreference(
-                                title = "最近一次备份/恢复报告",
-                                summary = "记录每次操作的跳过项与失败原因",
-                                onClick = { showBackupReport(context) },
-                            )
-                        }
-                        item {
-                            CouiPreference(
-                                title = "备份历史",
-                                value = "${autoBackups.size} 份",
-                                onClick = { showHistoryDialog = true },
-                            )
-                        }
-                    }
-                    CouiPageBottomSpacer()
-                }
-            }
-
-            AppearanceUiStyle.MIUIX -> {
-                MiuixScaffoldPage(
-                    title = "备份记录",
-                    onBack = { showRecordsPage = false },
-                    overlay = {},
-                ) {
-                    item(key = "records") {
-                        Card(
-                            modifier = Modifier
-                                .padding(horizontal = 12.dp)
-                                .padding(top = 8.dp, bottom = 12.dp),
-                        ) {
-                            ArrowPreference(
-                                title = "最近一次备份/恢复报告",
-                                summary = "记录每次操作的跳过项与失败原因",
-                                onClick = { showBackupReport(context) },
-                            )
-                            ArrowPreference(
-                                title = "备份历史",
-                                endActions = { Text("${autoBackups.size} 份") },
-                                onClick = { showHistoryDialog = true },
-                            )
-                        }
-                    }
+                    ArrowPreference(
+                        title = "最近一次备份/恢复报告",
+                        summary = "记录每次操作的跳过项与失败原因",
+                        onClick = { showBackupReport(context) },
+                    )
+                    ArrowPreference(
+                        title = "备份历史",
+                        endActions = { Text("${autoBackups.size} 份") },
+                        onClick = { showHistoryDialog = true },
+                    )
                 }
             }
         }
     } else {
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
-                CouiScaffoldPage(
-                    title = stringResource(R.string.data_backup_title),
-                    onBack = onBack,
-                    overlay = {
-                        CouiConfirmDialog(
-                            visible = showImportDialog,
-                            title = stringResource(R.string.data_backup_import_confirm_title),
-                            message = stringResource(R.string.data_backup_import_confirm_summary),
-                            confirmText = confirmImportText,
-                            confirmEnabled = !busy,
-                            cancelEnabled = !busy,
-                            destructive = true,
-                            onConfirm = onConfirmImport,
-                            onDismissRequest = onDismissImport,
-                        )
-                    },
+        MiuixScaffoldPage(
+            title = stringResource(R.string.data_backup_title),
+            onBack = onBack,
+            overlay = {
+                GlassDialog(
+                    show = showImportDialog,
+                    backdrop = currentGlassOverlayBackdrop(),
+                    title = stringResource(R.string.data_backup_import_confirm_title),
+                    summary = stringResource(R.string.data_backup_import_confirm_summary),
+                    onDismissRequest = onDismissImport,
                 ) {
-                    CouiPreferenceGroup {
-                        item {
-                            CouiPreference(
-                                title = "上次备份",
-                                summary = lastBackupText,
-                                enabled = !autoBusy,
-                                trailing = {
-                                    CouiText(
-                                        text = "立即备份",
-                                        kind = CouiTextKind.ItemValue,
-                                        color = COUITheme.colorScheme.primary,
-                                    )
-                                },
-                                onClick = { if (!autoBusy) runAutoNow() },
-                            )
-                        }
-                        item {
-                            CouiPreference(
-                                title = "自动备份",
-                                summary = autoSummaryText,
-                                onClick = { showAutoPage = true },
-                            )
-                        }
-                    }
-                    CouiPreferenceGroup {
-                        item {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                CouiPreference(
-                                    title = stringResource(R.string.backup_module_export),
-                                    summary = if (busy) {
-                                        stringResource(R.string.data_backup_working)
-                                    } else {
-                                        null
-                                    },
-                                    enabled = !busy,
-                                    onClick = openModuleExport,
-                                )
-                                CouiPreference(
-                                    title = stringResource(R.string.backup_module_restore),
-                                    enabled = !busy,
-                                    onClick = openModuleRestore,
-                                )
-                            }
-                        }
-                    }
-                    CouiPreferenceGroup {
-                        item {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                CouiSwitchPreference(
-                                    title = "自动备份",
-                                    summary = autoSummaryText,
-                                    checked = autoSettings.enabled,
-                                    enabled = !autoBusy,
-                                    onCheckedChange = { value -> applyAuto { it.copy(enabled = value) } },
-                                )
-                                CouiPreference(
-                                    title = "自动备份设置",
-                                    summary = "间隔 · 份数 · 格式 · 保存位置",
-                                    onClick = { showAutoPage = true },
-                                )
-                            }
-                        }
-                    }
-                    CouiPreferenceGroup {
-                        item {
-                            CouiPreference(
-                                title = "备份记录",
-                                value = "${autoBackups.size} 份",
-                                onClick = { showRecordsPage = true },
-                            )
-                        }
-                    }
-                    CouiPreferenceGroup {
-                        item {
-                            CouiPreference(
-                                title = "兼容旧版（整体 JSON 导出 / 整体恢复）",
-                                summary = null,
-                                showChevron = true,
-                                onClick = { showLegacySection = !showLegacySection },
-                            )
-                        }
-                        if (showLegacySection) {
-                            item {
-                                CouiPreference(
-                                    title = stringResource(R.string.data_backup_export),
-                                    summary = if (busy) {
-                                        stringResource(R.string.data_backup_working)
-                                    } else {
-                                        stringResource(R.string.data_backup_export_summary)
-                                    },
-                                    enabled = !busy,
-                                    trailing = if (busy) {
-                                        { InfiniteProgressIndicator(size = 20.dp) }
-                                    } else {
-                                        null
-                                    },
-                                    onClick = { exportLauncher.launch(defaultBackupFileName()) },
-                                )
-                            }
-                            item {
-                                CouiPreference(
-                                    title = stringResource(R.string.data_backup_import),
-                                    summary = stringResource(R.string.data_backup_import_summary),
-                                    enabled = !busy,
-                                    onClick = {
-                                        importLauncher.launch(arrayOf("application/json", "text/plain", "application/zip", "application/octet-stream"))
-                                    },
-                                )
-                            }
-                        }
-                    }
-                    CouiPageBottomSpacer()
+                    MiuixDialogActions(
+                        confirmText = confirmImportText,
+                        destructive = true,
+                        cancelEnabled = !busy,
+                        confirmEnabled = !busy,
+                        onCancel = onDismissImport,
+                        onConfirm = onConfirmImport,
+                    )
+                }
+            },
+        ) {
+            item(key = "status") {
+                Card(
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp)
+                        .padding(top = 8.dp, bottom = 12.dp),
+                ) {
+                    ArrowPreference(
+                        title = "上次备份",
+                        summary = lastBackupText,
+                        enabled = !autoBusy,
+                        endActions = { Text("立即备份") },
+                        onClick = { if (!autoBusy) runAutoNow() },
+                    )
+                    ArrowPreference(
+                        title = "自动备份",
+                        summary = autoSummaryText,
+                        onClick = { showAutoPage = true },
+                    )
                 }
             }
-
-            AppearanceUiStyle.MIUIX -> {
-                MiuixScaffoldPage(
-                    title = stringResource(R.string.data_backup_title),
-                    onBack = onBack,
-                    overlay = {
-                        GlassDialog(
-                            show = showImportDialog,
-                            backdrop = currentGlassOverlayBackdrop(),
-                            title = stringResource(R.string.data_backup_import_confirm_title),
-                            summary = stringResource(R.string.data_backup_import_confirm_summary),
-                            onDismissRequest = onDismissImport,
-                        ) {
-                            MiuixDialogActions(
-                                confirmText = confirmImportText,
-                                destructive = true,
-                                cancelEnabled = !busy,
-                                confirmEnabled = !busy,
-                                onCancel = onDismissImport,
-                                onConfirm = onConfirmImport,
-                            )
-                        }
-                    },
+            item(key = "modules") {
+                Card(
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
                 ) {
-                    item(key = "status") {
-                        Card(
-                            modifier = Modifier
-                                .padding(horizontal = 12.dp)
-                                .padding(top = 8.dp, bottom = 12.dp),
-                        ) {
-                            ArrowPreference(
-                                title = "上次备份",
-                                summary = lastBackupText,
-                                enabled = !autoBusy,
-                                endActions = { Text("立即备份") },
-                                onClick = { if (!autoBusy) runAutoNow() },
-                            )
-                            ArrowPreference(
-                                title = "自动备份",
-                                summary = autoSummaryText,
-                                onClick = { showAutoPage = true },
-                            )
-                        }
-                    }
-                    item(key = "modules") {
-                        Card(
-                            modifier = Modifier
-                                .padding(horizontal = 12.dp)
-                                .padding(bottom = 12.dp),
-                        ) {
-                            ArrowPreference(
-                                title = stringResource(R.string.backup_module_export),
-                                summary = if (busy) stringResource(R.string.data_backup_working) else "",
-                                enabled = !busy,
-                                onClick = openModuleExport,
-                            )
-                            ArrowPreference(
-                                title = stringResource(R.string.backup_module_restore),
-                                enabled = !busy,
-                                onClick = openModuleRestore,
-                            )
-                        }
-                    }
-                    item(key = "auto") {
-                        Card(
-                            modifier = Modifier
-                                .padding(horizontal = 12.dp)
-                                .padding(bottom = 12.dp),
-                        ) {
-                            SwitchPreference(
-                                title = "自动备份",
-                                summary = autoSummaryText,
-                                checked = autoSettings.enabled,
-                                enabled = !autoBusy,
-                                onCheckedChange = { value -> applyAuto { it.copy(enabled = value) } },
-                            )
-                            ArrowPreference(
-                                title = "自动备份设置",
-                                summary = "间隔 · 份数 · 格式 · 保存位置",
-                                onClick = { showAutoPage = true },
-                            )
-                        }
-                    }
-                    item(key = "records") {
-                        Card(
-                            modifier = Modifier
-                                .padding(horizontal = 12.dp)
-                                .padding(bottom = 12.dp),
-                        ) {
-                            ArrowPreference(
-                                title = "备份记录",
-                                endActions = { Text("${autoBackups.size} 份") },
-                                onClick = { showRecordsPage = true },
-                            )
-                        }
-                    }
-                    item(key = "legacy") {
-                        Card(
-                            modifier = Modifier
-                                .padding(horizontal = 12.dp)
-                                .padding(bottom = 12.dp),
-                        ) {
-                            ArrowPreference(
-                                title = "兼容旧版（整体 JSON 导出 / 整体恢复）",
-                                onClick = { showLegacySection = !showLegacySection },
-                            )
-                            if (showLegacySection) {
-                                ArrowPreference(
-                                    title = stringResource(R.string.data_backup_export),
-                                    summary = if (busy) {
-                                        stringResource(R.string.data_backup_working)
-                                    } else {
-                                        stringResource(R.string.data_backup_export_summary)
-                                    },
-                                    enabled = !busy,
-                                    endActions = {
-                                        if (busy) {
-                                            InfiniteProgressIndicator(size = 20.dp)
-                                        }
-                                    },
-                                    onClick = {
-                                        exportLauncher.launch(defaultBackupFileName())
-                                    },
-                                )
-                                ArrowPreference(
-                                    title = stringResource(R.string.data_backup_import),
-                                    summary = stringResource(R.string.data_backup_import_summary),
-                                    enabled = !busy,
-                                    onClick = {
-                                        importLauncher.launch(arrayOf("application/json", "text/plain", "application/zip", "application/octet-stream"))
-                                    },
-                                )
-                            }
-                        }
+                    ArrowPreference(
+                        title = stringResource(R.string.backup_module_export),
+                        summary = if (busy) stringResource(R.string.data_backup_working) else "",
+                        enabled = !busy,
+                        onClick = openModuleExport,
+                    )
+                    ArrowPreference(
+                        title = stringResource(R.string.backup_module_restore),
+                        enabled = !busy,
+                        onClick = openModuleRestore,
+                    )
+                }
+            }
+            item(key = "auto") {
+                Card(
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
+                ) {
+                    SwitchPreference(
+                        title = "自动备份",
+                        summary = autoSummaryText,
+                        checked = autoSettings.enabled,
+                        enabled = !autoBusy,
+                        onCheckedChange = { value -> applyAuto { it.copy(enabled = value) } },
+                    )
+                    ArrowPreference(
+                        title = "自动备份设置",
+                        summary = "间隔 · 份数 · 格式 · 保存位置",
+                        onClick = { showAutoPage = true },
+                    )
+                }
+            }
+            item(key = "records") {
+                Card(
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
+                ) {
+                    ArrowPreference(
+                        title = "备份记录",
+                        endActions = { Text("${autoBackups.size} 份") },
+                        onClick = { showRecordsPage = true },
+                    )
+                }
+            }
+            item(key = "legacy") {
+                Card(
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
+                ) {
+                    ArrowPreference(
+                        title = "兼容旧版（整体 JSON 导出 / 整体恢复）",
+                        onClick = { showLegacySection = !showLegacySection },
+                    )
+                    if (showLegacySection) {
+                        ArrowPreference(
+                            title = stringResource(R.string.data_backup_export),
+                            summary = if (busy) {
+                                stringResource(R.string.data_backup_working)
+                            } else {
+                                stringResource(R.string.data_backup_export_summary)
+                            },
+                            enabled = !busy,
+                            endActions = {
+                                if (busy) {
+                                    InfiniteProgressIndicator(size = 20.dp)
+                                }
+                            },
+                            onClick = {
+                                exportLauncher.launch(defaultBackupFileName())
+                            },
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.data_backup_import),
+                            summary = stringResource(R.string.data_backup_import_summary),
+                            enabled = !busy,
+                            onClick = {
+                                importLauncher.launch(arrayOf("application/json", "text/plain", "application/zip", "application/octet-stream"))
+                            },
+                        )
                     }
                 }
             }
@@ -1039,8 +802,7 @@ private data class AutoBackupCustomInput(
 /**
  * 自动备份的档位选择弹窗：值与文案成对传入，选中后立即落库。
  *
- * 弹窗按当前 UI 样式分派：COUI 走 COUI 的 OverlayDialog，MIUIX 走 GlassDialog。
- * 之前只写 GlassDialog，在 COUI 样式下没有 Miuix 弹窗宿主，点上去完全没反应。
+ * 弹窗走 GlassDialog：宿主由 AgentAppTheme 的 MiuixPopupHost 提供。
  */
 @Composable
 private fun AutoBackupChoiceDialog(
@@ -1054,44 +816,24 @@ private fun AutoBackupChoiceDialog(
     summary: String? = null,
     customInput: AutoBackupCustomInput? = null,
 ) {
-    when (uiStyle) {
-        AppearanceUiStyle.COUI -> CouiNoticeDialog(
-            visible = show,
-            title = title,
-            message = summary,
-            confirmText = stringResource(R.string.action_close),
-            onDismissRequest = onDismiss,
-        ) {
-            AutoBackupChoiceList(
-                options = options,
-                selected = selected,
-                onPick = onPick,
-                customInput = customInput,
-                textColor = COUITheme.colorScheme.labelPrimary,
-                accentColor = COUITheme.colorScheme.primary,
-                textStyle = COUITheme.textStyles.bodyM,
-                valueStyle = COUITheme.textStyles.bodyM,
-            )
-        }
-        AppearanceUiStyle.MIUIX -> GlassDialog(
-            show = show,
-            backdrop = currentGlassOverlayBackdrop(),
-            title = title,
-            summary = summary,
-            onDismissRequest = onDismiss,
-        ) {
-            AutoBackupChoiceList(
-                options = options,
-                selected = selected,
-                onPick = onPick,
-                customInput = customInput,
-                textColor = MiuixTheme.colorScheme.onSurface,
-                accentColor = MiuixTheme.colorScheme.primary,
-                textStyle = MiuixTheme.textStyles.body2,
-                valueStyle = MiuixTheme.textStyles.footnote1,
-            )
-        }
-    }
+    GlassDialog(
+                show = show,
+                backdrop = currentGlassOverlayBackdrop(),
+                title = title,
+                summary = summary,
+                onDismissRequest = onDismiss,
+            ) {
+                AutoBackupChoiceList(
+                    options = options,
+                    selected = selected,
+                    onPick = onPick,
+                    customInput = customInput,
+                    textColor = MiuixTheme.colorScheme.onSurface,
+                    accentColor = MiuixTheme.colorScheme.primary,
+                    textStyle = MiuixTheme.textStyles.body2,
+                    valueStyle = MiuixTheme.textStyles.footnote1,
+                )
+            }
 }
 
 @Composable
@@ -1192,38 +934,21 @@ private fun AutoBackupHistoryDialog(
     onDelete: (AutoBackupFile) -> Unit,
 ) {
     val summary = if (backups.isEmpty()) "还没有备份文件。" else "点击删除单份备份。"
-    when (uiStyle) {
-        AppearanceUiStyle.COUI -> CouiNoticeDialog(
-            visible = show,
-            title = "备份历史",
-            message = summary,
-            confirmText = stringResource(R.string.action_close),
-            onDismissRequest = onDismiss,
-        ) {
-            AutoBackupHistoryList(
-                backups = backups,
-                onDelete = onDelete,
-                textColor = COUITheme.colorScheme.labelPrimary,
-                accentColor = COUITheme.colorScheme.primary,
-                textStyle = COUITheme.textStyles.bodyM,
-            )
-        }
-        AppearanceUiStyle.MIUIX -> GlassDialog(
-            show = show,
-            backdrop = currentGlassOverlayBackdrop(),
-            title = "备份历史",
-            summary = summary,
-            onDismissRequest = onDismiss,
-        ) {
-            AutoBackupHistoryList(
-                backups = backups,
-                onDelete = onDelete,
-                textColor = MiuixTheme.colorScheme.onSurface,
-                accentColor = MiuixTheme.colorScheme.primary,
-                textStyle = MiuixTheme.textStyles.footnote1,
-            )
-        }
-    }
+    GlassDialog(
+                show = show,
+                backdrop = currentGlassOverlayBackdrop(),
+                title = "备份历史",
+                summary = summary,
+                onDismissRequest = onDismiss,
+            ) {
+                AutoBackupHistoryList(
+                    backups = backups,
+                    onDelete = onDelete,
+                    textColor = MiuixTheme.colorScheme.onSurface,
+                    accentColor = MiuixTheme.colorScheme.primary,
+                    textStyle = MiuixTheme.textStyles.footnote1,
+                )
+            }
 }
 
 @Composable
@@ -1332,7 +1057,7 @@ private fun showBackupReport(context: Context) {
     }
 }
 
-/** 「按单元备份」弹窗：COUI 走 CouiConfirmDialog，MIUIX 走 GlassDialog。 */
+/** 「按单元备份」弹窗：走 GlassDialog。 */
 @Composable
 private fun ModuleExportDialog(
     show: Boolean,
@@ -1347,56 +1072,32 @@ private fun ModuleExportDialog(
 ) {
     val confirmText = stringResource(R.string.backup_module_confirm_export)
     val confirmEnabled = !busy && selection.checkedUnitCount() > 0
-    when (uiStyle) {
-        AppearanceUiStyle.COUI -> CouiConfirmDialog(
-            visible = show,
-            title = stringResource(R.string.backup_module_export),
-            message = null,
-            confirmText = confirmText,
-            confirmEnabled = confirmEnabled,
-            cancelEnabled = !busy,
-            onConfirm = onConfirm,
-            onDismissRequest = onDismiss,
-        ) {
-            ModuleExportList(
-                selection = selection,
-                projects = projects,
-                units = units,
-                onChange = onChange,
-                scrollable = false,
-                textColor = COUITheme.colorScheme.labelPrimary,
-                accentColor = COUITheme.colorScheme.primary,
-                textStyle = COUITheme.textStyles.bodyM,
-                valueStyle = COUITheme.textStyles.bodyM,
-            )
-        }
-        AppearanceUiStyle.MIUIX -> GlassDialog(
-            show = show,
-            backdrop = currentGlassOverlayBackdrop(),
-            title = stringResource(R.string.backup_module_export),
-            summary = null,
-            onDismissRequest = onDismiss,
-        ) {
-            ModuleExportList(
-                selection = selection,
-                projects = projects,
-                units = units,
-                onChange = onChange,
-                scrollable = true,
-                textColor = MiuixTheme.colorScheme.onSurface,
-                accentColor = MiuixTheme.colorScheme.primary,
-                textStyle = MiuixTheme.textStyles.body2,
-                valueStyle = MiuixTheme.textStyles.footnote1,
-            )
-            MiuixDialogActions(
-                confirmText = confirmText,
-                cancelEnabled = !busy,
-                confirmEnabled = confirmEnabled,
-                onCancel = onDismiss,
-                onConfirm = onConfirm,
-            )
-        }
-    }
+    GlassDialog(
+                show = show,
+                backdrop = currentGlassOverlayBackdrop(),
+                title = stringResource(R.string.backup_module_export),
+                summary = null,
+                onDismissRequest = onDismiss,
+            ) {
+                ModuleExportList(
+                    selection = selection,
+                    projects = projects,
+                    units = units,
+                    onChange = onChange,
+                    scrollable = true,
+                    textColor = MiuixTheme.colorScheme.onSurface,
+                    accentColor = MiuixTheme.colorScheme.primary,
+                    textStyle = MiuixTheme.textStyles.body2,
+                    valueStyle = MiuixTheme.textStyles.footnote1,
+                )
+                MiuixDialogActions(
+                    confirmText = confirmText,
+                    cancelEnabled = !busy,
+                    confirmEnabled = confirmEnabled,
+                    onCancel = onDismiss,
+                    onConfirm = onConfirm,
+                )
+            }
 }
 
 @Composable
@@ -1586,60 +1287,34 @@ private fun ModuleRestoreDialog(
 ) {
     val confirmText = stringResource(R.string.backup_module_confirm_restore)
     val confirmEnabled = !busy && selection.checkedUnitCount() > 0
-    when (uiStyle) {
-        AppearanceUiStyle.COUI -> CouiConfirmDialog(
-            visible = show,
-            title = stringResource(R.string.backup_module_restore),
-            message = null,
-            confirmText = confirmText,
-            confirmEnabled = confirmEnabled,
-            cancelEnabled = !busy,
-            onConfirm = onConfirm,
-            onDismissRequest = onDismiss,
-        ) {
-            ModuleRestoreList(
-                info = info,
-                units = units,
-                selection = selection,
-                overwrite = overwrite,
-                onChange = onChange,
-                onOverwriteChange = onOverwriteChange,
-                scrollable = false,
-                textColor = COUITheme.colorScheme.labelPrimary,
-                accentColor = COUITheme.colorScheme.primary,
-                textStyle = COUITheme.textStyles.bodyM,
-                valueStyle = COUITheme.textStyles.bodyM,
-            )
-        }
-        AppearanceUiStyle.MIUIX -> GlassDialog(
-            show = show,
-            backdrop = currentGlassOverlayBackdrop(),
-            title = stringResource(R.string.backup_module_restore),
-            summary = null,
-            onDismissRequest = onDismiss,
-        ) {
-            ModuleRestoreList(
-                info = info,
-                units = units,
-                selection = selection,
-                overwrite = overwrite,
-                onChange = onChange,
-                onOverwriteChange = onOverwriteChange,
-                scrollable = true,
-                textColor = MiuixTheme.colorScheme.onSurface,
-                accentColor = MiuixTheme.colorScheme.primary,
-                textStyle = MiuixTheme.textStyles.body2,
-                valueStyle = MiuixTheme.textStyles.footnote1,
-            )
-            MiuixDialogActions(
-                confirmText = confirmText,
-                cancelEnabled = !busy,
-                confirmEnabled = confirmEnabled,
-                onCancel = onDismiss,
-                onConfirm = onConfirm,
-            )
-        }
-    }
+    GlassDialog(
+                show = show,
+                backdrop = currentGlassOverlayBackdrop(),
+                title = stringResource(R.string.backup_module_restore),
+                summary = null,
+                onDismissRequest = onDismiss,
+            ) {
+                ModuleRestoreList(
+                    info = info,
+                    units = units,
+                    selection = selection,
+                    overwrite = overwrite,
+                    onChange = onChange,
+                    onOverwriteChange = onOverwriteChange,
+                    scrollable = true,
+                    textColor = MiuixTheme.colorScheme.onSurface,
+                    accentColor = MiuixTheme.colorScheme.primary,
+                    textStyle = MiuixTheme.textStyles.body2,
+                    valueStyle = MiuixTheme.textStyles.footnote1,
+                )
+                MiuixDialogActions(
+                    confirmText = confirmText,
+                    cancelEnabled = !busy,
+                    confirmEnabled = confirmEnabled,
+                    onCancel = onDismiss,
+                    onConfirm = onConfirm,
+                )
+            }
 }
 
 @Composable

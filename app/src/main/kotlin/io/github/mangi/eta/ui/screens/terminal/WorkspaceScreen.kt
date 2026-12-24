@@ -50,8 +50,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
-import io.github.mangi.eta.data.model.AppearanceUiStyle
-import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.agent.terminal.WorkspaceRoot
 import io.github.mangi.eta.ui.app.WorkspaceEntry
 import io.github.mangi.eta.ui.app.WorkspaceFileStore
@@ -59,13 +57,6 @@ import io.github.mangi.eta.ui.components.EtaPreferenceGroupItem
 import io.github.mangi.eta.ui.components.ListEmptyState
 import io.github.mangi.eta.ui.components.AdaptiveTopAppBar
 import io.github.mangi.eta.ui.components.MiuixBackButton
-import io.github.mangi.eta.ui.components.coui.CouiScaffoldPage
-import io.github.mangi.eta.ui.components.coui.CouiPageDefaults
-import io.github.mangi.eta.ui.components.coui.CouiPreference
-import io.github.mangi.eta.ui.components.coui.CouiPreferenceGroup
-import io.github.mangi.eta.ui.components.coui.CouiSectionTitle
-import io.github.mangi.eta.ui.components.coui.CouiSettingsIcon
-import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -288,7 +279,6 @@ internal fun WorkspacePanelContent(
             message = WorkspaceMessage(resources.getString(R.string.capability_workspace_failed), isError = true)
         }
     }
-    val uiStyle = LocalUiStyle.current
     val onOpenPublicAccess: () -> Unit = {
         try {
             accessLauncher.launch(
@@ -599,50 +589,26 @@ internal fun WorkspacePanelContent(
         item(key = "workspace-settings-header") {
             val currentPath = customRoot.ifBlank { WorkspaceRoot.displayPath(context) }
             val expandLabel = if (settingsExpanded) "收起设置" else "工作目录"
-            if (uiStyle == AppearanceUiStyle.COUI) {
-                CouiPreferenceGroup {
-                    item {
-                        CouiPreference(
-                            title = expandLabel,
-                            summary = currentPath,
-                            onClick = { settingsExpanded = !settingsExpanded },
-                        )
-                    }
-                }
-            } else {
-                Card(
-                    modifier = Modifier
-                        .padding(horizontal = 12.dp)
-                        .padding(top = 8.dp, bottom = 12.dp),
-                ) {
-                    ArrowPreference(
-                        title = expandLabel,
-                        summary = currentPath,
-                        onClick = { settingsExpanded = !settingsExpanded },
-                    )
-                }
+            Card(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .padding(top = 8.dp, bottom = 12.dp),
+            ) {
+                ArrowPreference(
+                    title = expandLabel,
+                    summary = currentPath,
+                    onClick = { settingsExpanded = !settingsExpanded },
+                )
             }
         }
         // 换目录是高频操作，从折叠区里提出来单独一行：不用先展开设置再找入口。
         item(key = "workspace-change-root") {
-            if (uiStyle == AppearanceUiStyle.COUI) {
-                CouiPreferenceGroup {
-                    item {
-                        CouiPreference(
-                            title = "更换目录",
-                            summary = "点这里挑一个新位置，或展开设置手动输入路径",
-                            onClick = { rootPicker.launch(null) },
-                        )
-                    }
-                }
-            } else {
-                Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
-                    ArrowPreference(
-                        title = "更换目录",
-                        summary = "点这里挑一个新位置，或展开设置手动输入路径",
-                        onClick = { rootPicker.launch(null) },
-                    )
-                }
+            Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+                ArrowPreference(
+                    title = "更换目录",
+                    summary = "点这里挑一个新位置，或展开设置手动输入路径",
+                    onClick = { rootPicker.launch(null) },
+                )
             }
         }
         // 待删旧目录：迁移成功后提到折叠区外，一眼能看到；重启/离开页面后仍在。
@@ -652,25 +618,12 @@ internal fun WorkspacePanelContent(
                 val summary = resources.getString(
                     R.string.capability_workspace_root_delete_old_summary, oldDir,
                 )
-                if (uiStyle == AppearanceUiStyle.COUI) {
-                    CouiPreferenceGroup {
-                        item {
-                            CouiPreference(
-                                title = title,
-                                summary = summary,
-                                enabled = !busy,
-                                onClick = { deleteOldRoot = oldDir },
-                            )
-                        }
-                    }
-                } else {
-                    Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
-                        ArrowPreference(
-                            title = title,
-                            summary = summary,
-                            onClick = { deleteOldRoot = oldDir },
-                        )
-                    }
+                Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+                    ArrowPreference(
+                        title = title,
+                        summary = summary,
+                        onClick = { deleteOldRoot = oldDir },
+                    )
                 }
             }
         }
@@ -682,206 +635,100 @@ internal fun WorkspacePanelContent(
                 stringResource(R.string.capability_workspace_root_summary_custom, customRoot)
             }
             val resetLabel = stringResource(R.string.capability_workspace_root_reset)
-            if (uiStyle == AppearanceUiStyle.COUI) {
-                CouiPreferenceGroup {
-                    item {
-                        CouiPreference(
-                            title = stringResource(R.string.capability_workspace_root),
-                            summary = rootSummary,
-                            onClick = { rootPicker.launch(null) },
-                        )
-                    }
-                    item {
-                        CouiPreference(
-                            title = stringResource(R.string.capability_workspace_root_manual),
-                            onClick = { manualOpen = !manualOpen; manualText = customRoot },
-                        )
-                    }
-                    if (manualOpen) {
-                        item {
-                            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                                BasicTextField(
-                                    value = manualText,
-                                    onValueChange = { manualText = it.take(400) },
-                                    singleLine = true,
-                                    textStyle = TextStyle(
-                                        color = MiuixTheme.colorScheme.onSurface,
-                                        fontSize = 15.sp,
-                                    ),
-                                    modifier = Modifier.fillMaxWidth(),
-                                    decorationBox = { inner ->
-                                        if (manualText.isEmpty()) {
-                                            Text(
-                                                text = stringResource(R.string.capability_workspace_root_manual_hint),
-                                                style = MiuixTheme.textStyles.footnote1,
-                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                            )
-                                        }
-                                        inner()
-                                    },
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.End,
-                                ) {
-                                    TextButton(
-                                        text = stringResource(R.string.capability_workspace_root_cancel),
-                                        onClick = { manualOpen = false },
-                                        minWidth = 0.dp,
-                                        minHeight = 34.dp,
-                                        insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                        colors = ButtonDefaults.textButtonColors(),
-                                    )
-                                    TextButton(
-                                        text = stringResource(R.string.capability_workspace_root_confirm),
-                                        onClick = {
-                                            val error = WorkspaceRoot.validateManualPath(manualText)
-                                            if (error != null) {
-                                                message = WorkspaceMessage(
-                                                    resources.getString(
-                                                        R.string.capability_workspace_root_manual_invalid,
-                                                        manualText.trim(),
-                                                    ),
-                                                    isError = true,
-                                                )
-                                            } else {
-                                                val target = manualText.trim()
-                                                manualOpen = false
-                                                pendingRoot = target
-                                            }
-                                        },
-                                        minWidth = 0.dp,
-                                        minHeight = 34.dp,
-                                        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                        colors = ButtonDefaults.textButtonColorsPrimary(),
+            Card(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+            ) {
+                ArrowPreference(
+                    title = stringResource(R.string.capability_workspace_root),
+                    summary = rootSummary,
+                    onClick = { rootPicker.launch(null) },
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.capability_workspace_root_manual),
+                    onClick = { manualOpen = !manualOpen; manualText = customRoot },
+                )
+                if (manualOpen) {
+                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        BasicTextField(
+                            value = manualText,
+                            onValueChange = { manualText = it.take(400) },
+                            singleLine = true,
+                            textStyle = TextStyle(
+                                color = MiuixTheme.colorScheme.onSurface,
+                                fontSize = 15.sp,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                            decorationBox = { inner ->
+                                if (manualText.isEmpty()) {
+                                    Text(
+                                        text = stringResource(R.string.capability_workspace_root_manual_hint),
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                     )
                                 }
-                            }
-                        }
-                    }
-                    if (customRoot.isNotBlank()) {
-                        item {
-                            CouiPreference(
-                                title = resetLabel,
-                                onClick = {
-                                    WorkspaceRoot.save(context, "")
-                                    customRoot = ""
-                                    path = ""
-                                    revision++
-                                    workspaceRootVersion++
-                                },
+                                inner()
+                            },
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            TextButton(
+                                text = stringResource(R.string.capability_workspace_root_cancel),
+                                onClick = { manualOpen = false },
+                                minWidth = 0.dp,
+                                minHeight = 34.dp,
+                                insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                colors = ButtonDefaults.textButtonColors(),
                             )
-                        }
-                    }
-                    migratedOldRoot?.let { oldDir ->
-                        item {
-                            CouiPreference(
-                                title = resources.getString(R.string.capability_workspace_root_delete_old_title),
-                                summary = resources.getString(
-                                    R.string.capability_workspace_root_delete_old_summary, oldDir,
-                                ),
-                                enabled = !busy,
-                                onClick = { deleteOldRoot = oldDir },
+                            TextButton(
+                                text = stringResource(R.string.capability_workspace_root_confirm),
+                                onClick = {
+                                    val error = WorkspaceRoot.validateManualPath(manualText)
+                                    if (error != null) {
+                                        message = WorkspaceMessage(
+                                            resources.getString(
+                                                R.string.capability_workspace_root_manual_invalid,
+                                                manualText.trim(),
+                                            ),
+                                            isError = true,
+                                        )
+                                    } else {
+                                        val target = manualText.trim()
+                                        manualOpen = false
+                                        pendingRoot = target
+                                    }
+                                },
+                                minWidth = 0.dp,
+                                minHeight = 34.dp,
+                                insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                colors = ButtonDefaults.textButtonColorsPrimary(),
                             )
                         }
                     }
                 }
-            } else {
-                Card(
-                    modifier = Modifier
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 12.dp),
-                ) {
+                if (customRoot.isNotBlank()) {
                     ArrowPreference(
-                        title = stringResource(R.string.capability_workspace_root),
-                        summary = rootSummary,
-                        onClick = { rootPicker.launch(null) },
+                        title = resetLabel,
+                        onClick = {
+                            WorkspaceRoot.save(context, "")
+                            customRoot = ""
+                            path = ""
+                            revision++
+                            workspaceRootVersion++
+                        },
                     )
+                }
+                migratedOldRoot?.let { oldDir ->
                     ArrowPreference(
-                        title = stringResource(R.string.capability_workspace_root_manual),
-                        onClick = { manualOpen = !manualOpen; manualText = customRoot },
+                        title = resources.getString(R.string.capability_workspace_root_delete_old_title),
+                        summary = resources.getString(
+                            R.string.capability_workspace_root_delete_old_summary, oldDir,
+                        ),
+                        onClick = { deleteOldRoot = oldDir },
                     )
-                    if (manualOpen) {
-                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                            BasicTextField(
-                                value = manualText,
-                                onValueChange = { manualText = it.take(400) },
-                                singleLine = true,
-                                textStyle = TextStyle(
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                    fontSize = 15.sp,
-                                ),
-                                modifier = Modifier.fillMaxWidth(),
-                                decorationBox = { inner ->
-                                    if (manualText.isEmpty()) {
-                                        Text(
-                                            text = stringResource(R.string.capability_workspace_root_manual_hint),
-                                            style = MiuixTheme.textStyles.footnote1,
-                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                        )
-                                    }
-                                    inner()
-                                },
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End,
-                            ) {
-                                TextButton(
-                                    text = stringResource(R.string.capability_workspace_root_cancel),
-                                    onClick = { manualOpen = false },
-                                    minWidth = 0.dp,
-                                    minHeight = 34.dp,
-                                    insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                    colors = ButtonDefaults.textButtonColors(),
-                                )
-                                TextButton(
-                                    text = stringResource(R.string.capability_workspace_root_confirm),
-                                    onClick = {
-                                        val error = WorkspaceRoot.validateManualPath(manualText)
-                                        if (error != null) {
-                                            message = WorkspaceMessage(
-                                                resources.getString(
-                                                    R.string.capability_workspace_root_manual_invalid,
-                                                    manualText.trim(),
-                                                ),
-                                                isError = true,
-                                            )
-                                        } else {
-                                            val target = manualText.trim()
-                                            manualOpen = false
-                                            pendingRoot = target
-                                        }
-                                    },
-                                    minWidth = 0.dp,
-                                    minHeight = 34.dp,
-                                    insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                                )
-                            }
-                        }
-                    }
-                    if (customRoot.isNotBlank()) {
-                        ArrowPreference(
-                            title = resetLabel,
-                            onClick = {
-                                WorkspaceRoot.save(context, "")
-                                customRoot = ""
-                                path = ""
-                                revision++
-                                workspaceRootVersion++
-                            },
-                        )
-                    }
-                    migratedOldRoot?.let { oldDir ->
-                        ArrowPreference(
-                            title = resources.getString(R.string.capability_workspace_root_delete_old_title),
-                            summary = resources.getString(
-                                R.string.capability_workspace_root_delete_old_summary, oldDir,
-                            ),
-                            onClick = { deleteOldRoot = oldDir },
-                        )
-                    }
                 }
             }
         }
@@ -891,110 +738,59 @@ internal fun WorkspacePanelContent(
             } else {
                 stringResource(R.string.capability_workspace_public_summary)
             }
-            if (uiStyle == AppearanceUiStyle.COUI) {
-                CouiPreferenceGroup {
-                    item {
-                        CouiPreference(
-                            title = stringResource(R.string.capability_workspace_import),
-                            enabled = !busy,
-                            trailing = if (busy) {
-                                { InfiniteProgressIndicator(size = 20.dp) }
-                            } else {
-                                null
-                            },
-                            onClick = { importLauncher.launch(arrayOf("*/*")) },
-                        )
-                    }
-                    item {
-                        CouiPreference(
-                            title = stringResource(R.string.capability_workspace_public),
-                            summary = publicSummary,
-                            onClick = onOpenPublicAccess,
-                        )
-                    }
-                }
-            } else {
-                Card(
-                    modifier = Modifier
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 12.dp),
-                ) {
-                    ArrowPreference(
-                        title = stringResource(R.string.capability_workspace_import),
-                        enabled = !busy,
-                        endActions = {
-                            if (busy) {
-                                InfiniteProgressIndicator(size = 20.dp)
-                            }
-                        },
-                        onClick = { importLauncher.launch(arrayOf("*/*")) },
-                    )
-                    ArrowPreference(
-                        title = stringResource(R.string.capability_workspace_public),
-                        summary = publicSummary,
-                        onClick = onOpenPublicAccess,
-                    )
-                }
+            Card(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+            ) {
+                ArrowPreference(
+                    title = stringResource(R.string.capability_workspace_import),
+                    enabled = !busy,
+                    endActions = {
+                        if (busy) {
+                            InfiniteProgressIndicator(size = 20.dp)
+                        }
+                    },
+                    onClick = { importLauncher.launch(arrayOf("*/*")) },
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.capability_workspace_public),
+                    summary = publicSummary,
+                    onClick = onOpenPublicAccess,
+                )
             }
         }
         }  // end settingsExpanded
         message?.let { current ->
             item(key = "message") {
-                if (uiStyle == AppearanceUiStyle.COUI) {
-
-                    CouiPreferenceGroup(modifier = Modifier.animateItem()) {
-                        item {
-                            CouiPreference(
-                                title = current.text,
-                                titleColor = if (current.isError) CouiTheme.colorScheme.error else Color.Unspecified,
-                                showChevron = false,
-                                trailing = {
-                                    IconButton(onClick = { message = null }) {
-                                        Icon(
-                                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
-                                            contentDescription = stringResource(R.string.action_close),
-                                            modifier = Modifier.size(18.dp),
-                                            tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                                        )
-                                    }
-                                },
-                            )
-                        }
-                    }
-                } else {
-                    Card(
-                        modifier = Modifier
-                            .animateItem()
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        BasicComponent(
-                            title = current.text,
-                            titleColor = BasicComponentDefaults.titleColor(
-                                color = if (current.isError) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onBackground,
-                            ),
-                            endActions = {
-                                IconButton(onClick = { message = null }) {
-                                    Icon(
-                                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
-                                        contentDescription = stringResource(R.string.action_close),
-                                        modifier = Modifier.size(18.dp),
-                                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                                    )
-                                }
-                            },
-                        )
-                    }
+                Card(
+                    modifier = Modifier
+                        .animateItem()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
+                ) {
+                    BasicComponent(
+                        title = current.text,
+                        titleColor = BasicComponentDefaults.titleColor(
+                            color = if (current.isError) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onBackground,
+                        ),
+                        endActions = {
+                            IconButton(onClick = { message = null }) {
+                                Icon(
+                                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
+                                    contentDescription = stringResource(R.string.action_close),
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                )
+                            }
+                        },
+                    )
                 }
             }
         }
         item(key = "path") {
             val sectionText = if (path.isBlank()) stringResource(R.string.capability_workspace_files) else path
-            if (uiStyle == AppearanceUiStyle.COUI) {
-                CouiSectionTitle(text = sectionText)
-            } else {
-                SmallTitle(sectionText)
-            }
+            SmallTitle(sectionText)
         }
         val currentEntries = entries
         val hasParent = path.isNotBlank()
@@ -1005,27 +801,18 @@ internal fun WorkspacePanelContent(
                     isLast = currentEntries.isNullOrEmpty(),
                     hasLeadingIcon = true,
                 ) {
-                    if (uiStyle == AppearanceUiStyle.COUI) {
-                        val colors = CouiPageDefaults.themeColors()
-                        CouiPreference(
-                            title = stringResource(R.string.capability_workspace_parent),
-                            icon = { CouiSettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Folder), colors.accent) },
-                            onClick = { path = path.substringBeforeLast('/', "") },
-                        )
-                    } else {
-                        ArrowPreference(
-                            title = stringResource(R.string.capability_workspace_parent),
-                            startAction = {
-                                Icon(
-                                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Folder),
-                                    contentDescription = null,
-                                    modifier = Modifier.padding(end = 8.dp).size(24.dp),
-                                    tint = MiuixTheme.colorScheme.primary,
-                                )
-                            },
-                            onClick = { path = path.substringBeforeLast('/', "") },
-                        )
-                    }
+                    ArrowPreference(
+                        title = stringResource(R.string.capability_workspace_parent),
+                        startAction = {
+                            Icon(
+                                imageVector = rememberSymbolVector(MiuixIcons.Symbol.Folder),
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 8.dp).size(24.dp),
+                                tint = MiuixTheme.colorScheme.primary,
+                            )
+                        },
+                        onClick = { path = path.substringBeforeLast('/', "") },
+                    )
                 }
             }
         }
@@ -1065,36 +852,20 @@ internal fun WorkspacePanelContent(
                     isLast = index == currentEntries.lastIndex,
                     hasLeadingIcon = true,
                 ) {
-                    if (uiStyle == AppearanceUiStyle.COUI) {
-                        val colors = CouiPageDefaults.themeColors()
-                        CouiPreference(
-                            title = entry.name,
-                            summary = summary,
-                            icon = {
-                                CouiSettingsIcon(
-                                    icon = icon,
-                                    tint = if (entry.directory) colors.accent else colors.summary,
-                                )
-                            },
-                            enabled = !busy,
-                            onClick = onEntryClick,
-                        )
-                    } else {
-                        ArrowPreference(
-                            title = entry.name,
-                            summary = summary,
-                            startAction = {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = null,
-                                    modifier = Modifier.padding(end = 8.dp).size(24.dp),
-                                    tint = if (entry.directory) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantActions,
-                                )
-                            },
-                            enabled = !busy,
-                            onClick = onEntryClick,
-                        )
-                    }
+                    ArrowPreference(
+                        title = entry.name,
+                        summary = summary,
+                        startAction = {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 8.dp).size(24.dp),
+                                tint = if (entry.directory) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantActions,
+                            )
+                        },
+                        enabled = !busy,
+                        onClick = onEntryClick,
+                    )
                 }
             }
         }
@@ -1115,34 +886,21 @@ internal fun WorkspacePanelContent(
  * 二级页外壳：顶栏进入，带返回按钮。
  *
  * 内容与 Pager 左页共用 [WorkspacePanelContent]（它自带 LazyColumn），
- * 所以这里用非 Lazy 的 [CouiScaffoldPage] 承接；MIUIX 侧没有等价的非 Lazy 外壳，
- * 用 Miuix Scaffold 手搭顶栏。两处都把标题栏作为 header 插槽传进同一个内容函数，
+ * 用 Miuix Scaffold 手搭顶栏，标题栏作为 header 插槽传进同一个内容函数，
  * 避免把 LazyColumn 嵌进另一个 LazyColumn 造成无限高度测量崩溃。
  */
 @Composable
 internal fun WorkspaceScreen(onBack: () -> Unit) {
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
-            CouiScaffoldPage(
+    top.yukonga.miuix.kmp.basic.Scaffold(
+        topBar = {
+            AdaptiveTopAppBar(
                 title = stringResource(R.string.capability_workspace),
-                onBack = onBack,
-            ) {
-                WorkspacePanelContent()
-            }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            top.yukonga.miuix.kmp.basic.Scaffold(
-                topBar = {
-                    AdaptiveTopAppBar(
-                        title = stringResource(R.string.capability_workspace),
-                        navigationIcon = { MiuixBackButton(onClick = onBack) },
-                    )
-                },
-            ) { padding ->
-                Box(modifier = Modifier.padding(padding)) {
-                    WorkspacePanelContent()
-                }
-            }
+                navigationIcon = { MiuixBackButton(onClick = onBack) },
+            )
+        },
+    ) { padding ->
+        Box(modifier = Modifier.padding(padding)) {
+            WorkspacePanelContent()
         }
     }
 }

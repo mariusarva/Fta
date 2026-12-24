@@ -99,7 +99,6 @@ import io.github.mangi.eta.ui.components.custom.LocalCustomContinue
 import io.github.mangi.eta.agent.browser.BrowserSessionSnapshot
 import io.github.mangi.eta.agent.imagegen.ImageGenToolCatalog
 import io.github.mangi.eta.data.model.EmptyStateSuggestionMode
-import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.ChatBackgroundType
 import io.github.mangi.eta.ui.components.chat.shell.ChatBackgroundLayer
 import io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole
@@ -107,9 +106,6 @@ import io.github.mangi.eta.ui.components.chat.shell.resolveChatControlSurfaceCol
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.repository.ConversationBranchBoundary
 import io.github.mangi.eta.ui.app.AgentConversationRevisionReducer
-import io.github.mangi.eta.ui.app.LocalUiStyle
-import io.github.mangi.eta.ui.components.coui.couiButtonFeedback
-import io.github.mangi.eta.ui.components.coui.rememberCouiPageBackdrop
 import io.github.mangi.eta.ui.layout.rememberFloatingBottomBarInsets
 import io.github.mangi.eta.ui.markdown.StreamingMarkdownStateCache
 import io.github.mangi.eta.agent.ask.AskAnswer
@@ -135,7 +131,6 @@ import io.github.mangi.eta.ui.model.branchMessageOutline
 import io.github.mangi.eta.ui.model.latestContextUsage
 import io.github.mangi.eta.ui.components.SpeechAutoReadAloud
 import io.github.mangi.eta.ui.components.SpeechPlaybackHost
-import io.github.suqi8.coui.kmp.blur.layerBackdrop
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
@@ -155,10 +150,6 @@ import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.blur.ProgressiveBlur
 import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
-import io.github.suqi8.coui.kmp.blur.BlendColorEntry as CouiBlendColorEntry
-import io.github.suqi8.coui.kmp.blur.BlurDefaults as CouiBlurDefaults
-import io.github.suqi8.coui.kmp.blur.ProgressiveBlur as CouiProgressiveBlur
-import io.github.suqi8.coui.kmp.blur.progressiveTextureBlur as couiProgressiveTextureBlur
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.glass.glassPress
@@ -173,9 +164,6 @@ import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.zIndex
 import kotlin.math.exp
 import kotlin.math.min
-import io.github.suqi8.coui.kmp.blur.LayerBackdrop as CouiLayerBackdrop
-import io.github.suqi8.coui.kmp.squircle.SquircleShape as CouiShape
-import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 
 /**
@@ -512,14 +500,11 @@ private fun AgentChatScaffold(
     chatOnly: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     // 轮次把手的数据源：空会话时为空列表，用于决定是否渲染插槽。
     val turnHandleTurns = remember(visibleMessages, allTurns) {
         if (allTurns.isNotEmpty()) allTurns else visibleMessages.toChatTurns()
     }
-    val chatBackdrop = if (isCoui) null else rememberGlassBackdrop()
-    val couiChatBackdrop = if (isCoui) rememberCouiPageBackdrop(CouiTheme.colorScheme.backgroundWithCard) else null
-    val couiCapture = if (couiChatBackdrop == null) Modifier else Modifier.layerBackdrop(couiChatBackdrop)
+    val chatBackdrop = rememberGlassBackdrop()
 
     // 把手与面板分处两行，共享同一份展开状态。
     val turnNavigatorState = rememberChatTurnNavigatorState()
@@ -615,7 +600,6 @@ private fun AgentChatScaffold(
                 messageEdit = messageEdit,
                 glassBackdrop = chatBackdrop,
                 backdropReady = chatBackdropActive,
-                couiBackdrop = couiChatBackdrop,
                 onSubmit = onSubmit,
                 onInterruptAndSubmit = onInterruptAndSubmit,
                 onSteerQueuedMessage = onSteerQueuedMessage,
@@ -650,8 +634,7 @@ private fun AgentChatScaffold(
                 },
                 // 只有把手进插槽（与能力胶囊同一行、居中）；面板在 bottomBar 里铺满整行。
                 // 空会话时不传插槽：ChatTurnHandle 内部虽然会 return，
-                // 但外层容器仍带 4dp padding，在 COUI 玻璃材质下会显出一条竖线残影。
-                topStartSlot = turnHandleTurns.takeIf { it.isNotEmpty() }?.let {
+                                topStartSlot = turnHandleTurns.takeIf { it.isNotEmpty() }?.let {
                     {
                         ChatTurnHandle(
                             turns = it,
@@ -685,8 +668,7 @@ private fun AgentChatScaffold(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .captureGlassBackdrop(if (chatBackdropActive) chatBackdrop else null)
-                .then(if (chatBackdropActive) couiCapture else Modifier),
+                .captureGlassBackdrop(if (chatBackdropActive) chatBackdrop else null),
         ) {
         androidx.compose.foundation.pager.HorizontalPager(
             state = pagerState,
@@ -1171,8 +1153,7 @@ internal fun AgentConversationMessages(
 
     // 滚动层保持整屏，输入器作为后绘制浮层；输入器高度进入列表的
     // afterContentPadding，确保跟到底部时最后一行停在输入器上方。
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
-    val messagesBackdrop = if (isCoui || assistantOverlay) null else rememberGlassBackdrop()
+    val messagesBackdrop = if (assistantOverlay) null else rememberGlassBackdrop()
     val density = LocalDensity.current
     val statusBarHeight = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
     val overlayAvoidDp = with(density) { overlayAvoidPx.toDp() }
@@ -1542,7 +1523,6 @@ private fun AgentChatBottomBar(
     messageEdit: MessageEditUiState?,
     glassBackdrop: Backdrop?,
     backdropReady: Boolean = true,
-    couiBackdrop: CouiLayerBackdrop?,
     onSubmit: (String) -> Unit,
     onInterruptAndSubmit: (String) -> Unit,
     onSteerQueuedMessage: (String) -> Unit,
@@ -1583,11 +1563,6 @@ private fun AgentChatBottomBar(
         val progressiveBlurEnabled = LocalAppearanceSettings.current.progressiveBlurEnabled &&
             isRuntimeShaderSupported()
         val progressiveBackdrop = glassBackdrop.takeIf {
-            backdropReady && hasChatBackground && progressiveBlurEnabled
-        }
-        // COUI 主题下 glassBackdrop 为空，改采样 couiChatBackdrop 走 COUI 的渐变模糊；
-        // 两者现在都挂在固定全屏 Box 上，且只在 Pager 停稳后挂载，采样坐标与内容对齐。
-        val progressiveCouiBackdrop = couiBackdrop.takeIf {
             backdropReady && hasChatBackground && progressiveBlurEnabled
         }
         val bottomScrimBrush = if (hasChatBackground) {
@@ -1633,25 +1608,6 @@ private fun AgentChatBottomBar(
                     gradient = ProgressiveBlur.Bottom.copy(curve = 0.25f),
                     blurRadius = GlassTopAppBarDefaults.ProgressiveBlurRadius.value,
                     colors = BlurDefaults.blurColors(blendColors = tint),
-                )
-                .drawWithContent {
-                    drawContent()
-                    drawRect(brush = bottomScrimBrush)
-                }
-        } else if (progressiveCouiBackdrop != null) {
-            val tint = remember(surface) { listOf(CouiBlendColorEntry(surface.copy(alpha = 0.2f))) }
-            Modifier
-                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                .drawWithContent {
-                    drawContent()
-                    drawRect(brush = edgeFadeBrush, blendMode = BlendMode.DstIn)
-                }
-                .couiProgressiveTextureBlur(
-                    backdrop = progressiveCouiBackdrop,
-                    shape = RectangleShape,
-                    blurRadius = 56f,
-                    gradient = CouiProgressiveBlur.Bottom.copy(curve = 1.6f),
-                    colors = CouiBlurDefaults.blurColors(blendColors = tint),
                 )
                 .drawWithContent {
                     drawContent()
@@ -1709,7 +1665,6 @@ private fun AgentChatBottomBar(
                 onRemoveFileReference = onRemoveFileReference,
                 onCancelMessageEdit = onCancelMessageEdit,
                 glassBackdrop = glassBackdrop,
-                couiBackdrop = couiBackdrop,
                 topStartSlot = topStartSlot,
                 latestUsage = latestUsage,
                 modifier = Modifier.fillMaxWidth(),
@@ -1882,31 +1837,20 @@ private fun SuggestionCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     val ink = MiuixTheme.colorScheme.onSurface.copy(alpha = 1f)
     val fill = ink.copy(alpha = if (isDark) 0.055f else 0.028f)
     val border = ink.copy(alpha = if (isDark) 0.10f else 0.065f)
     val interactionSource = remember { MutableInteractionSource() }
-    val shapeModifier = if (isCoui) {
-        val shape = CouiShape(15.dp, 2.2f)
-        Modifier
-            .couiButtonFeedback(isDark, interactionSource, enabled = true)
-            .clip(shape)
-            .background(fill, shape)
-            .border(0.5.dp, border, shape)
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-    } else {
-        Modifier
-            .glassPress(interactionSource)
-            .squircleSurface(color = fill, cornerRadius = 15.dp)
-            .squircleBorder(width = 0.5.dp, color = border, cornerRadius = 15.dp)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-            )
-    }
+    val shapeModifier = Modifier
+        .glassPress(interactionSource)
+        .squircleSurface(color = fill, cornerRadius = 15.dp)
+        .squircleBorder(width = 0.5.dp, color = border, cornerRadius = 15.dp)
+        .clickable(
+            interactionSource = interactionSource,
+            indication = null,
+            onClick = onClick,
+        )
     Row(
         modifier = modifier
             .then(shapeModifier)
