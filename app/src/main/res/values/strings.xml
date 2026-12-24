@@ -57,6 +57,7 @@
   <string name="action_conversation_history">Conversation history</string>
   <string name="action_more">More options</string>
   <string name="action_open_terminal">Open terminal</string>
+  <string name="action_two_phase_orchestrator">Two-phase orchestration</string>
   <string name="action_delete_current_conversation">Delete current conversation</string>
   <string name="action_open_browser">Open browser</string>
   <string name="route_tools">Tools</string>
@@ -161,9 +162,6 @@
   <string name="appearance_title">Appearance &amp; Theme</string>
   <string name="appearance_group_color">Colors &amp; Theme</string>
   <string name="appearance_group_interface">Interface &amp; Effects</string>
-  <string name="appearance_ui_style">UI style</string>
-  <string name="appearance_ui_style_coui">COUI</string>
-  <string name="appearance_ui_style_miuix">Miuix</string>
   <string name="appearance_theme_mode">Theme mode</string>
   <string name="appearance_theme_system">Follow system</string>
   <string name="appearance_theme_light">Day mode</string>
@@ -1492,6 +1490,8 @@
   <string name="connector_center_auth_none">Public</string>
   <string name="connector_center_auth_header_badge">Header auth</string>
   <string name="connector_center_auth_cookie_badge">Web login session</string>
+  <string name="connector_center_login_state_in">Signed in</string>
+  <string name="connector_center_login_state_out">Not signed in</string>
   <string name="connector_center_removed">Removed</string>
   <string name="connector_center_enabled_toast">Enabled</string>
   <string name="connector_center_login_hint">Finish login in the in-app browser, then come back and call the connector tools.</string>

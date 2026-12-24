@@ -208,20 +208,20 @@ class SpeechLifecycleTest {
     @Test fun refinedTextReplacesTranscriptAndFailureKeepsOriginal() {
         fun refiner(reply: () -> String) = SpeechTranscriptRefiner(
             loadConfig = {
-                io.github.mangi.eta.agent.model.AgentModelClient.ModelConfig(
+                io.github.mangi.eta.agent.model.provider.AgentModelClient.ModelConfig(
                     baseUrl = "https://fixture.invalid/v1", apiKey = "fixture", model = "fixture", systemPrompt = "",
                 )
             },
             providerFor = {
-                object : io.github.mangi.eta.agent.model.AgentProviderClient {
+                object : io.github.mangi.eta.agent.model.provider.AgentProviderClient {
                     override val id = "fixture"
-                    override val capabilities = io.github.mangi.eta.agent.model.OpenAiChatCompletionsProvider.capabilities
+                    override val capabilities = io.github.mangi.eta.agent.model.provider.openai.OpenAiChatCompletionsProvider.capabilities
                     override fun complete(
-                        request: io.github.mangi.eta.agent.model.ProviderRequest,
+                        request: io.github.mangi.eta.agent.model.provider.ProviderRequest,
                         runController: io.github.mangi.eta.agent.runtime.AgentRunController,
-                        onEvent: (io.github.mangi.eta.agent.model.ProviderEvent) -> Unit,
-                    ) = io.github.mangi.eta.agent.model.ProviderResponse(
-                        org.json.JSONObject().put("content", reply()).put("finish_reason", "stop"),
+                        onEvent: (io.github.mangi.eta.agent.model.provider.ProviderEvent) -> Unit,
+                    ) = io.github.mangi.eta.agent.model.provider.ProviderResponse(
+                        io.github.mangi.eta.agent.model.AgentMessage.assistant(content = reply(), rawStopReason = "stop"),
                     )
                 }
             },

@@ -64,15 +64,8 @@ import io.github.mangi.eta.ui.components.chat.shell.resolveChatPopoverCardAlpha
 import io.github.mangi.eta.ui.components.chat.shell.resolveChatPopoverControlAlpha
 import io.github.mangi.eta.R
 import io.github.mangi.eta.core.AppStrings
-import io.github.mangi.eta.data.model.AppearanceUiStyle
-import io.github.mangi.eta.ui.app.LocalUiStyle
-import io.github.mangi.eta.ui.components.coui.CouiButton
-import io.github.mangi.eta.ui.components.coui.CouiButtonRole
-import io.github.mangi.eta.ui.components.coui.couiButtonFeedback
 import io.github.mangi.eta.ui.model.AgentContextUsageUi
 import io.github.mangi.eta.ui.model.TokenUsageUi
-import io.github.suqi8.coui.kmp.squircle.SquircleShape as CouiShape
-import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -118,8 +111,6 @@ internal fun TurnStatsPill(
         else -> return
     }
 
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
-    val couiDark = CouiTheme.isDark
     val interactionSource = remember { MutableInteractionSource() }
     val restingTint = MiuixTheme.colorScheme.onSurfaceVariantActions
     val activeBg = if (open) {
@@ -134,13 +125,6 @@ internal fun TurnStatsPill(
                 .height(AnswerActionSize)
                 .clip(RoundedCornerShape(8.dp))
                 .background(activeBg, RoundedCornerShape(8.dp))
-                .then(
-                    if (isCoui) {
-                        Modifier.couiButtonFeedback(couiDark, interactionSource, enabled = true)
-                    } else {
-                        Modifier
-                    },
-                )
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -410,68 +394,38 @@ internal fun ContextUsageStatsPopoverPopup(
         // 按钮底色与浮层卡片同源：自定义背景 + 轻透明底板时跟随 cardAlpha（0..1），其他模式为 1。
         val popoverControlAlpha = resolveChatPopoverControlAlpha(LocalAppearanceSettings.current.chatBackground)
         val performanceMonitorLabel = stringResource(R.string.token_usage_view_performance_monitor)
-        if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
-            CouiButton(
-                text = performanceMonitorLabel,
+                TextButton(
+            text = performanceMonitorLabel,
+            onClick = {
+                onDismissRequest()
+                onOpenTokenUsage()
+            },
+            minWidth = 0.dp,
+            minHeight = 34.dp,
+            cornerRadius = 17.dp,
+            colors = ButtonDefaults.textButtonColors(
+                color = MiuixTheme.colorScheme.secondaryVariant.copy(alpha = popoverControlAlpha),
+                disabledColor = MiuixTheme.colorScheme.disabledSecondaryVariant.copy(alpha = popoverControlAlpha),
+            ),
+            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (canCompact) {
+            Spacer(Modifier.height(12.dp))
+            val compactLabel = stringResource(R.string.context_compact_action)
+                        TextButton(
+                text = compactLabel,
                 onClick = {
                     onDismissRequest()
-                    onOpenTokenUsage()
-                },
-                role = CouiButtonRole.Secondary,
-                minHeight = 34.dp,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                modifier = Modifier.fillMaxWidth(),
-                backgroundColor = CouiTheme.colorScheme.secondaryButton.copy(alpha = popoverControlAlpha),
-                disabledBackgroundColor = CouiTheme.colorScheme.disabledSecondaryButton.copy(alpha = popoverControlAlpha),
-            )
-        } else {
-            TextButton(
-                text = performanceMonitorLabel,
-                onClick = {
-                    onDismissRequest()
-                    onOpenTokenUsage()
+                    onCompact()
                 },
                 minWidth = 0.dp,
                 minHeight = 34.dp,
                 cornerRadius = 17.dp,
-                colors = ButtonDefaults.textButtonColors(
-                    color = MiuixTheme.colorScheme.secondaryVariant.copy(alpha = popoverControlAlpha),
-                    disabledColor = MiuixTheme.colorScheme.disabledSecondaryVariant.copy(alpha = popoverControlAlpha),
-                ),
+                colors = ButtonDefaults.textButtonColorsPrimary(),
                 insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
-        }
-        if (canCompact) {
-            Spacer(Modifier.height(12.dp))
-            val compactLabel = stringResource(R.string.context_compact_action)
-            if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
-                CouiButton(
-                    text = compactLabel,
-                    onClick = {
-                        onDismissRequest()
-                        onCompact()
-                    },
-                    role = CouiButtonRole.Primary,
-                    minHeight = 34.dp,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            } else {
-                TextButton(
-                    text = compactLabel,
-                    onClick = {
-                        onDismissRequest()
-                        onCompact()
-                    },
-                    minWidth = 0.dp,
-                    minHeight = 34.dp,
-                    cornerRadius = 17.dp,
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
         }
     }
 }
@@ -523,8 +477,6 @@ internal fun ChatStatsPopoverPopup(
     DisposableEffect(Unit) {
         onDispose { avoidState?.popoverHeightPx = 0 }
     }
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
-    val couiDark = CouiTheme.isDark
     // 与消息卡片同源：直接取 chatBackground.cardAlpha（0..1），不再被 NOTICE 下限 0.25 钳制。
     val popoverAlpha = resolveChatPopoverCardAlpha(
         LocalAppearanceSettings.current.chatBackground,
@@ -540,42 +492,21 @@ internal fun ChatStatsPopoverPopup(
         onDismissRequest = onDismissRequest,
         properties = PopupProperties(focusable = true),
     ) {
-        val cardModifier = if (isCoui) {
-            val shape = remember { CouiShape(18.dp, 2.2f) }
-            val bgColor = CouiTheme.colorScheme.surface.let {
-                if (popoverAlpha >= 0.999f) it else it.copy(alpha = popoverAlpha)
-            }
-            val borderColor = CouiTheme.colorScheme.divider
-            Modifier
-                .widthIn(min = 256.dp, max = 328.dp)
-                .dropShadow(
-                    shape = shape,
-                    shadow = Shadow(
-                        radius = 18.dp,
-                        color = Color.Black,
-                        alpha = if (couiDark) 0.38f else 0.10f,
-                    ),
-                )
-                .clip(shape)
-                .background(bgColor, shape)
-                .border(0.5.dp, borderColor, shape)
-        } else {
-            Modifier
-                .widthIn(min = 256.dp, max = 328.dp)
-                .dropShadow(
-                    shape = RoundedCornerShape(18.dp),
-                    shadow = Shadow(radius = 16.dp, color = Color.Black, alpha = 0.12f),
-                )
-                .squircleSurface(
-                    color = popoverBg,
-                    cornerRadius = 18.dp,
-                )
-                .squircleBorder(
-                    width = 0.5.dp,
-                    color = MiuixTheme.colorScheme.outline.copy(alpha = 0.5f),
-                    cornerRadius = 18.dp,
-                )
-        }
+        val cardModifier = Modifier
+                               .widthIn(min = 256.dp, max = 328.dp)
+                               .dropShadow(
+                                   shape = RoundedCornerShape(18.dp),
+                                   shadow = Shadow(radius = 16.dp, color = Color.Black, alpha = 0.12f),
+                               )
+                               .squircleSurface(
+                                   color = popoverBg,
+                                   cornerRadius = 18.dp,
+                               )
+                               .squircleBorder(
+                                   width = 0.5.dp,
+                                   color = MiuixTheme.colorScheme.outline.copy(alpha = 0.5f),
+                                   cornerRadius = 18.dp,
+                               )
 
         Column(
             modifier = cardModifier

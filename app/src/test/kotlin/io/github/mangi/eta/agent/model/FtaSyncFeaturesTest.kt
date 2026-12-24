@@ -204,22 +204,10 @@ class FtaSyncFeaturesTest {
     }
 
     @Test
-    fun asrProviderCatalogCoversEverySupportedProvider() {
-        // 官方 5b67d2d 删除了 fork 独有本地离线/系统 TTS 供应商，枚举回到 8 项；
-        // 断言改为钉住实际枚举集合，防止再次漂移。
-        assertEquals(
-            listOf(
-                AsrProvider.QWEN_REALTIME,
-                AsrProvider.QWEN_FLASH,
-                AsrProvider.QWEN_FILE,
-                AsrProvider.DOUBAO,
-                AsrProvider.MIMO,
-                AsrProvider.DEEPSEEK,
-                AsrProvider.OPENAI_COMPATIBLE,
-                AsrProvider.FISH,
-            ),
-            AsrProvider.entries,
-        )
+    fun systemAsrProviderIsSelectable() {
+        assertTrue(AsrProvider.SYSTEM in AsrProvider.selectable)
+        assertEquals(AsrProvider.SYSTEM, AsrProvider.SYSTEM.canonical)
+        assertEquals(AsrProvider.LOCAL, AsrProvider.SHERPA_NCNN.canonical)
     }
 
     @Test

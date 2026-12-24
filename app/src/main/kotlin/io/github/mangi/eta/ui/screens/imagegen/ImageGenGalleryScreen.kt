@@ -44,22 +44,14 @@ import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.imagegen.GeneratedImageRecord
 import io.github.mangi.eta.agent.imagegen.GeneratedImageStore
-import io.github.mangi.eta.data.model.AppearanceUiStyle
-import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.ListEmptyState
 import io.github.mangi.eta.ui.components.LocalChatImagePreviewer
 import io.github.mangi.eta.ui.components.MiuixDialogActions
 import io.github.mangi.eta.ui.components.MiuixTopBarActionButton
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
 import io.github.mangi.eta.ui.components.StatusError
-import io.github.mangi.eta.ui.components.coui.CouiConfirmDialog
-import io.github.mangi.eta.ui.components.coui.CouiIcon
-import io.github.mangi.eta.ui.components.coui.CouiLazyScaffoldPage
-import io.github.mangi.eta.ui.components.coui.CouiPageBottomSpacer
-import io.github.mangi.eta.ui.components.coui.CouiPageDefaults
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.components.rememberChatImageBitmap
-import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -143,214 +135,104 @@ internal fun ImageGenGalleryScreen(
 
     val rows = remember(records) { records.chunked(2) }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
-            val colors = CouiPageDefaults.themeColors()
-            // 使用 CouiLazyScaffoldPage 惰性回收离屏行，避免大量缩略图同时驻留内存。
-            CouiLazyScaffoldPage(
-                title = stringResource(R.string.image_gen_gallery_title),
-                onBack = onBack,
-                overlay = {
-                    val clearMessage = pluralStringResource(
-                        R.plurals.imagegen_gallery_clear_message,
+        MiuixScaffoldPage(
+        title = stringResource(R.string.image_gen_gallery_title),
+        onBack = onBack,
+        actions = {
+            if (records.isNotEmpty()) {
+                MiuixTopBarActionButton(
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
+                    contentDescription = stringResource(R.string.imagegen_gallery_clear_all_desc),
+                    onClick = { confirmClearAll = true },
+                )
+            }
+        },
+        // 弹窗必须放在页面 overlay 槽里：这样能采样到页面玻璃 backdrop，
+        // 关闭动画期间也不会因为宿主被卸载而闪空。
+        overlay = {
+            val backdrop = currentGlassOverlayBackdrop()
+            GlassDialog(
+                show = confirmClearAll,
+                title = stringResource(R.string.imagegen_gallery_clear_title),
+                summary = pluralStringResource(
+                    R.plurals.imagegen_gallery_clear_message,
+                    records.size,
+                    records.size,
+                    formatImageStorageSize(totalBytes),
+                ),
+                backdrop = backdrop,
+                onDismissRequest = { confirmClearAll = false },
+            ) {
+                MiuixDialogActions(
+                    cancelText = stringResource(R.string.action_cancel),
+                    confirmText = stringResource(R.string.imagegen_action_clear),
+                    destructive = true,
+                    onCancel = { confirmClearAll = false },
+                    onConfirm = clearAll,
+                )
+            }
+            val activeDelete = pendingDelete ?: retainedPendingDelete
+            GlassDialog(
+                show = pendingDelete != null,
+                title = stringResource(R.string.imagegen_gallery_delete_title),
+                summary = stringResource(R.string.imagegen_gallery_delete_message),
+                backdrop = backdrop,
+                onDismissRequest = { pendingDelete = null },
+                onDismissFinished = { if (pendingDelete == null) retainedPendingDelete = null },
+            ) {
+                MiuixDialogActions(
+                    cancelText = stringResource(R.string.action_cancel),
+                    confirmText = stringResource(R.string.action_delete),
+                    destructive = true,
+                    confirmEnabled = activeDelete != null,
+                    onCancel = { pendingDelete = null },
+                    onConfirm = { activeDelete?.let(deleteSingle) },
+                )
+            }
+        },
+    ) {
+        if (records.isEmpty()) {
+            item(key = "empty") {
+                ListEmptyState(
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.Photos),
+                    title = stringResource(R.string.imagegen_gallery_empty_title),
+                    summary = stringResource(R.string.imagegen_gallery_empty_summary),
+                )
+            }
+        } else {
+            item(key = "summary") {
+                Text(
+                    text = pluralStringResource(
+                        R.plurals.imagegen_gallery_header_summary,
                         records.size,
                         records.size,
                         formatImageStorageSize(totalBytes),
-                    )
-                    CouiConfirmDialog(
-                        visible = confirmClearAll,
-                        title = stringResource(R.string.imagegen_gallery_clear_title),
-                        message = clearMessage,
-                        confirmText = stringResource(R.string.imagegen_action_clear),
-                        destructive = true,
-                        onDismissRequest = { confirmClearAll = false },
-                        onConfirm = clearAll,
-                    )
-                    val activeDelete = pendingDelete ?: retainedPendingDelete
-                    CouiConfirmDialog(
-                        visible = pendingDelete != null,
-                        title = stringResource(R.string.imagegen_gallery_delete_title),
-                        message = stringResource(R.string.imagegen_gallery_delete_message),
-                        confirmText = stringResource(R.string.action_delete),
-                        confirmEnabled = activeDelete != null,
-                        destructive = true,
-                        onDismissRequest = { pendingDelete = null },
-                        onDismissFinished = { if (pendingDelete == null) retainedPendingDelete = null },
-                        onConfirm = { activeDelete?.let(deleteSingle) },
-                    )
-                },
-                actions = {
-                    if (records.isNotEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable { confirmClearAll = true }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.imagegen_action_clear),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = StatusError,
-                            )
-                        }
-                    }
-                },
-            ) {
-                if (records.isEmpty()) {
-                    item(key = "empty") {
-                        ListEmptyState(
-                            icon = rememberSymbolVector(MiuixIcons.Symbol.Photos),
-                            title = stringResource(R.string.imagegen_gallery_empty_title),
-                            summary = stringResource(R.string.imagegen_gallery_empty_summary),
-                        )
-                    }
-                } else {
-                    item(key = "summary") {
-                        Text(
-                            text = pluralStringResource(
-                                R.plurals.imagegen_gallery_header_summary,
-                                records.size,
-                                records.size,
-                                formatImageStorageSize(totalBytes),
-                            ),
-                            fontSize = 12.sp,
-                            color = colors.summary,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        )
-                    }
-                    items(rows.size, key = { idx -> rows[idx].first().id }) { rowIdx ->
-                        val rowItems = rows[rowIdx]
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 5.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            rowItems.forEachIndexed { colIdx, item ->
-                                val globalIdx = rowIdx * 2 + colIdx
-                                GalleryImageTile(
-                                    record = item,
-                                    index = globalIdx,
-                                    isCoui = true,
-                                    modifier = Modifier.weight(1f),
-                                    onBoundsChanged = { itemBounds[globalIdx] = it },
-                                    onClick = { openAt(globalIdx) },
-                                    onDelete = { pendingDelete = item },
-                                )
-                            }
-                            if (rowItems.size == 1) Spacer(modifier = Modifier.weight(1f))
-                        }
-                    }
-                }
-                item(key = "bottom_spacer") {
-                    CouiPageBottomSpacer()
-                }
+                    ),
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
             }
-        }
-
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = stringResource(R.string.image_gen_gallery_title),
-                onBack = onBack,
-                actions = {
-                    if (records.isNotEmpty()) {
-                        MiuixTopBarActionButton(
-                            icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
-                            contentDescription = stringResource(R.string.imagegen_gallery_clear_all_desc),
-                            onClick = { confirmClearAll = true },
+            items(rows.size, key = { idx -> rows[idx].first().id }) { rowIdx ->
+                val rowItems = rows[rowIdx]
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    rowItems.forEachIndexed { colIdx, item ->
+                        val globalIdx = rowIdx * 2 + colIdx
+                        GalleryImageTile(
+                            record = item,
+                            index = globalIdx,
+                            modifier = Modifier.weight(1f),
+                            onBoundsChanged = { itemBounds[globalIdx] = it },
+                            onClick = { openAt(globalIdx) },
+                            onDelete = { pendingDelete = item },
                         )
                     }
-                },
-                // 弹窗必须放在页面 overlay 槽里：这样能采样到页面玻璃 backdrop，
-                // 关闭动画期间也不会因为宿主被卸载而闪空。
-                overlay = {
-                    val backdrop = currentGlassOverlayBackdrop()
-                    GlassDialog(
-                        show = confirmClearAll,
-                        title = stringResource(R.string.imagegen_gallery_clear_title),
-                        summary = pluralStringResource(
-                            R.plurals.imagegen_gallery_clear_message,
-                            records.size,
-                            records.size,
-                            formatImageStorageSize(totalBytes),
-                        ),
-                        backdrop = backdrop,
-                        onDismissRequest = { confirmClearAll = false },
-                    ) {
-                        MiuixDialogActions(
-                            cancelText = stringResource(R.string.action_cancel),
-                            confirmText = stringResource(R.string.imagegen_action_clear),
-                            destructive = true,
-                            onCancel = { confirmClearAll = false },
-                            onConfirm = clearAll,
-                        )
-                    }
-                    val activeDelete = pendingDelete ?: retainedPendingDelete
-                    GlassDialog(
-                        show = pendingDelete != null,
-                        title = stringResource(R.string.imagegen_gallery_delete_title),
-                        summary = stringResource(R.string.imagegen_gallery_delete_message),
-                        backdrop = backdrop,
-                        onDismissRequest = { pendingDelete = null },
-                        onDismissFinished = { if (pendingDelete == null) retainedPendingDelete = null },
-                    ) {
-                        MiuixDialogActions(
-                            cancelText = stringResource(R.string.action_cancel),
-                            confirmText = stringResource(R.string.action_delete),
-                            destructive = true,
-                            confirmEnabled = activeDelete != null,
-                            onCancel = { pendingDelete = null },
-                            onConfirm = { activeDelete?.let(deleteSingle) },
-                        )
-                    }
-                },
-            ) {
-                if (records.isEmpty()) {
-                    item(key = "empty") {
-                        ListEmptyState(
-                            icon = rememberSymbolVector(MiuixIcons.Symbol.Photos),
-                            title = stringResource(R.string.imagegen_gallery_empty_title),
-                            summary = stringResource(R.string.imagegen_gallery_empty_summary),
-                        )
-                    }
-                } else {
-                    item(key = "summary") {
-                        Text(
-                            text = pluralStringResource(
-                                R.plurals.imagegen_gallery_header_summary,
-                                records.size,
-                                records.size,
-                                formatImageStorageSize(totalBytes),
-                            ),
-                            fontSize = 12.sp,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        )
-                    }
-                    items(rows.size, key = { idx -> rows[idx].first().id }) { rowIdx ->
-                        val rowItems = rows[rowIdx]
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 5.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            rowItems.forEachIndexed { colIdx, item ->
-                                val globalIdx = rowIdx * 2 + colIdx
-                                GalleryImageTile(
-                                    record = item,
-                                    index = globalIdx,
-                                    isCoui = false,
-                                    modifier = Modifier.weight(1f),
-                                    onBoundsChanged = { itemBounds[globalIdx] = it },
-                                    onClick = { openAt(globalIdx) },
-                                    onDelete = { pendingDelete = item },
-                                )
-                            }
-                            if (rowItems.size == 1) Spacer(modifier = Modifier.weight(1f))
-                        }
-                    }
+                    if (rowItems.size == 1) Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -361,7 +243,6 @@ internal fun ImageGenGalleryScreen(
 private fun GalleryImageTile(
     record: GeneratedImageRecord,
     index: Int,
-    isCoui: Boolean,
     modifier: Modifier = Modifier,
     onBoundsChanged: (Rect) -> Unit,
     onClick: () -> Unit,
@@ -372,21 +253,9 @@ private fun GalleryImageTile(
     val dateLabel = remember(record.createdAt) {
         SimpleDateFormat("MM/dd HH:mm", Locale.getDefault()).format(Date(record.createdAt))
     }
-    val cardBg = if (isCoui) {
-        CouiTheme.colorScheme.cardBackground
-    } else {
-        MiuixTheme.colorScheme.surfaceContainerHigh
-    }
-    val titleColor = if (isCoui) {
-        CouiPageDefaults.themeColors().title
-    } else {
-        MiuixTheme.colorScheme.onSurface
-    }
-    val summaryColor = if (isCoui) {
-        CouiPageDefaults.themeColors().summary
-    } else {
-        MiuixTheme.colorScheme.onSurfaceVariantSummary
-    }
+    val cardBg = MiuixTheme.colorScheme.surfaceContainerHigh
+    val titleColor = MiuixTheme.colorScheme.onSurface
+    val summaryColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
 
     Column(
         modifier = modifier
@@ -424,21 +293,12 @@ private fun GalleryImageTile(
                 contentAlignment = Alignment.Center,
             ) {
                 val deleteImageDesc = stringResource(R.string.imagegen_gallery_delete_image_desc)
-                if (isCoui) {
-                    CouiIcon(
-                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Delete),
-                        contentDescription = deleteImageDesc,
-                        tint = Color.White,
-                        modifier = Modifier.size(15.dp),
-                    )
-                } else {
-                    Icon(
-                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Delete),
-                        contentDescription = deleteImageDesc,
-                        tint = Color.White,
-                        modifier = Modifier.size(15.dp),
-                    )
-                }
+                                Icon(
+                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Delete),
+                    contentDescription = deleteImageDesc,
+                    tint = Color.White,
+                    modifier = Modifier.size(15.dp),
+                )
             }
         }
         Column(

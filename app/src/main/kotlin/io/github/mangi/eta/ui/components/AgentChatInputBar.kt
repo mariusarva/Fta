@@ -102,15 +102,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.components.custom.LocalCustomComposer
-import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.repository.SpeechSettingsRepository
-import io.github.mangi.eta.ui.app.LocalUiStyle
-import io.github.mangi.eta.ui.components.coui.CouiMenu
-import io.github.mangi.eta.ui.components.coui.CouiMenuItem
-import io.github.mangi.eta.ui.components.coui.couiButtonFeedback
-import io.github.mangi.eta.ui.components.coui.couiMenuAnchor
-import io.github.mangi.eta.ui.components.coui.rememberCouiMenuAnchor
 import io.github.mangi.eta.ui.markdown.EditorialLineHeightStyle
 import io.github.mangi.eta.ui.model.AgentContextUsageUi
 import io.github.mangi.eta.ui.model.PendingFileReferenceUi
@@ -120,8 +113,6 @@ import io.github.mangi.eta.ui.model.TokenUsageUi
 import io.github.mangi.eta.ui.components.SpeechDictationButton
 import io.github.mangi.eta.ui.components.SpeechInputFeedback
 import io.github.mangi.eta.ui.components.rememberSpeechInput
-import io.github.suqi8.coui.kmp.blur.ViewBlurDefaults
-import io.github.suqi8.coui.kmp.blur.couiViewBlur
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
@@ -145,9 +136,6 @@ import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.draw.scale
-import io.github.suqi8.coui.kmp.blur.LayerBackdrop as CouiLayerBackdrop
-import io.github.suqi8.coui.kmp.squircle.SquircleShape as CouiShape
-import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.symbol.Pause
@@ -254,7 +242,6 @@ internal fun AgentChatInputBar(
     onRemoveFileReference: (String) -> Unit,
     onCancelMessageEdit: () -> Unit,
     glassBackdrop: Backdrop? = null,
-    couiBackdrop: CouiLayerBackdrop? = null,
     /** 输入框上沿左侧的插槽（轮次横条）；与右侧能力胶囊同一行，左对齐。 */
     topStartSlot: (@Composable () -> Unit)? = null,
     /** 输入框内部顶部左侧的速度读数来源（最近一轮）；为空则不显示。 */
@@ -409,16 +396,12 @@ internal fun AgentChatInputBar(
                 modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 8.dp),
             )
         }
-
-        val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
-        val couiDark = CouiTheme.isDark
-        val couiColors = CouiTheme.colorScheme
         // 两个主题共用同一个普通圆角轮廓：
         // - 阴影必须与卡片轮廓完全一致，否则边缘会露出两套轮廓，观感就是「阴影重叠」；
         // - 超椭圆（SquircleShape / GlassShape）在系统 elevation 阴影下无法保证轮廓一致。
         val inputCardShape = remember { RoundedCornerShape(24.dp) }
         val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
-        // 输入栏操作键统一材质：与胶囊同一套（MIUIX 玻璃 / COUI 容器底），不再是主色块
+        // 输入栏操作键统一材质：与胶囊同一套玻璃底，不再是主色块
         val actionBg = chatInputControlSurface()
         val actionBorder = MiuixTheme.colorScheme.outline.copy(alpha = 0.45f)
         val actionTint = MiuixTheme.colorScheme.onSurface
@@ -433,11 +416,7 @@ internal fun AgentChatInputBar(
             appearance.chatBackground,
             io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole.INPUT,
         )
-        val defaultInputBorderColor = if (isCoui) {
-            couiColors.divider
-        } else {
-            MiuixTheme.colorScheme.outline.copy(alpha = 0.5f)
-        }
+        val defaultInputBorderColor = MiuixTheme.colorScheme.outline.copy(alpha = 0.5f)
         val inputBorderColor by animateColorAsState(
             targetValue = when {
                 isHoldingSpeech && holdCancelling -> StatusError.copy(alpha = 0.45f)
@@ -487,54 +466,26 @@ internal fun AgentChatInputBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(
-                        if (isCoui) {
-                            Modifier
-                                // 纯色卡片，不用 couiViewBlur：
-                                // 模糊层引用整页 backdrop，从文件区滑回对话页时
-                                // backdrop 内容已变但模糊层还留着一帧旧采样，
-                                // 输入框右侧就会出现一块半透明重影（实测）。
-                                // 输入框本来就是深色不透明卡片，去掉模糊视觉差异极小。
-                                // 用系统 elevation 阴影（Modifier.shadow），不用 dropShadow：
-                                // dropShadow 会在离屏 layer 上预先画好整块阴影贴图，
-                                // 输入框宽度随输入法/侧栏变化时旧贴图不会立刻失效，
-                                // 右侧会残留一条半透明色块（重影）。elevation 阴影由
-                                // RenderNode 每帧实时绘制，不存在缓存残留。
-                                .shadow(
-                                    elevation = 6.dp,
-                                    shape = inputCardShape,
-                                    clip = false,
-                                    ambientColor = Color.Black.copy(alpha = if (couiDark) 0.30f else 0.12f),
-                                    spotColor = Color.Black.copy(alpha = if (couiDark) 0.30f else 0.12f),
-                                )
-                                .background(couiColors.surface.copy(alpha = chatInputAlpha), inputCardShape)
-                                .clip(inputCardShape)
-                                .border(
-                                    width = inputBorderWidth,
-                                    color = inputBorderColor,
-                                    shape = inputCardShape,
-                                )
-                        } else {
-                            // 与 COUI 分支同因同治：
-                            // glassPanel 的玻璃层引用整页 backdrop，页面切换时旧采样会留一帧；
-                            // 它的阴影同样是一次性烘焙的离屏贴图，输入框宽度随输入法变化时
-                            // 右侧会露出阴影重叠。输入框本身就是接近不透明的纯色卡片，
-                            // 换成纯色 + 系统 elevation 阴影后视觉差异极小。
-                            Modifier
-                                .shadow(
-                                    elevation = 6.dp,
-                                    shape = inputCardShape,
-                                    clip = false,
-                                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.30f else 0.12f),
-                                    spotColor = Color.Black.copy(alpha = if (isDark) 0.30f else 0.12f),
-                                )
-                                .background(miuixInputBg.copy(alpha = chatInputAlpha), inputCardShape)
-                                .clip(inputCardShape)
-                                .border(
-                                    width = inputBorderWidth,
-                                    color = inputBorderColor,
-                                    shape = inputCardShape,
-                                )
-                        },
+                        // 纯色 + 系统阴影的原因：
+                        // glassPanel 的玻璃层引用整页 backdrop，页面切换时旧采样会留一帧；
+                        // 它的阴影同样是一次性烘焙的离屏贴图，输入框宽度随输入法变化时
+                        // 右侧会露出阴影重叠。输入框本身就是接近不透明的纯色卡片，
+                        // 换成纯色 + 系统 elevation 阴影后视觉差异极小。
+                        Modifier
+                            .shadow(
+                                elevation = 6.dp,
+                                shape = inputCardShape,
+                                clip = false,
+                                ambientColor = Color.Black.copy(alpha = if (isDark) 0.30f else 0.12f),
+                                spotColor = Color.Black.copy(alpha = if (isDark) 0.30f else 0.12f),
+                            )
+                            .background(miuixInputBg.copy(alpha = chatInputAlpha), inputCardShape)
+                            .clip(inputCardShape)
+                            .border(
+                                width = inputBorderWidth,
+                                color = inputBorderColor,
+                                shape = inputCardShape,
+                            )
                     )
                     .padding(horizontal = 10.dp, vertical = 8.dp),
             ) {
@@ -670,7 +621,7 @@ internal fun AgentChatInputBar(
                                 minHeight = ChatInputControlHitSize,
                             ) {
                                 Icon(
-                                    imageVector = if (isCoui) rememberSymbolVector(MiuixIcons.Symbol.Close1) else rememberSymbolVector(MiuixIcons.Symbol.Close1),
+                                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
                                     contentDescription = stringResource(R.string.ui_cancel_edit_c698df),
                                     modifier = Modifier.size(ChatInputControlGlyphSize),
                                     tint = MiuixTheme.colorScheme.onSurface,
@@ -881,7 +832,6 @@ private fun ThinkingEffortChip(
             null
         }
     }
-    val anchor = rememberCouiMenuAnchor()
     val popupAnchor = rememberGlassPopupAnchor()
     val haptic = LocalHapticFeedback.current
     LaunchedEffect(interactive) {
@@ -890,7 +840,6 @@ private fun ThinkingEffortChip(
 
     val colors = MiuixTheme.colorScheme
     val isDark = colors.surface.luminance() < 0.5f
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     val ink = colors.onSurface.copy(alpha = 1f)
     // 背景与描边固定用激活态主色，不再随 active 变淡：
     // 对话运行中 UI 的 reasoningEffort 会换成运行时归一化值（常为 OFF），
@@ -906,7 +855,7 @@ private fun ThinkingEffortChip(
     // remember 的计算 lambda 不是 composable 上下文，先在这里把文案算好供菜单读取
     val effortLabels = options.associateWith { it.localizedLabel() }
     val interactionSource = remember { MutableInteractionSource() }
-    val useTransformPopup = !isCoui && binaryToggleTarget == null
+    val useTransformPopup = binaryToggleTarget == null
     val popupLayout = rememberInputBarPopupLayout(
         inputContainerTopPx = inputContainerTopPx,
         anchorTopPx = chipTopPx,
@@ -946,7 +895,7 @@ private fun ThinkingEffortChip(
                 if (useTransformPopup) {
                     Modifier.glassPopupAnchor(anchor = popupAnchor, cornerRadius = 15.dp)
                 } else {
-                    Modifier.couiMenuAnchor(anchor)
+                    Modifier
                 },
             )
             .onGloballyPositioned {
@@ -964,15 +913,11 @@ private fun ThinkingEffortChip(
                     fallbackColor = chatInputControlSurface(),
                     borderColor = colors.outline.copy(alpha = 0.45f),
                 )
-                // 反馈层恒开：couiButtonFeedback / glassPress 在 enabled=false 时会整体压低不透明度，
+                // 反馈层恒开：glassPress 在 enabled=false 时会整体压低不透明度，
                 // 而运行中输入栏把 interactive 置成 false，结果只有「执行中」这一颗胶囊背景变淡、看起来消失。
                 // 是否响应点击仍由下面 clickable 的 enabled 控制。
                 .then(
-                    if (isCoui) {
-                        Modifier.couiButtonFeedback(isDark, interactionSource, enabled = true)
-                    } else {
-                        Modifier.glassPress(interactionSource, enabled = true)
-                    },
+                    Modifier.glassPress(interactionSource, enabled = true)
                 )
                 .clickable(
                     interactionSource = interactionSource,
@@ -983,11 +928,7 @@ private fun ThinkingEffortChip(
                         if (binaryToggleTarget != null) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onEffortChange(binaryToggleTarget)
-                        } else if (isCoui) {
-                            anchor.open { showPopup = true }
-                        } else {
-                            showPopup = true
-                        }
+                        } else showPopup = true
                     },
                 )
                 .semantics {
@@ -998,67 +939,42 @@ private fun ThinkingEffortChip(
             chipContent()
         }
         if (binaryToggleTarget == null) {
-            when (LocalUiStyle.current) {
-                AppearanceUiStyle.COUI -> {
-                    val menuItems = remember(options, effort) {
-                        options.map { option ->
-                            CouiMenuItem(
-                                value = option,
-                                text = effortLabels[option].orEmpty(),
-                                selected = option == effort,
-                            )
-                        }
-                    }
-                    CouiMenu(
-                        expanded = showPopup && interactive,
-                        onDismissRequest = { showPopup = false },
-                        items = menuItems,
-                        onItemClick = { item ->
-                            showPopup = false
-                            onEffortChange(item.value)
-                        },
-                        anchor = anchor,
-                    )
-                }
-                AppearanceUiStyle.MIUIX -> {
-                    val overlayBackdrop = currentGlassOverlayBackdrop() ?: glassBackdrop
-                    EtaTopLayer {
-                        GlassTransformPopup(
-                            show = showPopup && interactive,
-                            onDismissRequest = { showPopup = false },
-                            anchor = popupAnchor,
-                            backdrop = overlayBackdrop,
-                            visuals = chatGlassPopupVisuals(),
-                            gap = popupLayout.gap,
-                            sizing = GlassPopupSizing(maxHeight = popupLayout.maxHeight),
-                            onMeasured = { measuredPopupHeightPx = it.height },
-                            anchorContent = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .heightIn(min = ChatInputControlVisualSize)
-                                                                .glassCapsule(
-                                            shape = GlassShape(ChatInputControlVisualSize / 2),
-                                            fallbackColor = chatInputControlSurface(),
-                                            borderColor = colors.outline.copy(alpha = 0.45f),
-                                        )
-                                        .padding(horizontal = 9.dp, vertical = 4.dp),
-                                ) {
-                                    chipContent()
-                                }
-                            },
-                        ) {
-                            options.forEach { option ->
-                                GlassPopupItem(
-                                    text = effortLabels[option].orEmpty(),
-                                    selected = option == effort,
-                                    onClick = {
-                                        showPopup = false
-                                        onEffortChange(option)
-                                    },
+            val overlayBackdrop = currentGlassOverlayBackdrop() ?: glassBackdrop
+            EtaTopLayer {
+                GlassTransformPopup(
+                    show = showPopup && interactive,
+                    onDismissRequest = { showPopup = false },
+                    anchor = popupAnchor,
+                    backdrop = overlayBackdrop,
+                    visuals = chatGlassPopupVisuals(),
+                    gap = popupLayout.gap,
+                    sizing = GlassPopupSizing(maxHeight = popupLayout.maxHeight),
+                    onMeasured = { measuredPopupHeightPx = it.height },
+                    anchorContent = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .heightIn(min = ChatInputControlVisualSize)
+                                                        .glassCapsule(
+                                    shape = GlassShape(ChatInputControlVisualSize / 2),
+                                    fallbackColor = chatInputControlSurface(),
+                                    borderColor = colors.outline.copy(alpha = 0.45f),
                                 )
-                            }
+                                .padding(horizontal = 9.dp, vertical = 4.dp),
+                        ) {
+                            chipContent()
                         }
+                    },
+                ) {
+                    options.forEach { option ->
+                        GlassPopupItem(
+                            text = effortLabels[option].orEmpty(),
+                            selected = option == effort,
+                            onClick = {
+                                showPopup = false
+                                onEffortChange(option)
+                            },
+                        )
                     }
                 }
             }

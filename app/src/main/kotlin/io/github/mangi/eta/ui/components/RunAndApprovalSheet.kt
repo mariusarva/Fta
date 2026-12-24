@@ -68,7 +68,7 @@ internal fun RunAndApprovalChip(
         modifier = modifier.requiredSize(ChatInputControlHitSize),
         contentAlignment = Alignment.Center,
     ) {
-        // 纯图标胶囊，材质与输入栏其余操作键一致（MIUIX 玻璃 / COUI 容器底）
+        // 纯图标胶囊，材质与输入栏其余操作键一致（MIUIX 玻璃底）
         Box(
             modifier = Modifier
                 .size(ChatInputControlVisualSize)

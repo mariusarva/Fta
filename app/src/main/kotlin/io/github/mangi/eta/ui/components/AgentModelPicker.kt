@@ -77,17 +77,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
-import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.ui.app.LocalGlassPageBackdrop
-import io.github.mangi.eta.ui.app.LocalUiStyle
-import io.github.mangi.eta.ui.components.coui.CouiBottomSheet
-import io.github.mangi.eta.ui.components.coui.CouiChipTabs
-import io.github.mangi.eta.ui.components.coui.CouiMenu
-import io.github.mangi.eta.ui.components.coui.CouiMenuItem
-import io.github.mangi.eta.ui.components.coui.CouiSearchBarBox
-import io.github.mangi.eta.ui.components.coui.couiButtonFeedback
-import io.github.mangi.eta.ui.components.coui.couiMenuAnchor
-import io.github.mangi.eta.ui.components.coui.rememberCouiMenuAnchor
 import io.github.mangi.eta.ui.model.AgentModelOptionUi
 import io.github.mangi.eta.ui.model.AgentModelPickerUiState
 import io.github.mangi.eta.ui.model.filterGroups
@@ -153,9 +143,6 @@ internal fun AgentTopBarChatHeader(
 
     val currentModel = selected?.displayName ?: stringResource(R.string.model_not_selected)
     val switchModelDescription = stringResource(R.string.model_switch_current, currentModel)
-    val anchor = rememberCouiMenuAnchor()
-    val uiStyle = LocalUiStyle.current
-    val isCoui = uiStyle == AppearanceUiStyle.COUI
     val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     val ink = MiuixTheme.colorScheme.onSurface.copy(alpha = 1f)
     val subtitleColor = ink.copy(alpha = if (isDark) 0.56f else 0.52f)
@@ -166,7 +153,7 @@ internal fun AgentTopBarChatHeader(
     val triggerModelPicker: () -> Unit = {
         if (canTriggerPicker) {
             if (state.modelCount <= ModelPopupLimit) {
-                anchor.open { showPopup = true }
+                showPopup = true
             } else {
                 sheetSession += 1
                 showSheet = true
@@ -188,11 +175,7 @@ internal fun AgentTopBarChatHeader(
                         modifier = Modifier
                             .clip(CircleShape)
                             .then(
-                                if (isCoui) {
-                                    Modifier.couiButtonFeedback(isDark, avatarInteractionSource, enabled = true)
-                                } else {
-                                    Modifier.glassPress(avatarInteractionSource, enabled = true)
-                                },
+                                Modifier.glassPress(avatarInteractionSource, enabled = true)
                             )
                             .clickable(
                                 interactionSource = avatarInteractionSource,
@@ -217,14 +200,9 @@ internal fun AgentTopBarChatHeader(
                         modifier = Modifier
                             .weight(1f, fill = false)
                             .onGloballyPositioned { headerAnchorBounds = it.boundsInWindow() }
-                            .couiMenuAnchor(anchor)
                             .clip(RoundedCornerShape(10.dp))
                             .then(
-                                if (isCoui) {
-                                    Modifier.couiButtonFeedback(isDark, interactionSource, enabled = enabled)
-                                } else {
-                                    Modifier.glassPress(interactionSource, enabled = enabled)
-                                },
+                                Modifier.glassPress(interactionSource, enabled = enabled)
                             )
                             .clickable(
                                 interactionSource = interactionSource,
@@ -265,14 +243,9 @@ internal fun AgentTopBarChatHeader(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .onGloballyPositioned { headerAnchorBounds = it.boundsInWindow() }
-                        .couiMenuAnchor(anchor)
                         .clip(RoundedCornerShape(12.dp))
                         .then(
-                            if (isCoui) {
-                                Modifier.couiButtonFeedback(isDark, interactionSource, enabled = enabled)
-                            } else {
-                                Modifier.glassPress(interactionSource, enabled = enabled)
-                            },
+                            Modifier.glassPress(interactionSource, enabled = enabled)
                         )
                         .clickable(
                             interactionSource = interactionSource,
@@ -306,32 +279,17 @@ internal fun AgentTopBarChatHeader(
             }
 
             else -> {
-                // 外层顶栏胶囊已经提供了材质（Miuix 是 glassSurface 玻璃、COUI 是卡片底），
+                // 外层顶栏胶囊已经提供了材质（glassSurface 玻璃），
                 // 这里绝不能再铺第二层底：之前内层还画了一层 20dp 圆角的玻璃/半透明胶囊，
-                // 与外层尺寸不一致，两个主题下都会看到「大圆角套小圆角」的背景重叠。
-                val miuixCapsuleModifier = if (isCoui) {
-                    Modifier
-                        .heightIn(min = 34.dp)
-                        .couiButtonFeedback(isDark, interactionSource, enabled = enabled)
-                        .padding(horizontal = 2.dp, vertical = 2.dp)
-                } else {
-                    Modifier
-                        .heightIn(min = 40.dp)
-                        .glassPress(interactionSource, enabled = enabled)
-                        .padding(horizontal = 2.dp, vertical = 2.dp)
-                }
+                // 与外层尺寸不一致，会看到「大圆角套小圆角」的背景重叠。
+                val miuixCapsuleModifier = Modifier
+                    .heightIn(min = 40.dp)
+                    .glassPress(interactionSource, enabled = enabled)
+                    .padding(horizontal = 2.dp, vertical = 2.dp)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .onGloballyPositioned { headerAnchorBounds = it.boundsInWindow() }
-                        .couiMenuAnchor(anchor)
-                        .then(
-                            if (isCoui) {
-                                miuixCapsuleModifier
-                            } else {
-                                Modifier
-                            },
-                        )
                         .clickable(
                             interactionSource = interactionSource,
                             indication = null,
@@ -340,7 +298,7 @@ internal fun AgentTopBarChatHeader(
                             onClick = triggerModelPicker,
                         )
                         .semantics { contentDescription = switchModelDescription }
-                        .then(if (isCoui) Modifier else miuixCapsuleModifier),
+                        .then(miuixCapsuleModifier),
                 ) {
                     ModelBrandMark(
                         modelId = selected?.modelId,
@@ -373,110 +331,64 @@ internal fun AgentTopBarChatHeader(
             }
         }
 
-        when (uiStyle) {
-            AppearanceUiStyle.COUI -> {
-                val menuItems = remember(state.providerGroups, state.selectedModel?.id) {
-                    val multipleGroups = state.providerGroups.size > 1
-                    state.providerGroups.flatMapIndexed { groupIndex, group ->
-                        group.models.mapIndexed { modelIndex, model ->
-                            CouiMenuItem(
-                                value = model.id,
-                                text = if (multipleGroups) "${group.providerName} · ${model.displayName}" else model.displayName,
-                                selected = model.id == state.selectedModel?.id,
-                                dividerBefore = multipleGroups && groupIndex > 0 && modelIndex == 0,
-                            )
-                        }
-                    }
-                }
-                CouiMenu(
-                    expanded = showPopup,
-                    onDismissRequest = { showPopup = false },
-                    items = menuItems,
-                    onItemClick = { item ->
-                        showPopup = false
-                        onModelSelected(item.value)
-                    },
-                    anchor = anchor,
-                )
+        val overlayBackdrop = currentGlassOverlayBackdrop() ?: pageBackdrop
+        val select = rememberConfirmedSelection { modelId ->
+            showPopup = false
+            if (modelId != null) onModelSelected(modelId)
+        }
+        val selectedId = select.pending?.let { it.modelId } ?: state.selectedModel?.id
+        val showGroupLabels = state.providerGroups.size > 1
 
-                CouiBottomSheet(
-                    show = showSheet,
-                    onDismissRequest = { showSheet = false },
-                    title = stringResource(R.string.model_picker_title),
-                ) {
-                    key(sheetSession) {
-                        ModelSheetContent(
-                            state = state,
-                            onModelSelected = { modelId ->
-                                showSheet = false
-                                onModelSelected(modelId)
-                            },
+        EtaTopLayer {
+            GlassPopup(
+                show = showPopup,
+                onDismissRequest = { showPopup = false },
+                anchorBounds = headerAnchorBounds,
+                backdrop = overlayBackdrop,
+                sizing = GlassPopupSizing(
+                    minWidth = ModelPopupWidth,
+                    maxWidth = 300.dp,
+                    maxHeight = 380.dp,
+                ),
+            ) {
+                state.providerGroups.forEachIndexed { groupIndex, group ->
+                    if (showGroupLabels && groupIndex > 0) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(
+                                horizontal = GlassPopupDefaults.DividerPaddingHorizontal,
+                                vertical = GlassPopupDefaults.DividerPaddingVertical,
+                            ),
+                            thickness = GlassPopupDefaults.DividerThickness,
+                        )
+                    }
+                    group.models.forEach { model ->
+                        GlassModelPopupItem(
+                            model = model,
+                            summary = if (showGroupLabels) group.providerName else null,
+                            selected = model.id == selectedId,
+                            onClick = { select(model.id) },
                         )
                     }
                 }
             }
+        }
 
-            AppearanceUiStyle.MIUIX -> {
-                val overlayBackdrop = currentGlassOverlayBackdrop() ?: pageBackdrop
-                val select = rememberConfirmedSelection { modelId ->
-                    showPopup = false
-                    if (modelId != null) onModelSelected(modelId)
-                }
-                val selectedId = select.pending?.let { it.modelId } ?: state.selectedModel?.id
-                val showGroupLabels = state.providerGroups.size > 1
-
-                EtaTopLayer {
-                    GlassPopup(
-                        show = showPopup,
-                        onDismissRequest = { showPopup = false },
-                        anchorBounds = headerAnchorBounds,
-                        backdrop = overlayBackdrop,
-                        sizing = GlassPopupSizing(
-                            minWidth = ModelPopupWidth,
-                            maxWidth = 300.dp,
-                            maxHeight = 380.dp,
-                        ),
-                    ) {
-                        state.providerGroups.forEachIndexed { groupIndex, group ->
-                            if (showGroupLabels && groupIndex > 0) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(
-                                        horizontal = GlassPopupDefaults.DividerPaddingHorizontal,
-                                        vertical = GlassPopupDefaults.DividerPaddingVertical,
-                                    ),
-                                    thickness = GlassPopupDefaults.DividerThickness,
-                                )
-                            }
-                            group.models.forEach { model ->
-                                GlassModelPopupItem(
-                                    model = model,
-                                    summary = if (showGroupLabels) group.providerName else null,
-                                    selected = model.id == selectedId,
-                                    onClick = { select(model.id) },
-                                )
-                            }
-                        }
-                    }
-                }
-
-                GlassBottomSheet(
-                    show = showSheet,
-                    backdrop = overlayBackdrop,
-                    progressiveBlur = false,
-                    title = stringResource(R.string.model_picker_title),
-                    onDismissRequest = { showSheet = false },
-                    insideMargin = DpSize(0.dp, 0.dp),
-                ) { _ ->
-                    key(sheetSession) {
-                        ModelSheetContent(
-                            state = state,
-                            onModelSelected = { modelId ->
-                                showSheet = false
-                                onModelSelected(modelId)
-                            },
-                        )
-                    }
-                }
+        GlassBottomSheet(
+            show = showSheet,
+            backdrop = overlayBackdrop,
+            progressiveBlur = false,
+            title = stringResource(R.string.model_picker_title),
+            onDismissRequest = { showSheet = false },
+            insideMargin = DpSize(0.dp, 0.dp),
+        ) { _ ->
+            key(sheetSession) {
+                ModelSheetContent(
+                    state = state,
+                    onModelSelected = { modelId ->
+                        showSheet = false
+                        onModelSelected(modelId)
+                    },
+                )
             }
         }
     }
@@ -824,70 +736,47 @@ internal fun ModelPickerSheetContent(
     }
     val density = LocalDensity.current
     val sheetHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } * 0.68f
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .height(sheetHeight)
-            .then(if (isCoui) Modifier else Modifier.navigationBarsPadding()),
+            .then(Modifier.navigationBarsPadding()),
     ) {
-        when (LocalUiStyle.current) {
-            AppearanceUiStyle.COUI -> {
-                CouiSearchBarBox(
-                    query = query,
-                    onQueryChange = { query = it },
-                    placeholder = stringResource(R.string.ui_search_model_df5586),
-                )
-                if (pickerState.providerGroups.size > 1) {
-                    val allLabel = stringResource(R.string.model_picker_filter_all)
-                    val tabItems = remember(pickerState.providerGroups, allLabel) {
-                        listOf("" to allLabel) + pickerState.providerGroups.map { it.providerId to it.providerName }
-                    }
-                    CouiChipTabs(
-                        items = tabItems,
-                        selectedKey = providerFilter.orEmpty(),
-                        onSelectedKeyChange = { key -> providerFilter = key.takeIf { it.isNotEmpty() } },
+        InputField(
+            query = query,
+            onQueryChange = { query = it },
+            onSearch = {},
+            expanded = false,
+            onExpandedChange = {},
+            label = stringResource(R.string.ui_search_model_df5586),
+            color = glassOverlayFieldBackgroundColor(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(top = 4.dp, bottom = 8.dp),
+        )
+        if (pickerState.providerGroups.size > 1) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(bottom = 8.dp),
+            ) {
+                item(key = "all") {
+                    EtaChoiceChip(
+                        text = stringResource(R.string.model_picker_filter_all),
+                        selected = providerFilter == null,
+                        onClick = { providerFilter = null },
                     )
                 }
-            }
-            AppearanceUiStyle.MIUIX -> {
-                InputField(
-                    query = query,
-                    onQueryChange = { query = it },
-                    onSearch = {},
-                    expanded = false,
-                    onExpandedChange = {},
-                    label = stringResource(R.string.ui_search_model_df5586),
-                    color = glassOverlayFieldBackgroundColor(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .padding(top = 4.dp, bottom = 8.dp),
-                )
-                if (pickerState.providerGroups.size > 1) {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(bottom = 8.dp),
-                    ) {
-                        item(key = "all") {
-                            EtaChoiceChip(
-                                text = stringResource(R.string.model_picker_filter_all),
-                                selected = providerFilter == null,
-                                onClick = { providerFilter = null },
-                            )
-                        }
-                        items(pickerState.providerGroups, key = { it.providerId }) { group ->
-                            EtaChoiceChip(
-                                text = group.providerName,
-                                selected = providerFilter == group.providerId,
-                                onClick = {
-                                    providerFilter = if (providerFilter == group.providerId) null else group.providerId
-                                },
-                            )
-                        }
-                    }
+                items(pickerState.providerGroups, key = { it.providerId }) { group ->
+                    EtaChoiceChip(
+                        text = group.providerName,
+                        selected = providerFilter == group.providerId,
+                        onClick = {
+                            providerFilter = if (providerFilter == group.providerId) null else group.providerId
+                        },
+                    )
                 }
             }
         }
@@ -1182,19 +1071,16 @@ private fun ModelPickerOptionRow(
     onClick: () -> Unit,
     horizontalPadding: Dp = 12.dp,
 ) {
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
     val containerColor = when {
         !selected -> Color.Transparent
-        isCoui -> MiuixTheme.colorScheme.tertiaryContainer
         else -> MiuixTheme.colorScheme.primary.copy(alpha = if (isDark) 0.16f else 0.08f)
     }
     val contentColor = when {
         !selected -> MiuixTheme.colorScheme.onSurface
-        isCoui -> MiuixTheme.colorScheme.onTertiaryContainer
         else -> MiuixTheme.colorScheme.primary
     }
-    val checkIcon = if (isCoui) rememberSymbolVector(MiuixIcons.Symbol.Ok) else rememberSymbolVector(MiuixIcons.Symbol.Ok)
+    val checkIcon = rememberSymbolVector(MiuixIcons.Symbol.Ok)
     Row(
         modifier = Modifier
             .fillMaxWidth()

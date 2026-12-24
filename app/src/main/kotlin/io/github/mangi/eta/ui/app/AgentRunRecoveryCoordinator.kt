@@ -23,6 +23,8 @@ internal object AgentRunRecoveryCoordinator {
         terminalStateKnown: Boolean,
         activeRunIds: Set<String>,
         locallyObservedRunIds: Set<String>,
+        now: Long = System.currentTimeMillis(),
+        staleThresholdMs: Long = DEFAULT_STALE_THRESHOLD_MS,
     ): Plan {
         val uiCheckpoints = checkpoints
             .filter { it.handoff.source == AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE }
@@ -40,16 +42,23 @@ internal object AgentRunRecoveryCoordinator {
             .sortedBy { it.createdAt }
         val active = if (activeStateKnown) unresolved.filter { it.runId in activeRunIds } else emptyList()
 
+        val staleCutoff = now - staleThresholdMs
         return Plan(
             completed = completed,
             reattach = active,
             interrupted = if (activeStateKnown && terminalStateKnown) {
                 unresolved.filterNot { it.runId in activeRunIds }
             } else {
-                emptyList()
+                // Runtime 状态未知时只接管明确陈旧的 checkpoint，避免把仍在跑的 run 误判为中断。
+                unresolved.filter { checkpoint ->
+                    checkpoint.runId !in activeRunIds &&
+                        maxOf(checkpoint.createdAt, checkpoint.updatedAt) <= staleCutoff
+                }
             },
         )
     }
+
+    const val DEFAULT_STALE_THRESHOLD_MS = 10L * 60L * 1000L
 
     internal val AgentRuntimeWire.CompletedRun.stableRunId: String
         get() = result.runId.ifBlank { handoff.id }

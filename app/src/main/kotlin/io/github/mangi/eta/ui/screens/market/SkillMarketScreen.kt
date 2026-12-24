@@ -1,41 +1,45 @@
 package io.github.mangi.eta.ui.screens.market
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
-import io.github.mangi.eta.agent.skill.market.SkillMarketCatalog
 import io.github.mangi.eta.agent.skill.market.GitHubSkillSearch
+import io.github.mangi.eta.agent.skill.market.SkillMarketCatalog
 import io.github.mangi.eta.agent.skill.market.SkillMarketEntry
 import io.github.mangi.eta.ui.app.SkillMarketNotice
+import io.github.mangi.eta.ui.components.ChoiceChip
+import io.github.mangi.eta.ui.components.EtaPreference
 import io.github.mangi.eta.ui.components.ListEmptyState
-import io.github.mangi.eta.ui.components.coui.CouiButton
-import io.github.mangi.eta.ui.components.coui.CouiChipTabs
-import io.github.mangi.eta.ui.components.coui.CouiButtonRole
-import io.github.mangi.eta.ui.components.coui.CouiNoticeDialog
-import io.github.mangi.eta.ui.components.coui.CouiPageBottomSpacer
-import io.github.mangi.eta.ui.components.coui.CouiPreference
-import io.github.mangi.eta.ui.components.coui.CouiPreferenceGroup
-import io.github.mangi.eta.ui.components.coui.CouiScaffoldPage
-import io.github.mangi.eta.ui.components.coui.CouiText
-import io.github.mangi.eta.ui.components.coui.CouiTextKind
-import io.github.mangi.eta.ui.components.coui.CouiTextField
+import io.github.mangi.eta.ui.components.MiuixScaffoldPage
+import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.components.rememberDraftTextFieldState
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val ALL_TAG = "all"
@@ -58,6 +62,8 @@ private fun List<SkillMarketEntry>.matching(query: String, tag: String): List<Sk
  *
  * 安装走 SkillPackageInstaller.installRepositoryZip，只按条目路径取技能，
  * 不执行仓库里的任何脚本。
+ *
+ * 版式用 OS4 玻璃骨架（[MiuixScaffoldPage]）与 GlassDialog，与技能管理页一致。
  */
 @Composable
 internal fun SkillMarketScreen(
@@ -81,83 +87,135 @@ internal fun SkillMarketScreen(
 ) {
     var tag by rememberSaveable { mutableStateOf(ALL_TAG) }
     var query by rememberSaveable { mutableStateOf("") }
+    var retainedNotice by remember { mutableStateOf(notice) }
+    if (notice != null) retainedNotice = notice
     val searchState = rememberDraftTextFieldState(query) { query = it }
     val filtered = remember(catalog.entries, query, tag) { catalog.entries.matching(query, tag) }
+    val tabs = remember(catalog.tags) {
+        buildList {
+            add(ALL_TAG to "全部")
+            catalog.tags.forEach { add(it to it) }
+        }
+    }
 
-    CouiScaffoldPage(
+    MiuixScaffoldPage(
         title = stringResource(R.string.route_skill_market),
         onBack = onBack,
         modifier = modifier,
         overlay = {
-            // 弹窗必须挂在页面 overlay 槽里：写在 CouiScaffoldPage 外面时没有 overlay 宿主，
-            // 安装结果提示不会出现，表现为「点了安装什么都不发生」。
-            CouiNoticeDialog(
-                visible = notice != null,
-                title = notice?.title,
-                message = notice?.message,
-                confirmText = stringResource(R.string.ui_knew_cb63c6),
+            val activeNotice = notice ?: retainedNotice
+            GlassDialog(
+                show = notice != null,
+                backdrop = currentGlassOverlayBackdrop(),
+                title = activeNotice?.title,
+                summary = activeNotice?.message,
                 onDismissRequest = onDismissNotice,
-            )
+                onDismissFinished = { if (notice == null) retainedNotice = notice },
+            ) {
+                GlassDialogButton(
+                    onClick = onDismissNotice,
+                    role = GlassDialogButtonRole.Primary,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = stringResource(R.string.ui_knew_cb63c6),
+                        style = MiuixTheme.textStyles.button,
+                    )
+                }
+            }
         },
     ) {
-        CouiTextField(
-            state = searchState,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-            placeholder = "搜索技能名或说明",
-            singleLine = true,
-        )
+        item(key = "search-field") {
+            TextField(
+                state = searchState,
+                label = "搜索技能名或说明",
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 4.dp, bottom = 8.dp),
+            )
+        }
 
         // GitHub 搜索入口：内置目录搜不到时，直接去 GitHub 上找。
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CouiButton(
-                text = if (searching) "搜索中…" else "在 GitHub 搜索",
-                onClick = { onSearch(query) },
-                enabled = query.trim().length >= 2 && !searching,
-                role = CouiButtonRole.Primary,
-                minHeight = 34.dp,
-            )
-            if (searchResults.isNotEmpty() || searchNeedsAuth) {
-                Spacer(Modifier.width(8.dp))
-                CouiButton(
-                    text = "清除",
-                    onClick = onClearSearch,
-                    role = CouiButtonRole.Secondary,
+        item(key = "github-search-actions") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(
+                    text = if (searching) "搜索中…" else "在 GitHub 搜索",
+                    onClick = { onSearch(query) },
+                    enabled = query.trim().length >= 2 && !searching,
+                    minWidth = 0.dp,
                     minHeight = 34.dp,
+                    insideMargin = androidx.compose.foundation.layout.PaddingValues(
+                        horizontal = 14.dp, vertical = 6.dp,
+                    ),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+                if (searchResults.isNotEmpty() || searchNeedsAuth) {
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(
+                        text = "清除",
+                        onClick = onClearSearch,
+                        minWidth = 0.dp,
+                        minHeight = 34.dp,
+                        insideMargin = androidx.compose.foundation.layout.PaddingValues(
+                            horizontal = 14.dp, vertical = 6.dp,
+                        ),
+                        colors = ButtonDefaults.textButtonColors(),
+                    )
+                }
+            }
+        }
+
+        if (searchNeedsAuth) {
+            item(key = "github-search-auth-hint") {
+                Text(
+                    text = "代码搜索需要登录 GitHub；未登录时按仓库搜索，只能找到仓库，安装时自动在仓库里找 SKILL.md。",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
                 )
             }
         }
-        if (searchNeedsAuth) {
-            CouiText(
-                text = "代码搜索需要登录 GitHub；未登录时按仓库搜索，只能找到仓库，安装时自动在仓库里找 SKILL.md。",
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
-                kind = CouiTextKind.GroupFooter,
-                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-            )
-        }
+
         if (searching) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                InfiniteProgressIndicator(size = 22.dp)
+            item(key = "github-search-progress") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp),
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    InfiniteProgressIndicator(size = 22.dp)
+                }
             }
         }
 
         if (searchResults.isNotEmpty()) {
-            CouiPreferenceGroup(
-                title = when (searchMode) {
-                    GitHubSkillSearch.Mode.CODE -> "GitHub 找到 ${searchResults.size} 个技能"
-                    GitHubSkillSearch.Mode.REPOSITORY,
-                    GitHubSkillSearch.Mode.TOPIC,
-                    -> "GitHub 找到 ${searchResults.size} 个仓库"
-                    null -> "GitHub 结果"
-                },
-            ) {
-                searchResults.forEach { entry ->
-                    item(key = "gh_" + entry.id) {
+            item(key = "github-search-title") {
+                SmallTitle(
+                    when (searchMode) {
+                        GitHubSkillSearch.Mode.CODE -> "GitHub 找到 ${searchResults.size} 个技能"
+                        GitHubSkillSearch.Mode.REPOSITORY,
+                        GitHubSkillSearch.Mode.TOPIC,
+                        -> "GitHub 找到 ${searchResults.size} 个仓库"
+                        null -> "GitHub 结果"
+                    },
+                )
+            }
+            item(key = "github-search-group") {
+                Card(
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
+                ) {
+                    searchResults.forEach { entry ->
                         SkillMarketRow(
                             entry = entry,
                             installingId = installingId,
@@ -171,31 +229,44 @@ internal fun SkillMarketScreen(
             }
         }
 
-        val tabs = remember(catalog.tags) {
-            buildList {
-                add(ALL_TAG to "全部")
-                catalog.tags.forEach { add(it to it) }
+        item(key = "tag-tabs") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                tabs.forEach { (key, label) ->
+                    ChoiceChip(
+                        text = label,
+                        selected = key == tag,
+                        onClick = { tag = key },
+                    )
+                }
             }
         }
-        CouiChipTabs(
-            items = tabs,
-            selectedKey = tag,
-            onSelectedKeyChange = { tag = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-        )
-        Spacer(Modifier.height(4.dp))
 
-        CouiText(
-            text = if (query.isBlank()) "共 ${filtered.size} 个技能" else "搜索到 ${filtered.size} 个技能",
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
-            kind = CouiTextKind.GroupFooter,
-            maxLines = 1,
-        )
+        item(key = "count") {
+            Text(
+                text = if (query.isBlank()) "共 ${filtered.size} 个技能" else "搜索到 ${filtered.size} 个技能",
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+            )
+        }
 
         if (filtered.isNotEmpty()) {
-            CouiPreferenceGroup(title = "可用技能") {
-                filtered.forEach { entry ->
-                    item(key = entry.id) {
+            item(key = "catalog-title") { SmallTitle("可用技能") }
+            item(key = "catalog-group") {
+                Card(
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
+                ) {
+                    filtered.forEach { entry ->
                         SkillMarketRow(
                             entry = entry,
                             installingId = installingId,
@@ -206,25 +277,32 @@ internal fun SkillMarketScreen(
             }
         }
 
-        when {
-            loading && catalog.entries.isEmpty() -> Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp),
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                InfiniteProgressIndicator(size = 24.dp)
+        if (loading && catalog.entries.isEmpty()) {
+            item(key = "loading") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 40.dp),
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    InfiniteProgressIndicator(size = 24.dp)
+                }
             }
-
-            catalog.entries.isEmpty() -> ListEmptyState(
-                title = "技能目录为空",
-                summary = "内置目录未加载，请重装应用或稍后重试",
-            )
-
-            filtered.isEmpty() -> ListEmptyState(
-                title = if (query.isBlank()) "该分类下暂无技能" else "没有匹配「$query」的技能",
-                summary = "换个关键词或分类再试",
-            )
+        } else if (catalog.entries.isEmpty()) {
+            item(key = "empty-catalog") {
+                ListEmptyState(
+                    title = "技能目录为空",
+                    summary = "内置目录未加载，请重装应用或稍后重试",
+                )
+            }
+        } else if (filtered.isEmpty()) {
+            item(key = "empty-filtered") {
+                ListEmptyState(
+                    title = if (query.isBlank()) "该分类下暂无技能" else "没有匹配「$query」的技能",
+                    summary = "换个关键词或分类再试",
+                )
+            }
         }
-        CouiPageBottomSpacer()
     }
 }
 
@@ -241,36 +319,43 @@ private fun SkillMarketRow(
     // 仓库模式的条目只知道仓库名（path = "."），先展开成具体技能再装更可靠。
     val canExpand = onExpand != null && entry.path == "." && entry.repo.isNotBlank()
     val isExpanding = expanding && expandedRepo == entry.repo
-    CouiPreference(
+    val busy = installingId == entry.id || isExpanding
+    EtaPreference(
         title = entry.title,
         summary = if (entry.tags.isEmpty()) {
             entry.summary
         } else {
             entry.summary + "  ·  " + entry.tags.joinToString(" / ")
         },
-        value = entry.author,
         enabled = installingId == null && !expanding,
         onClick = { onInstall(entry) },
-        showChevron = false,
-        trailing = {
+        endActions = {
             when {
-                installingId == entry.id || isExpanding -> InfiniteProgressIndicator(size = 20.dp)
+                busy -> InfiniteProgressIndicator(size = 20.dp)
                 installingId != null -> Unit
-                else -> Row {
+                else -> Row(verticalAlignment = Alignment.CenterVertically) {
                     if (canExpand) {
-                        CouiButton(
+                        TextButton(
                             text = "展开",
                             onClick = { onExpand?.invoke(entry) },
-                            role = CouiButtonRole.Secondary,
+                            minWidth = 0.dp,
                             minHeight = 30.dp,
+                            insideMargin = androidx.compose.foundation.layout.PaddingValues(
+                                horizontal = 10.dp, vertical = 4.dp,
+                            ),
+                            colors = ButtonDefaults.textButtonColors(),
                         )
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(4.dp))
                     }
-                    CouiButton(
+                    TextButton(
                         text = "安装",
                         onClick = { onInstall(entry) },
-                        role = CouiButtonRole.Primary,
+                        minWidth = 0.dp,
                         minHeight = 30.dp,
+                        insideMargin = androidx.compose.foundation.layout.PaddingValues(
+                            horizontal = 10.dp, vertical = 4.dp,
+                        ),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
                     )
                 }
             }

@@ -37,7 +37,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 空状态自定义快捷词编辑器：每行一条，格式「标题｜提示词」，最多 6 条，留空即清空。
- * 双 UI 通用（不依赖 miuix / coui 偏好组件），配色跟随系统深浅色。
+ * 双 UI 通用（不依赖 miuix 偏好组件），配色跟随系统深浅色。
  */
 @Composable
 internal fun QuickPromptsEditorDialog(

@@ -61,7 +61,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Forward
 /**
  * 表单取色统一走「不透明基底 + 高对比墨色」。
  *
- * COUI 主题下页面底色是半透明卡片叠在模糊壁纸上：直接复用 Markdown 的低 alpha 墨色，
+ * 页面底色是半透明卡片叠在模糊壁纸上：直接复用 Markdown 的低 alpha 墨色，
  * 或把 codeBackground（≈页面底色）当文字色，就会出现字发虚、白字贴浅底。
  * 这里先把卡片底色合成到不透明基底，再按不透明背景重新取墨色。
  */

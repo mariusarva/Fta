@@ -27,8 +27,12 @@ internal object ConnectorTools {
 
     val names = setOf(INSTALL, LIST, CALL)
 
-    private const val MAX_RESPONSE_CHARS = 4_000
+    private const val MAX_RESPONSE_CHARS = 12_000
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
+
+    private const val BROWSER_UA =
+        "Mozilla/5.0 (Linux; Android 14; 25113PN0EC) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 
     private val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
@@ -37,6 +41,23 @@ internal object ConnectorTools {
             .followRedirects(true)
             .build()
     }
+
+    private fun applySiteHeaders(
+        request: Request.Builder,
+        baseUrl: String,
+        accept: String = "application/json, text/plain;q=0.9, */*;q=0.8",
+    ) {
+        val origin = baseUrl.toHttpUrlOrNull()?.let { "${it.scheme}://${it.host}/" } ?: return
+        request.header("User-Agent", BROWSER_UA)
+        request.header("Accept", accept)
+        request.header("Accept-Language", "zh-CN,zh;q=0.9")
+        request.header("Referer", origin)
+        request.header("Origin", origin.trimEnd('/'))
+    }
+
+    fun cookiePresent(context: Context, connector: ConnectorRegistry.Connector): Boolean =
+        runCatching { CookieManager.getInstance().getCookie(connector.baseUrl) }
+            .getOrNull()?.isNotBlank() == true
 
     fun appendTo(tools: JSONArray) {
         tools.put(
@@ -156,6 +177,7 @@ internal object ConnectorTools {
         val requestUrl = builder.build().toString()
         val request = Request.Builder().url(requestUrl)
         attachAuth(context, connector, request, requestUrl)
+        applySiteHeaders(request, connector.baseUrl)
         when (op.method) {
             "GET" -> request.get()
             "DELETE" -> request.delete()
@@ -185,7 +207,11 @@ internal object ConnectorTools {
         }
         val request = Request.Builder().url(url)
         attachAuth(context, connector, request, url.toString())
-        request.header("Accept", "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8")
+        applySiteHeaders(
+            request,
+            connector.baseUrl,
+            "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
+        )
         return executeRequest(request.get().build())
     }
 
@@ -206,18 +232,30 @@ internal object ConnectorTools {
         }
     }
 
-    private fun executeRequest(request: Request): JSONObject =
-        client.newCall(request).execute().use { response ->
+    private fun executeRequest(request: Request): JSONObject {
+        runCatching { CookieManager.getInstance().flush() }
+        return client.newCall(request).execute().use { response ->
             val text = response.body.string().orEmpty()
-            JSONObject()
-                .put("ok", response.isSuccessful)
-                .put("status", response.code)
+            val looksHtml = text.trimStart().startsWith("<")
+            if (!response.isSuccessful || looksHtml) {
+                val reason = when (response.code) {
+                    412 -> "站点风控拦截（412）"
+                    403 -> "站点拒绝（403）：缺少 Referer/UA 或登录态无效"
+                    401 -> "鉴权失败（401）：检查凭据或重新登录"
+                    else -> "HTTP ${response.code}"
+                }
+                return@use JSONObject().put("ok", false).put("status", response.code)
+                    .put("error", "$reason" + if (looksHtml) "，返回 HTML 而非 JSON" else "")
+                    .put("snippet", text.take(200))
+            }
+            JSONObject().put("ok", true).put("status", response.code)
                 .put(
                     "body",
                     if (text.length <= MAX_RESPONSE_CHARS) text
                     else text.take(MAX_RESPONSE_CHARS) + "\n…（已截断，共 ${text.length} 字符）",
                 )
         }
+    }
 
     private fun fetchText(url: String): String {
         require(url.startsWith("http://") || url.startsWith("https://")) { "URL 必须是 http(s)" }

@@ -222,7 +222,7 @@ internal fun MermaidPreviewCard(
                 )
             }
         } else {
-            // —— COUI 下「闪动」的根因不是撕裂，而是渲染表面每帧重绘 ——
+            // —— 「闪动」的根因不是撕裂，而是渲染表面每帧重绘 ——
             // 聊天流整体套了 Modifier.layerBackdrop(...)，被捕获进图形层；贴在里面的 WebView
             // 自带渲染表面，每帧失效都会让整层重新捕获一次，肉眼就是持续闪。
             // 做法：WebView 只当一次性离屏渲染器 —— JS 渲染完成回调 → 抓成 Bitmap →

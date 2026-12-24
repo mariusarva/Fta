@@ -23,7 +23,8 @@ class AppearanceSettingsTest {
     fun invalidPersistedEnumsFallBackToStableDefaults() {
         assertEquals(AppearanceUiStyle.MIUIX, AppearanceUiStyle.fromPersistedValue(null))
         assertEquals(AppearanceUiStyle.MIUIX, AppearanceUiStyle.fromPersistedValue("unknown"))
-        assertEquals(AppearanceUiStyle.COUI, AppearanceUiStyle.fromPersistedValue("coui"))
+        // 旧样式已移除：历史 coui 值同样回落 MIUIX。
+        assertEquals(AppearanceUiStyle.MIUIX, AppearanceUiStyle.fromPersistedValue("coui"))
         assertEquals(AppearanceUiStyle.MIUIX, AppearanceUiStyle.fromPersistedValue("miuix"))
         assertEquals(AppearanceThemeMode.SYSTEM, AppearanceThemeMode.fromPersistedValue("unknown"))
         assertEquals(AppearancePaletteStyle.TONAL_SPOT, AppearancePaletteStyle.fromPersistedValue(null))

@@ -159,23 +159,10 @@ internal class AgentContextCompactor(
                 ),
             )
         }
-        if (result.toString().length >= messages.toString().length) {
-            // 保留热尾窗的候选未能缩小上下文时，退回到只保留摘要（与未完成用户请求）的紧凑候选再比较；
-            // 避免大上下文在热尾估算偏小时反复 CONTEXT_NO_REDUCTION 卡死会话。
-            val compactOnly = JSONArray()
-            for (index in 0 until systemCount) compactOnly.put(messages.getJSONObject(index))
-            compactOnly.put(result.getJSONObject(systemCount))
-            protectedUser?.let(compactOnly::put)
-            if (compactOnly.toString().length < messages.toString().length) {
-                return CompactionOutcome(
-                    messages = compactOnly,
-                    archiveId = archiveId,
-                    coveredUserTurns = covered,
-                    summaryText = summaryResult.summary,
-                    usage = summaryResult.usage,
-                    llmMs = summaryResult.llmMs,
-                )
-            }
+        val beforeChars = messages.toString().length
+        val afterChars = result.toString().length
+        val minSaving = maxOf(MIN_SAVING_CHARS, beforeChars / 1_000 * MIN_SAVING_PERMILLE)
+        if (afterChars >= beforeChars || beforeChars - afterChars < minSaving) {
             throw failure(
                 "CONTEXT_NO_REDUCTION",
                 AppStrings.get(R.string.compactor_err_no_reduction, "摘要未能缩小上下文，原始上下文已保留。"),
@@ -259,6 +246,14 @@ internal class AgentContextCompactor(
             }
         }
 
+        // end 退化到 1 意味着只能折掉一条消息：省不出量，还必然触发 NO_REDUCTION 连续失败。
+        if (chosenEnd <= 1) {
+            throw failure(
+                "CONTEXT_NOT_COMPACTABLE",
+                AppStrings.get(R.string.compactor_err_no_complete_batch, "没有可安全压缩的完整历史批次。"),
+            )
+        }
+
         // 始终保留最近一条用户请求原文（即使已答完）：驱动任务的原始诉求不能只留在有损摘要里，
         // 否则压缩后模型缺少“我在干什么”的锚点。latestUserSettled 仍用于上面的角色交替判断。
         val protectedUser = if (latestUserIndex in 0 until chosenEnd) {
@@ -324,14 +319,25 @@ internal class AgentContextCompactor(
         private const val CHARS_PER_TOKEN = 3
         private const val MAX_TAIL_FRACTION = 0.40
         private const val DEGRADE_TAIL_RATIO = 0.40
+        // 只省几个字符等于没省，但用比例阈值又会误杀「大历史里省 5%」的有效折叠，故按绝对收益判定。
+        private const val MIN_SAVING_CHARS = 4_096
+        private const val MIN_SAVING_PERMILLE = 5
 
         fun canSplit(history: List<JSONObject>, end: Int): Boolean {
             if (end <= 0 || end > history.size) return false
             val last = history[end - 1]
             if (last.optString("role") == "user" || history.getOrNull(end)?.optString("role") == "tool") return false
+            // 编排层 handoff_to_executor 等调用的 tool_calls 在持久历史里永远没有配对 tool 消息；
+            // 孤儿调用不能参与 open 集，否则切分点从第 1 条之后全部失效，压缩只能退化成重摘要旧摘要。
+            val answeredIds = history.asSequence()
+                .filter { it.optString("role") == "tool" }
+                .mapNotNull { it.optString("tool_call_id").takeIf(String::isNotBlank) }
+                .toHashSet()
             val open = linkedSetOf<String>()
             history.take(end).forEach { message ->
-                AgentConversationCodec.parseToolCalls(message).forEach { open += it.id }
+                AgentConversationCodec.parseToolCalls(message).forEach { call ->
+                    if (call.id in answeredIds) open += call.id
+                }
                 if (message.optString("role") == "tool") open.remove(message.optString("tool_call_id"))
             }
             return open.isEmpty()

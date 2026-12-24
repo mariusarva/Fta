@@ -49,21 +49,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
-import io.github.mangi.eta.data.model.AppearanceUiStyle
-import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.MiuixDialogActions
 import io.github.mangi.eta.ui.components.MiuixScaffold
 import io.github.mangi.eta.ui.components.MiuixTopBarActionButton
-import io.github.mangi.eta.ui.components.coui.CouiButton
-import io.github.mangi.eta.ui.components.coui.CouiButtonRole
-import io.github.mangi.eta.ui.components.coui.CouiConfirmDialog
-import io.github.mangi.eta.ui.components.coui.CouiNoticeDialog
-import io.github.mangi.eta.ui.components.coui.CouiPageDefaults
-import io.github.mangi.eta.ui.components.coui.CouiPreference
-import io.github.mangi.eta.ui.components.coui.CouiPreferenceGroup
-import io.github.mangi.eta.ui.components.coui.CouiScaffold
-import io.github.mangi.eta.ui.components.coui.CouiSwitchPreference
-import io.github.mangi.eta.ui.components.coui.CouiTopAppBarIconButton
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.components.rememberDraftTextFieldState
 import io.github.mangi.eta.ui.layout.horizontalCutoutPadding
@@ -71,8 +59,6 @@ import io.github.mangi.eta.ui.markdown.LazyStaticMarkdown
 import io.github.mangi.eta.ui.markdown.MarkdownTone
 import io.github.mangi.eta.ui.model.AgentMemoryAction
 import io.github.mangi.eta.ui.model.AgentMemoryUiState
-import io.github.suqi8.coui.kmp.basic.HorizontalDivider as CouiDivider
-import io.github.suqi8.coui.kmp.utils.COUIOverscrollEffect
 import java.text.NumberFormat
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -119,171 +105,92 @@ internal fun AgentMemoryScreen(
     val imeVisible = WindowInsets.isImeVisible
     val canClear = !state.isLoading && !state.isSaving && state.draft.isNotEmpty()
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
-            CouiScaffold(
-                title = stringResource(R.string.ui_memory_b55ff5),
-                onBack = { onAction(AgentMemoryAction.NavigateBack) },
-                compactTitle = true,
-                actions = {
-                    CouiTopAppBarIconButton(
-                        icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
-                        contentDescription = stringResource(R.string.ui_clear_all_memory_a43bd3),
-                        enabled = canClear,
-                        onClick = { showClearDialog = true },
-                    )
-                },
-                overlay = {
-                    CouiConfirmDialog(
-                        visible = showClearDialog,
-                        title = stringResource(R.string.ui_clear_all_memory_a43bd3),
-                        message = stringResource(R.string.ui_the_entire_contents_of_memory_md_will_be_deleted_and_83a8ac),
-                        confirmText = stringResource(R.string.memory_clear),
-                        confirmEnabled = !state.isSaving,
-                        destructive = true,
-                        onConfirm = {
-                            showClearDialog = false
-                            onAction(AgentMemoryAction.Clear)
-                        },
-                        onDismissRequest = { showClearDialog = false },
-                    )
+        MiuixScaffold(
+        title = stringResource(R.string.ui_memory_b55ff5),
+        onBack = { onAction(AgentMemoryAction.NavigateBack) },
+        actions = {
+            MiuixTopBarActionButton(
+                icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
+                contentDescription = stringResource(R.string.ui_clear_all_memory_a43bd3),
+                enabled = canClear,
+                onClick = { showClearDialog = true },
+            )
+        },
+        overlay = {
+            val overlayBackdrop = currentGlassOverlayBackdrop()
+            GlassDialog(
+                show = showClearDialog,
+                backdrop = overlayBackdrop,
+                title = stringResource(R.string.ui_clear_all_memory_a43bd3),
+                summary = stringResource(R.string.ui_the_entire_contents_of_memory_md_will_be_deleted_and_83a8ac),
+                onDismissRequest = { showClearDialog = false },
+            ) {
+                MiuixDialogActions(
+                    confirmText = stringResource(R.string.memory_clear),
+                    destructive = true,
+                    confirmEnabled = !state.isSaving,
+                    onCancel = { showClearDialog = false },
+                    onConfirm = {
+                        showClearDialog = false
+                        onAction(AgentMemoryAction.Clear)
+                    },
+                )
+            }
 
-                    val activeNotice = state.notice ?: retainedNotice
-                    CouiNoticeDialog(
-                        visible = state.notice != null,
-                        title = stringResource(R.string.ui_memory_b55ff5),
-                        message = activeNotice,
-                        confirmText = stringResource(R.string.ui_knew_cb63c6),
-                        onDismissRequest = { onAction(AgentMemoryAction.DismissNotice) },
-                        onDismissFinished = { if (state.notice == null) retainedNotice = null },
-                    )
-                },
-            ) { contentPadding, _, nestedScrollConnection, sidePadding ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .horizontalCutoutPadding()
-                        .padding(top = contentPadding.calculateTopPadding())
-                        .padding(horizontal = sidePadding)
-                        .then(if (nestedScrollConnection != null) Modifier.nestedScroll(nestedScrollConnection) else Modifier)
-                        .imePadding()
-                        .navigationBarsPadding(),
+            val activeNotice = state.notice ?: retainedNotice
+            GlassDialog(
+                show = state.notice != null,
+                backdrop = overlayBackdrop,
+                title = stringResource(R.string.ui_memory_b55ff5),
+                summary = activeNotice,
+                onDismissRequest = { onAction(AgentMemoryAction.DismissNotice) },
+                onDismissFinished = { if (state.notice == null) retainedNotice = null },
+            ) {
+                GlassDialogButton(
+                    onClick = { onAction(AgentMemoryAction.DismissNotice) },
+                    role = GlassDialogButtonRole.Normal,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    AnimatedVisibility(
-                        visible = !imeVisible,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically(),
-                    ) {
-                        MemorySettingsGroup(state = state, onAction = onAction)
-                    }
-                    MemoryDocumentCard(
-                        state = state,
-                        mode = currentMode,
-                        onModeChange = { mode = it },
-                        onDraftChange = { onAction(AgentMemoryAction.DraftChanged(it)) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(top = CouiPageDefaults.groupSpacing)
-                            .padding(horizontal = CouiPageDefaults.horizontalMargin),
+                    Text(
+                        text = stringResource(R.string.ui_knew_cb63c6),
+                        style = MiuixTheme.textStyles.button,
                     )
-                    MemorySaveBar(
-                        state = state,
-                        onDiscard = { onAction(AgentMemoryAction.DraftChanged(state.savedContent)) },
-                        onSave = { onAction(AgentMemoryAction.Save) },
-                    )
-                    Spacer(Modifier.height(12.dp))
                 }
             }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffold(
-                title = stringResource(R.string.ui_memory_b55ff5),
-                onBack = { onAction(AgentMemoryAction.NavigateBack) },
-                actions = {
-                    MiuixTopBarActionButton(
-                        icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
-                        contentDescription = stringResource(R.string.ui_clear_all_memory_a43bd3),
-                        enabled = canClear,
-                        onClick = { showClearDialog = true },
-                    )
-                },
-                overlay = {
-                    val overlayBackdrop = currentGlassOverlayBackdrop()
-                    GlassDialog(
-                        show = showClearDialog,
-                        backdrop = overlayBackdrop,
-                        title = stringResource(R.string.ui_clear_all_memory_a43bd3),
-                        summary = stringResource(R.string.ui_the_entire_contents_of_memory_md_will_be_deleted_and_83a8ac),
-                        onDismissRequest = { showClearDialog = false },
-                    ) {
-                        MiuixDialogActions(
-                            confirmText = stringResource(R.string.memory_clear),
-                            destructive = true,
-                            confirmEnabled = !state.isSaving,
-                            onCancel = { showClearDialog = false },
-                            onConfirm = {
-                                showClearDialog = false
-                                onAction(AgentMemoryAction.Clear)
-                            },
-                        )
-                    }
-
-                    val activeNotice = state.notice ?: retainedNotice
-                    GlassDialog(
-                        show = state.notice != null,
-                        backdrop = overlayBackdrop,
-                        title = stringResource(R.string.ui_memory_b55ff5),
-                        summary = activeNotice,
-                        onDismissRequest = { onAction(AgentMemoryAction.DismissNotice) },
-                        onDismissFinished = { if (state.notice == null) retainedNotice = null },
-                    ) {
-                        GlassDialogButton(
-                            onClick = { onAction(AgentMemoryAction.DismissNotice) },
-                            role = GlassDialogButtonRole.Normal,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.ui_knew_cb63c6),
-                                style = MiuixTheme.textStyles.button,
-                            )
-                        }
-                    }
-                },
-            ) { paddingValues, scrollBehavior, sidePadding ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .horizontalCutoutPadding()
-                        .padding(top = paddingValues.calculateTopPadding())
-                        .padding(horizontal = sidePadding)
-                        .nestedScroll(scrollBehavior.nestedScrollConnection)
-                        .imePadding()
-                        .navigationBarsPadding(),
-                ) {
-                    AnimatedVisibility(
-                        visible = !imeVisible,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically(),
-                    ) {
-                        MemorySettingsGroup(state = state, onAction = onAction)
-                    }
-                    MemoryDocumentCard(
-                        state = state,
-                        mode = currentMode,
-                        onModeChange = { mode = it },
-                        onDraftChange = { onAction(AgentMemoryAction.DraftChanged(it)) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 12.dp),
-                    )
-                    MemorySaveBar(
-                        state = state,
-                        onDiscard = { onAction(AgentMemoryAction.DraftChanged(state.savedContent)) },
-                        onSave = { onAction(AgentMemoryAction.Save) },
-                    )
-                    Spacer(Modifier.height(12.dp))
-                }
+        },
+    ) { paddingValues, scrollBehavior, sidePadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .horizontalCutoutPadding()
+                .padding(top = paddingValues.calculateTopPadding())
+                .padding(horizontal = sidePadding)
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
+                .imePadding()
+                .navigationBarsPadding(),
+        ) {
+            AnimatedVisibility(
+                visible = !imeVisible,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                MemorySettingsGroup(state = state, onAction = onAction)
             }
+            MemoryDocumentCard(
+                state = state,
+                mode = currentMode,
+                onModeChange = { mode = it },
+                onDraftChange = { onAction(AgentMemoryAction.DraftChanged(it)) },
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp),
+            )
+            MemorySaveBar(
+                state = state,
+                onDiscard = { onAction(AgentMemoryAction.DraftChanged(state.savedContent)) },
+                onSave = { onAction(AgentMemoryAction.Save) },
+            )
+            Spacer(Modifier.height(12.dp))
         }
     }
 }
@@ -293,46 +200,22 @@ private fun MemorySettingsGroup(
     state: AgentMemoryUiState,
     onAction: (AgentMemoryAction) -> Unit,
 ) {
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
-            CouiPreferenceGroup {
-                item {
-                    CouiSwitchPreference(
-                        title = stringResource(R.string.ui_enable_memory_4b69b7),
-                        summary = stringResource(R.string.ui_after_closing_no_memory_will_be_injected_and_the_mod_db3d23),
-                        checked = state.enabled,
-                        enabled = !state.isLoading,
-                        onCheckedChange = { onAction(AgentMemoryAction.ToggleEnabled(it)) },
-                    )
-                }
-                item {
-                    CouiPreference(
-                        title = stringResource(R.string.ui_core_memory_injection_budget_48b5d5),
-                        summary = stringResource(R.string.memory_budget_summary, formatNumber(state.coreBudgetChars)),
-                        showChevron = false,
-                    )
-                }
-            }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            Card(
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .padding(top = 8.dp, bottom = 12.dp),
-            ) {
-                SwitchPreference(
-                    title = stringResource(R.string.ui_enable_memory_4b69b7),
-                    summary = stringResource(R.string.ui_after_closing_no_memory_will_be_injected_and_the_mod_db3d23),
-                    checked = state.enabled,
-                    enabled = !state.isLoading,
-                    onCheckedChange = { onAction(AgentMemoryAction.ToggleEnabled(it)) },
-                )
-                BasicComponent(
-                    title = stringResource(R.string.ui_core_memory_injection_budget_48b5d5),
-                    summary = stringResource(R.string.memory_budget_summary, formatNumber(state.coreBudgetChars)),
-                )
-            }
-        }
+        Card(
+        modifier = Modifier
+            .padding(horizontal = 12.dp)
+            .padding(top = 8.dp, bottom = 12.dp),
+    ) {
+        SwitchPreference(
+            title = stringResource(R.string.ui_enable_memory_4b69b7),
+            summary = stringResource(R.string.ui_after_closing_no_memory_will_be_injected_and_the_mod_db3d23),
+            checked = state.enabled,
+            enabled = !state.isLoading,
+            onCheckedChange = { onAction(AgentMemoryAction.ToggleEnabled(it)) },
+        )
+        BasicComponent(
+            title = stringResource(R.string.ui_core_memory_injection_budget_48b5d5),
+            summary = stringResource(R.string.memory_budget_summary, formatNumber(state.coreBudgetChars)),
+        )
     }
 }
 
@@ -345,7 +228,6 @@ private fun MemoryDocumentCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = MiuixTheme.colorScheme
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     val overLimit = state.draftBytes > state.maxBytes
     val cardContent: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
         Row(
@@ -353,7 +235,7 @@ private fun MemoryDocumentCard(
                 .fillMaxWidth()
                 .padding(
                     start = 16.dp,
-                    end = if (isCoui) CouiPageDefaults.rowPadding else 10.dp,
+                    end = 10.dp,
                     top = 12.dp,
                     bottom = 12.dp,
                 ),
@@ -381,16 +263,12 @@ private fun MemoryDocumentCard(
             }
             MemoryModeSwitch(mode = mode, enabled = !state.isLoading, onModeChange = onModeChange)
         }
-        if (isCoui) {
-            CouiDivider()
-        } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(0.5.dp)
-                    .background(colors.dividerLine),
-            )
-        }
+                Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(0.5.dp)
+                .background(colors.dividerLine),
+        )
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
             when {
                 state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -413,23 +291,8 @@ private fun MemoryDocumentCard(
         }
     }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
-            val pageColors = CouiPageDefaults.themeColors()
-            Column(
-                modifier = modifier
-                    .fillMaxWidth()
-                    .clip(CouiPageDefaults.shape)
-                    .background(pageColors.card),
-            ) {
-                cardContent()
-            }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            Card(modifier = modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
-                cardContent()
-            }
-        }
+        Card(modifier = modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+        cardContent()
     }
 }
 
@@ -459,17 +322,11 @@ private fun MemoryPreview(content: String, onStartEditing: () -> Unit) {
         }
         return
     }
-    val overscroll = if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
-        remember { COUIOverscrollEffect() }
-    } else {
-        null
-    }
     LazyStaticMarkdown(
         content = content,
         tone = MarkdownTone.Answer,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        overscrollEffect = overscroll,
     )
 }
 
@@ -555,7 +412,6 @@ private fun MemorySaveBar(
     onSave: () -> Unit,
 ) {
     val overLimit = state.draftBytes > state.maxBytes
-    val uiStyle = LocalUiStyle.current
     AnimatedVisibility(
         visible = !state.isLoading && (state.hasUnsavedChanges || state.isSaving),
         enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
@@ -564,7 +420,7 @@ private fun MemorySaveBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = if (uiStyle == AppearanceUiStyle.COUI) CouiPageDefaults.horizontalMargin else 12.dp)
+                .padding(horizontal = 12.dp)
                 .padding(top = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -588,37 +444,21 @@ private fun MemorySaveBar(
             }
             val discardText = stringResource(R.string.memory_discard)
             val saveText = stringResource(if (state.isSaving) R.string.memory_saving else R.string.memory_save)
-            if (uiStyle == AppearanceUiStyle.COUI) {
-                CouiButton(
-                    text = discardText,
-                    enabled = !state.isSaving,
-                    onClick = onDiscard,
-                    minHeight = 36.dp,
-                )
-                CouiButton(
-                    text = saveText,
-                    enabled = state.canSave,
-                    onClick = onSave,
-                    role = CouiButtonRole.Primary,
-                    minHeight = 36.dp,
-                )
-            } else {
-                TextButton(
-                    text = discardText,
-                    enabled = !state.isSaving,
-                    onClick = onDiscard,
-                    minHeight = 36.dp,
-                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                )
-                TextButton(
-                    text = saveText,
-                    enabled = state.canSave,
-                    onClick = onSave,
-                    minHeight = 36.dp,
-                    insideMargin = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
-            }
+                        TextButton(
+                text = discardText,
+                enabled = !state.isSaving,
+                onClick = onDiscard,
+                minHeight = 36.dp,
+                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            )
+            TextButton(
+                text = saveText,
+                enabled = state.canSave,
+                onClick = onSave,
+                minHeight = 36.dp,
+                insideMargin = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+            )
         }
     }
 }

@@ -73,8 +73,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -97,7 +99,6 @@ import io.github.mangi.eta.ui.components.custom.LocalCustomContinue
 import io.github.mangi.eta.agent.browser.BrowserSessionSnapshot
 import io.github.mangi.eta.agent.imagegen.ImageGenToolCatalog
 import io.github.mangi.eta.data.model.EmptyStateSuggestionMode
-import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.ChatBackgroundType
 import io.github.mangi.eta.ui.components.chat.shell.ChatBackgroundLayer
 import io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole
@@ -105,9 +106,6 @@ import io.github.mangi.eta.ui.components.chat.shell.resolveChatControlSurfaceCol
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.repository.ConversationBranchBoundary
 import io.github.mangi.eta.ui.app.AgentConversationRevisionReducer
-import io.github.mangi.eta.ui.app.LocalUiStyle
-import io.github.mangi.eta.ui.components.coui.couiButtonFeedback
-import io.github.mangi.eta.ui.components.coui.rememberCouiPageBackdrop
 import io.github.mangi.eta.ui.layout.rememberFloatingBottomBarInsets
 import io.github.mangi.eta.ui.markdown.StreamingMarkdownStateCache
 import io.github.mangi.eta.agent.ask.AskAnswer
@@ -133,7 +131,6 @@ import io.github.mangi.eta.ui.model.branchMessageOutline
 import io.github.mangi.eta.ui.model.latestContextUsage
 import io.github.mangi.eta.ui.components.SpeechAutoReadAloud
 import io.github.mangi.eta.ui.components.SpeechPlaybackHost
-import io.github.suqi8.coui.kmp.blur.layerBackdrop
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
@@ -153,10 +150,6 @@ import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.blur.ProgressiveBlur
 import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
-import io.github.suqi8.coui.kmp.blur.BlendColorEntry as CouiBlendColorEntry
-import io.github.suqi8.coui.kmp.blur.BlurDefaults as CouiBlurDefaults
-import io.github.suqi8.coui.kmp.blur.ProgressiveBlur as CouiProgressiveBlur
-import io.github.suqi8.coui.kmp.blur.progressiveTextureBlur as couiProgressiveTextureBlur
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.glass.glassPress
@@ -171,12 +164,6 @@ import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.zIndex
 import kotlin.math.exp
 import kotlin.math.min
-import io.github.suqi8.coui.kmp.blur.LayerBackdrop as CouiLayerBackdrop
-import io.github.suqi8.coui.kmp.squircle.SquircleShape as CouiShape
-import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.ArrowDown
-import top.yukonga.miuix.kmp.icon.symbol.ExpandLess
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 
 /**
@@ -513,14 +500,11 @@ private fun AgentChatScaffold(
     chatOnly: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     // 轮次把手的数据源：空会话时为空列表，用于决定是否渲染插槽。
     val turnHandleTurns = remember(visibleMessages, allTurns) {
         if (allTurns.isNotEmpty()) allTurns else visibleMessages.toChatTurns()
     }
-    val chatBackdrop = if (isCoui) null else rememberGlassBackdrop()
-    val couiChatBackdrop = if (isCoui) rememberCouiPageBackdrop(CouiTheme.colorScheme.backgroundWithCard) else null
-    val couiCapture = if (couiChatBackdrop == null) Modifier else Modifier.layerBackdrop(couiChatBackdrop)
+    val chatBackdrop = rememberGlassBackdrop()
 
     // 把手与面板分处两行，共享同一份展开状态。
     val turnNavigatorState = rememberChatTurnNavigatorState()
@@ -616,7 +600,6 @@ private fun AgentChatScaffold(
                 messageEdit = messageEdit,
                 glassBackdrop = chatBackdrop,
                 backdropReady = chatBackdropActive,
-                couiBackdrop = couiChatBackdrop,
                 onSubmit = onSubmit,
                 onInterruptAndSubmit = onInterruptAndSubmit,
                 onSteerQueuedMessage = onSteerQueuedMessage,
@@ -651,8 +634,7 @@ private fun AgentChatScaffold(
                 },
                 // 只有把手进插槽（与能力胶囊同一行、居中）；面板在 bottomBar 里铺满整行。
                 // 空会话时不传插槽：ChatTurnHandle 内部虽然会 return，
-                // 但外层容器仍带 4dp padding，在 COUI 玻璃材质下会显出一条竖线残影。
-                topStartSlot = turnHandleTurns.takeIf { it.isNotEmpty() }?.let {
+                                topStartSlot = turnHandleTurns.takeIf { it.isNotEmpty() }?.let {
                     {
                         ChatTurnHandle(
                             turns = it,
@@ -686,8 +668,7 @@ private fun AgentChatScaffold(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .captureGlassBackdrop(if (chatBackdropActive) chatBackdrop else null)
-                .then(if (chatBackdropActive) couiCapture else Modifier),
+                .captureGlassBackdrop(if (chatBackdropActive) chatBackdrop else null),
         ) {
         androidx.compose.foundation.pager.HorizontalPager(
             state = pagerState,
@@ -929,20 +910,12 @@ internal fun AgentConversationMessages(
             scrollState.scrollToItem(bottomItemIndex)
         }
     }
-    val isUserDragging by scrollState.interactionSource.collectIsDraggedAsState()
+    val scrollDragging by scrollState.interactionSource.collectIsDraggedAsState()
+    // 右侧滚动条拖动不产生 drag interaction，单独接进来，避免拖动期间被自动跟底拉回。
+    var railDragging by remember { mutableStateOf(false) }
+    val isUserDragging = scrollDragging || railDragging
     val isAtBottom by remember(scrollState) {
         derivedStateOf { !scrollState.canScrollForward }
-    }
-    val canScrollBackward by remember(scrollState) {
-        derivedStateOf {
-            shouldShowFloatingScrollToTop(
-                firstVisibleItemIndex = scrollState.firstVisibleItemIndex,
-                firstVisibleItemScrollOffset = scrollState.firstVisibleItemScrollOffset,
-            )
-        }
-    }
-    val canScrollForward by remember(scrollState) {
-        derivedStateOf { scrollState.canScrollForward }
     }
     val isListMeasured by remember(scrollState) {
         derivedStateOf {
@@ -950,7 +923,6 @@ internal fun AgentConversationMessages(
         }
     }
     val densityScale = LocalDensity.current.density
-    val coroutineScope = rememberCoroutineScope()
     var expandSuppressVersion by remember { mutableIntStateOf(0) }
     var suppressAutoReanchor by remember { mutableStateOf(false) }
 
@@ -1181,8 +1153,7 @@ internal fun AgentConversationMessages(
 
     // 滚动层保持整屏，输入器作为后绘制浮层；输入器高度进入列表的
     // afterContentPadding，确保跟到底部时最后一行停在输入器上方。
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
-    val messagesBackdrop = if (isCoui || assistantOverlay) null else rememberGlassBackdrop()
+    val messagesBackdrop = if (assistantOverlay) null else rememberGlassBackdrop()
     val density = LocalDensity.current
     val statusBarHeight = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
     val overlayAvoidDp = with(density) { overlayAvoidPx.toDp() }
@@ -1321,78 +1292,29 @@ internal fun AgentConversationMessages(
                 }
             }
 
-            // 右下角固定三圆槽位（上=回顶部、中=收起、下=回底部）：三个槽位始终占位，
-            // 只切换各自显隐，出现/消失不会让其余圆钮跳动；图标统一 16dp，间距 8dp。
-            Column(
+            // 右侧隐藏滚动条（整条 28dp 全高热区，视觉轨道居中 55%）与完整折叠按钮（底部上方 96dp）：互不重叠。
+            ChatScrollRail(
+                scrollState = scrollState,
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp)
-                    .padding(bottom = bottomInset + 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(FloatingChatCircleSpacing),
-            ) {
-                Box(
-                    modifier = Modifier.size(FloatingChatCircleSize),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (canScrollBackward) {
-                        FloatingChatCircleButton(
-                            onClick = {
-                                suppressAutoReanchor = false
-                                onBottomAnchorChanged(false)
-                                coroutineScope.launch {
-                                    scrollState.animateScrollToItem(0)
-                                }
-                            },
-                            contentDescription = stringResource(R.string.ui_back_to_top_7c3a1f),
-                            icon = MiuixIcons.Symbol.ArrowDown,
-                            rotationZ = 180f,
-                            isCoui = isCoui,
-                        )
-                    }
-                }
-                Box(
-                    modifier = Modifier.size(FloatingChatCircleSize),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (showFloatingCollapse) {
-                        FloatingChatCircleButton(
-                            onClick = { workCollapseRegistry.collapseAll() },
-                            contentDescription = stringResource(R.string.work_collapse_steps),
-                            icon = MiuixIcons.Symbol.ExpandLess,
-                            isCoui = isCoui,
-                        )
-                    }
-                }
-                Box(
-                    modifier = Modifier.size(FloatingChatCircleSize),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (canScrollForward) {
-                        FloatingChatCircleButton(
-                            onClick = {
-                                suppressAutoReanchor = false
-                                onBottomAnchorChanged(true)
-                                coroutineScope.launch {
-                                    scrollState.animateScrollToItem(bottomItemIndex)
-                                }
-                            },
-                            contentDescription = stringResource(R.string.ui_back_to_bottom_32282e),
-                            icon = MiuixIcons.Symbol.ArrowDown,
-                            isCoui = isCoui,
-                        )
-                    }
-                }
+                    .align(Alignment.CenterEnd)
+                    .padding(top = 24.dp),
+                onUserDragChange = { railDragging = it },
+            )
+            if (showFloatingCollapse) {
+                ChatCollapseFab(
+                    onCollapse = { workCollapseRegistry.collapseAll() },
+                    contentDescription = stringResource(R.string.work_collapse_steps),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        // 右移对齐：气泡右缘距屏幕右边 20dp（ChatMessageItem Row 的 end = 20dp，
+                        // LazyColumn contentPadding 与 itemModifier 水平均 0）；滚动条展开态占右缘
+                        // 21dp（13dp 缩进 + 8dp 宽），故取 21dp —— 圆钮右缘略超气泡 1dp，换不压滑块。
+                        .padding(end = 21.dp, bottom = bottomInset + 96.dp),
+                )
             }
         }
     }
 }
-
-/** 悬浮三圆统一几何：圆直径 36dp（原 40dp 减 4dp）、图标 16dp、间距 8dp。 */
-private val FloatingChatCircleSize = 36.dp
-private val FloatingChatCircleCouiSize = 32.dp
-private val FloatingChatCircleIconSize = 16.dp
-private val FloatingChatCircleSpacing = 8.dp
 
 /**
  * 悬浮「回到顶部」显示判定：列表已离开顶部（首项索引 > 0 或首项已有偏移）时才显示。
@@ -1401,35 +1323,6 @@ internal fun shouldShowFloatingScrollToTop(
     firstVisibleItemIndex: Int,
     firstVisibleItemScrollOffset: Int,
 ): Boolean = firstVisibleItemIndex > 0 || firstVisibleItemScrollOffset > 0
-
-@Composable
-private fun FloatingChatCircleButton(
-    onClick: () -> Unit,
-    contentDescription: String,
-    icon: top.yukonga.miuix.kmp.symbol.VariableSymbol,
-    isCoui: Boolean,
-    rotationZ: Float = 0f,
-) {
-    val circleSize = if (isCoui) FloatingChatCircleCouiSize else FloatingChatCircleSize
-    val iconTint = if (isCoui) {
-        MiuixTheme.colorScheme.onSurface.copy(alpha = 0.78f)
-    } else {
-        MiuixTheme.colorScheme.onSurface.copy(alpha = 0.85f)
-    }
-    Box(
-        modifier = Modifier
-            .size(circleSize)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = rememberSymbolVector(icon),
-            contentDescription = contentDescription,
-            modifier = Modifier.size(FloatingChatCircleIconSize).rotate(rotationZ),
-            tint = iconTint,
-        )
-    }
-}
 
 private data class BottomFollowLayout(
     val enabled: Boolean,
@@ -1630,7 +1523,6 @@ private fun AgentChatBottomBar(
     messageEdit: MessageEditUiState?,
     glassBackdrop: Backdrop?,
     backdropReady: Boolean = true,
-    couiBackdrop: CouiLayerBackdrop?,
     onSubmit: (String) -> Unit,
     onInterruptAndSubmit: (String) -> Unit,
     onSteerQueuedMessage: (String) -> Unit,
@@ -1673,11 +1565,6 @@ private fun AgentChatBottomBar(
         val progressiveBackdrop = glassBackdrop.takeIf {
             backdropReady && hasChatBackground && progressiveBlurEnabled
         }
-        // COUI 主题下 glassBackdrop 为空，改采样 couiChatBackdrop 走 COUI 的渐变模糊；
-        // 两者现在都挂在固定全屏 Box 上，且只在 Pager 停稳后挂载，采样坐标与内容对齐。
-        val progressiveCouiBackdrop = couiBackdrop.takeIf {
-            backdropReady && hasChatBackground && progressiveBlurEnabled
-        }
         val bottomScrimBrush = if (hasChatBackground) {
             Brush.verticalGradient(
                 0.0f to Color.Transparent,
@@ -1695,29 +1582,32 @@ private fun AgentChatBottomBar(
                 1.0f to surface,
             )
         }
+        // DstIn alpha 掩膜：底部带的上缘（接消息列表那一侧）alpha 收到 0，与未模糊内容无缝接上。
+        // 与顶部 MiuixTopBarBackdrop 同一套打法，方向镜像：顶部是「黑→透明」，底部是「透明→黑」。
+        val edgeFadeBrush = remember {
+            Brush.verticalGradient(
+                0f to Color.Transparent,
+                0.30f to Color.Black,
+                1f to Color.Black,
+            )
+        }
         val bottomBackdropModifier = if (progressiveBackdrop != null) {
             val tint = remember(surface) { listOf(BlendColorEntry(surface.copy(alpha = 0.2f))) }
+            // graphicsLayer 必须放在链首，把内层的模糊与 scrim 一起录进离屏层，
+            // DstIn 掩膜才能对它们生效（1.7.30 把它放在层外，掩膜对空图层混合，是空操作）。
             Modifier
+                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                .drawWithContent {
+                    drawContent()
+                    // DstIn：只按 mask 的 alpha 保留已绘制内容，颜色通道不参与。
+                    drawRect(brush = edgeFadeBrush, blendMode = BlendMode.DstIn)
+                }
                 .progressiveTextureBlur(
                     backdrop = progressiveBackdrop,
                     shape = RectangleShape,
                     gradient = ProgressiveBlur.Bottom.copy(curve = 0.25f),
                     blurRadius = GlassTopAppBarDefaults.ProgressiveBlurRadius.value,
                     colors = BlurDefaults.blurColors(blendColors = tint),
-                )
-                .drawWithContent {
-                    drawContent()
-                    drawRect(brush = bottomScrimBrush)
-                }
-        } else if (progressiveCouiBackdrop != null) {
-            val tint = remember(surface) { listOf(CouiBlendColorEntry(surface.copy(alpha = 0.2f))) }
-            Modifier
-                .couiProgressiveTextureBlur(
-                    backdrop = progressiveCouiBackdrop,
-                    shape = RectangleShape,
-                    blurRadius = 56f,
-                    gradient = CouiProgressiveBlur.Bottom.copy(curve = 1.6f),
-                    colors = CouiBlurDefaults.blurColors(blendColors = tint),
                 )
                 .drawWithContent {
                     drawContent()
@@ -1775,7 +1665,6 @@ private fun AgentChatBottomBar(
                 onRemoveFileReference = onRemoveFileReference,
                 onCancelMessageEdit = onCancelMessageEdit,
                 glassBackdrop = glassBackdrop,
-                couiBackdrop = couiBackdrop,
                 topStartSlot = topStartSlot,
                 latestUsage = latestUsage,
                 modifier = Modifier.fillMaxWidth(),
@@ -1948,31 +1837,20 @@ private fun SuggestionCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     val ink = MiuixTheme.colorScheme.onSurface.copy(alpha = 1f)
     val fill = ink.copy(alpha = if (isDark) 0.055f else 0.028f)
     val border = ink.copy(alpha = if (isDark) 0.10f else 0.065f)
     val interactionSource = remember { MutableInteractionSource() }
-    val shapeModifier = if (isCoui) {
-        val shape = CouiShape(15.dp, 2.2f)
-        Modifier
-            .couiButtonFeedback(isDark, interactionSource, enabled = true)
-            .clip(shape)
-            .background(fill, shape)
-            .border(0.5.dp, border, shape)
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-    } else {
-        Modifier
-            .glassPress(interactionSource)
-            .squircleSurface(color = fill, cornerRadius = 15.dp)
-            .squircleBorder(width = 0.5.dp, color = border, cornerRadius = 15.dp)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-            )
-    }
+    val shapeModifier = Modifier
+        .glassPress(interactionSource)
+        .squircleSurface(color = fill, cornerRadius = 15.dp)
+        .squircleBorder(width = 0.5.dp, color = border, cornerRadius = 15.dp)
+        .clickable(
+            interactionSource = interactionSource,
+            indication = null,
+            onClick = onClick,
+        )
     Row(
         modifier = modifier
             .then(shapeModifier)
