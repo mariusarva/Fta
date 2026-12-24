@@ -7,9 +7,8 @@ import io.github.mangi.eta.agent.model.AgentToolCatalog
 import io.github.mangi.eta.agent.model.AgentTraceFormatter
 import io.github.mangi.eta.agent.model.AgentModelClient
 import io.github.mangi.eta.agent.skill.SkillContext
-import io.github.mangi.eta.agent.subagent.SubagentToolGuard
+import io.github.mangi.eta.agent.subagent.SubagentProfile
 import io.github.mangi.eta.agent.tool.AgentToolCapabilities
-import io.github.mangi.eta.agent.tool.ToolExecutionDecision
 import io.github.mangi.eta.core.AgentLogger
 import io.github.mangi.eta.ui.model.toolCardAction
 import io.github.mangi.eta.ui.model.visibleOnCurrentDevice
@@ -147,6 +146,70 @@ class AppFunctionsTest {
           ]
         }
     """.trimIndent()
+
+    @Test
+    fun parsesRuntimeIntegerEnabledStatesFromShellListJson() {
+        val raw = """
+            {
+              "com.example.demo": [
+                {
+                  "AppFunctionStaticMetadata-com.example.demo": {
+                    "functionId": ["com.example.demo.DemoService#optInEnabled"],
+                    "enabledByDefault": [false]
+                  },
+                  "AppFunctionRuntimeMetadata-com.example.demo": {
+                    "AppFunctionRuntimeMetadata-com.example.demo": {
+                      "enabled": [1]
+                    }
+                  }
+                },
+                {
+                  "AppFunctionStaticMetadata-com.example.demo": {
+                    "functionId": ["com.example.demo.DemoService#optInDefault"],
+                    "enabledByDefault": [false]
+                  },
+                  "AppFunctionRuntimeMetadata-com.example.demo": {
+                    "AppFunctionRuntimeMetadata-com.example.demo": {
+                      "enabled": [0]
+                    }
+                  }
+                },
+                {
+                  "AppFunctionStaticMetadata-com.example.demo": {
+                    "functionId": ["com.example.demo.DemoService#defaultDisabledAtRuntime"],
+                    "enabledByDefault": [true]
+                  },
+                  "AppFunctionRuntimeMetadata-com.example.demo": {
+                    "AppFunctionRuntimeMetadata-com.example.demo": {
+                      "enabled": [2]
+                    }
+                  }
+                },
+                {
+                  "AppFunctionStaticMetadata-com.example.demo": {
+                    "functionId": ["com.example.demo.DemoService#defaultFollowsStatic"],
+                    "enabledByDefault": [true]
+                  },
+                  "AppFunctionRuntimeMetadata-com.example.demo": {
+                    "AppFunctionRuntimeMetadata-com.example.demo": {
+                      "enabled": [0]
+                    }
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+        val functions = AppFunctionMetadataParser.parseShellListJson(raw)
+            .getOrThrow()
+            .single()
+            .functions
+            .associateBy { it.functionId.substringAfter('#') }
+
+        assertEquals(true, functions["optInEnabled"]?.enabled)
+        assertEquals(false, functions["optInDefault"]?.enabled)
+        assertEquals(false, functions["defaultDisabledAtRuntime"]?.enabled)
+        assertEquals(true, functions["defaultFollowsStatic"]?.enabled)
+    }
 
     @Test
     fun parsesShellListJsonResolvesSchemasAndRejectsMalformedOutput() {
@@ -401,8 +464,12 @@ class AppFunctionsTest {
             skillContext = SkillContext.EMPTY,
             memoryContext = AgentMemoryContext.DISABLED,
             rootAvailable = true,
-            visibleToolNames = zeroNames.toSet(),
-        ).joinToString("\n") { it.content }
+        ).let { messages ->
+            (0 until messages.length())
+                .map { messages.getJSONObject(it) }
+                .filter { it.getString("role") == "system" }
+                .joinToString("\n") { it.getString("content") }
+        }
         assertFalse(promptWithoutTool.contains("app_functions"))
 
         // 权限门控：仅开 deviceDirectTools 时 action enum 仅保留 list；两者都关时完全移除
@@ -458,17 +525,14 @@ class AppFunctionsTest {
 
     @Test
     fun guardTraceRedactionAndUiProjectionMatchContracts() {
-        assertEquals(
-            ToolExecutionDecision.Allow,
-            SubagentToolGuard.evaluate("app_functions", """{"action":"LIST"}""", readonly = true),
-        )
-        val blocked = SubagentToolGuard.evaluate(
-            "app_functions",
-            """{"action":"execute","package_name":"com.example.demo","function_id":"stop"}""",
-            readonly = true,
-        )
-        assertTrue(blocked is ToolExecutionDecision.Reject)
-        assertEquals("SUBAGENT_READONLY_LOCKED", (blocked as ToolExecutionDecision.Reject).code)
+        // 官方 5b67d2d 起子分身护栏改由 SubagentProfile 白名单承担：app_functions 属禁用工具，
+        // 只读与可写 Profile 一律拒绝，护栏不再提供 evaluate/readonly 入口。
+        assertFalse(SubagentProfile.EXPLORE.isToolAllowed("app_functions"))
+        assertFalse(SubagentProfile.CODER.isToolAllowed("app_functions"))
+        assertFalse(SubagentProfile.PLAN.isToolAllowed("app_functions"))
+        assertTrue(SubagentProfile.EXPLORE.isToolAllowed("read_file"))
+        assertFalse(SubagentProfile.EXPLORE.isToolAllowed("write_file"))
+        assertTrue(SubagentProfile.CODER.isToolAllowed("write_file"))
 
         val formatter = AgentTraceFormatter()
         val argSummary = formatter.summarizeArguments(
