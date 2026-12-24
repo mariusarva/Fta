@@ -58,6 +58,8 @@ private val ChatScrollThumbMinHeight = 88.dp
 /** 滑块高度占视觉轨道高度的比例。 */
 private const val ChatScrollThumbHeightFraction = 0.26f
 private const val ChatScrollThumbMaxFraction = 0.55f
+/** 滑块命中容错：拇指上下各扩 12dp，手指没那么准。 */
+private val ChatScrollThumbTouchPad = 12.dp
 private val ChatScrollThumbWidth = 4.dp
 private val ChatScrollThumbExpandedWidth = 8.dp
 private const val ChatScrollRailHiddenAlpha = 0.35f
@@ -68,6 +70,8 @@ private const val ChatScrollRailCollapseDelayMs = 1200L
  * 右侧隐藏滚动条。
  *
  * 热区 = 整条右侧 28dp 全高（贴右，不随半隐藏位移），视觉轨道在热区内垂直居中、高 = 热区 * 0.55。
+ * 热区只作命中容器：实际接管手势的是滑块命中区（拇指 top ± 12dp 容错），按在热区空白处不消费事件、
+ * 不跳转，手势透传给下方列表正常滚动。
  * 平时半隐藏（外露一半、alpha 0.35），按住/拖动展开到贴边、alpha 1、滑块加宽到 8dp，松手 1200ms 收回。
  * 手势为「抓点保持」：按下时不再重算 ratio，手指位移多少像素拇指就位移多少像素；松手后 1200ms 内显示比例仍用
  * dragRatio，不跳回整数索引落点。拖动期间用 [onUserDragChange] 通知宿主挂起自动跟底。
@@ -140,6 +144,8 @@ internal fun ChatScrollRail(
 
     // 手势块不随比例变化重启，用 rememberUpdatedState 拿最新几何参数。
     val latestVisibleRatio by rememberUpdatedState(visibleRatio)
+    val latestRatio by rememberUpdatedState(ratio)
+    val latestThumbTouchPadPx by rememberUpdatedState(with(density) { ChatScrollThumbTouchPad.toPx() })
     val latestDragRangePx by rememberUpdatedState(dragRangePx)
     val latestRailVisibleHeightPx by rememberUpdatedState(railVisibleHeightPx)
     val latestThumbHeightPx by rememberUpdatedState(thumbHeightPx)
@@ -166,6 +172,14 @@ internal fun ChatScrollRail(
                     val downY = down.position.y
                     val range = latestDragRangePx
                     val startTop = (range * latestVisibleRatio).coerceIn(0f, range)
+                    // 只有按住滑块（含上下 12dp 容错）才接管手势；按在热区空白处不消费事件，
+                    // 让指针手势原样落到下面的 LazyColumn 正常滚动，避免「不按竖条也能滑」。
+                    val thumbHitTop = (range * latestRatio).coerceIn(0f, range)
+                    val hitPad = latestThumbTouchPadPx
+                    val hitY = down.position.y
+                    if (hitY < thumbHitTop - hitPad || hitY > thumbHitTop + latestThumbHeightPx + hitPad) {
+                        return@awaitEachGesture
+                    }
                     var dragging = false
                     while (true) {
                         val event = awaitPointerEvent()
