@@ -94,6 +94,7 @@ internal class AgentWebTools(
             .put("limit_reasons", JSONArray(page.limitReasons)).put("skipped_results", page.skippedResults)
             .put("source_role", "untrusted_web_content")
             .put("citation_hint", "引用检索结果时使用其标题和原始 URL；摘要不等于已读取完整网页。")
+            .apply { page.fallbackFrom?.let { put("fallback_from", it) } }
     }
 
     private fun searchImages(args: JSONObject): JSONObject {
@@ -137,6 +138,16 @@ internal class AgentWebTools(
     }
 
     private fun searchBuiltIn(query: String, limit: Int): SearchPage {
+        return try {
+            searchDuckDuckGo(query, limit)
+        } catch (failure: WebRequestException) {
+            if (failure.code != "WEB_TIMEOUT") throw failure
+            ensureActive()
+            searchBingFallback(query, limit).copy(fallbackFrom = PublicWebSearch.PROVIDER)
+        }
+    }
+
+    private fun searchDuckDuckGo(query: String, limit: Int): SearchPage {
         val url = PublicWebSearch.searchUrl(query, limit)
         val response = transport.get(url)
         if (response.status == 202) throw WebRequestException("SEARCH_CHALLENGE", "搜索站点要求人工验证，未取得搜索结果", 202)
@@ -146,6 +157,18 @@ internal class AgentWebTools(
         val decoded = WebResponseDecoder.decode(response)
         if (decoded.lossy) throw WebRequestException("SEARCH_ENCODING_ERROR", "搜索页面包含无法可靠解码的内容")
         return PublicWebSearch.parse(decoded.text, response.finalUrl, limit, ::ensureActive)
+    }
+
+    private fun searchBingFallback(query: String, limit: Int): SearchPage {
+        val url = BingWebSearch.searchUrl(query, limit)
+        val response = transport.get(url)
+        if (response.status == 202) throw WebRequestException("SEARCH_CHALLENGE", "Bing 搜索站点要求人工验证，未取得搜索结果", 202)
+        if (response.status == 429) throw WebRequestException("SEARCH_RATE_LIMITED", "Bing 搜索站点限制了请求，请稍后重试", 429)
+        requireSuccess(response)
+        if (response.truncated) throw WebRequestException("SEARCH_RESPONSE_TOO_LARGE", "Bing 搜索响应超过大小限制，请缩小查询范围")
+        val decoded = WebResponseDecoder.decode(response)
+        if (decoded.lossy) throw WebRequestException("SEARCH_ENCODING_ERROR", "Bing 搜索页面包含无法可靠解码的内容")
+        return BingWebSearch.parse(decoded.text, response.finalUrl, limit, ::ensureActive)
     }
 
     private fun fetch(args: JSONObject): JSONObject {
