@@ -70,7 +70,8 @@ class AppearanceSettingsRepositoryTest {
         file.outputStream().use {
             PreferencesFileSerializer.writeTo(preferencesOf(style to "coui", mode to "dark"), it)
         }
-        for (expected in listOf(AppearanceUiStyle.MIUIX, AppearanceUiStyle.COUI)) {
+        // 入口隐藏后老数据里的 coui 一律回落 MIUIX。
+        for (expected in listOf(AppearanceUiStyle.MIUIX, AppearanceUiStyle.MIUIX)) {
             val job = Job()
             try {
                 val store = PreferenceDataStoreFactory.create(

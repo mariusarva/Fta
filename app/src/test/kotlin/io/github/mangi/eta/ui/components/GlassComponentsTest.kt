@@ -539,18 +539,9 @@ class GlassComponentsTest {
             }
             pumpFrames(activity, frameClock)
 
-            // 打开界面样式下拉并点击 COUI
-            clickByText(activity, activity.getString(R.string.appearance_ui_style))
-            pumpFrames(activity, frameClock)
-            clickByText(activity, activity.getString(R.string.appearance_ui_style_coui))
-            appearance = appearance.copy(uiStyle = AppearanceUiStyle.COUI)
-            pumpFrames(activity, frameClock)
+            // 界面样式入口已隐藏：页面固定 MIUIX，不再有样式下拉。
             assertTrue(collectAllTexts(activity).any { it == activity.getString(R.string.appearance_title) })
-
-            // 切回 MIUIX 并等待动画与布局稳定
-            appearance = appearance.copy(uiStyle = AppearanceUiStyle.MIUIX)
-            repeat(4) { pumpFrames(activity, frameClock) }
-            assertTrue(collectAllTexts(activity).any { it == activity.getString(R.string.appearance_title) })
+            assertTrue(collectAllTexts(activity).none { it == "COUI" })
 
             clickByText(activity, activity.getString(R.string.appearance_theme_mode))
             repeat(4) { pumpFrames(activity, frameClock) }

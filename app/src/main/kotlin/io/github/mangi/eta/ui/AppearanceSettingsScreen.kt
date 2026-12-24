@@ -131,19 +131,6 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
         stringResource(R.string.appearance_suggestion_hidden),
     )
 
-    fun selectUiStyle(uiStyle: AppearanceUiStyle) {
-        coroutineScope.launch {
-            AppearanceSettingsRepository.selectUiStyle(uiStyle)
-        }
-    }
-
-    val uiStyles = remember { AppearanceUiStyle.entries.sortedBy { it != AppearanceUiStyle.Default } }
-    val uiStyleLabels = uiStyles.map { style ->
-        when (style) {
-            AppearanceUiStyle.MIUIX -> stringResource(R.string.appearance_ui_style_miuix)
-            AppearanceUiStyle.COUI -> stringResource(R.string.appearance_ui_style_coui)
-        }
-    }
     val themeModes = AppearanceThemeMode.entries
     val themeModeLabels = listOf(
         stringResource(R.string.appearance_theme_system),
@@ -183,16 +170,6 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                 onBack = onBack,
             ) {
                 CouiPreferenceGroup(title = stringResource(R.string.appearance_group_color)) {
-                    item {
-                        CouiDropdownPreference(
-                            title = stringResource(R.string.appearance_ui_style),
-                            items = uiStyleLabels,
-                            selectedIndex = uiStyles.indexOf(appearance.uiStyle),
-                            onSelectedIndexChange = { index ->
-                                uiStyles.getOrNull(index)?.let(::selectUiStyle)
-                            },
-                        )
-                    }
                     item {
                         CouiDropdownPreference(
                             title = stringResource(R.string.appearance_theme_mode),
@@ -314,15 +291,6 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                             .padding(horizontal = 12.dp)
                             .padding(bottom = 12.dp),
                     ) {
-                        GlassDropdownPreference(
-                            title = stringResource(R.string.appearance_ui_style),
-                            items = uiStyleLabels,
-                            selectedIndex = uiStyles.indexOf(appearance.uiStyle),
-                            backdrop = backdrop,
-                            onSelectedIndexChange = { index ->
-                                uiStyles.getOrNull(index)?.let(::selectUiStyle)
-                            },
-                        )
                         GlassDropdownPreference(
                             title = stringResource(R.string.appearance_theme_mode),
                             items = themeModeLabels,

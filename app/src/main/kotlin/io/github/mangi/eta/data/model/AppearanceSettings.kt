@@ -133,10 +133,11 @@ enum class AppearanceUiStyle(val persistedValue: String) {
     companion object {
         val Default = MIUIX
         // 仅在需要让已有用户重新采用默认样式时递增。
-        internal const val DEFAULT_REVISION = 1
+        internal const val DEFAULT_REVISION = 2
 
+        // 界面样式入口已隐藏：老数据里的 coui 一律回落 MIUIX（枚举成员保留以兼容旧分支编译）。
         fun fromPersistedValue(value: String?): AppearanceUiStyle =
-            entries.firstOrNull { it.persistedValue == value } ?: Default
+            if (value == MIUIX.persistedValue) MIUIX else Default
     }
 }
 

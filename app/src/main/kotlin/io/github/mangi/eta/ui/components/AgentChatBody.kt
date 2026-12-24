@@ -73,7 +73,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -174,9 +173,6 @@ import kotlin.math.min
 import io.github.suqi8.coui.kmp.blur.LayerBackdrop as CouiLayerBackdrop
 import io.github.suqi8.coui.kmp.squircle.SquircleShape as CouiShape
 import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.ArrowDown
-import top.yukonga.miuix.kmp.icon.symbol.ExpandLess
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 
 /**
@@ -933,24 +929,12 @@ internal fun AgentConversationMessages(
     val isAtBottom by remember(scrollState) {
         derivedStateOf { !scrollState.canScrollForward }
     }
-    val canScrollBackward by remember(scrollState) {
-        derivedStateOf {
-            shouldShowFloatingScrollToTop(
-                firstVisibleItemIndex = scrollState.firstVisibleItemIndex,
-                firstVisibleItemScrollOffset = scrollState.firstVisibleItemScrollOffset,
-            )
-        }
-    }
-    val canScrollForward by remember(scrollState) {
-        derivedStateOf { scrollState.canScrollForward }
-    }
     val isListMeasured by remember(scrollState) {
         derivedStateOf {
             scrollState.layoutInfo.let { it.totalItemsCount > 0 && it.viewportEndOffset > it.viewportStartOffset }
         }
     }
     val densityScale = LocalDensity.current.density
-    val coroutineScope = rememberCoroutineScope()
     var expandSuppressVersion by remember { mutableIntStateOf(0) }
     var suppressAutoReanchor by remember { mutableStateOf(false) }
 
@@ -1321,78 +1305,25 @@ internal fun AgentConversationMessages(
                 }
             }
 
-            // 右下角固定三圆槽位（上=回顶部、中=收起、下=回底部）：三个槽位始终占位，
-            // 只切换各自显隐，出现/消失不会让其余圆钮跳动；图标统一 16dp，间距 8dp。
-            Column(
+            // 右侧半隐藏滚动条（居中 55%）与半隐藏折叠按钮（底部上方 96dp）：互不重叠。
+            ChatScrollRail(
+                scrollState = scrollState,
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp)
-                    .padding(bottom = bottomInset + 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(FloatingChatCircleSpacing),
-            ) {
-                Box(
-                    modifier = Modifier.size(FloatingChatCircleSize),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (canScrollBackward) {
-                        FloatingChatCircleButton(
-                            onClick = {
-                                suppressAutoReanchor = false
-                                onBottomAnchorChanged(false)
-                                coroutineScope.launch {
-                                    scrollState.animateScrollToItem(0)
-                                }
-                            },
-                            contentDescription = stringResource(R.string.ui_back_to_top_7c3a1f),
-                            icon = MiuixIcons.Symbol.ArrowDown,
-                            rotationZ = 180f,
-                            isCoui = isCoui,
-                        )
-                    }
-                }
-                Box(
-                    modifier = Modifier.size(FloatingChatCircleSize),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (showFloatingCollapse) {
-                        FloatingChatCircleButton(
-                            onClick = { workCollapseRegistry.collapseAll() },
-                            contentDescription = stringResource(R.string.work_collapse_steps),
-                            icon = MiuixIcons.Symbol.ExpandLess,
-                            isCoui = isCoui,
-                        )
-                    }
-                }
-                Box(
-                    modifier = Modifier.size(FloatingChatCircleSize),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (canScrollForward) {
-                        FloatingChatCircleButton(
-                            onClick = {
-                                suppressAutoReanchor = false
-                                onBottomAnchorChanged(true)
-                                coroutineScope.launch {
-                                    scrollState.animateScrollToItem(bottomItemIndex)
-                                }
-                            },
-                            contentDescription = stringResource(R.string.ui_back_to_bottom_32282e),
-                            icon = MiuixIcons.Symbol.ArrowDown,
-                            isCoui = isCoui,
-                        )
-                    }
-                }
+                    .align(Alignment.CenterEnd)
+                    .padding(top = 24.dp),
+            )
+            if (showFloatingCollapse) {
+                ChatCollapseFab(
+                    onCollapse = { workCollapseRegistry.collapseAll() },
+                    contentDescription = stringResource(R.string.work_collapse_steps),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(bottom = bottomInset + 96.dp),
+                )
             }
         }
     }
 }
-
-/** 悬浮三圆统一几何：圆直径 36dp（原 40dp 减 4dp）、图标 16dp、间距 8dp。 */
-private val FloatingChatCircleSize = 36.dp
-private val FloatingChatCircleCouiSize = 32.dp
-private val FloatingChatCircleIconSize = 16.dp
-private val FloatingChatCircleSpacing = 8.dp
 
 /**
  * 悬浮「回到顶部」显示判定：列表已离开顶部（首项索引 > 0 或首项已有偏移）时才显示。
@@ -1401,35 +1332,6 @@ internal fun shouldShowFloatingScrollToTop(
     firstVisibleItemIndex: Int,
     firstVisibleItemScrollOffset: Int,
 ): Boolean = firstVisibleItemIndex > 0 || firstVisibleItemScrollOffset > 0
-
-@Composable
-private fun FloatingChatCircleButton(
-    onClick: () -> Unit,
-    contentDescription: String,
-    icon: top.yukonga.miuix.kmp.symbol.VariableSymbol,
-    isCoui: Boolean,
-    rotationZ: Float = 0f,
-) {
-    val circleSize = if (isCoui) FloatingChatCircleCouiSize else FloatingChatCircleSize
-    val iconTint = if (isCoui) {
-        MiuixTheme.colorScheme.onSurface.copy(alpha = 0.78f)
-    } else {
-        MiuixTheme.colorScheme.onSurface.copy(alpha = 0.85f)
-    }
-    Box(
-        modifier = Modifier
-            .size(circleSize)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = rememberSymbolVector(icon),
-            contentDescription = contentDescription,
-            modifier = Modifier.size(FloatingChatCircleIconSize).rotate(rotationZ),
-            tint = iconTint,
-        )
-    }
-}
 
 private data class BottomFollowLayout(
     val enabled: Boolean,
