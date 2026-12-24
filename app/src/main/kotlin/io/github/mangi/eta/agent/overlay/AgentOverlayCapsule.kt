@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.overlay
 
+import io.github.mangi.eta.ui.components.pulseAlpha
+import io.github.mangi.eta.ui.components.rememberSteppedPhase
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -7,13 +9,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -56,6 +54,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -408,34 +407,27 @@ private fun PhaseIndicator(phase: AgentOverlayPhase, accent: Color) {
         )
         return
     }
-    val transition = rememberInfiniteTransition(label = "capsule_indicator")
-    val rotation by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(1100, easing = androidx.compose.animation.core.LinearEasing)),
-        label = "capsule_indicator_rotation",
-    )
-    val breathe by transition.animateFloat(
-        initialValue = 0.55f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-        label = "capsule_indicator_breathe",
-    )
+    // 旋转弧与呼吸同用窗口 30fps 步进时钟：两组相位都在绘制阶段读取，系统关闭动画时停在静态姿态。
+    val spinPhase = rememberSteppedPhase(1_100)
+    val breathPhase = rememberSteppedPhase(1_800)
     Box(
         modifier = Modifier
             .size(size)
-            .graphicsLayer { rotationZ = rotation }
             .drawBehind {
+                val rotation = (spinPhase.value ?: 0f) * 360f
+                val breathe = breathPhase.value?.let { pulseAlpha(it, minAlpha = 0.55f) } ?: 1f
                 val radius = this.size.minDimension / 2f
                 val center = Offset(radius, radius)
-                drawCircle(accent.copy(alpha = 0.18f), radius)
-                drawArc(
-                    brush = Brush.sweepGradient(listOf(Color.Transparent, accent), center),
-                    startAngle = 0f,
-                    sweepAngle = 300f,
-                    useCenter = false,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(radius * 0.34f, cap = androidx.compose.ui.graphics.StrokeCap.Round),
-                )
+                rotate(degrees = rotation, pivot = center) {
+                    drawCircle(accent.copy(alpha = 0.18f), radius)
+                    drawArc(
+                        brush = Brush.sweepGradient(listOf(Color.Transparent, accent), center),
+                        startAngle = 0f,
+                        sweepAngle = 300f,
+                        useCenter = false,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(radius * 0.34f, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                    )
+                }
                 drawCircle(accent.copy(alpha = breathe), radius * 0.26f, center)
             },
     )

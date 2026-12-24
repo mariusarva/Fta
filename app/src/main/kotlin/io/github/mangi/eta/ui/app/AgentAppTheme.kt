@@ -29,6 +29,8 @@ import io.github.mangi.eta.data.model.AppearancePaletteStyle
 import io.github.mangi.eta.data.model.AppearanceSettings
 import io.github.mangi.eta.data.model.AppearanceThemeMode
 import io.github.mangi.eta.ui.components.DemandSceneBackdrop
+import io.github.mangi.eta.ui.components.LocalSteppedAnimationClock
+import io.github.mangi.eta.ui.components.rememberSteppedAnimationClock
 import io.github.mangi.eta.ui.components.EtaTopLayerHost
 import io.github.mangi.eta.ui.components.EtaTopLayerState
 import io.github.mangi.eta.ui.components.TopLayerHost
@@ -154,6 +156,7 @@ fun AgentAppTheme(
                 LocalResolvedDarkMode provides isDark,
                 LocalPlatformDensity provides platformDensity,
                 LocalDensity provides appDensity,
+                LocalSteppedAnimationClock provides rememberSteppedAnimationClock(),
                 LocalTopLayer provides browserTopLayer,
             ) {
                 if (!contentMounted) {

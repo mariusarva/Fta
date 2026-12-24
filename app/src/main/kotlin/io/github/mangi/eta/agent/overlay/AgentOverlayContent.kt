@@ -1,14 +1,10 @@
 package io.github.mangi.eta.agent.overlay
 
+import io.github.mangi.eta.ui.components.rememberSteppedPhase
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -160,18 +156,12 @@ internal fun AgentOverlayGlow(
     LaunchedEffect(Unit) { shown = true }
     val reveal by animateFloatAsState(if (shown) 1f else 0f, tween(420), label = "edge_reveal")
 
-    val rotation = if (running) {
-        val transition = rememberInfiniteTransition(label = "edge_light")
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
-            label = "edge_rotation",
-        ).value
-    } else 0f
+    // 四边流光同样挂在窗口 30fps 步进时钟上，旋转角只在绘制阶段读取。
+    val edgePhase = if (running) rememberSteppedPhase(4_200) else null
 
     Box(
         modifier = Modifier.fillMaxSize().drawBehind {
+            val rotation = (edgePhase?.value ?: 0f) * 360f
             val density = this.density
             val inset = 1.5f * density
             // 光带沿屏幕轮廓的连续曲线走：路径向内收 inset，转角同步减小，保证与屏幕边缘等距。

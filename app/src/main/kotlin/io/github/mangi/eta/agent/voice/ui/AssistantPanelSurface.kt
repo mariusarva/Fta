@@ -1,14 +1,9 @@
 package io.github.mangi.eta.agent.voice.ui
 
+import io.github.mangi.eta.ui.components.rememberSteppedPhase
 import android.util.LruCache
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -593,26 +588,12 @@ internal fun AssistantVoiceOrb(
     level: () -> Float,
     modifier: Modifier = Modifier.size(22.dp),
 ) {
-    val transition = rememberInfiniteTransition(label = "assistant_voice_orb")
-    val orbitPhase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1500, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "assistant_voice_orb_phase",
-    )
-    val spinDegrees by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1150, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "assistant_voice_orb_spin",
-    )
+    // 聆听声波与识别光环共用窗口 30fps 步进时钟：相位只在绘制阶段读取，系统关闭动画时取静态值。
+    val orbPhase = rememberSteppedPhase(1_500)
+    val spinPhase = rememberSteppedPhase(1_150)
     Canvas(modifier = modifier) {
+        val orbitPhase = (orbPhase.value ?: 0.25f) * (2.0 * PI).toFloat()
+        val spinDegrees = (spinPhase.value ?: 0f) * 360f
         val center = Offset(size.width * 0.5f, size.height * 0.5f)
         val radius = size.minDimension * 0.5f
         val gradient = Brush.linearGradient(

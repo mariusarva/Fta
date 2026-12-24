@@ -170,7 +170,7 @@ internal fun ContextCompactionMarker(
     val canInspect = !message.running && !failed && (resolvedSummary != null || hasMetrics)
     var showSheet by rememberSaveable(message.id) { mutableStateOf(false) }
 
-    val pulseAlpha = rememberActivePulse(active = message.running, label = "compaction_pulse")
+    val pulse = rememberDrawPhasePulse(active = message.running, minAlpha = 0.58f)
     val colors = MiuixTheme.colorScheme
     val pillShape = RoundedCornerShape(percent = 50)
     val noticeAlpha = resolveChatSurfaceAlpha(
@@ -238,7 +238,7 @@ internal fun ContextCompactionMarker(
                 contentDescription = null,
                 modifier = Modifier
                     .size(12.5.dp)
-                    .graphicsLayer(alpha = if (message.running) pulseAlpha else 1f),
+                    .graphicsLayer { alpha = pulse?.value ?: 1f },
                 tint = iconTint,
             )
             Spacer(modifier = Modifier.width(6.dp))
