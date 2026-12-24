@@ -313,6 +313,61 @@ class AgentWebToolsTest {
         }
     }
 
+    @Test fun timeoutOnBuiltinFallsBackToBing() {
+        val bingHtml = "<html><body><ol id='b_results'><li class='b_algo'><div class='b_algoheader'>" +
+            "<a href='https://example.test/bing-item'><h2>Bing 回退结果</h2></a></div>" +
+            "<div class='b_caption'><p>来自 Bing 的摘要</p></div></li></ol></body></html>"
+        val client = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
+            val request = chain.request()
+            if (request.url.host.endsWith("duckduckgo.com")) {
+                throw java.net.SocketTimeoutException("connect timed out")
+            }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .header("Content-Type", "text/html; charset=utf-8")
+                .body(bingHtml.toResponseBody()).build()
+        }).build()
+        AgentWebTools(WebHttpTransport(client)).use { tools ->
+            val result = call(tools, "web_search", JSONObject().put("query", "example"))
+            assertTrue(result.toString(), result.getBoolean("ok"))
+            assertEquals("bing_html", result.getString("provider"))
+            assertEquals("duckduckgo_html", result.getString("fallback_from"))
+            assertEquals("https://example.test/bing-item",
+                result.getJSONArray("results").getJSONObject(0).getString("url"))
+        }
+    }
+
+    @Test fun nonTimeoutBuiltinErrorDoesNotFallback() {
+        val hosts = mutableListOf<String>()
+        val client = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
+            val request = chain.request()
+            hosts.add(request.url.host)
+            if (request.url.host.endsWith("duckduckgo.com")) {
+                throw java.io.IOException("connection reset")
+            }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .header("Content-Type", "text/html")
+                .body("<html><body></body></html>".toResponseBody()).build()
+        }).build()
+        AgentWebTools(WebHttpTransport(client)).use { tools ->
+            val result = call(tools, "web_search", JSONObject().put("query", "example"))
+            assertFalse(result.toString(), result.getBoolean("ok"))
+            assertEquals("WEB_NETWORK_ERROR", result.getString("code"))
+            assertTrue(hosts.isNotEmpty())
+            assertTrue(hosts.none { it == "bing.com" || it.endsWith(".bing.com") })
+        }
+    }
+
+    @Test fun fallbackBingTimeoutAlsoReturnsTimeout() {
+        val client = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
+            throw java.net.SocketTimeoutException("timed out")
+        }).build()
+        AgentWebTools(WebHttpTransport(client)).use { tools ->
+            val result = call(tools, "web_search", JSONObject().put("query", "example"))
+            assertFalse(result.toString(), result.getBoolean("ok"))
+            assertEquals("WEB_TIMEOUT", result.getString("code"))
+        }
+    }
+
     private fun tools() = AgentWebTools(WebHttpTransport(OkHttpClient()), now = { Instant.parse("2026-10-05T08:00:00Z") })
     private fun call(tools: AgentWebTools, name: String, args: JSONObject): JSONObject = JSONObject(tools.execute(name, args))
 }

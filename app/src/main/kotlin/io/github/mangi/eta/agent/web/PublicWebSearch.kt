@@ -25,6 +25,7 @@ internal data class SearchPage(
     val scope: String = "first_page",
     val limitReasons: List<String> = emptyList(),
     val skippedResults: Int = 0,
+    val fallbackFrom: String? = null,
 )
 
 internal class WebSearchException(val code: String, message: String) : IllegalArgumentException(message)
