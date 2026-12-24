@@ -42,8 +42,6 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.roleplay.CharacterAvatarKind
 import io.github.mangi.eta.agent.roleplay.CharacterMacros
 import io.github.mangi.eta.agent.roleplay.CharacterProfile
-import io.github.mangi.eta.data.model.AppearanceUiStyle
-import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.CharacterAnimatedAvatar
 import io.github.mangi.eta.ui.components.CharacterAvatar
 import io.github.mangi.eta.ui.components.rememberCharacterImage

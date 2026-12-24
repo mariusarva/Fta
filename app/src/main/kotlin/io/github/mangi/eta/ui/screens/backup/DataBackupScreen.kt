@@ -19,7 +19,6 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.core.safeStackTrace
-import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.repository.EtaBackupSummary
 import io.github.mangi.eta.data.repository.EtaModuleBackup
 import io.github.mangi.eta.data.repository.EtaModuleBackupInfo
@@ -27,7 +26,6 @@ import io.github.mangi.eta.data.repository.EtaModuleProjectOption
 import io.github.mangi.eta.data.repository.EtaModuleSelection
 import io.github.mangi.eta.data.repository.EtaModuleSummary
 import io.github.mangi.eta.data.repository.EtaModuleUnitOption
-import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.MiuixDialogActions
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
@@ -697,7 +695,6 @@ internal fun DataBackupScreen(
     // ---- 按单元备份 / 按单元恢复对话框 ----
     ModuleExportDialog(
         show = showModuleExportDialog,
-        uiStyle = LocalUiStyle.current,
         selection = moduleExportSelection,
         projects = moduleProjects,
         units = moduleUnits,
@@ -708,7 +705,6 @@ internal fun DataBackupScreen(
     )
     ModuleRestoreDialog(
         show = showModuleRestoreDialog,
-        uiStyle = LocalUiStyle.current,
         info = moduleRestoreInfo,
         units = moduleRestoreUnits,
         selection = moduleRestoreSelection,
@@ -723,7 +719,6 @@ internal fun DataBackupScreen(
     // ---- 自动备份对话框 ----
     AutoBackupChoiceDialog(
         show = showIntervalDialog,
-        uiStyle = LocalUiStyle.current,
         title = "备份间隔",
         summary = "备份间隔越短，越费电；1 小时档不看内容指纹，每次都会写一份。",
         options = AutoBackupSettings.INTERVAL_OPTIONS.map { it.toString() to "$it 小时" },
@@ -743,7 +738,6 @@ internal fun DataBackupScreen(
     )
     AutoBackupChoiceDialog(
         show = showKeepDialog,
-        uiStyle = LocalUiStyle.current,
         title = "保留份数",
         summary = "超出的按时间戳倒序删除最旧的。预设之外可直接输入 1–60 的任意份数。",
         options = AutoBackupSettings.KEEP_OPTIONS.map { it.toString() to "$it 份" },
@@ -763,7 +757,6 @@ internal fun DataBackupScreen(
     )
     AutoBackupChoiceDialog(
         show = showFormatDialog,
-        uiStyle = LocalUiStyle.current,
         title = "备份格式",
         summary = "全量 zip 会一并打包私有文件（模型、日志、技能），体积更大。",
         options = listOf(
@@ -779,7 +772,6 @@ internal fun DataBackupScreen(
     )
     AutoBackupHistoryDialog(
         show = showHistoryDialog,
-        uiStyle = LocalUiStyle.current,
         backups = autoBackups,
         onDismiss = { showHistoryDialog = false },
         onDelete = { backup ->
@@ -807,7 +799,6 @@ private data class AutoBackupCustomInput(
 @Composable
 private fun AutoBackupChoiceDialog(
     show: Boolean,
-    uiStyle: AppearanceUiStyle,
     title: String,
     options: List<Pair<String, String>>,
     selected: String,
@@ -928,7 +919,6 @@ private fun AutoBackupChoiceList(
 @Composable
 private fun AutoBackupHistoryDialog(
     show: Boolean,
-    uiStyle: AppearanceUiStyle,
     backups: List<AutoBackupFile>,
     onDismiss: () -> Unit,
     onDelete: (AutoBackupFile) -> Unit,
@@ -1061,7 +1051,6 @@ private fun showBackupReport(context: Context) {
 @Composable
 private fun ModuleExportDialog(
     show: Boolean,
-    uiStyle: AppearanceUiStyle,
     selection: EtaModuleSelection,
     projects: List<EtaModuleProjectOption>,
     units: List<EtaModuleUnitOption>,
@@ -1274,7 +1263,6 @@ private fun ModuleExportList(
 @Composable
 private fun ModuleRestoreDialog(
     show: Boolean,
-    uiStyle: AppearanceUiStyle,
     info: EtaModuleBackupInfo?,
     units: List<String>,
     selection: EtaModuleSelection,

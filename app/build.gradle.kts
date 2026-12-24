@@ -58,8 +58,9 @@ android {
         // 保证覆盖安装不会因 versionCode 回退被系统拒绝。
         // 1.6 大版本：基准跳到 2026160000，必须大于 1.5 最后构建值 2026150078。
         // 1.7 大版本：基准跳到 2026170000，必须大于 1.6 最后构建值 2026160016。
-        val forkBaseCode = 2026170000
-        val forkBaseName = "1.7"
+        // 1.8 大版本：基准跳到 2026180000，必须大于 1.7 最后构建值 2026170032（COUI 收口版）。
+        val forkBaseCode = 2026180000
+        val forkBaseName = "1.8"
         versionCode = forkBaseCode + forkVersion
         versionName = "$forkBaseName.$forkVersion"
 
@@ -191,15 +192,10 @@ dependencies {
     implementation(libs.libxposed.service)
     implementation(libs.dexkit)
     constraints {
-        // 延续旧依赖图中两套 UI 共用的窗口尺寸和 Android 兼容组件版本。
+        // 延续旧依赖图中共用的窗口尺寸和 Android 兼容组件版本。
         implementation(libs.androidx.compose.window.size)
         implementation(libs.androidx.core.ktx)
     }
-    implementation(libs.coui.ui)
-    implementation(libs.coui.preference)
-    implementation(libs.coui.icons)
-    implementation(libs.coui.blur)
-    implementation(libs.coui.squircle)
     implementation(libs.miuix.ui)
     implementation(libs.miuix.blur)
     implementation(libs.miuix.glass)

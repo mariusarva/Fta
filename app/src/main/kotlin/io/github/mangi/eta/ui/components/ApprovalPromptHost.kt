@@ -13,8 +13,6 @@ import androidx.compose.ui.platform.LocalContext
 import io.github.mangi.eta.agent.approval.ApprovalRequest
 import io.github.mangi.eta.agent.approval.PendingApprovalStore
 import io.github.mangi.eta.agent.approval.TaskApprovalGrant
-import io.github.mangi.eta.data.model.AppearanceUiStyle
-import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDialog
 

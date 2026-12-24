@@ -117,7 +117,6 @@ fun AgentAppTheme(
         withFrameNanos { }
         contentMounted = true
     }
-    val effectiveStyle = mountedStyle
 
     MiuixTheme(controller = controller) {
         val baseMiuixColors = MiuixTheme.colorScheme
@@ -153,7 +152,6 @@ fun AgentAppTheme(
                 LocalContentColor provides themedMiuixColors.onBackground,
                 LocalAppearanceSettings provides appearance,
                 LocalResolvedDarkMode provides isDark,
-                LocalUiStyle provides effectiveStyle,
                 LocalPlatformDensity provides platformDensity,
                 LocalDensity provides appDensity,
                 LocalTopLayer provides browserTopLayer,

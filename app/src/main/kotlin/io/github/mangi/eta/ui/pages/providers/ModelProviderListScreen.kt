@@ -30,14 +30,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
-import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.ProviderSetting
 import io.github.mangi.eta.data.model.ProviderSourceTypes
 import io.github.mangi.eta.data.model.typeLabel
 import io.github.mangi.eta.data.provider.BuiltinProviders
 import io.github.mangi.eta.data.repository.ProviderRepository
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
-import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.EtaPreferenceGroupItem
 import io.github.mangi.eta.ui.components.MiuixDialogActions
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
@@ -209,22 +207,20 @@ internal fun ModelProviderListScreen(
         }
     }
 
-    if (LocalUiStyle.current == AppearanceUiStyle.MIUIX) {
-        GlassDialog(
-            show = providerToDelete != null,
-            backdrop = currentGlassOverlayBackdrop(),
-            title = stringResource(R.string.ui_remove_provider_9f848f),
-            summary = stringResource(R.string.provider_delete_summary, activeDeleteName),
-            onDismissRequest = { providerToDelete = null },
-            onDismissFinished = { if (providerToDelete == null) retainedProviderToDelete = null },
-        ) {
-            MiuixDialogActions(
-                confirmText = stringResource(R.string.ui_delete_3755f5),
-                destructive = true,
-                onCancel = { providerToDelete = null },
-                onConfirm = onConfirmDelete,
-            )
-        }
+    GlassDialog(
+        show = providerToDelete != null,
+        backdrop = currentGlassOverlayBackdrop(),
+        title = stringResource(R.string.ui_remove_provider_9f848f),
+        summary = stringResource(R.string.provider_delete_summary, activeDeleteName),
+        onDismissRequest = { providerToDelete = null },
+        onDismissFinished = { if (providerToDelete == null) retainedProviderToDelete = null },
+    ) {
+        MiuixDialogActions(
+            confirmText = stringResource(R.string.ui_delete_3755f5),
+            destructive = true,
+            onCancel = { providerToDelete = null },
+            onConfirm = onConfirmDelete,
+        )
     }
 }
 

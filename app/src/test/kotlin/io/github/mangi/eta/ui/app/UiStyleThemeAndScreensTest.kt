@@ -49,12 +49,9 @@ import io.github.mangi.eta.agent.overlay.AgentOverlayState
 import io.github.mangi.eta.agent.overlay.AgentOverlayStatus
 import io.github.mangi.eta.agent.overlay.AgentResultCard
 import io.github.mangi.eta.data.model.AppearanceSettings
-import io.github.mangi.eta.data.model.AppearanceUiStyle
+import io.github.mangi.eta.data.model.AppearanceThemeMode
 import io.github.mangi.eta.ui.AppearanceSettingsScreen
 import io.github.mangi.eta.ui.SettingsScreen
-import io.github.mangi.eta.ui.components.coui.CouiBottomSheet
-import io.github.mangi.eta.ui.components.coui.CouiConfirmDialog
-import io.github.suqi8.coui.kmp.basic.Text
 import io.github.mangi.eta.ui.model.AgentMemoryUiState
 import io.github.mangi.eta.ui.model.AgentSkillsUiState
 import io.github.mangi.eta.ui.model.AgentToolsUiState
@@ -98,7 +95,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -114,101 +110,14 @@ import org.robolectric.util.ReflectionHelpers
 class UiStyleThemeAndScreensTest {
 
     @Test
-    @Ignore("皮肤切换时 overlay 重挂载计数在 Robolectric 下不稳定（实测 2 次），需真机复核")
-    fun switchingOverlayUiStylePreservesStateAndUsesSystemDensity() {
-        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup().visible()
-        val activity = controller.get()
-        val looper = shadowOf(Looper.getMainLooper())
-        val baseDensity = activity.resources.displayMetrics.density
-
-        var appearance by mutableStateOf(AppearanceSettings(uiStyle = AppearanceUiStyle.COUI))
-        var observedStyle by mutableStateOf<AppearanceUiStyle?>(null)
-        var pageDensity by mutableStateOf(0f)
-        var dialogDensity by mutableStateOf(0f)
-        var mountCount = 0
-        var latestDraft = ""
-
-        val frameClock = BroadcastFrameClock()
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + frameClock)
-        val recomposer = Recomposer(scope.coroutineContext)
-
-        fun settle() {
-            repeat(6) {
-                Snapshot.sendApplyNotifications()
-                looper.idleFor(Duration.ofMillis(16))
-                frameClock.sendFrame(SystemClock.uptimeMillis() * 1_000_000L)
-                forceLayoutTree(activity.window.decorView)
-                measureAndLayoutActivity(activity)
-                looper.idle()
-            }
-        }
-
-        try {
-            scope.launch { recomposer.runRecomposeAndApplyChanges() }
-            val view = ComposeView(activity)
-            view.setParentCompositionContext(recomposer)
-            view.setContent {
-                AgentAppTheme(
-                    appearance = appearance,
-                    systemOverlay = true,
-                ) {
-                    var draftText by rememberSaveable { mutableStateOf("initial-draft") }
-                    var counter by remember { mutableIntStateOf(1) }
-                    LaunchedEffect(Unit) {
-                        mountCount += 1
-                        draftText = "edited-draft-$counter"
-                    }
-                    latestDraft = draftText
-                    observedStyle = LocalUiStyle.current
-                    pageDensity = LocalDensity.current.density
-                    Box(Modifier.size(100.dp))
-                    Dialog(onDismissRequest = {}) {
-                        dialogDensity = LocalDensity.current.density
-                        Box(Modifier.size(40.dp))
-                    }
-                }
-            }
-            activity.setContentView(view)
-            settle()
-
-            assertEquals(AppearanceUiStyle.COUI, observedStyle)
-            assertEquals(1, mountCount)
-            assertEquals("edited-draft-1", latestDraft)
-            assertEquals(baseDensity, pageDensity, 0.001f)
-            assertEquals(baseDensity, dialogDensity, 0.001f)
-
-            appearance = appearance.copy(uiStyle = AppearanceUiStyle.MIUIX)
-            settle()
-
-            assertEquals(AppearanceUiStyle.MIUIX, observedStyle)
-            assertEquals(1, mountCount)
-            assertEquals("edited-draft-1", latestDraft)
-            assertEquals(baseDensity, pageDensity, 0.001f)
-            assertEquals(baseDensity, activity.resources.displayMetrics.density, 0.001f)
-
-            // 再切回 COUI：状态依然保持不变
-            appearance = appearance.copy(uiStyle = AppearanceUiStyle.COUI)
-            settle()
-
-            assertEquals(AppearanceUiStyle.COUI, observedStyle)
-            assertEquals(1, mountCount)
-            assertEquals("edited-draft-1", latestDraft)
-        } finally {
-            recomposer.cancel()
-            scope.cancel()
-            controller.pause().stop().destroy()
-        }
-    }
-
-    @Test
-    fun primaryAndSecondaryScreensComposeAndInteractAcrossCouiAndMiuix() {
+    fun primaryAndSecondaryScreensComposeAndInteract() {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup().visible()
         val activity = controller.get()
         val looper = shadowOf(Looper.getMainLooper())
         val appInfo = activity.application.applicationInfo
         val previousLocaleConfig = ReflectionHelpers.getField<Int>(appInfo, "localeConfigRes")
 
-        var uiStyle by mutableStateOf(AppearanceUiStyle.COUI)
+        var themeMode by mutableStateOf(AppearanceThemeMode.LIGHT)
         var screenIndex by mutableIntStateOf(0)
         var backPressedCount = 0
         val baseDensity = activity.resources.displayMetrics.density
@@ -265,9 +174,9 @@ class UiStyleThemeAndScreensTest {
             // Robolectric 的 ApplicationInfo 未载入 Manifest 引用的语言资源。
             ReflectionHelpers.setField(appInfo, "localeConfigRes", R.xml.locales_config)
             activity.setContent {
-                key(screenIndex, uiStyle) {
+                key(screenIndex, themeMode) {
                     AgentAppTheme(
-                        appearance = AppearanceSettings(uiStyle = uiStyle),
+                        appearance = AppearanceSettings(themeMode = themeMode),
                     ) {
                         pageDensity = LocalDensity.current.density
                         when (screenIndex) {
@@ -327,23 +236,23 @@ class UiStyleThemeAndScreensTest {
 
             for (index in 0..29) {
                 screenIndex = index
-                for (style in listOf(AppearanceUiStyle.COUI, AppearanceUiStyle.MIUIX)) {
-                    uiStyle = style
+                for (mode in listOf(AppearanceThemeMode.LIGHT, AppearanceThemeMode.DARK)) {
+                    themeMode = mode
                     looper.idle()
                     measureAndLayoutActivity(activity)
                     looper.idle()
                     assertEquals(baseDensity, pageDensity, 0.001f)
                     val nodes = collectSemanticsNodes(activity.window.decorView)
                     assertTrue(
-                        "Expected non-empty semantics tree for screenIndex=$index, style=$style",
+                        "Expected non-empty semantics tree for screenIndex=$index, mode=$mode",
                         nodes.isNotEmpty(),
                     )
                 }
             }
 
-            // 验证 AppearanceSettingsScreen 在 COUI 模式下的返回按钮语义点击可触发 onBack
+            // 验证 AppearanceSettingsScreen 的返回按钮语义点击可触发 onBack
             screenIndex = 0
-            uiStyle = AppearanceUiStyle.COUI
+            themeMode = AppearanceThemeMode.LIGHT
             looper.idle()
             measureAndLayoutActivity(activity)
             looper.idle()
@@ -358,110 +267,6 @@ class UiStyleThemeAndScreensTest {
         } finally {
             controller.pause().stop().destroy()
             ReflectionHelpers.setField(appInfo, "localeConfigRes", previousLocaleConfig)
-        }
-    }
-
-    @Test
-    fun couiDialogAndBottomSheetConsumeBackBeforePageAndCanReopen() {
-        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup().visible()
-        val activity = controller.get()
-        val looper = shadowOf(Looper.getMainLooper())
-        val frameClock = BroadcastFrameClock()
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + frameClock)
-        val recomposer = Recomposer(scope.coroutineContext)
-        val windowInfo = object : WindowInfo {
-            override val isWindowFocused = true
-            override val containerDpSize = DpSize(400.dp, 800.dp)
-        }
-        var visible by mutableStateOf(false)
-        var useBottomSheet by mutableStateOf(false)
-        val sheetListState = LazyListState()
-        var dismissals = 0
-        var pageBacks = 0
-
-        fun settle() {
-            repeat(28) {
-                Snapshot.sendApplyNotifications()
-                looper.idleFor(Duration.ofMillis(16))
-                frameClock.sendFrame(SystemClock.uptimeMillis() * 1_000_000L)
-                forceLayoutTree(activity.window.decorView)
-                measureAndLayoutActivity(activity)
-                looper.idle()
-            }
-        }
-
-        try {
-            scope.launch { recomposer.runRecomposeAndApplyChanges() }
-            val view = ComposeView(activity)
-            view.setParentCompositionContext(recomposer)
-            view.setContent {
-                CompositionLocalProvider(LocalWindowInfo provides windowInfo) {
-                    AgentAppTheme(
-                        appearance = AppearanceSettings(uiStyle = AppearanceUiStyle.COUI, blurEnabled = false),
-                    ) {
-                        NavigationBackHandler(
-                            state = rememberNavigationEventState(NavigationEventInfo.None),
-                            onBackCompleted = { pageBacks++ },
-                        )
-                        Box(Modifier.fillMaxSize())
-                        val dismiss: () -> Unit = {
-                            dismissals++
-                            visible = false
-                        }
-                        if (useBottomSheet) {
-                            CouiBottomSheet(show = visible, title = "测试底部面板", onDismissRequest = dismiss) {
-                                LazyColumn(Modifier.fillMaxWidth().height(160.dp), state = sheetListState) {
-                                    items(20) { Text("列表条目 ${it + 1}") }
-                                }
-                            }
-                        } else {
-                            CouiConfirmDialog(
-                                visible = visible,
-                                title = "测试弹窗",
-                                message = null,
-                                confirmText = "确认",
-                                onConfirm = {},
-                                onDismissRequest = dismiss,
-                            )
-                        }
-                    }
-                }
-            }
-            activity.setContentView(view)
-            settle()
-            fun showsText(text: String): Boolean =
-                collectSemanticsNodes(activity.window.decorView).any { node ->
-                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true
-                }
-
-            listOf(false, true).forEach { bottomSheet ->
-                useBottomSheet = bottomSheet
-                val title = if (bottomSheet) "测试底部面板" else "测试弹窗"
-                repeat(2) {
-                    visible = true
-                    settle()
-                    assertTrue("应显示$title", showsText(title))
-                    if (bottomSheet) {
-                        val layout = sheetListState.layoutInfo
-                        assertTrue(
-                            "面板列表应有可见条目，实际视口为 ${layout.viewportSize}",
-                            layout.visibleItemsInfo.any { it.index == 0 },
-                        )
-                    }
-                    val previousDismissals = dismissals
-                    activity.onBackPressedDispatcher.onBackPressed()
-                    settle()
-                    assertEquals(previousDismissals + 1, dismissals)
-                    assertEquals(0, pageBacks)
-                    assertTrue("关闭后应隐藏$title", !showsText(title))
-                }
-            }
-            activity.onBackPressedDispatcher.onBackPressed()
-            assertEquals(1, pageBacks)
-        } finally {
-            recomposer.cancel()
-            scope.cancel()
-            controller.pause().stop().destroy()
         }
     }
 

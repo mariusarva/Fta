@@ -124,20 +124,14 @@ data class CustomQuickPrompt(
 
 @Serializable
 enum class AppearanceUiStyle(val persistedValue: String) {
-    COUI("coui"),
     MIUIX("miuix");
-
-    val isCoui: Boolean
-        get() = this == COUI
 
     companion object {
         val Default = MIUIX
-        // 仅在需要让已有用户重新采用默认样式时递增。
-        internal const val DEFAULT_REVISION = 2
 
-        // 界面样式入口已隐藏：老数据里的 coui 一律回落 MIUIX（枚举成员保留以兼容旧分支编译）。
-        fun fromPersistedValue(value: String?): AppearanceUiStyle =
-            if (value == MIUIX.persistedValue) MIUIX else Default
+        // 旧界面样式已整体移除：老持久化值不再区分，一律回落 MIUIX。
+        @Suppress("UNUSED_PARAMETER")
+        fun fromPersistedValue(value: String?): AppearanceUiStyle = Default
     }
 }
 
