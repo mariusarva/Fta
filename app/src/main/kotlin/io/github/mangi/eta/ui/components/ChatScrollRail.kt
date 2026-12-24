@@ -34,6 +34,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatPopoverCardAlpha
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
@@ -239,10 +241,16 @@ internal fun ChatCollapseFab(
     modifier: Modifier = Modifier,
 ) {
     val onSurface = MiuixTheme.colorScheme.onSurface
+    // 底色与「Token 用量 / 能力与占用」浮层卡片同源：同一个 resolveChatPopoverCardAlpha，
+    // 数据源是「消息底板不透明度」滑块（chat_bg_card_alpha_label -> chatBackground.cardAlpha）。
+    // 自定义背景 + 轻透明底板时 0..1 全量跟随；其他模式返回 1（保持原实色 surfaceContainerHigh）。
+    val fabSurfaceAlpha = resolveChatPopoverCardAlpha(LocalAppearanceSettings.current.chatBackground)
+    val baseSurface = MiuixTheme.colorScheme.surfaceContainerHigh
+    val fabBackground = if (fabSurfaceAlpha >= 0.999f) baseSurface else baseSurface.copy(alpha = fabSurfaceAlpha)
     Box(
         modifier = modifier
             .size(36.dp)
-            .background(MiuixTheme.colorScheme.surfaceContainerHigh, CircleShape)
+            .background(fabBackground, CircleShape)
             .border(0.5.dp, onSurface.copy(alpha = 0.12f), CircleShape)
             .clickable { onCollapse() },
         contentAlignment = Alignment.Center,
