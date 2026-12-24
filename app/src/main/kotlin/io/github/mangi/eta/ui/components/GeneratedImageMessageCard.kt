@@ -2,12 +2,6 @@ package io.github.mangi.eta.ui.components
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -164,16 +159,7 @@ private fun GeneratingPlaceholderCard(
             elapsedSeconds += 1
         }
     }
-    val transition = rememberInfiniteTransition(label = "gen_img_shimmer")
-    val pulse by transition.animateFloat(
-        initialValue = 0.36f,
-        targetValue = 0.85f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "gen_img_pulse",
-    )
+    val pulse = requireNotNull(rememberDrawPhasePulse(active = true, minAlpha = 0.36f, maxAlpha = 0.85f, periodMs = 2_400))
 
     val aspectRatio = remember(payload?.aspectRatio) { parsePlaceholderRatio(payload?.aspectRatio) }
     val contentAlpha = resolveChatSurfaceAlpha(
@@ -202,15 +188,18 @@ private fun GeneratingPlaceholderCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(aspectRatio)
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            accent.copy(alpha = 0.08f * pulse),
-                            accent.copy(alpha = 0.18f * pulse),
-                            accent.copy(alpha = 0.06f * pulse),
+                .drawBehind {
+                    val alpha = pulse.value
+                    drawRect(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                accent.copy(alpha = 0.08f * alpha),
+                                accent.copy(alpha = 0.18f * alpha),
+                                accent.copy(alpha = 0.06f * alpha),
+                            ),
                         ),
-                    ),
-                ),
+                    )
+                },
             contentAlignment = Alignment.Center,
         ) {
             Column(
@@ -228,8 +217,10 @@ private fun GeneratingPlaceholderCard(
                     Icon(
                         imageVector = rememberSymbolVector(MiuixIcons.Symbol.Ai),
                         contentDescription = null,
-                        tint = accent.copy(alpha = pulse),
-                        modifier = Modifier.size(22.dp),
+                        tint = accent,
+                        modifier = Modifier
+                            .size(22.dp)
+                            .graphicsLayer { alpha = pulse.value },
                     )
                 }
                 val requestedCount = payload?.requestedCount ?: 1
