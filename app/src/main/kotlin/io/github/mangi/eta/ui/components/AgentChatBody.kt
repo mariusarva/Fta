@@ -925,7 +925,10 @@ internal fun AgentConversationMessages(
             scrollState.scrollToItem(bottomItemIndex)
         }
     }
-    val isUserDragging by scrollState.interactionSource.collectIsDraggedAsState()
+    val scrollDragging by scrollState.interactionSource.collectIsDraggedAsState()
+    // 右侧滚动条拖动不产生 drag interaction，单独接进来，避免拖动期间被自动跟底拉回。
+    var railDragging by remember { mutableStateOf(false) }
+    val isUserDragging = scrollDragging || railDragging
     val isAtBottom by remember(scrollState) {
         derivedStateOf { !scrollState.canScrollForward }
     }
@@ -1305,12 +1308,13 @@ internal fun AgentConversationMessages(
                 }
             }
 
-            // 右侧半隐藏滚动条（居中 55%）与半隐藏折叠按钮（底部上方 96dp）：互不重叠。
+            // 右侧隐藏滚动条（整条 28dp 全高热区，视觉轨道居中 55%）与完整折叠按钮（底部上方 96dp）：互不重叠。
             ChatScrollRail(
                 scrollState = scrollState,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .padding(top = 24.dp),
+                onUserDragChange = { railDragging = it },
             )
             if (showFloatingCollapse) {
                 ChatCollapseFab(

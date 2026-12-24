@@ -4,8 +4,8 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
@@ -24,7 +24,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,11 +40,16 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ExpandLess
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** 滚动条容器宽：贴右边缘，半隐藏时整体右移一半。 */
+/** 滚动条触控热区宽：贴右边缘，整条 28dp 全高都能接住手指。 */
+private val ChatScrollRailHotWidth = 28.dp
+/** 视觉轨道宽。 */
 private val ChatScrollRailWidth = 22.dp
-/** 半隐藏位移：22dp / 2，恰好一半在屏幕外。 */
+/** 视觉轨道高度占热区比例（保留 1.7.21 的居中 55% 视觉语义）。 */
+private const val ChatScrollRailVisibleFraction = 0.55f
+/** 半隐藏位移：22dp / 2，恰好一半在屏幕外。只作用视觉层，不作用热区。 */
 private val ChatScrollRailHiddenOffset = 11.dp
 private val ChatScrollThumbHeight = 44.dp
 private val ChatScrollThumbWidth = 4.dp
@@ -53,19 +58,20 @@ private const val ChatScrollRailHiddenAlpha = 0.35f
 /** 松手后回到半隐藏的延时。 */
 private const val ChatScrollRailCollapseDelayMs = 1200L
 
-/** 折叠按钮半隐藏位移：36dp 圆的一半。 */
-private val ChatCollapseFabHiddenOffset = 18.dp
-private const val ChatCollapseFabAutoHideMs = 2500L
-
 /**
- * 右侧隐藏滚动条：平时半隐藏（外露一半、alpha 0.35），按住/拖动展开到贴边、alpha 1、滑块加宽到 8dp，
- * 松手 1200ms 后回到半隐藏。拖动与点击轨道都按 y 比例映射到条目索引，直接 scrollToItem。
- * 只观察 [scrollState]，不改动列表的跟底 / 分页语义。
+ * 右侧隐藏滚动条。
+ *
+ * 热区 = 整条右侧 28dp 全高（贴右，不随半隐藏位移），视觉轨道在热区内垂直居中、高 = 热区 * 0.55。
+ * 平时半隐藏（外露一半、alpha 0.35），按住/拖动展开到贴边、alpha 1、滑块加宽到 8dp，松手 1200ms 收回。
+ * 手势为「抓点保持」：按下时不再重算 ratio，手指位移多少像素拇指就位移多少像素；松手后 1200ms 内显示比例仍用
+ * dragRatio，不跳回整数索引落点。拖动期间用 [onUserDragChange] 通知宿主挂起自动跟底。
+ * 索引映射按 `scrollState.layoutInfo.reverseLayout` 判定；本仓库列表 reverseLayout = false（正向映射）。
  */
 @Composable
 internal fun ChatScrollRail(
     scrollState: LazyListState,
     modifier: Modifier = Modifier,
+    onUserDragChange: (Boolean) -> Unit = {},
 ) {
     val totalItems = scrollState.layoutInfo.totalItemsCount
     val canScroll = scrollState.canScrollForward || scrollState.canScrollBackward
@@ -73,24 +79,36 @@ internal fun ChatScrollRail(
 
     var interacting by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
-    LaunchedEffect(interacting) {
+    // 点轨道也要把收回计时重新起一轮，counter 仅用于重启 LaunchedEffect。
+    var collapseTick by remember { mutableIntStateOf(0) }
+
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val thumbHeightPx = with(density) { ChatScrollThumbHeight.toPx() }
+    val maxIndex = (totalItems - 1).coerceAtLeast(1)
+    var hotHeightPx by remember { mutableIntStateOf(0) }
+    var dragRatio by remember { mutableFloatStateOf(-1f) }
+    val reversed = scrollState.layoutInfo.reverseLayout
+    val visibleRatio = (scrollState.firstVisibleItemIndex.toFloat() / maxIndex).coerceIn(0f, 1f)
+    // 展开期间（含松手后 1200ms）保留拖出来的比例，避免拇指跳回整数索引落点。
+    val ratio = if (expanded && dragRatio >= 0f) dragRatio else visibleRatio
+    // 视觉轨道在热区内垂直居中。
+    val railVisibleHeightPx = hotHeightPx * ChatScrollRailVisibleFraction
+    val railOffsetYPx = ((hotHeightPx - railVisibleHeightPx) / 2f).coerceAtLeast(0f)
+    val dragRangePx = (railVisibleHeightPx - thumbHeightPx).coerceAtLeast(0f)
+    val thumbOffsetPx = (dragRangePx * ratio).roundToInt()
+
+    LaunchedEffect(interacting, collapseTick) {
         if (interacting) {
             expanded = true
         } else {
             delay(ChatScrollRailCollapseDelayMs)
             expanded = false
+            dragRatio = -1f
+            onUserDragChange(false)
         }
     }
 
-    val scope = rememberCoroutineScope()
-    val thumbHeightPx = with(LocalDensity.current) { ChatScrollThumbHeight.toPx() }
-    val maxIndex = (totalItems - 1).coerceAtLeast(1)
-    var railHeightPx by remember { mutableIntStateOf(0) }
-    var dragRatio by remember { mutableFloatStateOf(-1f) }
-    val visibleRatio = (scrollState.firstVisibleItemIndex.toFloat() / maxIndex).coerceIn(0f, 1f)
-    val ratio = if (interacting && dragRatio >= 0f) dragRatio else visibleRatio
-    val dragRangePx = (railHeightPx - thumbHeightPx).coerceAtLeast(0f)
-    val thumbOffsetPx = (dragRangePx * ratio).roundToInt()
     val offsetX by animateDpAsState(
         targetValue = if (expanded) 0.dp else ChatScrollRailHiddenOffset,
         label = "chatScrollRailOffset",
@@ -107,74 +125,100 @@ internal fun ChatScrollRail(
     val railAlpha = if (expanded) 1f else ChatScrollRailHiddenAlpha
     val onSurface = MiuixTheme.colorScheme.onSurface
 
+    // 手势块不随比例变化重启，用 rememberUpdatedState 拿最新几何参数。
+    val latestVisibleRatio by rememberUpdatedState(visibleRatio)
+    val latestDragRangePx by rememberUpdatedState(dragRangePx)
+    val latestRailVisibleHeightPx by rememberUpdatedState(railVisibleHeightPx)
+    val latestRailOffsetYPx by rememberUpdatedState(railOffsetYPx)
+    val latestMaxIndex by rememberUpdatedState(maxIndex)
+    val latestReversed by rememberUpdatedState(reversed)
+    val latestOnUserDragChange by rememberUpdatedState(onUserDragChange)
+
     Box(
         modifier = modifier
-            .width(ChatScrollRailWidth)
-            .fillMaxHeight(0.55f)
-            .offset(x = offsetX)
-            .alpha(railAlpha)
-            .onSizeChanged { railHeightPx = it.height }
-            .pointerInput(scrollState, totalItems, railHeightPx) {
-                detectVerticalDragGestures(
-                    onDragStart = { start ->
-                        interacting = true
-                        val range = (size.height - thumbHeightPx).coerceAtLeast(1f)
-                        dragRatio = ((start.y - thumbHeightPx / 2f) / range).coerceIn(0f, 1f)
-                        scope.launch {
-                            scrollState.scrollToItem(
-                                (dragRatio * maxIndex).roundToInt().coerceIn(0, maxIndex),
-                            )
-                        }
-                    },
-                    onVerticalDrag = { change, dragAmount ->
-                        change.consume()
-                        val range = (size.height - thumbHeightPx).coerceAtLeast(1f)
-                        dragRatio = (dragRatio + dragAmount / range).coerceIn(0f, 1f)
-                        scope.launch {
-                            scrollState.scrollToItem(
-                                (dragRatio * maxIndex).roundToInt().coerceIn(0, maxIndex),
-                            )
-                        }
-                    },
-                    onDragEnd = { interacting = false },
-                    onDragCancel = { interacting = false },
-                )
-            }
+            .width(ChatScrollRailHotWidth)
+            .fillMaxHeight()
+            .onSizeChanged { hotHeightPx = it.height }
             .pointerInput(scrollState, totalItems) {
-                detectTapGestures { pos ->
-                    val range = (size.height - thumbHeightPx).coerceAtLeast(1f)
-                    val tapRatio = ((pos.y - thumbHeightPx / 2f) / range).coerceIn(0f, 1f)
-                    scope.launch {
-                        scrollState.scrollToItem(
-                            (tapRatio * maxIndex).roundToInt().coerceIn(0, maxIndex),
-                        )
+                fun scrollToRatio(target: Float) {
+                    val clamped = target.coerceIn(0f, 1f)
+                    val forward = (clamped * latestMaxIndex).roundToInt().coerceIn(0, latestMaxIndex)
+                    // reverseLayout = true 时 ratio 0 对应内容顶部（最后一个 index）。
+                    val index = if (latestReversed) latestMaxIndex - forward else forward
+                    scope.launch { scrollState.scrollToItem(index) }
+                }
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val downY = down.position.y
+                    val range = latestDragRangePx
+                    val startTop = (range * latestVisibleRatio).coerceIn(0f, range)
+                    var dragging = false
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        val dy = change.position.y - downY
+                        if (!dragging && abs(dy) > viewConfiguration.touchSlop) {
+                            dragging = true
+                            interacting = true
+                            latestOnUserDragChange(true)
+                        }
+                        if (dragging) {
+                            change.consume()
+                            val top = (startTop + dy).coerceIn(0f, range)
+                            val next = if (range > 0f) top / range else 0f
+                            dragRatio = next
+                            scrollToRatio(next)
+                        }
+                    }
+                    if (dragging) {
+                        interacting = false
+                    } else {
+                        // 未拖动即抬手：按点在视觉轨道的位置跳转（点处对准拇指中心）。
+                        val railY = downY - latestRailOffsetYPx
+                        val tapRange = (latestRailVisibleHeightPx - thumbHeightPx).coerceAtLeast(1f)
+                        val tapRatio = ((railY - thumbHeightPx / 2f) / tapRange).coerceIn(0f, 1f)
+                        dragRatio = -1f
+                        expanded = true
+                        collapseTick += 1
+                        scrollToRatio(tapRatio)
                     }
                 }
             },
     ) {
+        // 视觉层：半隐藏位移/缩进只作用这里，热区保持贴右不越界。
         Box(
             modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = contentInset)
-                .fillMaxHeight()
-                .width(2.dp)
-                .background(onSurface.copy(alpha = 0.10f), RoundedCornerShape(1.dp)),
-        )
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = contentInset)
-                .offset { IntOffset(0, thumbOffsetPx) }
-                .width(thumbWidth)
-                .height(ChatScrollThumbHeight)
-                .background(onSurface.copy(alpha = 0.42f), RoundedCornerShape(2.dp)),
-        )
+                .align(Alignment.CenterEnd)
+                .width(ChatScrollRailWidth)
+                .fillMaxHeight(ChatScrollRailVisibleFraction)
+                .offset(x = offsetX)
+                .alpha(railAlpha),
+        ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = contentInset)
+                    .fillMaxHeight()
+                    .width(2.dp)
+                    .background(onSurface.copy(alpha = 0.10f), RoundedCornerShape(1.dp)),
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = contentInset)
+                    .offset { IntOffset(0, thumbOffsetPx) }
+                    .width(thumbWidth)
+                    .height(ChatScrollThumbHeight)
+                    .background(onSurface.copy(alpha = 0.42f), RoundedCornerShape(2.dp)),
+            )
+        }
     }
 }
 
 /**
- * 半隐藏圆形折叠按钮：平时右移 18dp 只露左半圆，点一下展开到完整位置，再点一下执行收起并收回；
- * 展开 2500ms 无操作自动收回。仅在末尾工作过程可收起时由调用方挂载。
+ * 完整圆形折叠按钮：不再半隐藏位移、不再 2.5s 自动收回，点击即 [onCollapse]。
+ * 是否显示只由调用处的条件渲染决定（不显示就完全不挂载）。
  */
 @Composable
 internal fun ChatCollapseFab(
@@ -182,32 +226,13 @@ internal fun ChatCollapseFab(
     contentDescription: String?,
     modifier: Modifier = Modifier,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val offsetX by animateDpAsState(
-        targetValue = if (expanded) 0.dp else ChatCollapseFabHiddenOffset,
-        label = "chatCollapseFabOffset",
-    )
-    LaunchedEffect(expanded) {
-        if (expanded) {
-            delay(ChatCollapseFabAutoHideMs)
-            expanded = false
-        }
-    }
     val onSurface = MiuixTheme.colorScheme.onSurface
     Box(
         modifier = modifier
-            .offset(x = offsetX)
             .size(36.dp)
             .background(MiuixTheme.colorScheme.surfaceContainerHigh, CircleShape)
             .border(0.5.dp, onSurface.copy(alpha = 0.12f), CircleShape)
-            .clickable {
-                if (expanded) {
-                    onCollapse()
-                    expanded = false
-                } else {
-                    expanded = true
-                }
-            },
+            .clickable { onCollapse() },
         contentAlignment = Alignment.Center,
     ) {
         Icon(
