@@ -174,7 +174,9 @@ internal fun ChatScrollRail(
                     val startTop = (range * latestVisibleRatio).coerceIn(0f, range)
                     // 只有按住滑块（含上下 12dp 容错）才接管手势；按在热区空白处不消费事件，
                     // 让指针手势原样落到下面的 LazyColumn 正常滚动，避免「不按竖条也能滑」。
-                    val thumbHitTop = (range * latestRatio).coerceIn(0f, range)
+                    // down.position.y 是热区坐标：视觉轨道在热区内垂直居中，拇指绝对 top 必须
+                    // 先加 railOffsetY（0.225 * 热区高）再加 dragRange * ratio，否则命中带整体偏高一段。
+                    val thumbHitTop = latestRailOffsetYPx + (range * latestRatio).coerceIn(0f, range)
                     val hitPad = latestThumbTouchPadPx
                     val hitY = down.position.y
                     if (hitY < thumbHitTop - hitPad || hitY > thumbHitTop + latestThumbHeightPx + hitPad) {
