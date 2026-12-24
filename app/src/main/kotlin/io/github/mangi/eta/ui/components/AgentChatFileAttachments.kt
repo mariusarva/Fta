@@ -71,7 +71,6 @@ import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.model.AgentFileReference
 import io.github.mangi.eta.agent.model.AgentFileReferenceKind
-import io.github.mangi.eta.ui.components.coui.couiMenuAnchor
 import io.github.mangi.eta.ui.model.PendingFileReferenceUi
 import java.io.File
 import top.yukonga.miuix.kmp.basic.Icon

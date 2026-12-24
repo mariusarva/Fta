@@ -66,7 +66,16 @@ internal fun MiuixTopBarBackdrop(
         // smoothRaw 取 raw 的 curve 次幂，半径 = maxRadius * (1 - smoothRaw)。
         // curve 用 0.25f，与底部 ProgressiveBlur.Bottom.copy(curve = 0.25f) 完全一致，
         // 只在竖向上翻转方向（Top / Bottom）。半径在带尾收敛到 0，带底不再被裁出硬边。
+        // graphicsLayer 必须放在链首，把内层的模糊与 scrim 一起录进离屏层，
+        // DstIn 掩膜才能对它们生效（1.7.30 把它放在层外，掩膜对空图层混合，是空操作）。
         captureModifier
+            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+            .drawWithContent {
+                drawContent()
+                // DstIn 掩膜：只按 mask 的 alpha 保留已绘制内容，颜色通道不参与。
+                // band 底边处掩膜 alpha=0，无论模糊半径与 scrim 残值多少，这一层贡献恒为 0。
+                drawRect(brush = alphaFadeBrush, blendMode = BlendMode.DstIn)
+            }
             .progressiveTextureBlur(
                 backdrop = progressiveBackdrop,
                 shape = RectangleShape,
@@ -76,13 +85,6 @@ internal fun MiuixTopBarBackdrop(
             .drawWithContent {
                 drawContent()
                 drawRect(brush = scrimBrush)
-            }
-            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-            .drawWithContent {
-                drawContent()
-                // DstIn 掩膜：只按 mask 的 alpha 保留已绘制内容，颜色通道不参与。
-                // band 底边处掩膜 alpha=0，无论模糊半径与 scrim 残值多少，这一层贡献恒为 0。
-                drawRect(brush = alphaFadeBrush, blendMode = BlendMode.DstIn)
             }
     } else {
         Modifier.background(fallbackBrush)

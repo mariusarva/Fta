@@ -44,32 +44,14 @@ import io.github.mangi.eta.agent.scheduler.ScheduledTaskHealthChecker
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskHealthSnapshot
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskRunner
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskScheduleCalculator
-import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.model.ScheduledTask
 import io.github.mangi.eta.data.model.ScheduledTaskPreset
 import io.github.mangi.eta.data.model.ScheduledTaskPresets
 import io.github.mangi.eta.data.repository.ScheduledTaskRepository
-import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.components.MiuixTopBarActionButton
-import io.github.mangi.eta.ui.components.coui.CouiBottomSheet
-import io.github.mangi.eta.ui.components.coui.CouiButton
-import io.github.mangi.eta.ui.components.coui.CouiButtonRole
-import io.github.mangi.eta.ui.components.coui.CouiLazyScaffoldPage
-import io.github.mangi.eta.ui.components.coui.CouiPageBottomSpacer
-import io.github.mangi.eta.ui.components.coui.CouiPageDefaults
-import io.github.mangi.eta.ui.components.coui.CouiPreference
-import io.github.mangi.eta.ui.components.coui.CouiPreferenceFooter
-import io.github.mangi.eta.ui.components.coui.CouiPreferenceGroup
-import io.github.mangi.eta.ui.components.coui.CouiSectionTitle
-import io.github.mangi.eta.ui.components.coui.CouiText
-import io.github.mangi.eta.ui.components.coui.CouiTextKind
-import io.github.mangi.eta.ui.components.coui.CouiTopAppBarIconButton
-import io.github.mangi.eta.ui.components.coui.couiButtonFeedback
 import io.github.mangi.eta.ui.navigation.AppRoute
-import io.github.suqi8.coui.kmp.icon.COUIIcons
-import io.github.suqi8.coui.kmp.icon.extended.Add
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -84,8 +66,6 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import io.github.suqi8.coui.kmp.basic.Switch as CouiSwitch
-import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 
@@ -140,240 +120,104 @@ internal fun ScheduledTasksScreen(
     val title = stringResource(R.string.route_scheduled_tasks)
     val createLabel = stringResource(R.string.route_scheduled_task_new)
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
-            CouiLazyScaffoldPage(
-                title = title,
-                onBack = onBack,
-                actions = {
-                    CouiTopAppBarIconButton(
-                        icon = COUIIcons.Add,
-                        contentDescription = createLabel,
-                        onClick = { showPresetPicker = true },
-                    )
-                },
-            ) {
-                if (!health.allHealthy) {
-                    item(key = "health_banner") {
-                        CouiHealthBannerCard(
-                            health = health,
-                            onFix = onFixHealth,
-                        )
-                    }
-                }
-                if (tasks.isEmpty()) {
-                    item(key = "presets_group") {
-                        CouiPreferenceGroup(title = stringResource(R.string.scheduled_section_quick_start)) {
-                            ScheduledTaskPresets.all.forEachIndexed { index, preset ->
-                                item {
-                                    CouiPresetRow(
-                                        preset = preset,
-                                        onClick = { onNavigate(AppRoute.ScheduledTaskEditor(presetId = preset.id)) },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    item(key = "empty_hint") {
-                        CouiPreferenceFooter(
-                            text = stringResource(R.string.scheduled_empty_hint),
-                        )
-                    }
-                } else {
-                    item(key = "tasks_header") {
-                        val enabledCount = tasks.count { it.enabled }
-                        CouiSectionTitle(stringResource(R.string.scheduled_section_all_tasks, enabledCount, tasks.size))
-                    }
-                    itemsIndexed(
-                        items = tasks,
-                        key = { _, item -> item.id },
-                    ) { _, task ->
-                        CouiScheduledTaskCard(
-                            task = task,
-                            isRunning = task.id in activeTaskIds,
-                            nowMs = nowMs,
-                            onClick = { onNavigate(AppRoute.ScheduledTaskDetail(task.id)) },
-                            onToggle = { checked -> onToggleEnabled(task, checked) },
-                        )
-                    }
-                }
-                item(key = "bottom_spacer") {
-                    CouiPageBottomSpacer()
-                }
+    MiuixScaffoldPage(
+        title = title,
+        onBack = onBack,
+        actions = {
+            MiuixTopBarActionButton(
+                icon = rememberSymbolVector(MiuixIcons.Symbol.Add),
+                contentDescription = createLabel,
+                onClick = { showPresetPicker = true },
+            )
+        },
+    ) {
+        if (!health.allHealthy) {
+            item(key = "health_banner") {
+                MiuixHealthBannerCard(
+                    health = health,
+                    onFix = onFixHealth,
+                )
             }
         }
-
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = title,
-                onBack = onBack,
-                actions = {
-                    MiuixTopBarActionButton(
-                        icon = rememberSymbolVector(MiuixIcons.Symbol.Add),
-                        contentDescription = createLabel,
-                        onClick = { showPresetPicker = true },
-                    )
-                },
-            ) {
-                if (!health.allHealthy) {
-                    item(key = "health_banner") {
-                        MiuixHealthBannerCard(
-                            health = health,
-                            onFix = onFixHealth,
+        if (tasks.isEmpty()) {
+            item(key = "empty_intro") {
+                SmallTitle(text = stringResource(R.string.scheduled_section_quick_start))
+            }
+            item(key = "empty_hint") {
+                Text(
+                    text = stringResource(R.string.scheduled_empty_hint),
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+                )
+            }
+            item(key = "presets_card") {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    ScheduledTaskPresets.all.forEach { preset ->
+                        ArrowPreference(
+                            title = stringResource(preset.titleRes),
+                            summary = "${ScheduledTaskScheduleCalculator.describeSchedule(preset.schedule)} · ${stringResource(preset.subtitleRes)}",
+                            onClick = { onNavigate(AppRoute.ScheduledTaskEditor(presetId = preset.id)) },
                         )
                     }
                 }
-                if (tasks.isEmpty()) {
-                    item(key = "empty_intro") {
-                        SmallTitle(text = stringResource(R.string.scheduled_section_quick_start))
-                    }
-                    item(key = "empty_hint") {
-                        Text(
-                            text = stringResource(R.string.scheduled_empty_hint),
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
-                        )
-                    }
-                    item(key = "presets_card") {
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                        ) {
-                            ScheduledTaskPresets.all.forEach { preset ->
-                                ArrowPreference(
-                                    title = stringResource(preset.titleRes),
-                                    summary = "${ScheduledTaskScheduleCalculator.describeSchedule(preset.schedule)} · ${stringResource(preset.subtitleRes)}",
-                                    onClick = { onNavigate(AppRoute.ScheduledTaskEditor(presetId = preset.id)) },
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    item(key = "tasks_header") {
-                        val enabledCount = tasks.count { it.enabled }
-                        SmallTitle(text = stringResource(R.string.scheduled_section_all_tasks, enabledCount, tasks.size))
-                    }
-                    itemsIndexed(
-                        items = tasks,
-                        key = { _, item -> item.id },
-                    ) { _, task ->
-                        MiuixScheduledTaskCard(
-                            task = task,
-                            isRunning = task.id in activeTaskIds,
-                            nowMs = nowMs,
-                            onClick = { onNavigate(AppRoute.ScheduledTaskDetail(task.id)) },
-                            onToggle = { checked -> onToggleEnabled(task, checked) },
-                        )
-                    }
-                }
+            }
+        } else {
+            item(key = "tasks_header") {
+                val enabledCount = tasks.count { it.enabled }
+                SmallTitle(text = stringResource(R.string.scheduled_section_all_tasks, enabledCount, tasks.size))
+            }
+            itemsIndexed(
+                items = tasks,
+                key = { _, item -> item.id },
+            ) { _, task ->
+                MiuixScheduledTaskCard(
+                    task = task,
+                    isRunning = task.id in activeTaskIds,
+                    nowMs = nowMs,
+                    onClick = { onNavigate(AppRoute.ScheduledTaskDetail(task.id)) },
+                    onToggle = { checked -> onToggleEnabled(task, checked) },
+                )
             }
         }
     }
 
     // 快速任务选择：新建任务前先让用户选模板，「空白任务」作为最后一项兜底。
     val pickerTitle = stringResource(R.string.scheduled_new_picker_title)
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
-            CouiBottomSheet(
-                show = showPresetPicker,
-                title = pickerTitle,
-                onDismissRequest = { showPresetPicker = false },
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    ScheduledTaskPresets.all.forEach { preset ->
-                        CouiPreference(
-                            title = stringResource(preset.titleRes),
-                            summary = "${ScheduledTaskScheduleCalculator.describeSchedule(preset.schedule)} · ${
-                                stringResource(preset.subtitleRes)
-                            }",
-                            onClick = {
-                                showPresetPicker = false
-                                onNavigate(AppRoute.ScheduledTaskEditor(presetId = preset.id))
-                            },
-                        )
-                    }
-                    CouiPreference(
-                        title = stringResource(R.string.scheduled_new_blank_title),
-                        summary = stringResource(R.string.scheduled_new_blank_subtitle),
-                        onClick = {
-                            showPresetPicker = false
-                            onNavigate(AppRoute.ScheduledTaskEditor())
-                        },
-                    )
-                    Spacer(Modifier.size(8.dp))
-                }
-            }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            GlassBottomSheet(
-                show = showPresetPicker,
-                backdrop = currentGlassOverlayBackdrop(),
-                progressiveBlur = false,
-                title = pickerTitle,
-                onDismissRequest = { showPresetPicker = false },
-            ) { _ ->
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    ScheduledTaskPresets.all.forEach { preset ->
-                        ArrowPreference(
-                            title = stringResource(preset.titleRes),
-                            summary = "${ScheduledTaskScheduleCalculator.describeSchedule(preset.schedule)} · ${
-                                stringResource(preset.subtitleRes)
-                            }",
-                            onClick = {
-                                showPresetPicker = false
-                                onNavigate(AppRoute.ScheduledTaskEditor(presetId = preset.id))
-                            },
-                        )
-                    }
-                    ArrowPreference(
-                        title = stringResource(R.string.scheduled_new_blank_title),
-                        summary = stringResource(R.string.scheduled_new_blank_subtitle),
-                        onClick = {
-                            showPresetPicker = false
-                            onNavigate(AppRoute.ScheduledTaskEditor())
-                        },
-                    )
-                    Spacer(Modifier.size(8.dp))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CouiHealthBannerCard(
-    health: ScheduledTaskHealthSnapshot,
-    onFix: () -> Unit,
-) {
-    val colors = CouiPageDefaults.themeColors()
-    val (title, summary, actionText) = healthGuidance(health)
-    CouiPreferenceGroup {
-        item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                CouiText(
-                    text = title,
-                    kind = CouiTextKind.ItemTitle,
-                    color = colors.title,
-                )
-                CouiText(
-                    text = summary,
-                    kind = CouiTextKind.ItemSummary,
-                    color = colors.summary,
-                )
-                CouiButton(
-                    text = actionText,
-                    role = CouiButtonRole.Secondary,
-                    onClick = onFix,
+    GlassBottomSheet(
+        show = showPresetPicker,
+        backdrop = currentGlassOverlayBackdrop(),
+        progressiveBlur = false,
+        title = pickerTitle,
+        onDismissRequest = { showPresetPicker = false },
+    ) { _ ->
+        Column(modifier = Modifier.fillMaxWidth()) {
+            ScheduledTaskPresets.all.forEach { preset ->
+                ArrowPreference(
+                    title = stringResource(preset.titleRes),
+                    summary = "${ScheduledTaskScheduleCalculator.describeSchedule(preset.schedule)} · ${
+                        stringResource(preset.subtitleRes)
+                    }",
+                    onClick = {
+                        showPresetPicker = false
+                        onNavigate(AppRoute.ScheduledTaskEditor(presetId = preset.id))
+                    },
                 )
             }
+            ArrowPreference(
+                title = stringResource(R.string.scheduled_new_blank_title),
+                summary = stringResource(R.string.scheduled_new_blank_subtitle),
+                onClick = {
+                    showPresetPicker = false
+                    onNavigate(AppRoute.ScheduledTaskEditor())
+                },
+            )
+            Spacer(Modifier.size(8.dp))
         }
     }
 }
@@ -414,97 +258,6 @@ private fun MiuixHealthBannerCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.textButtonColorsPrimary(),
             )
-        }
-    }
-}
-
-@Composable
-private fun CouiPresetRow(
-    preset: ScheduledTaskPreset,
-    onClick: () -> Unit,
-) {
-    val scheduleText = ScheduledTaskScheduleCalculator.describeSchedule(preset.schedule)
-    CouiPreference(
-        title = stringResource(preset.titleRes),
-        summary = "$scheduleText · ${stringResource(preset.subtitleRes)}",
-        onClick = onClick,
-    )
-}
-
-@Composable
-private fun CouiScheduledTaskCard(
-    task: ScheduledTask,
-    isRunning: Boolean,
-    nowMs: Long,
-    onClick: () -> Unit,
-    onToggle: (Boolean) -> Unit,
-) {
-    val dark = CouiTheme.isDark
-    val colors = CouiPageDefaults.themeColors()
-    val interaction = remember { MutableInteractionSource() }
-    val scheduleLine = buildScheduleMetaLine(task, nowMs)
-    val statusLine = buildStatusMetaLine(task, isRunning, nowMs)
-    val dotColor = ScheduledTaskUiFormatting.statusDotColor(
-        status = task.lastStatus,
-        runningNow = isRunning,
-        autoDisabled = !task.autoDisabledReason.isNullOrBlank(),
-    )
-
-    CouiPreferenceGroup {
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .couiButtonFeedback(dark, interaction, enabled = true)
-                    .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
-                    .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    CouiText(
-                        text = task.name.ifBlank { stringResource(R.string.scheduled_unnamed_task) },
-                        kind = CouiTextKind.ItemTitle,
-                        color = if (task.enabled) colors.title else colors.summary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    CouiText(
-                        text = scheduleLine,
-                        kind = CouiTextKind.ItemSummary,
-                        color = colors.summary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(dotColor),
-                        )
-                        CouiText(
-                            text = statusLine,
-                            kind = CouiTextKind.ItemSummary,
-                            color = colors.summary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                CouiSwitch(
-                    checked = task.enabled,
-                    onCheckedChange = { next ->
-                        onToggle(next)
-                    },
-                )
-            }
         }
     }
 }

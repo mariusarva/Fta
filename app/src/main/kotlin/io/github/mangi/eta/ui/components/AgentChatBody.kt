@@ -1618,7 +1618,15 @@ private fun AgentChatBottomBar(
         }
         val bottomBackdropModifier = if (progressiveBackdrop != null) {
             val tint = remember(surface) { listOf(BlendColorEntry(surface.copy(alpha = 0.2f))) }
+            // graphicsLayer 必须放在链首，把内层的模糊与 scrim 一起录进离屏层，
+            // DstIn 掩膜才能对它们生效（1.7.30 把它放在层外，掩膜对空图层混合，是空操作）。
             Modifier
+                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                .drawWithContent {
+                    drawContent()
+                    // DstIn：只按 mask 的 alpha 保留已绘制内容，颜色通道不参与。
+                    drawRect(brush = edgeFadeBrush, blendMode = BlendMode.DstIn)
+                }
                 .progressiveTextureBlur(
                     backdrop = progressiveBackdrop,
                     shape = RectangleShape,
@@ -1630,15 +1638,14 @@ private fun AgentChatBottomBar(
                     drawContent()
                     drawRect(brush = bottomScrimBrush)
                 }
-                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                .drawWithContent {
-                    drawContent()
-                    // DstIn：只按 mask 的 alpha 保留已绘制内容，颜色通道不参与。
-                    drawRect(brush = edgeFadeBrush, blendMode = BlendMode.DstIn)
-                }
         } else if (progressiveCouiBackdrop != null) {
             val tint = remember(surface) { listOf(CouiBlendColorEntry(surface.copy(alpha = 0.2f))) }
             Modifier
+                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                .drawWithContent {
+                    drawContent()
+                    drawRect(brush = edgeFadeBrush, blendMode = BlendMode.DstIn)
+                }
                 .couiProgressiveTextureBlur(
                     backdrop = progressiveCouiBackdrop,
                     shape = RectangleShape,
@@ -1649,11 +1656,6 @@ private fun AgentChatBottomBar(
                 .drawWithContent {
                     drawContent()
                     drawRect(brush = bottomScrimBrush)
-                }
-                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                .drawWithContent {
-                    drawContent()
-                    drawRect(brush = edgeFadeBrush, blendMode = BlendMode.DstIn)
                 }
         } else {
             Modifier.background(bottomScrimBrush)

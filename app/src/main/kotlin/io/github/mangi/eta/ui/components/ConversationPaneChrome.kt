@@ -532,7 +532,15 @@ internal fun ConversationPaneBottomDock(
     }
 
     val backdropModifier = if (progressiveMiuixBackdrop != null) {
+        // graphicsLayer 必须放在链首，把内层的模糊与 scrim 一起录进离屏层，
+        // DstIn 掩膜才能对它们生效（1.7.30 把它放在层外，掩膜对空图层混合，是空操作）。
         Modifier
+            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+            .drawWithContent {
+                drawContent()
+                // DstIn：只按 mask 的 alpha 保留已绘制内容，颜色通道不参与。
+                drawRect(brush = edgeFadeBrush, blendMode = BlendMode.DstIn)
+            }
             .progressiveTextureBlur(
                 backdrop = progressiveMiuixBackdrop,
                 shape = RectangleShape,
@@ -545,12 +553,6 @@ internal fun ConversationPaneBottomDock(
                 ),
             )
             .background(bottomScrimBrush)
-            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-            .drawWithContent {
-                drawContent()
-                // DstIn：只按 mask 的 alpha 保留已绘制内容，颜色通道不参与。
-                drawRect(brush = edgeFadeBrush, blendMode = BlendMode.DstIn)
-            }
     } else {
         Modifier.background(bottomScrimBrush)
     }
