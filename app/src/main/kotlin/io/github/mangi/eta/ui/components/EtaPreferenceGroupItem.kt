@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.ui.app.LocalUiStyle
-import io.github.mangi.eta.ui.components.coui.CouiGroupItem
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.LocalContentColor
@@ -25,41 +24,28 @@ internal fun EtaPreferenceGroupItem(
     hasLeadingIcon: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
-            CouiGroupItem(
-                isFirst = isFirst,
-                isLast = isLast,
-                modifier = modifier,
-                hasLeadingIcon = hasLeadingIcon,
-                content = content,
-            )
-        }
-        AppearanceUiStyle.MIUIX -> {
-            val colors = MiuixTheme.colorScheme
-            val radius = CardDefaults.CornerRadius
-            val surface = if (isFirst || isLast) {
-                Modifier.squircleSurface(
-                    color = colors.surfaceContainer,
-                    topStart = if (isFirst) radius else 0.dp,
-                    topEnd = if (isFirst) radius else 0.dp,
-                    bottomStart = if (isLast) radius else 0.dp,
-                    bottomEnd = if (isLast) radius else 0.dp,
-                )
-            } else {
-                Modifier.background(colors.surfaceContainer)
-            }
-            CompositionLocalProvider(LocalContentColor provides colors.onSurfaceContainer) {
-                Column(
-                    modifier = modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = if (isLast) 12.dp else 0.dp)
-                        .then(surface),
-                ) {
-                    content()
-                }
-            }
+    val colors = MiuixTheme.colorScheme
+    val radius = CardDefaults.CornerRadius
+    val surface = if (isFirst || isLast) {
+        Modifier.squircleSurface(
+            color = colors.surfaceContainer,
+            topStart = if (isFirst) radius else 0.dp,
+            topEnd = if (isFirst) radius else 0.dp,
+            bottomStart = if (isLast) radius else 0.dp,
+            bottomEnd = if (isLast) radius else 0.dp,
+        )
+    } else {
+        Modifier.background(colors.surfaceContainer)
+    }
+    CompositionLocalProvider(LocalContentColor provides colors.onSurfaceContainer) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .padding(bottom = if (isLast) 12.dp else 0.dp)
+                .then(surface),
+        ) {
+            content()
         }
     }
 }

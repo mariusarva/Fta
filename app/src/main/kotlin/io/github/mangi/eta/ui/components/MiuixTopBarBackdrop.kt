@@ -33,6 +33,8 @@ internal fun MiuixTopBarBackdrop(
     content: @Composable () -> Unit,
 ) {
     val background = if (progressiveBackdrop != null) {
+        // 与底部输入栏（AgentChatBody 的 bottomBackdropModifier）同一套参数：
+        // tint 固定 0.2 恒定混合，渐隐完全交给 gradient 的 curve 控制。
         val tint = remember(backgroundColor) { listOf(BlendColorEntry(backgroundColor.copy(alpha = 0.2f))) }
         val scrimBrush = remember(backgroundColor) {
             Brush.verticalGradient(
@@ -44,16 +46,15 @@ internal fun MiuixTopBarBackdrop(
                 1f to Color.Transparent,
             )
         }
-        // ProgressiveBlur(angle=90f, startFraction=0f, endFraction=1f, curve=1f)：
         // 着色器里 raw = clamp(dot(xy, gradVec) + gradOffset, 0, 1)，
-        // smoothRaw 取 raw 的 curve 次幂（curve=1 不改造、0.5 走 sqrt、0.25 走 sqrt(sqrt)、其它走 pow），
-        // 半径 = maxRadius * (1 - smoothRaw)；curve 越小，中段 blur 越早衰减，末段越贴近 0。
-        // 取 0.15f（非 0.25 特判分支）让最后一段渐进收敛到 0，配合加长的带高消掉硬边。
+        // smoothRaw 取 raw 的 curve 次幂，半径 = maxRadius * (1 - smoothRaw)。
+        // curve 用 0.25f，与底部 ProgressiveBlur.Bottom.copy(curve = 0.25f) 完全一致，
+        // 只在竖向上翻转方向（Top / Bottom）。半径在带尾收敛到 0，带底不再被裁出硬边。
         captureModifier
             .progressiveTextureBlur(
                 backdrop = progressiveBackdrop,
                 shape = RectangleShape,
-                gradient = ProgressiveBlur.Top.copy(curve = 0.15f),
+                gradient = ProgressiveBlur.Top.copy(curve = 0.25f),
                 blurRadius = GlassTopAppBarDefaults.ProgressiveBlurRadius.value,
                 colors = BlurDefaults.blurColors(blendColors = tint),
             )
@@ -68,10 +69,9 @@ internal fun MiuixTopBarBackdrop(
         modifier = modifier,
         backgroundHeight = { height ->
             if (progressiveBackdrop != null) {
-                // GlassTopAppBarDefaults.ProgressiveBlurRadius = 32dp：
-                // 带高按 2 倍半径外扩（≥ +24dp），让渐隐段在带内自然归零，而不是被带底裁出硬边。
-                val extra = (GlassTopAppBarDefaults.ProgressiveBlurRadius.value * 2f)
-                    .coerceAtLeast(24f).dp.roundToPx()
+                // 带高 = 顶栏高度 + ProgressiveBlurRadius（32dp），
+                // 只留一个半径的余量，渐隐段在这一段内收完并没入 scrim 的 Transparent 末尾。
+                val extra = GlassTopAppBarDefaults.ProgressiveBlurRadius.value.dp.roundToPx()
                 height + extra
             } else {
                 height + GlassTopAppBarDefaults.BandOverhang.roundToPx()

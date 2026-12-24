@@ -74,7 +74,6 @@ import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.CrashReportStore
 import io.github.mangi.eta.core.CrashReportSummary
-import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.repository.EtaModuleBackup
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.ui.AppearanceSettingsScreen
@@ -90,9 +89,6 @@ import io.github.mangi.eta.ui.components.SafeUriHandlerHost
 import io.github.mangi.eta.ui.components.LocalChatImagePreviewer
 import io.github.mangi.eta.ui.components.MiuixDialogActions
 import io.github.mangi.eta.ui.components.RoleplayChatUi
-import io.github.mangi.eta.ui.components.coui.CouiConfirmDialog
-import io.github.mangi.eta.ui.components.coui.CouiInputDialog
-import io.github.mangi.eta.ui.components.coui.CouiNoticeDialog
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.model.AgentHomeAction
 import io.github.mangi.eta.ui.model.AgentMemoryAction
@@ -1270,492 +1266,329 @@ fun AgentAppRoot(
     }
     }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
-            val activeCrash = unreadCrash ?: retainedCrash
-            CouiConfirmDialog(
-                visible = unreadCrash != null,
-                title = stringResource(R.string.crash_resume_dialog_title),
-                message = activeCrash?.let { crash ->
-                    stringResource(R.string.crash_resume_dialog_summary, crash.headline)
+    val sceneBackdrop = currentGlassOverlayBackdrop()
+    val activeCrash = unreadCrash ?: retainedCrash
+    GlassDialog(
+        show = unreadCrash != null,
+        backdrop = sceneBackdrop,
+        title = stringResource(R.string.crash_resume_dialog_title),
+        summary = activeCrash?.let { crash ->
+            stringResource(R.string.crash_resume_dialog_summary, crash.headline)
+        },
+        onDismissRequest = {
+            CrashReportStore.markUnreadCrashHandled(context)
+            unreadCrash = null
+        },
+        onDismissFinished = { if (unreadCrash == null) retainedCrash = null },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            GlassDialogButton(
+                onClick = {
+                    val report = activeCrash ?: return@GlassDialogButton
+                    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
+                        ClipData.newPlainText("Fta Crash Report", report.reportText),
+                    )
+                    Toast.makeText(
+                        context.applicationContext,
+                        context.getString(R.string.crash_copied_toast),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    CrashReportStore.markUnreadCrashHandled(context)
+                    unreadCrash = null
                 },
-                confirmText = stringResource(R.string.crash_action_copy),
-                cancelText = stringResource(R.string.crash_resume_dismiss),
-                onConfirm = {
-                    val report = activeCrash
-                    if (report != null) {
-                        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
-                            ClipData.newPlainText("Fta Crash Report", report.reportText),
-                        )
+                role = GlassDialogButtonRole.Normal,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = stringResource(R.string.crash_action_copy),
+                    style = MiuixTheme.textStyles.button,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            GlassDialogButton(
+                onClick = {
+                    val report = activeCrash ?: return@GlassDialogButton
+                    val shareIntent = CrashReportStore.createShareDiagnosticIntent(context, report.reportText)
+                    if (shareIntent != null) {
+                        runCatching {
+                            context.startActivity(
+                                Intent.createChooser(
+                                    shareIntent,
+                                    context.getString(R.string.crash_action_share),
+                                ),
+                            )
+                        }.onFailure {
+                            Toast.makeText(
+                                context.applicationContext,
+                                context.getString(R.string.crash_share_failed),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    } else {
                         Toast.makeText(
                             context.applicationContext,
-                            context.getString(R.string.crash_copied_toast),
+                            context.getString(R.string.crash_share_failed),
                             Toast.LENGTH_SHORT,
                         ).show()
                     }
                     CrashReportStore.markUnreadCrashHandled(context)
                     unreadCrash = null
                 },
-                onDismissRequest = {
+                role = GlassDialogButtonRole.Normal,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = stringResource(R.string.crash_action_share),
+                    style = MiuixTheme.textStyles.button,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            GlassDialogButton(
+                onClick = {
                     CrashReportStore.markUnreadCrashHandled(context)
                     unreadCrash = null
                 },
-                onDismissFinished = { if (unreadCrash == null) retainedCrash = null },
-            )
-
-            var retainedNotice by remember { mutableStateOf<String?>(null) }
-            characterStore.notice?.let { retainedNotice = it }
-            CouiNoticeDialog(
-                visible = characterStore.notice != null,
-                title = stringResource(R.string.conversation_dock_characters),
-                message = characterStore.notice ?: retainedNotice,
-                confirmText = stringResource(R.string.ui_misc_got_it),
-                onDismissRequest = characterStore::dismissNotice,
-                onDismissFinished = { if (characterStore.notice == null) retainedNotice = null },
-            )
-
-            var retainedRename by remember { mutableStateOf<ConversationSummaryUi?>(null) }
-            conversationRenameTarget?.let { retainedRename = it }
-            val activeRename = conversationRenameTarget ?: retainedRename
-            val renameInputState = remember(activeRename?.id) {
-                TextFieldState(activeRename?.title.orEmpty())
+                role = GlassDialogButtonRole.Normal,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = stringResource(R.string.crash_resume_dismiss),
+                    style = MiuixTheme.textStyles.button,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-            CouiInputDialog(
-                visible = conversationRenameTarget != null,
-                title = stringResource(R.string.conversation_rename_title),
+        }
+    }
+
+    var retainedNotice by remember { mutableStateOf<String?>(null) }
+    characterStore.notice?.let { retainedNotice = it }
+    GlassDialog(
+        show = characterStore.notice != null,
+        backdrop = sceneBackdrop,
+        title = stringResource(R.string.conversation_dock_characters),
+        summary = retainedNotice,
+        onDismissRequest = characterStore::dismissNotice,
+        onDismissFinished = { if (characterStore.notice == null) retainedNotice = null },
+    ) {
+        GlassDialogButton(
+            onClick = characterStore::dismissNotice,
+            role = GlassDialogButtonRole.Normal,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = stringResource(R.string.ui_misc_got_it),
+                style = MiuixTheme.textStyles.button,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+
+    var retainedRename by remember { mutableStateOf<ConversationSummaryUi?>(null) }
+    conversationRenameTarget?.let { retainedRename = it }
+    val renameInputState = remember(retainedRename?.id) {
+        TextFieldState(retainedRename?.title.orEmpty())
+    }
+    GlassDialog(
+        show = conversationRenameTarget != null,
+        backdrop = sceneBackdrop,
+        title = stringResource(R.string.conversation_rename_title),
+        onDismissRequest = { conversationRenameTarget = null },
+        onDismissFinished = { if (conversationRenameTarget == null) retainedRename = null },
+    ) {
+        Column {
+            GlassTextField(
                 state = renameInputState,
-                placeholder = stringResource(R.string.conversation_rename_hint),
+                lineLimits = TextFieldLineLimits.SingleLine,
+                label = stringResource(R.string.conversation_rename_hint),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            MiuixDialogActions(
                 confirmText = stringResource(R.string.action_save),
-                confirmEnabled = renameInputState.text.isNotBlank() && activeRename != null,
+                confirmEnabled = renameInputState.text.isNotBlank() && retainedRename != null,
+                onCancel = { conversationRenameTarget = null },
                 onConfirm = {
-                    activeRename?.let { conversation ->
+                    retainedRename?.let { conversation ->
                         agentState.renameConversation(conversation.id, renameInputState.text.toString())
                     }
                     conversationRenameTarget = null
                 },
-                onDismissRequest = { conversationRenameTarget = null },
-                onDismissFinished = { if (conversationRenameTarget == null) retainedRename = null },
+                modifier = Modifier.padding(top = 16.dp),
             )
-
-            var retainedDelete by remember { mutableStateOf<ConversationSummaryUi?>(null) }
-            conversationDeleteTarget?.let { retainedDelete = it }
-            val activeDelete = conversationDeleteTarget ?: retainedDelete
-            val deleteMessage = activeDelete?.let { conversation ->
-                stringResource(
-                    if (conversation.isActiveRun) R.string.conversation_stop_and_delete_message else R.string.conversation_delete_message,
-                )
-            }
-            val deleteConfirmText = stringResource(
-                if (activeDelete?.isActiveRun == true) R.string.conversation_stop_and_delete else R.string.action_delete,
-            )
-            CouiConfirmDialog(
-                visible = conversationDeleteTarget != null,
-                title = stringResource(R.string.conversation_delete_title),
-                message = deleteMessage,
-                confirmText = deleteConfirmText,
-                confirmEnabled = activeDelete != null,
-                destructive = true,
-                onConfirm = {
-                    activeDelete?.let { conversation ->
-                        if ((backStack.lastOrNull() as? AppRoute.Browser)?.sessionKey == conversation.id) {
-                            navigator.popToHome()
-                        }
-                        agentState.deleteConversation(conversation.id)
-                    }
-                    conversationDeleteTarget = null
-                },
-                onDismissRequest = { conversationDeleteTarget = null },
-                onDismissFinished = { if (conversationDeleteTarget == null) retainedDelete = null },
-            )
-
-            var retainedMessageDelete by remember { mutableStateOf<MessageMutationTarget?>(null) }
-            messageDeleteTarget?.let { retainedMessageDelete = it }
-            val activeMessageDelete = messageDeleteTarget ?: retainedMessageDelete
-            val messageDeleteSummary = activeMessageDelete?.let { target ->
-                if (target.laterTurnCount == 0) {
-                    stringResource(R.string.conversation_delete_message_body)
-                } else {
-                    pluralStringResource(
-                        R.plurals.conversation_delete_later_turns,
-                        target.laterTurnCount,
-                        target.laterTurnCount,
-                    )
-                }
-            }
-            CouiConfirmDialog(
-                visible = messageDeleteTarget != null,
-                title = stringResource(R.string.conversation_delete_message_title),
-                message = messageDeleteSummary,
-                confirmText = stringResource(R.string.action_delete),
-                confirmEnabled = activeMessageDelete != null,
-                destructive = true,
-                onConfirm = {
-                    activeMessageDelete?.let { target ->
-                        agentState.deleteMessageTurn(target.messageId)
-                    }
-                    messageDeleteTarget = null
-                },
-                onDismissRequest = { messageDeleteTarget = null },
-                onDismissFinished = { if (messageDeleteTarget == null) retainedMessageDelete = null },
-            )
-
-            var retainedRegenerate by remember { mutableStateOf<MessageMutationTarget?>(null) }
-            messageRegenerateTarget?.let { retainedRegenerate = it }
-            val activeRegenerate = messageRegenerateTarget ?: retainedRegenerate
-            val regenerateSummary = activeRegenerate?.let { target ->
-                if (target.laterTurnCount == 0) {
-                    stringResource(R.string.conversation_regenerate_current_turn)
-                } else {
-                    pluralStringResource(
-                        R.plurals.conversation_regenerate_later_turns,
-                        target.laterTurnCount,
-                        target.laterTurnCount,
-                    )
-                }
-            }
-            CouiConfirmDialog(
-                visible = messageRegenerateTarget != null,
-                title = stringResource(R.string.conversation_regenerate_title),
-                message = regenerateSummary,
-                confirmText = stringResource(R.string.action_regenerate),
-                confirmEnabled = activeRegenerate != null,
-                destructive = true,
-                onConfirm = {
-                    activeRegenerate?.let { target ->
-                        agentState.regenerateMessage(target.messageId)
-                    }
-                    messageRegenerateTarget = null
-                },
-                onDismissRequest = { messageRegenerateTarget = null },
-                onDismissFinished = { if (messageRegenerateTarget == null) retainedRegenerate = null },
-            )
-        }
-        AppearanceUiStyle.MIUIX -> {
-            val sceneBackdrop = currentGlassOverlayBackdrop()
-            val activeCrash = unreadCrash ?: retainedCrash
-            GlassDialog(
-                show = unreadCrash != null,
-                backdrop = sceneBackdrop,
-                title = stringResource(R.string.crash_resume_dialog_title),
-                summary = activeCrash?.let { crash ->
-                    stringResource(R.string.crash_resume_dialog_summary, crash.headline)
-                },
-                onDismissRequest = {
-                    CrashReportStore.markUnreadCrashHandled(context)
-                    unreadCrash = null
-                },
-                onDismissFinished = { if (unreadCrash == null) retainedCrash = null },
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlassDialogButton(
-                        onClick = {
-                            val report = activeCrash ?: return@GlassDialogButton
-                            context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
-                                ClipData.newPlainText("Fta Crash Report", report.reportText),
-                            )
-                            Toast.makeText(
-                                context.applicationContext,
-                                context.getString(R.string.crash_copied_toast),
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                            CrashReportStore.markUnreadCrashHandled(context)
-                            unreadCrash = null
-                        },
-                        role = GlassDialogButtonRole.Normal,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.crash_action_copy),
-                            style = MiuixTheme.textStyles.button,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    GlassDialogButton(
-                        onClick = {
-                            val report = activeCrash ?: return@GlassDialogButton
-                            val shareIntent = CrashReportStore.createShareDiagnosticIntent(context, report.reportText)
-                            if (shareIntent != null) {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent.createChooser(
-                                            shareIntent,
-                                            context.getString(R.string.crash_action_share),
-                                        ),
-                                    )
-                                }.onFailure {
-                                    Toast.makeText(
-                                        context.applicationContext,
-                                        context.getString(R.string.crash_share_failed),
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                }
-                            } else {
-                                Toast.makeText(
-                                    context.applicationContext,
-                                    context.getString(R.string.crash_share_failed),
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            }
-                            CrashReportStore.markUnreadCrashHandled(context)
-                            unreadCrash = null
-                        },
-                        role = GlassDialogButtonRole.Normal,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.crash_action_share),
-                            style = MiuixTheme.textStyles.button,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    GlassDialogButton(
-                        onClick = {
-                            CrashReportStore.markUnreadCrashHandled(context)
-                            unreadCrash = null
-                        },
-                        role = GlassDialogButtonRole.Normal,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.crash_resume_dismiss),
-                            style = MiuixTheme.textStyles.button,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-
-            var retainedNotice by remember { mutableStateOf<String?>(null) }
-            characterStore.notice?.let { retainedNotice = it }
-            GlassDialog(
-                show = characterStore.notice != null,
-                backdrop = sceneBackdrop,
-                title = stringResource(R.string.conversation_dock_characters),
-                summary = retainedNotice,
-                onDismissRequest = characterStore::dismissNotice,
-                onDismissFinished = { if (characterStore.notice == null) retainedNotice = null },
-            ) {
-                GlassDialogButton(
-                    onClick = characterStore::dismissNotice,
-                    role = GlassDialogButtonRole.Normal,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = stringResource(R.string.ui_misc_got_it),
-                        style = MiuixTheme.textStyles.button,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
-            var retainedRename by remember { mutableStateOf<ConversationSummaryUi?>(null) }
-            conversationRenameTarget?.let { retainedRename = it }
-            val renameInputState = remember(retainedRename?.id) {
-                TextFieldState(retainedRename?.title.orEmpty())
-            }
-            GlassDialog(
-                show = conversationRenameTarget != null,
-                backdrop = sceneBackdrop,
-                title = stringResource(R.string.conversation_rename_title),
-                onDismissRequest = { conversationRenameTarget = null },
-                onDismissFinished = { if (conversationRenameTarget == null) retainedRename = null },
-            ) {
-                Column {
-                    GlassTextField(
-                        state = renameInputState,
-                        lineLimits = TextFieldLineLimits.SingleLine,
-                        label = stringResource(R.string.conversation_rename_hint),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    MiuixDialogActions(
-                        confirmText = stringResource(R.string.action_save),
-                        confirmEnabled = renameInputState.text.isNotBlank() && retainedRename != null,
-                        onCancel = { conversationRenameTarget = null },
-                        onConfirm = {
-                            retainedRename?.let { conversation ->
-                                agentState.renameConversation(conversation.id, renameInputState.text.toString())
-                            }
-                            conversationRenameTarget = null
-                        },
-                        modifier = Modifier.padding(top = 16.dp),
-                    )
-                }
-            }
-
-            var retainedDelete by remember { mutableStateOf<ConversationSummaryUi?>(null) }
-            conversationDeleteTarget?.let { retainedDelete = it }
-            val deleteMessage = stringResource(
-                if (retainedDelete?.isActiveRun == true) {
-                    R.string.conversation_stop_and_delete_message
-                } else {
-                    R.string.conversation_delete_message
-                },
-            )
-            val deleteConfirmText = stringResource(
-                if (retainedDelete?.isActiveRun == true) {
-                    R.string.conversation_stop_and_delete
-                } else {
-                    R.string.action_delete
-                },
-            )
-            GlassDialog(
-                show = conversationDeleteTarget != null,
-                backdrop = sceneBackdrop,
-                title = stringResource(R.string.conversation_delete_title),
-                summary = deleteMessage,
-                onDismissRequest = { conversationDeleteTarget = null },
-                onDismissFinished = { if (conversationDeleteTarget == null) retainedDelete = null },
-            ) {
-                MiuixDialogActions(
-                    confirmText = deleteConfirmText,
-                    destructive = true,
-                    onCancel = { conversationDeleteTarget = null },
-                    onConfirm = {
-                        retainedDelete?.let { conversation ->
-                            if ((backStack.lastOrNull() as? AppRoute.Browser)?.sessionKey == conversation.id) {
-                                navigator.popToHome()
-                            }
-                            agentState.deleteConversation(conversation.id)
-                        }
-                        conversationDeleteTarget = null
-                    },
-                )
-            }
-
-            ProjectEditorSheet(
-                show = projectEditorVisible,
-                editingProject = projectEditorTarget,
-                onDismiss = { projectEditorVisible = false },
-                onSave = { draft ->
-                    val editing = projectEditorTarget
-                    if (editing == null) {
-                        agentState.createProject(
-                            name = draft.name,
-                            workingDirKind = draft.workingDirKind,
-                            workingDirPath = draft.workingDirPath,
-                            createDirIfMissing = draft.createDirIfMissing,
-                            openAfterCreate = false,
-                        )
-                    } else {
-                        agentState.updateProject(
-                            project = editing.copy(
-                                name = draft.name.trim(),
-                                workingDirKind = draft.workingDirKind,
-                                workingDirPath = draft.workingDirPath,
-                            ),
-                            createDirIfMissing = draft.createDirIfMissing,
-                        )
-                    }
-                    projectEditorVisible = false
-                },
-            )
-
-            val moveTarget = moveToProjectTarget
-            val projectSummaries = agentState.conversationPaneState.projects
-            MoveToProjectSheet(
-                show = moveTarget != null,
-                projects = projectSummaries,
-                currentProjectId = moveTarget?.projectId,
-                canRemoveFromProject = moveTarget?.projectId != null,
-                onDismiss = { moveToProjectTarget = null },
-                onSelectProject = { projectId ->
-                    moveTarget?.let { agentState.moveConversationsToProject(listOf(it.id), projectId) }
-                    moveToProjectTarget = null
-                },
-                onRemoveFromProject = {
-                    moveTarget?.let { agentState.moveConversationsToProject(listOf(it.id), null) }
-                    moveToProjectTarget = null
-                },
-                onCreateProjectAndMove = {
-                    projectEditorTarget = null
-                    projectEditorVisible = true
-                },
-            )
-
-            var retainedDeleteMessage by remember { mutableStateOf<MessageMutationTarget?>(null) }
-            messageDeleteTarget?.let { retainedDeleteMessage = it }
-            val deleteMessageSummary = retainedDeleteMessage?.let { target ->
-                if (target.laterTurnCount == 0) {
-                    stringResource(R.string.conversation_delete_message_body)
-                } else {
-                    pluralStringResource(
-                        R.plurals.conversation_delete_later_turns,
-                        target.laterTurnCount,
-                        target.laterTurnCount,
-                    )
-                }
-            }
-            GlassDialog(
-                show = messageDeleteTarget != null,
-                backdrop = sceneBackdrop,
-                title = stringResource(R.string.conversation_delete_message_title),
-                summary = deleteMessageSummary,
-                onDismissRequest = { messageDeleteTarget = null },
-                onDismissFinished = { if (messageDeleteTarget == null) retainedDeleteMessage = null },
-            ) {
-                MiuixDialogActions(
-                    confirmText = stringResource(R.string.action_delete),
-                    destructive = true,
-                    onCancel = { messageDeleteTarget = null },
-                    onConfirm = {
-                        retainedDeleteMessage?.let { target ->
-                            // 没有后续轮次时只移除被点的这一条（旧实现会按用户轮次截断，误删上一条回答）；
-                            // 有后续轮次时按轮次截断，与提示文案一致。
-                            if (target.laterTurnCount == 0) {
-                                agentState.deleteSingleMessage(target.messageId)
-                            } else {
-                                agentState.deleteMessageTurn(target.messageId)
-                            }
-                        }
-                        messageDeleteTarget = null
-                    },
-                )
-            }
-
-            var retainedRegenerate by remember { mutableStateOf<MessageMutationTarget?>(null) }
-            messageRegenerateTarget?.let { retainedRegenerate = it }
-            val regenerateSummary = retainedRegenerate?.let { target ->
-                if (target.laterTurnCount == 0) {
-                    stringResource(R.string.conversation_regenerate_current_turn)
-                } else {
-                    pluralStringResource(
-                        R.plurals.conversation_regenerate_later_turns,
-                        target.laterTurnCount,
-                        target.laterTurnCount,
-                    )
-                }
-            }
-            GlassDialog(
-                show = messageRegenerateTarget != null,
-                backdrop = sceneBackdrop,
-                title = stringResource(R.string.conversation_regenerate_title),
-                summary = regenerateSummary,
-                onDismissRequest = { messageRegenerateTarget = null },
-                onDismissFinished = { if (messageRegenerateTarget == null) retainedRegenerate = null },
-            ) {
-                MiuixDialogActions(
-                    confirmText = stringResource(R.string.action_regenerate),
-                    destructive = true,
-                    onCancel = { messageRegenerateTarget = null },
-                    onConfirm = {
-                        retainedRegenerate?.let { target ->
-                            agentState.regenerateMessage(target.messageId)
-                        }
-                        messageRegenerateTarget = null
-                    },
-                )
-            }
-
         }
     }
 
+    var retainedDelete by remember { mutableStateOf<ConversationSummaryUi?>(null) }
+    conversationDeleteTarget?.let { retainedDelete = it }
+    val deleteMessage = stringResource(
+        if (retainedDelete?.isActiveRun == true) {
+            R.string.conversation_stop_and_delete_message
+        } else {
+            R.string.conversation_delete_message
+        },
+    )
+    val deleteConfirmText = stringResource(
+        if (retainedDelete?.isActiveRun == true) {
+            R.string.conversation_stop_and_delete
+        } else {
+            R.string.action_delete
+        },
+    )
+    GlassDialog(
+        show = conversationDeleteTarget != null,
+        backdrop = sceneBackdrop,
+        title = stringResource(R.string.conversation_delete_title),
+        summary = deleteMessage,
+        onDismissRequest = { conversationDeleteTarget = null },
+        onDismissFinished = { if (conversationDeleteTarget == null) retainedDelete = null },
+    ) {
+        MiuixDialogActions(
+            confirmText = deleteConfirmText,
+            destructive = true,
+            onCancel = { conversationDeleteTarget = null },
+            onConfirm = {
+                retainedDelete?.let { conversation ->
+                    if ((backStack.lastOrNull() as? AppRoute.Browser)?.sessionKey == conversation.id) {
+                        navigator.popToHome()
+                    }
+                    agentState.deleteConversation(conversation.id)
+                }
+                conversationDeleteTarget = null
+            },
+        )
+    }
+
+    ProjectEditorSheet(
+        show = projectEditorVisible,
+        editingProject = projectEditorTarget,
+        onDismiss = { projectEditorVisible = false },
+        onSave = { draft ->
+            val editing = projectEditorTarget
+            if (editing == null) {
+                agentState.createProject(
+                    name = draft.name,
+                    workingDirKind = draft.workingDirKind,
+                    workingDirPath = draft.workingDirPath,
+                    createDirIfMissing = draft.createDirIfMissing,
+                    openAfterCreate = false,
+                )
+            } else {
+                agentState.updateProject(
+                    project = editing.copy(
+                        name = draft.name.trim(),
+                        workingDirKind = draft.workingDirKind,
+                        workingDirPath = draft.workingDirPath,
+                    ),
+                    createDirIfMissing = draft.createDirIfMissing,
+                )
+            }
+            projectEditorVisible = false
+        },
+    )
+
+    val moveTarget = moveToProjectTarget
+    val projectSummaries = agentState.conversationPaneState.projects
+    MoveToProjectSheet(
+        show = moveTarget != null,
+        projects = projectSummaries,
+        currentProjectId = moveTarget?.projectId,
+        canRemoveFromProject = moveTarget?.projectId != null,
+        onDismiss = { moveToProjectTarget = null },
+        onSelectProject = { projectId ->
+            moveTarget?.let { agentState.moveConversationsToProject(listOf(it.id), projectId) }
+            moveToProjectTarget = null
+        },
+        onRemoveFromProject = {
+            moveTarget?.let { agentState.moveConversationsToProject(listOf(it.id), null) }
+            moveToProjectTarget = null
+        },
+        onCreateProjectAndMove = {
+            projectEditorTarget = null
+            projectEditorVisible = true
+        },
+    )
+
+    var retainedDeleteMessage by remember { mutableStateOf<MessageMutationTarget?>(null) }
+    messageDeleteTarget?.let { retainedDeleteMessage = it }
+    val deleteMessageSummary = retainedDeleteMessage?.let { target ->
+        if (target.laterTurnCount == 0) {
+            stringResource(R.string.conversation_delete_message_body)
+        } else {
+            pluralStringResource(
+                R.plurals.conversation_delete_later_turns,
+                target.laterTurnCount,
+                target.laterTurnCount,
+            )
+        }
+    }
+    GlassDialog(
+        show = messageDeleteTarget != null,
+        backdrop = sceneBackdrop,
+        title = stringResource(R.string.conversation_delete_message_title),
+        summary = deleteMessageSummary,
+        onDismissRequest = { messageDeleteTarget = null },
+        onDismissFinished = { if (messageDeleteTarget == null) retainedDeleteMessage = null },
+    ) {
+        MiuixDialogActions(
+            confirmText = stringResource(R.string.action_delete),
+            destructive = true,
+            onCancel = { messageDeleteTarget = null },
+            onConfirm = {
+                retainedDeleteMessage?.let { target ->
+                    // 没有后续轮次时只移除被点的这一条（旧实现会按用户轮次截断，误删上一条回答）；
+                    // 有后续轮次时按轮次截断，与提示文案一致。
+                    if (target.laterTurnCount == 0) {
+                        agentState.deleteSingleMessage(target.messageId)
+                    } else {
+                        agentState.deleteMessageTurn(target.messageId)
+                    }
+                }
+                messageDeleteTarget = null
+            },
+        )
+    }
+
+    var retainedRegenerate by remember { mutableStateOf<MessageMutationTarget?>(null) }
+    messageRegenerateTarget?.let { retainedRegenerate = it }
+    val regenerateSummary = retainedRegenerate?.let { target ->
+        if (target.laterTurnCount == 0) {
+            stringResource(R.string.conversation_regenerate_current_turn)
+        } else {
+            pluralStringResource(
+                R.plurals.conversation_regenerate_later_turns,
+                target.laterTurnCount,
+                target.laterTurnCount,
+            )
+        }
+    }
+    GlassDialog(
+        show = messageRegenerateTarget != null,
+        backdrop = sceneBackdrop,
+        title = stringResource(R.string.conversation_regenerate_title),
+        summary = regenerateSummary,
+        onDismissRequest = { messageRegenerateTarget = null },
+        onDismissFinished = { if (messageRegenerateTarget == null) retainedRegenerate = null },
+    ) {
+        MiuixDialogActions(
+            confirmText = stringResource(R.string.action_regenerate),
+            destructive = true,
+            onCancel = { messageRegenerateTarget = null },
+            onConfirm = {
+                retainedRegenerate?.let { target ->
+                    agentState.regenerateMessage(target.messageId)
+                }
+                messageRegenerateTarget = null
+            },
+        )
+    }
+
+
     // 角色选择对话框：与界面风格无关，两种样式共用。
     //
-    // 这里不能用 GlassDialog：它依赖 Miuix 的 glass overlay 宿主，放在 when (LocalUiStyle)
+    // 这里不能用 GlassDialog：它依赖 Miuix 的 glass overlay 宿主。
     // 新建会话先问一句：带角色还是不带角色。
     if (showNewChatChoice) {
         Dialog(

@@ -15,7 +15,6 @@ import io.github.mangi.eta.agent.approval.PendingApprovalStore
 import io.github.mangi.eta.agent.approval.TaskApprovalGrant
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.ui.app.LocalUiStyle
-import io.github.mangi.eta.ui.components.coui.CouiConfirmDialog
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDialog
 
@@ -23,7 +22,7 @@ import top.yukonga.miuix.kmp.glass.GlassDialog
  * 待审弹窗宿主。
  *
  * 挂在 App 根部，观察 [PendingApprovalStore.queue]：工具线程在审批闸门挂起后，
- * 这里按当前界面风格（COUI / MIUIX）弹出确认框，用户点「允许一次 / 拒绝」才继续。
+ * 这里按当前界面风格弹出确认框，用户点「允许一次 / 拒绝」才继续。
  *
  * MIUIX 的 GlassDialog 需要玻璃场景 backdrop 才有毛玻璃效果；根部不一定存在
  * （`LocalGlassSceneBackdrop` 与 `LocalGlassPageBackdrop` 都为空时）。这种情况下
@@ -54,43 +53,25 @@ internal fun ApprovalPromptHost() {
     val onAllow = { PendingApprovalStore.approve(request.id) }
     val onDeny = { PendingApprovalStore.deny(request.id) }
 
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
-            CouiConfirmDialog(
-                visible = true,
-                title = title,
-                message = message,
+    val backdrop = currentGlassOverlayBackdrop()
+    if (backdrop != null) {
+        GlassDialog(
+            show = true,
+            backdrop = backdrop,
+            title = title,
+            summary = message,
+            onDismissRequest = onDeny,
+        ) {
+            MiuixDialogActions(
                 confirmText = "允许一次",
                 cancelText = "拒绝",
                 destructive = false,
-                scrollableContent = true,
+                onCancel = onDeny,
                 onConfirm = onAllow,
-                onDismissRequest = onDeny,
             )
         }
-
-        AppearanceUiStyle.MIUIX -> {
-            val backdrop = currentGlassOverlayBackdrop()
-            if (backdrop != null) {
-                GlassDialog(
-                    show = true,
-                    backdrop = backdrop,
-                    title = title,
-                    summary = message,
-                    onDismissRequest = onDeny,
-                ) {
-                    MiuixDialogActions(
-                        confirmText = "允许一次",
-                        cancelText = "拒绝",
-                        destructive = false,
-                        onCancel = onDeny,
-                        onConfirm = onAllow,
-                    )
-                }
-            } else {
-                SystemApprovalDialog(request, title, message, onAllow, onDeny)
-            }
-        }
+    } else {
+        SystemApprovalDialog(request, title, message, onAllow, onDeny)
     }
 }
 

@@ -23,11 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.ui.app.LocalUiStyle
-import io.github.mangi.eta.ui.components.coui.CouiPageDefaults
-import io.github.mangi.eta.ui.components.coui.CouiText
-import io.github.mangi.eta.ui.components.coui.CouiTextKind
 import io.github.mangi.eta.ui.components.coui.couiButtonFeedback
-import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -43,81 +39,30 @@ internal fun EtaFeatureCard(
     action: (@Composable () -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
-            val dark = CouiTheme.isDark
-            val colors = CouiPageDefaults.themeColors()
-            val source = remember { MutableInteractionSource() }
-            Column(
-                modifier = modifier
-                    .heightIn(min = 136.dp)
-                    .clip(CouiPageDefaults.shape)
-                    .background(colors.card)
-                    .couiButtonFeedback(dark, source, enabled = true)
-                    .clickable(
-                        interactionSource = source,
-                        indication = null,
-                        role = Role.Button,
-                        onClick = onClick,
-                    )
-                    .padding(16.dp),
-            ) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 40.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    icon()
-                    Spacer(Modifier.weight(1f))
-                    action?.invoke()
-                }
-                Spacer(Modifier.height(8.dp))
-                CouiText(
-                    text = title,
-                    kind = CouiTextKind.ItemTitle,
-                    color = colors.title,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(4.dp))
-                CouiText(
-                    text = summary,
-                    kind = CouiTextKind.ItemSummary,
-                    color = colors.summary,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                footer?.invoke(this)
-            }
+    Card(
+        modifier = modifier.heightIn(min = 136.dp),
+        insideMargin = PaddingValues(16.dp),
+        pressFeedbackType = PressFeedbackType.Sink,
+        showIndication = true,
+        onClick = onClick,
+    ) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+            icon()
+            Spacer(Modifier.weight(1f))
+            action?.invoke()
         }
-        AppearanceUiStyle.MIUIX -> {
-            Card(
-                modifier = modifier.heightIn(min = 136.dp),
-                insideMargin = PaddingValues(16.dp),
-                pressFeedbackType = PressFeedbackType.Sink,
-                showIndication = true,
-                onClick = onClick,
-            ) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                    icon()
-                    Spacer(Modifier.weight(1f))
-                    action?.invoke()
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = title, style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Medium,
-                    color = MiuixTheme.colorScheme.onSurfaceContainer,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = summary, style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 3, overflow = TextOverflow.Ellipsis,
-                )
-                footer?.invoke(this)
-            }
-        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = title, style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Medium,
+            color = MiuixTheme.colorScheme.onSurfaceContainer,
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = summary, style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            maxLines = 3, overflow = TextOverflow.Ellipsis,
+        )
+        footer?.invoke(this)
     }
 }

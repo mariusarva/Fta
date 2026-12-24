@@ -47,15 +47,10 @@ import androidx.compose.ui.window.DialogWindowProvider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import io.github.mangi.eta.data.model.AppearanceUiStyle
-import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.chat.shell.resolveChatPopoverCardAlpha
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
-import io.github.mangi.eta.ui.components.coui.LocalCouiPageBackdrop
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.components.DemandSceneBackdrop
-import io.github.suqi8.coui.kmp.blur.ViewBlurDefaults
-import io.github.suqi8.coui.kmp.blur.couiViewBlur
 import top.yukonga.miuix.kmp.glass.glassPanel
 import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.material.GlassEdgeStrokes
@@ -63,7 +58,6 @@ import top.yukonga.miuix.kmp.material.GlassMaterials
 import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
-import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 
 internal data class MessageMenuAction(
     val title: String,
@@ -84,22 +78,16 @@ internal fun CustomMessageMenuDialog(
 ) {
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
-    // 两个主题各自的明暗判断：COUI 走它自己的 isDark，MIUIX 看当前 surface 亮度。
+    // 明暗判断看当前 surface 亮度。
     // 之前这里写死 0xFFF4F4F7 / 0xFF202020，夜间模式弹出来还是一张白卡。
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
-    val menuDark = if (isCoui) {
-        CouiTheme.isDark
-    } else {
-        MiuixTheme.colorScheme.surface.luminance() < 0.5f
-    }
+    val menuDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     val menuBackground = if (menuDark) Color(0xFF23262E) else Color(0xFFF4F4F7)
     val menuForeground = if (menuDark) Color(0xFFE9E9EC) else Color(0xFF202020)
     val menuShape = remember { RoundedCornerShape(24.dp) }
     val menuAlpha = resolveChatPopoverCardAlpha(LocalAppearanceSettings.current.chatBackground)
-    // 模糊材质：两个主题都从各自的页面 backdrop 采样。
+    // 模糊材质：从页面 backdrop 采样。
     // 这是临时浮层、弹出时页面静止，不会有输入框那种「切页时旧采样残留」的重影；
     // 采样后端不可用时回退到不透明纯色卡片（窗口级 FLAG_BLUR_BEHIND 仍在兜底）。
-    val couiBackdrop = LocalCouiPageBackdrop.current
     val miuixBackdrop = currentGlassOverlayBackdrop()
     // MIUIX 的 backdrop 是按需采样（DemandSceneBackdrop）：自绘 Dialog 不在
     // EtaTopLayer / MiuixPopupHost 里，不 pin 的话 350ms 空闲超时会反复掐断 attach，
@@ -109,11 +97,7 @@ internal fun CustomMessageMenuDialog(
         pinnedBackdrop?.updatePinned(true)
         onDispose { pinnedBackdrop?.updatePinned(false) }
     }
-    val hasMaterial = if (isCoui) {
-        couiBackdrop != null
-    } else {
-        miuixBackdrop != null && isRuntimeShaderSupported()
-    }
+    val hasMaterial = miuixBackdrop != null && isRuntimeShaderSupported()
     val measurer = rememberTextMeasurer()
     val textStyle = TextStyle(
         fontSize = 16.sp, lineHeight = 20.sp, letterSpacing = 0.sp,
@@ -151,35 +135,23 @@ internal fun CustomMessageMenuDialog(
             }
             onDispose { }
         }
-        val surfaceModifier = if (isCoui) {
-            if (couiBackdrop != null) {
-                Modifier.couiViewBlur(
-                    backdrop = couiBackdrop,
-                    style = ViewBlurDefaults.frameworkBottomBar(menuDark),
-                    shape = menuShape,
-                )
-            } else {
-                Modifier.background(menuBackground, menuShape)
-            }
+        val surfaceModifier = if (miuixBackdrop != null && isRuntimeShaderSupported()) {
+            Modifier.glassPanel(
+                backdrop = miuixBackdrop,
+                shape = GlassShape(24.dp),
+                style = GlassDefaults.style(menuDark),
+                material = GlassMaterials.puredThinGlass(menuDark),
+                stroke = GlassEdgeStrokes.forTheme(
+                    isDark = menuDark,
+                    light = GlassEdgeStrokes.SmallLight,
+                    dark = GlassEdgeStrokes.SmallDark,
+                ),
+                shadow = GlassShadows.Regular,
+                shading = false,
+                fallback = Modifier.background(menuBackground, menuShape),
+            )
         } else {
-            if (miuixBackdrop != null && isRuntimeShaderSupported()) {
-                Modifier.glassPanel(
-                    backdrop = miuixBackdrop,
-                    shape = GlassShape(24.dp),
-                    style = GlassDefaults.style(menuDark),
-                    material = GlassMaterials.puredThinGlass(menuDark),
-                    stroke = GlassEdgeStrokes.forTheme(
-                        isDark = menuDark,
-                        light = GlassEdgeStrokes.SmallLight,
-                        dark = GlassEdgeStrokes.SmallDark,
-                    ),
-                    shadow = GlassShadows.Regular,
-                    shading = false,
-                    fallback = Modifier.background(menuBackground, menuShape),
-                )
-            } else {
-                Modifier.background(menuBackground, menuShape)
-            }
+            Modifier.background(menuBackground, menuShape)
         }
         Box(
             modifier = Modifier.width(width)

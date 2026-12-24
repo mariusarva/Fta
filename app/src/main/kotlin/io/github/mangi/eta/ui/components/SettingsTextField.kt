@@ -20,9 +20,6 @@ import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.ui.app.LocalUiStyle
-import io.github.mangi.eta.ui.components.coui.CouiIcon
-import io.github.mangi.eta.ui.components.coui.CouiPageDefaults
-import io.github.mangi.eta.ui.components.coui.CouiTextField
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -42,70 +39,33 @@ internal fun SettingsTextField(
 ) {
     var visible by rememberSaveable(label) { mutableStateOf(false) }
     val fieldState = rememberDraftTextFieldState(value, onChange)
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
-            val colors = CouiPageDefaults.themeColors()
-            CouiTextField(
-                state = fieldState,
-                inputTransformation = inputTransformation,
-                label = label,
-                singleLine = singleLine,
-                enabled = enabled,
-                secretVisible = if (secret) visible else null,
-                trailingIcon = if (secret) {
-                    {
-                        Box(
-                            modifier = Modifier
-                                .padding(start = 8.dp)
-                                .size(28.dp)
-                                .clickable(enabled = enabled, role = Role.Button) { visible = !visible },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CouiIcon(
-                                imageVector = if (visible) rememberSymbolVector(MiuixIcons.Symbol.Show) else rememberSymbolVector(MiuixIcons.Symbol.Hide),
-                                contentDescription = stringResource(
-                                    if (visible) R.string.page_hide_bb0e7e else R.string.page_show_71b677,
-                                ),
-                                modifier = Modifier.size(20.dp),
-                                tint = if (enabled) colors.summary else colors.disabled,
-                            )
-                        }
-                    }
-                } else {
-                    null
-                },
-            )
-        }
-        AppearanceUiStyle.MIUIX -> {
-            if (secret) {
-                MiuixSecureTextField(
-                    state = fieldState,
-                    inputTransformation = inputTransformation,
-                    label = label,
-                    enabled = enabled,
-                    modifier = Modifier.fillMaxWidth(),
-                    visible = visible,
-                    trailingIcon = {
-                        IconButton(onClick = { visible = !visible }) {
-                            Icon(
-                                imageVector = if (visible) rememberSymbolVector(MiuixIcons.Symbol.Show) else rememberSymbolVector(MiuixIcons.Symbol.Hide),
-                                contentDescription = stringResource(
-                                    if (visible) R.string.page_hide_bb0e7e else R.string.page_show_71b677,
-                                ),
-                            )
-                        }
-                    },
-                )
-            } else {
-                TextField(
-                    state = fieldState,
-                    inputTransformation = inputTransformation,
-                    label = label,
-                    lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.Default,
-                    enabled = enabled,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
+    if (secret) {
+        MiuixSecureTextField(
+            state = fieldState,
+            inputTransformation = inputTransformation,
+            label = label,
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth(),
+            visible = visible,
+            trailingIcon = {
+                IconButton(onClick = { visible = !visible }) {
+                    Icon(
+                        imageVector = if (visible) rememberSymbolVector(MiuixIcons.Symbol.Show) else rememberSymbolVector(MiuixIcons.Symbol.Hide),
+                        contentDescription = stringResource(
+                            if (visible) R.string.page_hide_bb0e7e else R.string.page_show_71b677,
+                        ),
+                    )
+                }
+            },
+        )
+    } else {
+        TextField(
+            state = fieldState,
+            inputTransformation = inputTransformation,
+            label = label,
+            lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.Default,
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
