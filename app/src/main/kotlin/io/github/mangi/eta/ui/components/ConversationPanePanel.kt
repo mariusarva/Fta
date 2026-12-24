@@ -1127,7 +1127,7 @@ private fun ConversationSectionHeader(
             ConversationPanelMetrics.RowHorizontalPadding +
             (if (nested) 14.dp else 0.dp)
     }
-    else MiuixTheme.colorScheme.onBackgroundVariant
+    val titleColor = MiuixTheme.colorScheme.onBackgroundVariant
     val countText = if (group.totalCount > 0) "  " + group.totalCount else ""
     Row(
         modifier = Modifier
@@ -1277,7 +1277,7 @@ private fun ConversationHistoryRow(
                     onLongClick = {
                         hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                         popupAnchorBounds = rowBounds
-                        anchor.open { showActionMenu = true }
+                        showActionMenu = true
                     },
                 )
                 .padding(
@@ -1402,7 +1402,7 @@ private fun ConversationHistoryRow(
                             onClickLabel = moreLabel,
                         ) {
                             popupAnchorBounds = moreButtonBounds
-                            anchor.open { showActionMenu = true }
+                            showActionMenu = true
                         },
                     contentAlignment = Alignment.Center,
                 ) {
