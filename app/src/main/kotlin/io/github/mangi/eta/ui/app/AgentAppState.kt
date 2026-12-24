@@ -871,7 +871,7 @@ internal class AgentAppState(
                     withContext(Dispatchers.Main) {
                         applyRunResult(
                             runId = runId,
-                            result = outcome.result,
+                            rawResult = outcome.result,
                             acknowledgeRuntimeResult = true,
                         )
                     }
