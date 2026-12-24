@@ -76,99 +76,101 @@ internal fun ConversationCategoriesScreen(
     // 展开的分类：展开后列出该分类下的会话。
     var expandedIds by remember { mutableStateOf(emptySet<String>()) }
 
-    item(key = "create") {
-        Card(modifier = Modifier.padding(horizontal = 12.dp).padding(top = 8.dp, bottom = 12.dp)) {
-            ArrowPreference(
-                title = "新建分类",
-                summary = "分类只决定侧栏里的归属，不改变会话内容。",
-                onClick = { creating = true },
-            )
-        }
-    }
-    if (categories.isEmpty()) {
-        item(key = "empty") {
-            Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
-                BasicComponent(
-                    title = "还没有分类",
-                    summary = "点上面的「新建分类」开始。",
+    MiuixScaffoldPage(title = "会话分类", onBack = onBack) {
+        item(key = "create") {
+            Card(modifier = Modifier.padding(horizontal = 12.dp).padding(top = 8.dp, bottom = 12.dp)) {
+                ArrowPreference(
+                    title = "新建分类",
+                    summary = "分类只决定侧栏里的归属，不改变会话内容。",
+                    onClick = { creating = true },
                 )
             }
         }
-    }
-    categories.forEachIndexed { index, category ->
-        item(key = "category-" + category.id) {
-            if (index == 0) SmallTitle("全部分类")
-            Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = category.name,
-                            style = MiuixTheme.textStyles.body1,
-                            color = MiuixTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = category.conversationCount.toString() + " 个会话",
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
-                    val expandedMiuix = category.id in expandedIds
-                    MiuixIconAction(enabled = true, description = if (expandedMiuix) "收起" else "展开", onClick = {
-                        expandedIds = if (expandedMiuix) expandedIds - category.id else expandedIds + category.id
-                    }) { tint ->
-                        Icon(
-                            imageVector = if (expandedMiuix) rememberSymbolVector(MiuixIcons.Symbol.CollapseList) else rememberSymbolVector(MiuixIcons.Symbol.ExpandList),
-                            contentDescription = if (expandedMiuix) "收起" else "展开",
-                            modifier = Modifier.size(18.dp),
-                            tint = tint,
-                        )
-                    }
-                    MiuixIconAction(enabled = index > 0, description = "上移", onClick = { onMove(category.id, -1) }) { tint ->
-                        Icon(rememberSymbolVector(MiuixIcons.Symbol.CollapseList), "上移", Modifier.size(18.dp), tint = tint)
-                    }
-                    MiuixIconAction(enabled = index < categories.lastIndex, description = "下移", onClick = { onMove(category.id, 1) }) { tint ->
-                        Icon(rememberSymbolVector(MiuixIcons.Symbol.ExpandList), "下移", Modifier.size(18.dp), tint = tint)
-                    }
-                    MiuixIconAction(enabled = true, description = "改名", onClick = {
-                        renamingId = category.id
-                        renamingName = category.name
-                    }) { tint ->
-                        Text("改名", style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp), color = tint)
-                    }
-                    MiuixIconAction(enabled = true, description = "删除", onClick = { onDelete(category.id) }) { tint ->
-                        Icon(rememberSymbolVector(MiuixIcons.Symbol.Delete), "删除", Modifier.size(17.dp), tint = tint)
-                    }
+        if (categories.isEmpty()) {
+            item(key = "empty") {
+                Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+                    BasicComponent(
+                        title = "还没有分类",
+                        summary = "点上面的「新建分类」开始。",
+                    )
                 }
             }
-            if (category.id in expandedIds) {
-                val inside = conversations
-                    .filter { it.categoryId == category.id }
-                    .sortedByDescending { it.updatedAtMillis }
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    if (inside.isEmpty()) {
-                        Text(
-                            text = "这个分类还没有会话",
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.padding(vertical = 6.dp),
-                        )
-                    } else {
-                        inside.forEach { conversation ->
-                            ArrowPreference(
-                                title = conversation.title,
-                                summary = conversation.preview,
-                                onClick = { onOpenConversation(conversation.id) },
+        }
+        categories.forEachIndexed { index, category ->
+            item(key = "category-" + category.id) {
+                if (index == 0) SmallTitle("全部分类")
+                Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = category.name,
+                                style = MiuixTheme.textStyles.body1,
+                                color = MiuixTheme.colorScheme.onSurface,
                             )
+                            Text(
+                                text = category.conversationCount.toString() + " 个会话",
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
+                        val expandedMiuix = category.id in expandedIds
+                        MiuixIconAction(enabled = true, description = if (expandedMiuix) "收起" else "展开", onClick = {
+                            expandedIds = if (expandedMiuix) expandedIds - category.id else expandedIds + category.id
+                        }) { tint ->
+                            Icon(
+                                imageVector = if (expandedMiuix) rememberSymbolVector(MiuixIcons.Symbol.CollapseList) else rememberSymbolVector(MiuixIcons.Symbol.ExpandList),
+                                contentDescription = if (expandedMiuix) "收起" else "展开",
+                                modifier = Modifier.size(18.dp),
+                                tint = tint,
+                            )
+                        }
+                        MiuixIconAction(enabled = index > 0, description = "上移", onClick = { onMove(category.id, -1) }) { tint ->
+                            Icon(rememberSymbolVector(MiuixIcons.Symbol.CollapseList), "上移", Modifier.size(18.dp), tint = tint)
+                        }
+                        MiuixIconAction(enabled = index < categories.lastIndex, description = "下移", onClick = { onMove(category.id, 1) }) { tint ->
+                            Icon(rememberSymbolVector(MiuixIcons.Symbol.ExpandList), "下移", Modifier.size(18.dp), tint = tint)
+                        }
+                        MiuixIconAction(enabled = true, description = "改名", onClick = {
+                            renamingId = category.id
+                            renamingName = category.name
+                        }) { tint ->
+                            Text("改名", style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp), color = tint)
+                        }
+                        MiuixIconAction(enabled = true, description = "删除", onClick = { onDelete(category.id) }) { tint ->
+                            Icon(rememberSymbolVector(MiuixIcons.Symbol.Delete), "删除", Modifier.size(17.dp), tint = tint)
+                        }
+                    }
+                }
+                if (category.id in expandedIds) {
+                    val inside = conversations
+                        .filter { it.categoryId == category.id }
+                        .sortedByDescending { it.updatedAtMillis }
+                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        if (inside.isEmpty()) {
+                            Text(
+                                text = "这个分类还没有会话",
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.padding(vertical = 6.dp),
+                            )
+                        } else {
+                            inside.forEach { conversation ->
+                                ArrowPreference(
+                                    title = conversation.title,
+                                    summary = conversation.preview,
+                                    onClick = { onOpenConversation(conversation.id) },
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+        item(key = "bottom") { Spacer(Modifier.height(24.dp)) }
     }
-    item(key = "bottom") { Spacer(Modifier.height(24.dp)) }
 
     if (creating) {
         CategoryNameDialog(
