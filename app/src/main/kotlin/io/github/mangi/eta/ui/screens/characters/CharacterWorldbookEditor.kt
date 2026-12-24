@@ -12,17 +12,7 @@ import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.roleplay.CharacterBookEntryDraft
 import io.github.mangi.eta.agent.roleplay.CharacterWorldbook
-import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.ui.app.CharacterLibraryStore
-import io.github.mangi.eta.ui.app.LocalUiStyle
-import io.github.mangi.eta.ui.components.coui.CouiButton
-import io.github.mangi.eta.ui.components.coui.CouiButtonRole
-import io.github.mangi.eta.ui.components.coui.CouiPageDefaults
-import io.github.mangi.eta.ui.components.coui.CouiPreference
-import io.github.mangi.eta.ui.components.coui.CouiPreferenceGroup
-import io.github.mangi.eta.ui.components.coui.CouiSwitchPreference
-import io.github.mangi.eta.ui.components.coui.CouiCardDivider as CouiDivider
-import io.github.suqi8.coui.kmp.basic.Switch as CouiSwitch
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Switch
@@ -48,28 +38,16 @@ internal fun LazyListScope.characterWorldbookEditor(
         val toggleText = stringResource(if (expanded) R.string.character_worldbook_collapse else R.string.character_worldbook_expand_edit)
         val summary = stringResource(R.string.character_worldbook_summary_format, countText, toggleText)
         val embeddedTitle = stringResource(R.string.character_worldbook_embedded)
-        if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
-            CouiPreferenceGroup {
-                item {
-                    CouiPreference(
-                        title = embeddedTitle,
-                        summary = summary,
-                        onClick = onToggleExpanded,
-                    )
-                }
-            }
-        } else {
-            Card(
-                modifier = Modifier
-                    .padding(horizontal = CharacterCardPadding)
-                    .padding(bottom = 12.dp),
-            ) {
-                ArrowPreference(
-                    title = embeddedTitle,
-                    summary = summary,
-                    onClick = onToggleExpanded,
-                )
-            }
+                Card(
+            modifier = Modifier
+                .padding(horizontal = CharacterCardPadding)
+                .padding(bottom = 12.dp),
+        ) {
+            ArrowPreference(
+                title = embeddedTitle,
+                summary = summary,
+                onClick = onToggleExpanded,
+            )
         }
     }
     if (!expanded) return
@@ -89,31 +67,17 @@ internal fun LazyListScope.characterWorldbookEditor(
     item(key = "worldbook-recursive") {
         val recursiveTitle = stringResource(R.string.character_worldbook_recursive_title)
         val recursiveSummary = stringResource(R.string.character_worldbook_recursive_summary)
-        if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
-            CouiPreferenceGroup {
-                item {
-                    CouiSwitchPreference(
-                        title = recursiveTitle,
-                        summary = recursiveSummary,
-                        checked = book.recursiveScanning == true,
-                        enabled = enabled,
-                        onCheckedChange = { value -> store.updateWorldbook { it.copy(recursiveScanning = value) } },
-                    )
-                }
-            }
-        } else {
-            Card(
-                modifier = Modifier
-                    .padding(horizontal = CharacterCardPadding, vertical = 6.dp),
-            ) {
-                SwitchPreference(
-                    title = recursiveTitle,
-                    summary = recursiveSummary,
-                    checked = book.recursiveScanning == true,
-                    enabled = enabled,
-                    onCheckedChange = { value -> store.updateWorldbook { it.copy(recursiveScanning = value) } },
-                )
-            }
+                Card(
+            modifier = Modifier
+                .padding(horizontal = CharacterCardPadding, vertical = 6.dp),
+        ) {
+            SwitchPreference(
+                title = recursiveTitle,
+                summary = recursiveSummary,
+                checked = book.recursiveScanning == true,
+                enabled = enabled,
+                onCheckedChange = { value -> store.updateWorldbook { it.copy(recursiveScanning = value) } },
+            )
         }
     }
     item(key = "worldbook-entries-title") { CharacterSectionHeader(stringResource(R.string.character_worldbook_entries_section)) }
@@ -137,70 +101,35 @@ internal fun LazyListScope.characterWorldbookEditor(
                 current.copy(entries = current.entries.toMutableList().apply { this[index] = entry.copy(enabled = value) })
             }
         }
-        if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
-            CouiPreferenceGroup {
-                item {
-                    CouiPreference(
-                        title = entryTitle,
-                        summary = entrySummary,
-                        onClick = { onExpandEntry(if (expandedEntry == index) null else index) },
-                        trailing = {
-                            CouiSwitch(
-                                checked = entry.enabled,
-                                enabled = enabled,
-                                onCheckedChange = onToggleEntry,
-                            )
-                        },
+                Card(
+            modifier = Modifier
+                .padding(horizontal = CharacterCardPadding, vertical = 6.dp),
+        ) {
+            ArrowPreference(
+                title = entryTitle,
+                summary = entrySummary,
+                onClick = { onExpandEntry(if (expandedEntry == index) null else index) },
+                endActions = {
+                    Switch(
+                        checked = entry.enabled,
+                        enabled = enabled,
+                        onCheckedChange = onToggleEntry,
                     )
-                }
-                if (expandedEntry == index) {
-                    item {
-                        CharacterWorldbookEntryEditor(
-                            entry = entry,
-                            enabled = enabled,
-                            unsupported = unsupported[index].orEmpty(),
-                            onChange = { replacement ->
-                                store.updateWorldbook { current -> current.copy(entries = current.entries.toMutableList().apply { this[index] = replacement }) }
-                            },
-                            onDelete = {
-                                onExpandEntry(null)
-                                store.updateWorldbook { current -> current.copy(entries = current.entries.filterIndexed { i, _ -> i != index }) }
-                            },
-                        )
-                    }
-                }
-            }
-        } else {
-            Card(
-                modifier = Modifier
-                    .padding(horizontal = CharacterCardPadding, vertical = 6.dp),
-            ) {
-                ArrowPreference(
-                    title = entryTitle,
-                    summary = entrySummary,
-                    onClick = { onExpandEntry(if (expandedEntry == index) null else index) },
-                    endActions = {
-                        Switch(
-                            checked = entry.enabled,
-                            enabled = enabled,
-                            onCheckedChange = onToggleEntry,
-                        )
+                },
+            )
+            if (expandedEntry == index) {
+                CharacterWorldbookEntryEditor(
+                    entry = entry,
+                    enabled = enabled,
+                    unsupported = unsupported[index].orEmpty(),
+                    onChange = { replacement ->
+                        store.updateWorldbook { current -> current.copy(entries = current.entries.toMutableList().apply { this[index] = replacement }) }
+                    },
+                    onDelete = {
+                        onExpandEntry(null)
+                        store.updateWorldbook { current -> current.copy(entries = current.entries.filterIndexed { i, _ -> i != index }) }
                     },
                 )
-                if (expandedEntry == index) {
-                    CharacterWorldbookEntryEditor(
-                        entry = entry,
-                        enabled = enabled,
-                        unsupported = unsupported[index].orEmpty(),
-                        onChange = { replacement ->
-                            store.updateWorldbook { current -> current.copy(entries = current.entries.toMutableList().apply { this[index] = replacement }) }
-                        },
-                        onDelete = {
-                            onExpandEntry(null)
-                            store.updateWorldbook { current -> current.copy(entries = current.entries.filterIndexed { i, _ -> i != index }) }
-                        },
-                    )
-                }
             }
         }
     }
@@ -210,25 +139,14 @@ internal fun LazyListScope.characterWorldbookEditor(
             onExpandEntry(book.entries.size)
             store.updateWorldbook { it.copy(entries = it.entries + CharacterBookEntryDraft(insertionOrder = it.entries.size)) }
         }
-        if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
-            CouiButton(
-                text = addEntryText,
-                enabled = enabled,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = CouiPageDefaults.horizontalMargin, vertical = 6.dp),
-                onClick = onAddEntry,
-            )
-        } else {
-            TextButton(
-                text = addEntryText,
-                enabled = enabled,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = CharacterCardPadding, vertical = 6.dp),
-                onClick = onAddEntry,
-            )
-        }
+                TextButton(
+            text = addEntryText,
+            enabled = enabled,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CharacterCardPadding, vertical = 6.dp),
+            onClick = onAddEntry,
+        )
     }
 }
 
@@ -240,7 +158,6 @@ private fun CharacterWorldbookEntryEditor(
     onChange: (CharacterBookEntryDraft) -> Unit,
     onDelete: () -> Unit,
 ) {
-    val uiStyle = LocalUiStyle.current
     if (unsupported.isNotEmpty()) {
         val semicolonSep = stringResource(R.string.character_list_separator_semicolon)
         Text(
@@ -258,79 +175,41 @@ private fun CharacterWorldbookEntryEditor(
     CharacterTextField(stringResource(R.string.character_worldbook_primary_keys_label), entry.keys.joinToString("\n"), { onChange(entry.copy(keys = it.lines())) }, enabled, inGroup = true)
     CharacterTextField(stringResource(R.string.character_worldbook_secondary_keys_label), entry.secondaryKeys.joinToString("\n"), { onChange(entry.copy(secondaryKeys = it.lines())) }, enabled, inGroup = true)
     val selectiveTitle = stringResource(R.string.character_worldbook_selective_title)
-    if (uiStyle == AppearanceUiStyle.COUI) {
-        CouiSwitchPreference(
-            title = selectiveTitle,
-            checked = entry.selective,
-            enabled = enabled,
-            onCheckedChange = { onChange(entry.copy(selective = it)) },
-        )
-    } else {
         SwitchPreference(
-            title = selectiveTitle,
-            checked = entry.selective,
-            enabled = enabled,
-            onCheckedChange = { onChange(entry.copy(selective = it)) },
-        )
-    }
+        title = selectiveTitle,
+        checked = entry.selective,
+        enabled = enabled,
+        onCheckedChange = { onChange(entry.copy(selective = it)) },
+    )
     CharacterFieldGroupLabel(stringResource(R.string.character_worldbook_group_insertion))
     val constantTitle = stringResource(R.string.character_worldbook_constant_title)
     val beforeCharTitle = stringResource(R.string.character_worldbook_before_char_title)
     val beforeCharSummary = stringResource(R.string.character_worldbook_before_char_summary)
-    if (uiStyle == AppearanceUiStyle.COUI) {
-        CouiSwitchPreference(
-            title = constantTitle,
-            checked = entry.constant,
-            enabled = enabled,
-            onCheckedChange = { onChange(entry.copy(constant = it)) },
-        )
-        CouiDivider()
-        CouiSwitchPreference(
-            title = beforeCharTitle,
-            summary = beforeCharSummary,
-            checked = entry.position == "before_char",
-            enabled = enabled,
-            onCheckedChange = { onChange(entry.copy(position = if (it) "before_char" else "after_char")) },
-        )
-    } else {
         SwitchPreference(
-            title = constantTitle,
-            checked = entry.constant,
-            enabled = enabled,
-            onCheckedChange = { onChange(entry.copy(constant = it)) },
-        )
-        SwitchPreference(
-            title = beforeCharTitle,
-            summary = beforeCharSummary,
-            checked = entry.position == "before_char",
-            enabled = enabled,
-            onCheckedChange = { onChange(entry.copy(position = if (it) "before_char" else "after_char")) },
-        )
-    }
+        title = constantTitle,
+        checked = entry.constant,
+        enabled = enabled,
+        onCheckedChange = { onChange(entry.copy(constant = it)) },
+    )
+    SwitchPreference(
+        title = beforeCharTitle,
+        summary = beforeCharSummary,
+        checked = entry.position == "before_char",
+        enabled = enabled,
+        onCheckedChange = { onChange(entry.copy(position = if (it) "before_char" else "after_char")) },
+    )
     CharacterTextField(stringResource(R.string.character_worldbook_insertion_order_label), entry.insertionOrder.toString(), { value ->
         value.toIntOrNull()?.takeIf { it >= 0 }?.let { onChange(entry.copy(insertionOrder = it)) }
     }, enabled, singleLine = true, inGroup = true)
     val removeEntryText = stringResource(R.string.character_worldbook_remove_entry)
-    if (uiStyle == AppearanceUiStyle.COUI) {
-        CouiButton(
-            text = removeEntryText,
-            enabled = enabled,
-            role = CouiButtonRole.Destructive,
-            onClick = onDelete,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-        )
-    } else {
         TextButton(
-            text = removeEntryText,
-            enabled = enabled,
-            onClick = onDelete,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-        )
-    }
+        text = removeEntryText,
+        enabled = enabled,
+        onClick = onDelete,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    )
 }
 
 private fun optionalNonNegativeInt(value: String, onValue: (Int?) -> Unit) {

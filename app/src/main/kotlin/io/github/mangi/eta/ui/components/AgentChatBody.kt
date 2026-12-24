@@ -74,6 +74,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -1604,6 +1607,15 @@ private fun AgentChatBottomBar(
                 1.0f to surface,
             )
         }
+        // DstIn alpha 掩膜：底部带的上缘（接消息列表那一侧）alpha 收到 0，与未模糊内容无缝接上。
+        // 与顶部 MiuixTopBarBackdrop 同一套打法，方向镜像：顶部是「黑→透明」，底部是「透明→黑」。
+        val edgeFadeBrush = remember {
+            Brush.verticalGradient(
+                0f to Color.Transparent,
+                0.30f to Color.Black,
+                1f to Color.Black,
+            )
+        }
         val bottomBackdropModifier = if (progressiveBackdrop != null) {
             val tint = remember(surface) { listOf(BlendColorEntry(surface.copy(alpha = 0.2f))) }
             Modifier
@@ -1618,6 +1630,12 @@ private fun AgentChatBottomBar(
                     drawContent()
                     drawRect(brush = bottomScrimBrush)
                 }
+                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                .drawWithContent {
+                    drawContent()
+                    // DstIn：只按 mask 的 alpha 保留已绘制内容，颜色通道不参与。
+                    drawRect(brush = edgeFadeBrush, blendMode = BlendMode.DstIn)
+                }
         } else if (progressiveCouiBackdrop != null) {
             val tint = remember(surface) { listOf(CouiBlendColorEntry(surface.copy(alpha = 0.2f))) }
             Modifier
@@ -1631,6 +1649,11 @@ private fun AgentChatBottomBar(
                 .drawWithContent {
                     drawContent()
                     drawRect(brush = bottomScrimBrush)
+                }
+                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                .drawWithContent {
+                    drawContent()
+                    drawRect(brush = edgeFadeBrush, blendMode = BlendMode.DstIn)
                 }
         } else {
             Modifier.background(bottomScrimBrush)

@@ -754,7 +754,7 @@ private fun SettingsPageContent(
             ) {
                 // 设置页用的是 ColumnScope 版 CouiScaffoldPage（不支持 search 参数），
                 // 搜索框自己放在页面顶部；有查询时只渲染命中项，点一下跳对应页面。
-                CouiSettingsSearchField(
+                SettingsSearchField(
                     query = settingsQuery,
                     onQueryChange = { settingsQuery = it },
                     hint = stringResource(R.string.settings_search_hint),

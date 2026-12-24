@@ -5,9 +5,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.layout.TopBarBackdropLayout
@@ -49,6 +52,16 @@ internal fun MiuixTopBarBackdrop(
                 1f to Color.Transparent,
             )
         }
+        // alpha 淡出掩膜：band 最后 30% 高度把整层 alpha 线性收到 0。
+        // band 底边三处来源（半径残值 / scrim 残值 / 采样常量色）已被 alpha=0 掩膜
+        // 一次性归零，与未模糊内容无缝接上，不依赖 shader 半径是否真收敛到 0。
+        val alphaFadeBrush = remember {
+            Brush.verticalGradient(
+                0f to Color.Black,
+                0.70f to Color.Black,
+                1f to Color.Transparent,
+            )
+        }
         // 着色器里 raw = clamp(dot(xy, gradVec) + gradOffset, 0, 1)，
         // smoothRaw 取 raw 的 curve 次幂，半径 = maxRadius * (1 - smoothRaw)。
         // curve 用 0.25f，与底部 ProgressiveBlur.Bottom.copy(curve = 0.25f) 完全一致，
@@ -63,6 +76,13 @@ internal fun MiuixTopBarBackdrop(
             .drawWithContent {
                 drawContent()
                 drawRect(brush = scrimBrush)
+            }
+            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+            .drawWithContent {
+                drawContent()
+                // DstIn 掩膜：只按 mask 的 alpha 保留已绘制内容，颜色通道不参与。
+                // band 底边处掩膜 alpha=0，无论模糊半径与 scrim 残值多少，这一层贡献恒为 0。
+                drawRect(brush = alphaFadeBrush, blendMode = BlendMode.DstIn)
             }
     } else {
         Modifier.background(fallbackBrush)

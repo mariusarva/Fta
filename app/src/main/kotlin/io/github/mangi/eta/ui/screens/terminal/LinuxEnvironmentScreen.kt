@@ -39,19 +39,12 @@ import io.github.mangi.eta.agent.terminal.LinuxPackageProfiles
 import io.github.mangi.eta.agent.terminal.PackageProfileInstallProgress
 import io.github.mangi.eta.agent.terminal.PackageProfileInstallResult
 import io.github.mangi.eta.agent.terminal.PackageProfileInstallStage
-import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.data.repository.LinuxEnvironmentSettingsRepository
-import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.app.launchForegroundExecution
 import io.github.mangi.eta.ui.app.rememberDeviceCapabilities
 import io.github.mangi.eta.ui.app.rememberExecutionNotificationRequest
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
-import io.github.mangi.eta.ui.components.coui.CouiButton
-import io.github.mangi.eta.ui.components.coui.CouiLazyScaffoldPage
-import io.github.mangi.eta.ui.components.coui.CouiPreference
-import io.github.mangi.eta.ui.components.coui.CouiPreferenceGroup
 import io.github.mangi.eta.ui.navigation.AppRoute
-import io.github.mangi.eta.ui.components.coui.CouiCardDivider as CouiDivider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -239,7 +232,6 @@ internal fun LinuxEnvironmentScreen(
         }
     }
 
-    val uiStyle = LocalUiStyle.current
     val listContent: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
         item(key = "status-card") {
             val version = when (selectedDistribution) {
@@ -287,10 +279,8 @@ internal fun LinuxEnvironmentScreen(
                 },
             )
         }
-        if (uiStyle != AppearanceUiStyle.COUI) {
-            item(key = "configuration-title") {
-                SmallTitle(stringResource(R.string.linux_environment_configuration))
-            }
+                item(key = "configuration-title") {
+            SmallTitle(stringResource(R.string.linux_environment_configuration))
         }
         item(key = "configuration-card") {
             LinuxEnvironmentConfiguration(
@@ -316,70 +306,38 @@ internal fun LinuxEnvironmentScreen(
                 },
             )
         }
-        if (uiStyle != AppearanceUiStyle.COUI) {
-            item(key = "files-title") {
-                SmallTitle(stringResource(R.string.linux_environment_files))
-            }
+                item(key = "files-title") {
+            SmallTitle(stringResource(R.string.linux_environment_files))
         }
         item(key = "files-card") {
-            if (uiStyle == AppearanceUiStyle.COUI) {
-                CouiPreferenceGroup(title = stringResource(R.string.linux_environment_files)) {
-                    item {
-                        CouiPreference(
-                            title = stringResource(R.string.capability_workspace),
-                            summary = stringResource(R.string.capability_workspace_summary),
-                            onClick = { onNavigate(AppRoute.Workspace) },
-                        )
-                    }
-                    if (selectedBaseReady) {
-                        item {
-                            CouiPreference(
-                                title = stringResource(R.string.shared_folders_entry_title),
-                                summary = stringResource(R.string.linux_environment_shared_folders_summary),
-                                onClick = { onNavigate(AppRoute.SharedFolders) },
-                            )
-                        }
-                        item {
-                            CouiPreference(
-                                title = stringResource(R.string.linux_files_entry_title),
-                                summary = stringResource(R.string.linux_files_entry_summary),
-                                onClick = { onNavigate(AppRoute.LinuxFiles(selectedDistribution.wireName)) },
-                            )
-                        }
-                    }
-                }
-            } else {
-                Card(
-                    modifier = Modifier
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 12.dp),
-                ) {
+                        Card(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+            ) {
+                ArrowPreference(
+                    title = stringResource(R.string.capability_workspace),
+                    summary = stringResource(R.string.capability_workspace_summary),
+                    onClick = { onNavigate(AppRoute.Workspace) },
+                )
+                if (selectedBaseReady) {
                     ArrowPreference(
-                        title = stringResource(R.string.capability_workspace),
-                        summary = stringResource(R.string.capability_workspace_summary),
-                        onClick = { onNavigate(AppRoute.Workspace) },
+                        title = stringResource(R.string.shared_folders_entry_title),
+                        summary = stringResource(R.string.linux_environment_shared_folders_summary),
+                        onClick = { onNavigate(AppRoute.SharedFolders) },
                     )
-                    if (selectedBaseReady) {
-                        ArrowPreference(
-                            title = stringResource(R.string.shared_folders_entry_title),
-                            summary = stringResource(R.string.linux_environment_shared_folders_summary),
-                            onClick = { onNavigate(AppRoute.SharedFolders) },
-                        )
-                        ArrowPreference(
-                            title = stringResource(R.string.linux_files_entry_title),
-                            summary = stringResource(R.string.linux_files_entry_summary),
-                            onClick = { onNavigate(AppRoute.LinuxFiles(selectedDistribution.wireName)) },
-                        )
-                    }
+                    ArrowPreference(
+                        title = stringResource(R.string.linux_files_entry_title),
+                        summary = stringResource(R.string.linux_files_entry_summary),
+                        onClick = { onNavigate(AppRoute.LinuxFiles(selectedDistribution.wireName)) },
+                    )
                 }
             }
         }
 
         if (selectedToolsReady) {
-            if (uiStyle != AppearanceUiStyle.COUI) {
-                item(key = "optional-tools-title") {
-                    SmallTitle(stringResource(R.string.ui_optional_tools_3097d6), modifier = Modifier.animateItem())
-                }
+                        item(key = "optional-tools-title") {
+                SmallTitle(stringResource(R.string.ui_optional_tools_3097d6), modifier = Modifier.animateItem())
             }
             item(key = "optional-tools-card") {
                 val optionalItemsContent: @Composable () -> Unit = {
@@ -429,41 +387,20 @@ internal fun LinuxEnvironmentScreen(
                                 }
                             }
                         }
-                        if (uiStyle == AppearanceUiStyle.COUI) {
-                            CouiPreference(
-                                title = rowTitle,
-                                summary = rowSummary,
-                                showChevron = false,
-                                trailing = {
-                                    CouiButton(
-                                        text = primaryText,
-                                        enabled = primaryEnabled,
-                                        // COUI 按钮宽度随文案变化（安装 / 安装中 / 已安装），
-                                        // 各行长短不一，固定宽度让它们对齐。
-                                        modifier = Modifier.width(TOOL_ACTION_BUTTON_WIDTH),
-                                        minHeight = 32.dp,
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                        onClick = onPrimaryClick,
-                                    )
-                                },
-                            )
-                            CouiDivider()
-                        } else {
-                            BasicComponent(
-                                title = rowTitle,
-                                summary = rowSummary,
-                                endActions = {
-                                    TextButton(
-                                        text = primaryText,
-                                        enabled = primaryEnabled,
-                                        minWidth = 0.dp,
-                                        minHeight = 32.dp,
-                                        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                        onClick = onPrimaryClick,
-                                    )
-                                },
-                            )
-                        }
+                                                BasicComponent(
+                            title = rowTitle,
+                            summary = rowSummary,
+                            endActions = {
+                                TextButton(
+                                    text = primaryText,
+                                    enabled = primaryEnabled,
+                                    minWidth = 0.dp,
+                                    minHeight = 32.dp,
+                                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    onClick = onPrimaryClick,
+                                )
+                            },
+                        )
                     }
 
                     val apkSummary = apkAnalysisProgress?.summary(context) ?: if (apkAnalysisReady) {
@@ -494,78 +431,38 @@ internal fun LinuxEnvironmentScreen(
                             }
                         }
                     }
-                    if (uiStyle == AppearanceUiStyle.COUI) {
-                        CouiPreference(
-                            title = stringResource(R.string.ui_apk_analysis_95ad17),
-                            summary = apkSummary,
-                            showChevron = false,
-                            trailing = {
-                                CouiButton(
-                                    text = apkButtonText,
-                                    enabled = apkEnabled,
-                                    modifier = Modifier.width(TOOL_ACTION_BUTTON_WIDTH),
-                                    minHeight = 32.dp,
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                    onClick = onApkInstall,
-                                )
-                            },
-                        )
-                    } else {
-                        BasicComponent(
-                            title = stringResource(R.string.ui_apk_analysis_95ad17),
-                            summary = apkSummary,
-                            endActions = {
-                                TextButton(
-                                    text = apkButtonText,
-                                    enabled = apkEnabled,
-                                    minWidth = 0.dp,
-                                    minHeight = 32.dp,
-                                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                    onClick = onApkInstall,
-                                )
-                            },
-                        )
-                    }
+                                        BasicComponent(
+                        title = stringResource(R.string.ui_apk_analysis_95ad17),
+                        summary = apkSummary,
+                        endActions = {
+                            TextButton(
+                                text = apkButtonText,
+                                enabled = apkEnabled,
+                                minWidth = 0.dp,
+                                minHeight = 32.dp,
+                                insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                onClick = onApkInstall,
+                            )
+                        },
+                    )
                 }
-                if (uiStyle == AppearanceUiStyle.COUI) {
-                    CouiPreferenceGroup(
-                        modifier = Modifier.animateItem(),
-                        title = stringResource(R.string.ui_optional_tools_3097d6),
-                    ) {
-                        item {
-                            optionalItemsContent()
-                        }
-                    }
-                } else {
-                    Card(
-                        modifier = Modifier
-                            .animateItem()
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                    ) {
-                        optionalItemsContent()
-                    }
+                                Card(
+                    modifier = Modifier
+                        .animateItem()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
+                ) {
+                    optionalItemsContent()
                 }
             }
         }
     }
 
-    when (uiStyle) {
-        AppearanceUiStyle.COUI -> {
-            CouiLazyScaffoldPage(
-                title = stringResource(R.string.ui_linux_tool_environment_314d22),
-                onBack = onBack,
-                content = { listContent() },
-            )
-        }
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = stringResource(R.string.ui_linux_tool_environment_314d22),
-                onBack = onBack,
-                content = listContent,
-            )
-        }
-    }
+        MiuixScaffoldPage(
+        title = stringResource(R.string.ui_linux_tool_environment_314d22),
+        onBack = onBack,
+        content = listContent,
+    )
 }
 
 private fun Long.toReadableSize(context: Context): String = Formatter.formatShortFileSize(context, this)
@@ -710,5 +607,5 @@ private fun ApkAnalysisInstallStage.displayName(context: Context): String = cont
     },
 )
 
-/** 可选工具行「安装 / 安装中 / 已安装」按钮的统一宽度（仅 COUI）。 */
+/** 可选工具行「安装 / 安装中 / 已安装」按钮的统一宽度（默认按钮宽度 88dp）。 */
 private val TOOL_ACTION_BUTTON_WIDTH = 78.dp

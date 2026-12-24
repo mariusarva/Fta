@@ -19,20 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
-import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.ui.app.CharacterLibraryStore
-import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
 import io.github.mangi.eta.ui.components.MiuixTopBarActionButton
-import io.github.mangi.eta.ui.components.coui.CouiButton
-import io.github.mangi.eta.ui.components.coui.CouiButtonRole
-import io.github.mangi.eta.ui.components.coui.CouiLazyScaffoldPage
-import io.github.mangi.eta.ui.components.coui.CouiPageDefaults
-import io.github.mangi.eta.ui.components.coui.CouiPreference
-import io.github.mangi.eta.ui.components.coui.CouiPreferenceGroup
-import io.github.mangi.eta.ui.components.coui.CouiSectionTitle
-import io.github.mangi.eta.ui.components.coui.CouiTextField
-import io.github.mangi.eta.ui.components.coui.CouiTopAppBarIconButton
 import io.github.mangi.eta.ui.components.rememberDraftTextFieldState
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -46,7 +35,6 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.components.EtaGlassSpinnerPreference
-import io.github.mangi.eta.ui.components.coui.CouiDropdownPreference
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import androidx.compose.runtime.collectAsState
 import io.github.mangi.eta.data.model.SpeechSettings
@@ -73,7 +61,6 @@ internal fun CharacterEditorScreen(
     val pageTitle = stringResource(if (id == null) R.string.character_action_create else R.string.character_action_edit)
     val saveActionDesc = stringResource(R.string.character_action_save)
     val canSave = !store.busy && store.draftName.isNotBlank()
-    val uiStyle = LocalUiStyle.current
 
     val listContent: LazyListScope.() -> Unit = {
         if (card == null) {
@@ -125,50 +112,27 @@ internal fun CharacterEditorScreen(
                 val onAddGreeting: () -> Unit = {
                     store.updateDraft { it.withEdits(alternateGreetings = it.alternateGreetings + "") }
                 }
-                if (uiStyle == AppearanceUiStyle.COUI) {
-                    CouiButton(
-                        text = addGreetingText,
-                        onClick = onAddGreeting,
-                        enabled = !store.busy,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = CouiPageDefaults.horizontalMargin, vertical = 6.dp),
-                    )
-                } else {
-                    TextButton(
-                        text = addGreetingText,
-                        onClick = onAddGreeting,
-                        enabled = !store.busy,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                    )
-                }
+                                TextButton(
+                    text = addGreetingText,
+                    onClick = onAddGreeting,
+                    enabled = !store.busy,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
             }
             item(key = "advanced") {
                 val advancedTitle = stringResource(R.string.character_editor_advanced_title)
                 val advancedSummary = stringResource(R.string.character_editor_advanced_summary)
-                if (uiStyle == AppearanceUiStyle.COUI) {
-                    CouiPreferenceGroup {
-                        item {
-                            CouiPreference(
-                                title = advancedTitle,
-                                summary = advancedSummary,
-                                onClick = { advanced = !advanced },
-                            )
-                        }
-                    }
-                } else {
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                    ) {
-                        ArrowPreference(
-                            title = advancedTitle,
-                            summary = advancedSummary,
-                            onClick = { advanced = !advanced },
-                        )
-                    }
+                                Card(
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    ArrowPreference(
+                        title = advancedTitle,
+                        summary = advancedSummary,
+                        onClick = { advanced = !advanced },
+                    )
                 }
             }
             if (advanced) {
@@ -195,64 +159,33 @@ internal fun CharacterEditorScreen(
             item(key = "voice") { CharacterVoiceField(store) }
             item(key = "save") {
                 val saveText = stringResource(if (store.busy) R.string.character_editor_processing else R.string.character_action_save)
-                if (uiStyle == AppearanceUiStyle.COUI) {
-                    CouiButton(
-                        text = saveText,
-                        onClick = { store.saveEditor(onSaved) },
-                        enabled = canSave,
-                        role = CouiButtonRole.Primary,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = CouiPageDefaults.horizontalMargin, vertical = 12.dp),
-                    )
-                } else {
-                    TextButton(
-                        text = saveText,
-                        onClick = { store.saveEditor(onSaved) },
-                        enabled = canSave,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
-                    )
-                }
+                                TextButton(
+                    text = saveText,
+                    onClick = { store.saveEditor(onSaved) },
+                    enabled = canSave,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
             }
         }
     }
 
-    when (uiStyle) {
-        AppearanceUiStyle.COUI -> {
-            CouiLazyScaffoldPage(
-                title = pageTitle,
-                onBack = onBack,
-                actions = {
-                    CouiTopAppBarIconButton(
-                        icon = rememberSymbolVector(MiuixIcons.Symbol.Ok),
-                        contentDescription = saveActionDesc,
-                        enabled = canSave,
-                        onClick = { store.saveEditor(onSaved) },
-                    )
-                },
-                content = { listContent() },
+        MiuixScaffoldPage(
+        title = pageTitle,
+        onBack = onBack,
+        modifier = Modifier.imePadding(),
+        actions = {
+            MiuixTopBarActionButton(
+                icon = rememberSymbolVector(MiuixIcons.Symbol.Ok),
+                contentDescription = saveActionDesc,
+                enabled = canSave,
+                onClick = { store.saveEditor(onSaved) },
             )
-        }
-        AppearanceUiStyle.MIUIX -> {
-            MiuixScaffoldPage(
-                title = pageTitle,
-                onBack = onBack,
-                modifier = Modifier.imePadding(),
-                actions = {
-                    MiuixTopBarActionButton(
-                        icon = rememberSymbolVector(MiuixIcons.Symbol.Ok),
-                        contentDescription = saveActionDesc,
-                        enabled = canSave,
-                        onClick = { store.saveEditor(onSaved) },
-                    )
-                },
-                content = listContent,
-            )
-        }
-    }
+        },
+        content = listContent,
+    )
 }
 
 @Composable
@@ -266,45 +199,14 @@ internal fun CharacterTextField(
     inGroup: Boolean = false,
 ) {
     val fieldState = rememberDraftTextFieldState(value, onChange)
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> {
-            val fieldContent: @Composable () -> Unit = {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = CouiPageDefaults.rowPadding, vertical = 8.dp),
-                ) {
-                    CouiTextField(
-                        state = fieldState,
-                        label = label,
-                        enabled = enabled,
-                        singleLine = singleLine,
-                        minLines = if (singleLine) 1 else minLines,
-                        maxLines = if (singleLine) 1 else Int.MAX_VALUE,
-                    )
-                }
-            }
-            if (inGroup) {
-                fieldContent()
-            } else {
-                CouiPreferenceGroup {
-                    item {
-                        fieldContent()
-                    }
-                }
-            }
-        }
-        AppearanceUiStyle.MIUIX -> {
-            TextField(
-                state = fieldState,
-                lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(minHeightInLines = minLines),
-                label = label,
-                useLabelAsPlaceholder = !singleLine,
-                enabled = enabled,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-            )
-        }
-    }
+        TextField(
+        state = fieldState,
+        lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(minHeightInLines = minLines),
+        label = label,
+        useLabelAsPlaceholder = !singleLine,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+    )
 }
 
 @Composable
@@ -315,7 +217,6 @@ internal fun CharacterVoiceField(store: CharacterLibraryStore) {
     val globalSettings by remember { SpeechSettingsRepository.settingsFlow() }.collectAsState(initial = null)
     val providerName = card.voiceProvider ?: globalSettings?.tts?.name.orEmpty()
     val provider = TtsProvider.entries.firstOrNull { it.name == providerName }
-    val uiStyle = LocalUiStyle.current
 
     CharacterSectionHeader(stringResource(R.string.character_section_voice))
     // 服务商下拉：与设置页「语音播报」同一套枚举，选完再选该家的音色。
@@ -333,21 +234,12 @@ internal fun CharacterVoiceField(store: CharacterLibraryStore) {
             if (picked != null) store.updateDraft { it.withVoice(null, picked.name) }
         }
     }
-    if (uiStyle == AppearanceUiStyle.COUI) {
-        CouiDropdownPreference(
-            title = stringResource(R.string.character_field_voice_provider),
-            items = providerLabels,
-            selectedIndex = providerIndex,
-            onSelectedIndexChange = onProviderSelected,
-        )
-    } else {
         EtaGlassSpinnerPreference(
-            title = stringResource(R.string.character_field_voice_provider),
-            items = providerLabels.map { DropdownItem(text = it) },
-            selectedIndex = providerIndex,
-            onSelectedIndexChange = onProviderSelected,
-        )
-    }
+        title = stringResource(R.string.character_field_voice_provider),
+        items = providerLabels.map { DropdownItem(text = it) },
+        selectedIndex = providerIndex,
+        onSelectedIndexChange = onProviderSelected,
+    )
 
     // 该服务商下的音色候选：与设置页同一套预设列表（模型目录决定音色分组）。
     val presetIds: List<Pair<String, String>> = when (provider) {
@@ -374,21 +266,12 @@ internal fun CharacterVoiceField(store: CharacterLibraryStore) {
                     store.updateDraft { it.withVoice(picked.first, provider.name) }
                 }
             }
-            if (uiStyle == AppearanceUiStyle.COUI) {
-                CouiDropdownPreference(
-                    title = stringResource(R.string.character_field_voice),
-                    items = labels,
-                    selectedIndex = selectedIndex,
-                    onSelectedIndexChange = onSelect,
-                )
-            } else {
-                EtaGlassSpinnerPreference(
-                    title = stringResource(R.string.character_field_voice),
-                    items = labels.map { DropdownItem(text = it) },
-                    selectedIndex = selectedIndex,
-                    onSelectedIndexChange = onSelect,
-                )
-            }
+                        EtaGlassSpinnerPreference(
+                title = stringResource(R.string.character_field_voice),
+                items = labels.map { DropdownItem(text = it) },
+                selectedIndex = selectedIndex,
+                onSelectedIndexChange = onSelect,
+            )
         }
     }
     CharacterTextField(
@@ -404,23 +287,15 @@ internal fun CharacterVoiceField(store: CharacterLibraryStore) {
 
 @Composable
 internal fun CharacterSectionHeader(text: String) {
-    if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
-        CouiSectionTitle(text = text)
-    } else {
         SmallTitle(text)
-    }
 }
 
 @Composable
 internal fun CharacterFieldGroupLabel(text: String) {
-    if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
-        CouiSectionTitle(text = text)
-    } else {
         Text(
-            text = text,
-            style = MiuixTheme.textStyles.footnote1,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.padding(horizontal = 28.dp, vertical = 6.dp),
-        )
-    }
+        text = text,
+        style = MiuixTheme.textStyles.footnote1,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        modifier = Modifier.padding(horizontal = 28.dp, vertical = 6.dp),
+    )
 }

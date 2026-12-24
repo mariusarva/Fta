@@ -36,8 +36,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.lerp
@@ -91,7 +95,6 @@ import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import androidx.compose.ui.graphics.lerp
 import io.github.suqi8.coui.kmp.basic.IconButton as CouiIconButton
 import io.github.suqi8.coui.kmp.basic.InputField as CouiInputField
 import io.github.suqi8.coui.kmp.basic.SearchBar as CouiSearchBar
@@ -517,6 +520,16 @@ internal fun ConversationPaneBottomDock(
             1.0f to containerColor,
         )
     }
+    // DstIn alpha 掩膜：带子上缘（接会话列表那一侧）alpha 收到 0。
+    // 上缘是 visible boundary，blendColors 常量 tint / scrim 残值 / 半径残值全在这个边界非零，
+    // 掩膜把整层 alpha 归零后与未模糊内容无缝接上；下缘贴屏幕底边无需收。
+    val edgeFadeBrush = remember {
+        Brush.verticalGradient(
+            0f to Color.Transparent,
+            0.30f to Color.Black,
+            1f to Color.Black,
+        )
+    }
 
     val backdropModifier = if (progressiveMiuixBackdrop != null) {
         Modifier
@@ -532,6 +545,12 @@ internal fun ConversationPaneBottomDock(
                 ),
             )
             .background(bottomScrimBrush)
+            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+            .drawWithContent {
+                drawContent()
+                // DstIn：只按 mask 的 alpha 保留已绘制内容，颜色通道不参与。
+                drawRect(brush = edgeFadeBrush, blendMode = BlendMode.DstIn)
+            }
     } else {
         Modifier.background(bottomScrimBrush)
     }
