@@ -37,7 +37,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape as CouiCapsuleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
@@ -73,13 +72,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.virtualdisplay.VirtualDisplaySnapshot
-import io.github.mangi.eta.data.model.AppearanceUiStyle
-import io.github.mangi.eta.ui.app.LocalUiStyle
 import io.github.mangi.eta.ui.components.coui.couiButtonFeedback
 import io.github.mangi.eta.ui.components.coui.couiPressMotion
-import io.github.mangi.eta.ui.components.coui.rememberCouiPressMotion
-import io.github.suqi8.coui.kmp.squircle.SquircleShape as CouiShape
-import io.github.suqi8.coui.kmp.theme.COUITheme as CouiTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
@@ -230,24 +224,9 @@ internal fun AgentOverlayCapsule(
         exit = slideOutVertically(tween(durationMillis = 200, easing = FastOutSlowInEasing)) { -it } +
             fadeOut(tween(140)),
     ) {
-        val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
-        val couiDark = CouiTheme.isDark
-        val capsuleShape = if (isCoui) {
-            CouiShape(targetCapsuleCorner, weight = 2.5f)
-        } else {
-            RoundedCornerShape(targetCapsuleCorner)
-        }
-        val capsuleBg = if (isCoui) {
-            if (couiDark) Color(0xF520232B) else Color(0xFCFFFFFF)
-        } else {
-            // 系统悬浮胶囊浮在别的应用之上，必须不透明；原来的 0.95 会透出桌面内容。
-            opaqueThemedSurface(MiuixTheme.colorScheme.surfaceContainer)
-        }
-        val capsuleBorder = if (isCoui) {
-            if (couiDark) Color(0x22FFFFFF) else Color(0x12000000)
-        } else {
-            Color.Transparent
-        }
+        val capsuleShape = RoundedCornerShape(targetCapsuleCorner)
+        // 系统悬浮胶囊浮在别的应用之上，必须不透明；原来的 0.95 会透出桌面内容。
+        val capsuleBg = opaqueThemedSurface(MiuixTheme.colorScheme.surfaceContainer)
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             Column(
                 modifier = Modifier
@@ -268,10 +247,10 @@ internal fun AgentOverlayCapsule(
                         transformOrigin = TransformOrigin(0.5f, 0f)
                     }
                     .shadow(
-                        elevation = if (isCoui) 12.dp else 10.dp,
+                        elevation = 10.dp,
                         shape = capsuleShape,
-                        ambientColor = if (isCoui) Color.Black.copy(alpha = if (couiDark) 0.45f else 0.18f) else accent,
-                        spotColor = if (isCoui) Color.Black.copy(alpha = if (couiDark) 0.55f else 0.22f) else accent,
+                        ambientColor = accent,
+                        spotColor = accent,
                     )
                     .clip(capsuleShape)
                     .background(capsuleBg, capsuleShape)
@@ -280,14 +259,7 @@ internal fun AgentOverlayCapsule(
                             change.consume()
                             onDrag(dragAmount.x, dragAmount.y)
                         }
-                    }
-                    .then(
-                        if (isCoui) {
-                            Modifier.border(0.6.dp, capsuleBorder, capsuleShape)
-                        } else {
-                            Modifier
-                        },
-                    ),
+                    },
             ) {
                 Row(
                     modifier = Modifier
@@ -497,36 +469,14 @@ private fun ThoughtLine(thought: String) {
 
 @Composable
 private fun CapsuleAction(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
-    if (LocalUiStyle.current == AppearanceUiStyle.COUI) {
-        val dark = CouiTheme.isDark
-        val source = remember { MutableInteractionSource() }
-        val press = rememberCouiPressMotion()
-        Box(
-            modifier = Modifier
-                .size(width = 42.dp, height = 34.dp)
-                .graphicsLayer {
-                    scaleX = press.scale.value
-                    scaleY = press.scale.value
-                }
-                .couiPressMotion(press)
-                .clip(CouiCapsuleShape)
-                .background(if (dark) Color(0x1FFFFFFF) else Color(0x0F11141A), CouiCapsuleShape)
-                .couiButtonFeedback(dark, source, enabled = true)
-                .clickable(source, indication = null, role = Role.Button, onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(imageVector = icon, contentDescription = label, modifier = Modifier.size(17.dp), tint = tint)
-        }
-    } else {
-        IconButton(
-            onClick = onClick,
-            backgroundColor = opaqueThemedSurface(MiuixTheme.colorScheme.surfaceContainerHigh),
-            minWidth = 40.dp,
-            minHeight = 34.dp,
-            cornerRadius = 17.dp,
-        ) {
-            Icon(imageVector = icon, contentDescription = label, modifier = Modifier.size(17.dp), tint = tint)
-        }
+    IconButton(
+        onClick = onClick,
+        backgroundColor = opaqueThemedSurface(MiuixTheme.colorScheme.surfaceContainerHigh),
+        minWidth = 40.dp,
+        minHeight = 34.dp,
+        cornerRadius = 17.dp,
+    ) {
+        Icon(imageVector = icon, contentDescription = label, modifier = Modifier.size(17.dp), tint = tint)
     }
 }
 

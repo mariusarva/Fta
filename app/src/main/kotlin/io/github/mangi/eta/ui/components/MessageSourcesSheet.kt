@@ -37,13 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
-import io.github.mangi.eta.data.model.AppearanceUiStyle
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
-import io.github.mangi.eta.ui.app.LocalUiStyle
-import io.github.mangi.eta.ui.components.coui.CouiBottomSheet
-import io.github.mangi.eta.ui.components.coui.CouiPageDefaults
-import io.github.mangi.eta.ui.components.coui.CouiText
-import io.github.mangi.eta.ui.components.coui.CouiTextKind
 import io.github.mangi.eta.ui.components.chat.shell.resolveChatPopoverControlAlpha
 import io.github.mangi.eta.ui.model.MessageSourceUi
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
@@ -70,26 +64,17 @@ internal fun MessageSourcesPill(
 ) {
     if (sources.isEmpty()) return
     var showSheet by rememberSaveable(messageId) { mutableStateOf(false) }
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
     val shape = RoundedCornerShape(percent = 50)
     // 胶囊底色接入聊天背景透明度：无背景／SOLID_CARD 保持原实色，
-    // TRANSLUCENT_CARD 时按 cardAlpha 透出壁纸；MIUIX 与 COUI 两套配色同一处理。
+    // TRANSLUCENT_CARD 时按 cardAlpha 透出壁纸。
     val controlAlpha = resolveChatPopoverControlAlpha(LocalAppearanceSettings.current.chatBackground)
-    val containerBase = if (isCoui) {
-        CouiPageDefaults.themeColors().card
-    } else {
-        MiuixTheme.colorScheme.surfaceContainer
-    }
+    val containerBase = MiuixTheme.colorScheme.surfaceContainer
     val container = if (controlAlpha >= 0.999f) {
         containerBase
     } else {
         containerBase.copy(alpha = containerBase.alpha * controlAlpha)
     }
-    val contentTint = if (isCoui) {
-        CouiPageDefaults.themeColors().summary
-    } else {
-        MiuixTheme.colorScheme.onSurfaceVariantSummary
-    }
+    val contentTint = MiuixTheme.colorScheme.onSurfaceVariantSummary
 
     Row(
         modifier = modifier
@@ -126,23 +111,14 @@ internal fun MessageSourcesPill(
     }
 
     val title = stringResource(R.string.chat_sources_sheet_title, sources.size)
-    when (LocalUiStyle.current) {
-        AppearanceUiStyle.COUI -> CouiBottomSheet(
-            show = showSheet,
-            title = title,
-            onDismissRequest = { showSheet = false },
-        ) {
-            MessageSourcesSheetContent(sources = sources)
-        }
-        AppearanceUiStyle.MIUIX -> GlassBottomSheet(
-            show = showSheet,
-            backdrop = currentGlassOverlayBackdrop(),
-            progressiveBlur = LocalAppearanceSettings.current.progressiveBlurEnabled,
-            title = title,
-            onDismissRequest = { showSheet = false },
-        ) { innerPadding ->
-            MessageSourcesSheetContent(sources = sources, contentPadding = innerPadding)
-        }
+    GlassBottomSheet(
+        show = showSheet,
+        backdrop = currentGlassOverlayBackdrop(),
+        progressiveBlur = LocalAppearanceSettings.current.progressiveBlurEnabled,
+        title = title,
+        onDismissRequest = { showSheet = false },
+    ) { innerPadding ->
+        MessageSourcesSheetContent(sources = sources, contentPadding = innerPadding)
     }
 }
 
@@ -152,18 +128,9 @@ private fun MessageSourcesSheetContent(
     contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
     val context = LocalContext.current
-    val isCoui = LocalUiStyle.current == AppearanceUiStyle.COUI
-    val primary = if (isCoui) CouiPageDefaults.themeColors().title else MiuixTheme.colorScheme.onSurface
-    val secondary = if (isCoui) {
-        CouiPageDefaults.themeColors().summary
-    } else {
-        MiuixTheme.colorScheme.onSurfaceVariantSummary
-    }
-    val divider = if (isCoui) {
-        CouiPageDefaults.themeColors().divider
-    } else {
-        MiuixTheme.colorScheme.dividerLine
-    }
+    val primary = MiuixTheme.colorScheme.onSurface
+    val secondary = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    val divider = MiuixTheme.colorScheme.dividerLine
     val scroll = rememberScrollState()
 
     Column(

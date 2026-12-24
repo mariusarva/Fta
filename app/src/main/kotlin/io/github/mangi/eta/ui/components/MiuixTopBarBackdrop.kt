@@ -12,8 +12,6 @@ import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.layout.TopBarBackdropLayout
 import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.blur.BlendColorEntry
-import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.blur.ProgressiveBlur
 import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
@@ -33,16 +31,21 @@ internal fun MiuixTopBarBackdrop(
     content: @Composable () -> Unit,
 ) {
     val background = if (progressiveBackdrop != null) {
-        // 与底部输入栏（AgentChatBody 的 bottomBackdropModifier）同一套参数：
-        // tint 固定 0.2 恒定混合，渐隐完全交给 gradient 的 curve 控制。
-        val tint = remember(backgroundColor) { listOf(BlendColorEntry(backgroundColor.copy(alpha = 0.2f))) }
+        // 与底部输入栏（AgentChatBody 的 bottomBackdropModifier）同一套参数。
+        // band 边界处必须三层同时归零才无线：
+        //   1) 半径：radius = maxRadius * (1 - pow(raw, curve))，raw=1 时 = 0 ✓
+        //   2) scrim：verticalGradient 末尾落到 Color.Transparent ✓
+        //   3) 无常量混合色：旧写法给 colors 传了一份 alpha 0.2f 的固定染色，
+        //      是整条 band 的常量混合、不随 raw 衰减，band 底一断就是那条台阶 ← 已删。
+        // 底部 band 是 matchParentSize() 铺到输入栏容器底部、切断处落在屏幕底边看不见；
+        // 顶部 band 切断在屏幕中部，任何非零常量色都会显成一条线。
         val scrimBrush = remember(backgroundColor) {
             Brush.verticalGradient(
-                0f to backgroundColor.copy(alpha = 0.50f),
-                0.25f to backgroundColor.copy(alpha = 0.44f),
-                0.5f to backgroundColor.copy(alpha = 0.32f),
-                0.75f to backgroundColor.copy(alpha = 0.10f),
-                0.88f to backgroundColor.copy(alpha = 0.03f),
+                0f to backgroundColor.copy(alpha = 0.54f),
+                0.32f to backgroundColor.copy(alpha = 0.47f),
+                0.58f to backgroundColor.copy(alpha = 0.35f),
+                0.78f to backgroundColor.copy(alpha = 0.16f),
+                0.92f to backgroundColor.copy(alpha = 0.04f),
                 1f to Color.Transparent,
             )
         }
@@ -56,7 +59,6 @@ internal fun MiuixTopBarBackdrop(
                 shape = RectangleShape,
                 gradient = ProgressiveBlur.Top.copy(curve = 0.25f),
                 blurRadius = GlassTopAppBarDefaults.ProgressiveBlurRadius.value,
-                colors = BlurDefaults.blurColors(blendColors = tint),
             )
             .drawWithContent {
                 drawContent()
@@ -69,9 +71,9 @@ internal fun MiuixTopBarBackdrop(
         modifier = modifier,
         backgroundHeight = { height ->
             if (progressiveBackdrop != null) {
-                // 带高 = 顶栏高度 + ProgressiveBlurRadius（32dp），
-                // 只留一个半径的余量，渐隐段在这一段内收完并没入 scrim 的 Transparent 末尾。
-                val extra = GlassTopAppBarDefaults.ProgressiveBlurRadius.value.dp.roundToPx()
+                // 带高 = 顶栏高度 + ProgressiveBlurRadius / 2（16dp），
+                // 只留半个半径的余量，渐隐段在这一段内收完并没入 scrim 的 Transparent 末尾。
+                val extra = (GlassTopAppBarDefaults.ProgressiveBlurRadius.value / 2f).dp.roundToPx()
                 height + extra
             } else {
                 height + GlassTopAppBarDefaults.BandOverhang.roundToPx()
