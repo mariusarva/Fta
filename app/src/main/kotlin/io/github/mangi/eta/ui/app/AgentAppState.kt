@@ -42,6 +42,7 @@ import io.github.mangi.eta.agent.runtime.AgentExternalArchivePayload
 import io.github.mangi.eta.agent.runtime.AgentRunArchiveStore
 import io.github.mangi.eta.agent.runtime.AgentRunCheckpointStore
 import io.github.mangi.eta.agent.runtime.AgentRuntimeClient
+import io.github.mangi.eta.agent.runtime.AgentRuntimeResultStore
 import io.github.mangi.eta.agent.runtime.AgentRuntimeWire
 import io.github.mangi.eta.agent.runtime.AgentUiHandoffPayload
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskRunContext
@@ -877,9 +878,15 @@ internal class AgentAppState(
                     AgentRunArchiveStore.remove(appContext, runId)
                 }
                 AgentRuntimeClient.AttachOutcome.NotActive -> {
+                    val checkpoint = withContext(Dispatchers.IO) {
+                        AgentRunCheckpointStore.list(appContext).firstOrNull { it.runId == runId }
+                    }
                     withContext(Dispatchers.Main) {
                         setConversationStreaming(runId, false)
                         runStore.remove(runId)
+                        if (checkpoint != null) {
+                            restoreCheckpointTrace(checkpoint = checkpoint, interrupted = true)
+                        }
                     }
                     recoverRuntimeRuns()
                     withContext(Dispatchers.Main) {
@@ -3460,11 +3467,31 @@ internal class AgentAppState(
         }
     }
 
+    /** 引用态结果只带 runId；从终态 outbox 取回含 contextSnapshot 的完整结果再应用，失败保留 checkpoint 不确认。 */
+    private fun resolveStubRunResult(runId: String): AgentRuntimeWire.RunResult? =
+        runCatching {
+            AgentRuntimeResultStore.list(appContext)
+                .firstOrNull { it.result.runId.ifBlank { it.handoff.id } == runId }
+                ?.result
+                ?.takeIf { it.contextSnapshotRef.isBlank() }
+        }.getOrNull()
+
     private fun applyRunResult(
         runId: String,
-        result: AgentRuntimeWire.RunResult,
+        rawResult: AgentRuntimeWire.RunResult,
         acknowledgeRuntimeResult: Boolean = false,
     ) {
+        val result = if (rawResult.contextSnapshotRef.isBlank()) rawResult else {
+            resolveStubRunResult(runId) ?: run {
+                AndroidAgentLogger.warn("Agent run result stub unresolved, keep checkpoint: runId=$runId")
+                if (runStore.beginSettlement(runId)) {
+                    setConversationStreaming(runId, false)
+                    runStore.remove(runId)
+                    refreshConversationSummaries()
+                }
+                return
+            }
+        }
         flushPendingRunDelta(runId)
         val completedConversationId = conversationIdForRun(runId) ?: return
         if (!runStore.beginSettlement(runId)) return
@@ -3496,9 +3523,7 @@ internal class AgentAppState(
                     compactionErrorDetail ?: appContext.getString(R.string.ui_misc_compaction_stopped)
                 })
         }
-        if (result.contextSnapshotRef.isBlank()) {
-            applyConversationHistoryResult(runId, result.transcript, result.contextSnapshot, !result.ok || result.contextSnapshot != null)
-        }
+        applyConversationHistoryResult(runId, result.transcript, result.contextSnapshot, !result.ok || result.contextSnapshot != null)
         when {
             result.operation == AgentRuntimeWire.OP_COMPACT ||
                 conversationsById[conversationIdForRun(runId)]?.isCompacting == true -> updateMessages(runId, updateTimestamp = false) { messages ->

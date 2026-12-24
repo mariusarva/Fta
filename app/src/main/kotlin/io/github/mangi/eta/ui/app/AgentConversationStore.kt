@@ -321,6 +321,16 @@ internal object AgentConversationStore {
             val history = if (checkpoint != null && checkpoint.historyJson == checkpoint.journalJson &&
                 !checkpoint.historyJson.startsWith(io.github.mangi.eta.data.db.ChunkedTextDao.REFERENCE_PREFIX)
             ) journal else decodeCheckpoint(dao, conversationId, "history", checkpoint?.historyJson)
+            val legacyHistory = if (history.isEmpty()) {
+                AndroidAgentLogger.warn(
+                    if (checkpoint == null) {
+                        "conversation_history_checkpoint_missing conversation=$conversationId"
+                    } else {
+                        "conversation_history_checkpoint_empty_rebuild conversation=$conversationId"
+                    }
+                )
+                loadLegacyHistory(dao, conversationId)
+            } else emptyList()
             val state = AgentChatHomeUiState(
                 roleplay = conversation.roleplayJson.takeIf(String::isNotBlank)?.let { json.decodeFromString<RoleplayBinding>(it) },
                 roleplayMessages = conversation.revisionsJson.takeIf(String::isNotBlank)?.let {
@@ -328,7 +338,7 @@ internal object AgentConversationStore {
                 } ?: RoleplayMessageState(),
                 journal = journal,
                 messages = page.messages,
-                history = history.ifEmpty { loadLegacyHistory(dao, conversationId) },
+                history = if (history.isNotEmpty()) history else legacyHistory,
                 appliedRuntimeRunIds = conversation.appliedRuntimeRunIdsJson.toStringList(),
                 input = "", isStreaming = false,
                 thinkingEnabled = conversation.reasoningEffortValue.enablesReasoning,

@@ -72,6 +72,39 @@ class AgentRuntimeHistoryReducerTest {
     }
 
     @Test
+    fun foldThenProcessDeathRecoveredHistoryMatchesCompactedHistory() {
+        val oldTurns = (1..4).flatMap { i ->
+            listOf(
+                AgentModelClient.ConversationMessage("user", "问题$i"),
+                AgentModelClient.ConversationMessage("assistant", "回答$i"),
+            )
+        }
+        val summary = AgentModelClient.ConversationMessage(
+            role = "assistant", content = "折叠摘要", contextSummary = true, compactedUserTurns = 4,
+        )
+        val postFold = AgentModelClient.ConversationMessage("assistant", "折叠后步骤")
+        val snapshot = io.github.mangi.eta.agent.model.AgentContextSnapshot(
+            operationId = "fold-run",
+            messages = listOf(summary, postFold),
+            consumedUserTurns = 4,
+            consumedTranscriptMessages = 1,
+        )
+        val state = AgentChatUiState(
+            emptyList(), history = oldTurns, journal = oldTurns,
+            input = "", isStreaming = true, thinkingEnabled = false,
+        )
+        val transcript = listOf(postFold)
+
+        // 进程在 fold 写入 checkpoint 后死亡：state 仍是压缩前 history，恢复只靠 checkpoint 快照。
+        val recovered = AgentRuntimeHistoryReducer.apply(state, "fold-run", transcript, snapshot)
+
+        assertEquals(2, recovered.state.history.size)
+        assertEquals(listOf("折叠摘要", "折叠后步骤"), recovered.state.history.map { it.content })
+        assertEquals(9, recovered.state.journal.size)
+        assertTrue(AgentRuntimeHistoryReducer.apply(recovered.state, "fold-run", transcript, snapshot).alreadyApplied)
+    }
+
+    @Test
     fun recoveryThenLiveDeliveryCommitsTranscriptOnlyOnce() {
         val initial = AgentChatUiState(
             messages = emptyList(),

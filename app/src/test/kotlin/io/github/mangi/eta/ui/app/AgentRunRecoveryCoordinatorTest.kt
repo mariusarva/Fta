@@ -66,9 +66,30 @@ class AgentRunRecoveryCoordinatorTest {
             terminalStateKnown = false,
             activeRunIds = emptySet(),
             locallyObservedRunIds = emptySet(),
+            now = 10L,
         )
 
         assertTrue(plan.interrupted.isEmpty())
+        assertTrue(plan.reattach.isEmpty())
+    }
+
+    @Test
+    fun staleCheckpointIsInterruptedWhenRuntimeStateUnknown() {
+        val plan = AgentRunRecoveryCoordinator.plan(
+            checkpoints = listOf(
+                checkpoint("run-stale").copy(createdAt = 1_000L, updatedAt = 2_000L),
+                checkpoint("run-fresh").copy(createdAt = 700_000L, updatedAt = 700_000L),
+            ),
+            completedRuns = emptyList(),
+            activeStateKnown = false,
+            terminalStateKnown = false,
+            activeRunIds = emptySet(),
+            locallyObservedRunIds = emptySet(),
+            now = 700_000L,
+            staleThresholdMs = 10L * 60L * 1000L,
+        )
+
+        assertEquals(listOf("run-stale"), plan.interrupted.map { it.runId })
         assertTrue(plan.reattach.isEmpty())
     }
 
@@ -81,6 +102,7 @@ class AgentRunRecoveryCoordinatorTest {
             terminalStateKnown = false,
             activeRunIds = setOf("run-active"),
             locallyObservedRunIds = emptySet(),
+            now = 10L,
         )
 
         assertEquals("run-active", plan.reattach.single().runId)
