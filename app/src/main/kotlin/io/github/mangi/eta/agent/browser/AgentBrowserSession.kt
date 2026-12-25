@@ -2521,14 +2521,26 @@ internal class AgentBrowserSession(
             if (webView !== view || resultMsg == null) return false
             val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
             val relay = WebView(view.context)
+            var forwarded = false
+            fun forward(url: String) {
+                if (forwarded || url.isBlank() || url.equals("about:blank", ignoreCase = true)) return
+                forwarded = true
+                if (!BrowserWebViewController.isExternalAppScheme(url)) {
+                    view.loadUrl(url)
+                } else {
+                    blockedExternalSchemeNotice =
+                        "已阻止网页自动跳转到外部应用（${BrowserWebViewController.externalSchemeLabel(url)}://）"
+                    publishSnapshotOnMain()
+                }
+                runCatching { relay.destroy() }
+            }
             relay.webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(popup: WebView, request: WebResourceRequest): Boolean {
-                    val url = request.url?.toString().orEmpty()
-                    if (url.isNotBlank() && !BrowserWebViewController.isExternalAppScheme(url)) {
-                        view.loadUrl(url)
-                    }
-                    popup.destroy()
+                    forward(request.url?.toString().orEmpty())
                     return true
+                }
+                override fun onPageStarted(popup: WebView, url: String?, favicon: Bitmap?) {
+                    forward(url.orEmpty())
                 }
             }
             transport.webView = relay
