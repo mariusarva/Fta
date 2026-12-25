@@ -45,6 +45,13 @@ internal class BrowserFrameBridge {
     @Volatile
     private var attached = false
 
+    @Volatile
+    private var onOpenUrl: ((String) -> Unit)? = null
+
+    fun setOpenUrlHandler(handler: (String) -> Unit) {
+        onOpenUrl = handler
+    }
+
     fun attachOnMain(view: WebView) {
         if (attached) return
         val supported = runCatching {
@@ -251,6 +258,10 @@ internal class BrowserFrameBridge {
                 val pending = pendingRequests.remove(reqId) ?: return
                 pending.complete(json)
             }
+            "open_url" -> {
+                val url = json.optString("url").take(2048)
+                if (url.isNotBlank()) onOpenUrl?.invoke(url)
+            }
         }
     }
 
@@ -309,6 +320,18 @@ internal class BrowserFrameBridge {
               var bridge = window[${JSONObject.quote(bridgeName)}];
               if (!bridge || typeof bridge.postMessage !== 'function') return;
               var NONCE = ${JSONObject.quote(nonce)};
+              try {
+                var nativeOpen = window.open;
+                window.open = function(url, target, features) {
+                  var res = null;
+                  try { res = nativeOpen ? nativeOpen.call(window, url, target, features) : null; } catch (e) {}
+                  if (!res && url) {
+                    try { bridge.postMessage(JSON.stringify({ type: 'open_url', nonce: NONCE, url: String(url).slice(0, 2048) })); } catch (_) {}
+                    return { closed: false, focus: function(){}, close: function(){}, location: { href: String(url) } };
+                  }
+                  return res;
+                };
+              } catch (_) {}
               var refStore = { snapshotId: '', map: new Map() };
               var SENSITIVE = ['current-password','new-password','one-time-code','cc-number','cc-csc'];
 
