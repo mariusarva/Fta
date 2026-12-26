@@ -150,6 +150,7 @@
     <plurals name="imagegen_gallery_header_summary">
         <item quantity="other">共 %1$d 张 · 占用 %2$s（点击大图可保存或分享）</item>
     </plurals>
+    <string name="imagegen_disabled_footer">开启后，可在对话中让 Eta 生成和编辑图片。</string>
     <string name="imagegen_generated_image_desc">AI 生成的图片</string>
     <string name="imagegen_gallery_delete_image_desc">删除图片</string>
     <string name="imagegen_gallery_no_prompt">未记录提示词</string>

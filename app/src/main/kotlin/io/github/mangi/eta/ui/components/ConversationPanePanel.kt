@@ -86,7 +86,7 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.glass.GlassPopup
+import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
@@ -123,6 +123,9 @@ import top.yukonga.miuix.kmp.icon.symbol.Backup
 import top.yukonga.miuix.kmp.icon.symbol.Book
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Clear
+import top.yukonga.miuix.kmp.icon.symbol.DigitalStatistics
+import top.yukonga.miuix.kmp.icon.symbol.Favorites
+import top.yukonga.miuix.kmp.icon.symbol.Notifications
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Computer
 import top.yukonga.miuix.kmp.icon.symbol.ExpandList
@@ -774,6 +777,12 @@ private fun PaneWorkbenchSection(
         add(WorkbenchEntry(id = "system_enhance", icon = rememberSymbolVector(MiuixIcons.Symbol.Widget), title = "系统增强") { onOpenSettingsRoute(AppRoute.SystemEnhance) })
         add(WorkbenchEntry(id = "tools", icon = rememberSymbolVector(MiuixIcons.Symbol.Maintenance), title = "工具") { onOpenSettingsRoute(AppRoute.Tools) })
         add(WorkbenchEntry(id = "web_tools", icon = rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn), title = "网页工具") { onOpenSettingsRoute(AppRoute.WebToolsSettings) })
+        add(WorkbenchEntry(id = "knowledge", icon = rememberSymbolVector(MiuixIcons.Symbol.Book), title = "知识库") { onOpenSettingsRoute(AppRoute.Knowledge) })
+        add(WorkbenchEntry(id = "proactive", icon = rememberSymbolVector(MiuixIcons.Symbol.Notifications), title = "主动助手") { onOpenSettingsRoute(AppRoute.ProactiveAssistant) })
+        add(WorkbenchEntry(id = "connectors", icon = rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn), title = stringResource(R.string.connector_center_title)) { onOpenSettingsRoute(AppRoute.ConnectorCenter) })
+        add(WorkbenchEntry(id = "token_usage", icon = rememberSymbolVector(MiuixIcons.Symbol.DigitalStatistics), title = stringResource(R.string.token_usage_title)) { onOpenSettingsRoute(AppRoute.TokenUsage) })
+        add(WorkbenchEntry(id = "app_icon", icon = rememberSymbolVector(MiuixIcons.Symbol.Favorites), title = stringResource(R.string.app_icon_settings_title)) { onOpenSettingsRoute(AppRoute.AppIconSettings) })
+        add(WorkbenchEntry(id = "storage", icon = rememberSymbolVector(MiuixIcons.Symbol.File), title = "空间管理") { onOpenSettingsRoute(AppRoute.StorageUsage) })
     }
 
     val consoleOrderIds = consoleOrder.split(',').map { it.trim() }.filter { it.isNotEmpty() }
@@ -1441,7 +1450,7 @@ private fun ConversationHistoryRow(
         val deleteText = stringResource(R.string.action_delete)
         val overlayBackdrop = currentGlassOverlayBackdrop() ?: miuixBackdrop
         EtaTopLayer {
-            GlassPopup(
+            GlassDropdownPopup(
                 show = showActionMenu,
                 onDismissRequest = { showActionMenu = false },
                 anchorBounds = popupAnchorBounds,
@@ -2123,7 +2132,7 @@ private fun PaneProjectRow(
         }
         if (showMenu) {
             EtaTopLayer {
-                GlassPopup(
+                GlassDropdownPopup(
                     show = showMenu,
                     onDismissRequest = { showMenu = false },
                     // 锚定到「…」按钮本身；Rect.Zero 会让弹窗贴在屏幕左上角。

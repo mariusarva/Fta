@@ -35,6 +35,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.contextmenu.data.ProcessTextKey
+import androidx.compose.foundation.text.contextmenu.modifier.filterTextContextMenuComponents
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -104,6 +106,13 @@ internal data class EtaVoiceUiState(
 
 private val AssistantEnterEasing = CubicBezierEasing(0.20f, 0f, 0f, 1f)
 private val AssistantExitEasing = CubicBezierEasing(0.30f, 0f, 1f, 1f)
+
+/**
+ * 过滤浮窗内无法安全执行的 ACTION_PROCESS_TEXT 菜单项：Compose 默认使用 LocalContext.startActivity
+ * 且不带 FLAG_ACTIVITY_NEW_TASK，在 Service 承载的 TYPE_APPLICATION_OVERLAY 窗口中会抛出异常。
+ */
+internal fun Modifier.filterAssistantTextContextMenuComponents(): Modifier =
+    filterTextContextMenuComponents { component -> component.key !is ProcessTextKey }
 
 @Composable
 internal fun EtaVoicePanel(
@@ -202,6 +211,7 @@ internal fun EtaVoicePanel(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .filterAssistantTextContextMenuComponents()
             .drawBehind {
                 val baseScrim = lerp(colors.idleScrim, colors.sheetScrim, sheetScrimMix)
                 val scrimAlpha = baseScrim.alpha * scrimProgress.value * exitFade

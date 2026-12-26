@@ -2,8 +2,13 @@ package io.github.mangi.eta.agent.magpie
 
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.core.AndroidAgentLogger
+import java.security.SecureRandom
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.json.JSONObject
 
 /**
@@ -19,6 +24,29 @@ internal object MagpieController {
 
     private const val MODULE_DIR = "/data/adb/modules/magpie"
     private const val MODULE_DATA = "/data/adb/magpie"
+
+    /** 网关 API 端口缺省值（与 [MagpieInstaller.APP_API_PORT] 一致）。 */
+    private const val DEFAULT_API_PORT = 3445
+
+    /** 启动后探活：40 次 × 250ms，最多等 10 秒。 */
+    private const val READY_ATTEMPTS = 40
+    private const val READY_INTERVAL_MS = 250L
+
+    /** `.web-key` 文件：24 字节 SecureRandom → 48 位 hex。 */
+    private const val WEB_KEY_BYTES = 24
+    private const val WEB_KEY_FILE = ".web-key"
+
+    private val secureRandom = SecureRandom()
+
+    /** 探活专用客户端：只看能不能连上，超时压到 1s/1.5s/2s。 */
+    private val probeClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(1, TimeUnit.SECONDS)
+            .readTimeout(1500, TimeUnit.MILLISECONDS)
+            .callTimeout(2, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(false)
+            .build()
+    }
 
     /** 一次读取用 SOH 分段，避免和 JSON 内容撞标记。 */
     private const val SEP = "\u0001"
@@ -139,6 +167,8 @@ internal object MagpieController {
                 error = "读不到 status.json（服务还没跑过）",
             )
         }
+        val rawWebKey = statusJson.optString("webUrlKey", "")
+        val resolvedWebKey = rawWebKey.ifBlank { readWebKey(layout).orEmpty() }
         Status(
             installed = true,
             running = statusJson.optBoolean("running", false),
@@ -154,7 +184,7 @@ internal object MagpieController {
             apiUrl = statusJson.optString("apiUrl", ""),
             apiKey = statusJson.optString("apiKey", ""),
             webUrl = statusJson.optString("webUrl", ""),
-            webUrlKey = statusJson.optString("webUrlKey", ""),
+            webUrlKey = resolvedWebKey,
             lanOpen = statusJson.optBoolean("lanOpen", false),
             lanWebUrl = statusJson.optString("lanWebUrl", ""),
             lanApiUrl = statusJson.optString("lanApiUrl", ""),
@@ -219,7 +249,13 @@ internal object MagpieController {
             }
         }
         val tail = result.stdout.trim()
-        if (tail.isEmpty()) "已执行「${nameOf(action)}」" else "已执行「${nameOf(action)}」：${tail.lineSequence().last().take(300)}"
+        val base = if (tail.isEmpty()) "已执行「${nameOf(action)}」" else "已执行「${nameOf(action)}」：${tail.lineSequence().last().take(300)}"
+        if (action != Action.Start && action != Action.Restart) return@withContext base
+        when (awaitGatewayReady()) {
+            GatewayReady.READY -> "$base；网关已就绪"
+            GatewayReady.PROCESS_GONE -> "$base；网关进程未存活，启动后过早退出"
+            GatewayReady.TIMEOUT -> "$base；网关未在 10 秒内就绪"
+        }
     }
 
     /** 读日志尾部。lines 夹到 20..500。 */
@@ -233,6 +269,85 @@ internal object MagpieController {
             else -> result.stdout.trimEnd()
         }
     }
+
+    enum class GatewayReady { READY, PROCESS_GONE, TIMEOUT }
+
+    /**
+     * 启动动作返回后按 status.json 的 apiPort/apiKey 探活 `/v1/models`。
+     * 连上就返回；连续两次读到 running=false 视为进程已退出，提前返回。
+     */
+    suspend fun awaitGatewayReady(): GatewayReady = withContext(Dispatchers.IO) {
+        var notRunning = 0
+        var outcome = GatewayReady.TIMEOUT
+        var attempt = 0
+        while (attempt < READY_ATTEMPTS) {
+            attempt++
+            val current = runCatching { status() }.getOrNull()
+            if (current != null && !current.running) {
+                notRunning++
+            } else if (current != null) {
+                notRunning = 0
+            }
+            if (notRunning >= 2) {
+                outcome = GatewayReady.PROCESS_GONE
+                break
+            }
+            val port = current?.apiPort?.takeIf { it > 0 } ?: DEFAULT_API_PORT
+            if (probeGateway(port, current?.apiKey.orEmpty())) {
+                outcome = GatewayReady.READY
+                break
+            }
+            delay(READY_INTERVAL_MS)
+        }
+        outcome
+    }
+
+    private fun probeGateway(port: Int, apiKey: String): Boolean = try {
+        val request = Request.Builder()
+            .url("http://127.0.0.1:$port/v1/models")
+            .apply { if (apiKey.isNotBlank()) header("Authorization", "Bearer $apiKey") }
+            .get()
+            .build()
+        probeClient.newCall(request).execute().use { response -> response.isSuccessful }
+    } catch (_: Throwable) {
+        false
+    }
+
+    /** 轮换 Web key：写新 key 到 `<dataDir>/.magpie/.web-key`（0600），供将来界面调用。 */
+    suspend fun rotateWebKey(): Boolean = withContext(Dispatchers.IO) {
+        val layout = resolveLayout() ?: return@withContext false
+        writeWebKey(layout, generateWebKey())
+    }
+
+    /** 读 `.web-key`；读不到或格式不合法返回 null。 */
+    private suspend fun readWebKey(layout: Layout): String? {
+        val path = "${layout.dataDir}/.magpie/$WEB_KEY_FILE"
+        val result = run("head -c 128 ${shellQuote(path)} 2>/dev/null", 5_000L, 512)
+        if (!result.ok) return null
+        return result.stdout.trim().takeIf(::isValidWebKey)
+    }
+
+    /** 原子写 `.web-key`：umask 077 + tmp + chmod 0600 + mv。 */
+    private suspend fun writeWebKey(layout: Layout, key: String): Boolean {
+        val dir = "${layout.dataDir}/.magpie"
+        val path = "$dir/$WEB_KEY_FILE"
+        val command = "mkdir -p ${shellQuote(dir)} || exit 1; " +
+            "umask 077; printf '%s\\n' ${shellQuote(key)} > ${shellQuote("$path.tmp")} || exit 2; " +
+            "chmod 0600 ${shellQuote("$path.tmp")} || exit 3; " +
+            "mv ${shellQuote("$path.tmp")} ${shellQuote(path)} || exit 4"
+        return run(command, 10_000L, 4096).ok
+    }
+
+    private fun generateWebKey(): String {
+        val bytes = ByteArray(WEB_KEY_BYTES)
+        secureRandom.nextBytes(bytes)
+        return bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+    }
+
+    private fun isValidWebKey(value: String): Boolean =
+        value.length in 32..128 && value.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+
+    private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 
     private fun nameOf(action: Action): String = when (action) {
         Action.Start -> "启动"

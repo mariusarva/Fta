@@ -154,6 +154,7 @@
         <item quantity="one">%1$d image · %2$s used (tap to view, save, or share)</item>
         <item quantity="other">%1$d images · %2$s used (tap to view, save, or share)</item>
     </plurals>
+    <string name="imagegen_disabled_footer">When enabled, Eta can generate and edit images right in chat.</string>
     <string name="imagegen_generated_image_desc">AI-generated image</string>
     <string name="imagegen_gallery_delete_image_desc">Delete image</string>
     <string name="imagegen_gallery_no_prompt">No prompt recorded</string>

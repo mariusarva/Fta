@@ -102,6 +102,7 @@ import io.github.mangi.eta.ui.model.LOCAL_NETWORK_PERMISSION_ITEM_ID
 import io.github.mangi.eta.ui.model.PermissionHealthAction
 import io.github.mangi.eta.ui.model.PermissionStatusUi
 import io.github.mangi.eta.ui.model.roleplayChatUi
+import io.github.mangi.eta.agent.magpie.MagpieProviderLinker
 import io.github.mangi.eta.ui.navigation.AgentNavigator
 import io.github.mangi.eta.ui.navigation.AppRoute
 import io.github.mangi.eta.ui.pages.providers.CommunityCatalogProviderScreen
@@ -109,6 +110,7 @@ import io.github.mangi.eta.ui.pages.providers.CommunityCatalogScreen
 import io.github.mangi.eta.ui.pages.providers.ModelProviderDetailScreen
 import io.github.mangi.eta.ui.pages.providers.ModelProviderListScreen
 import io.github.mangi.eta.ui.screens.backup.DataBackupScreen
+import io.github.mangi.eta.ui.screens.storage.StorageUsageScreen
 import io.github.mangi.eta.ui.screens.browser.AgentBrowserActivity
 import io.github.mangi.eta.ui.screens.characters.CharacterDetailScreen
 import io.github.mangi.eta.ui.screens.characters.CharacterEditorScreen
@@ -836,7 +838,11 @@ fun AgentAppRoot(
                         FeatureSelfCheckScreen(onBack = ::popRoute)
                     }
                     entry<AppRoute.Magpie>(swipeDismiss = activeSwipeDismiss) {
-                        MagpieScreen(onBack = ::popRoute, onOpenLog = { pushRoute(AppRoute.MagpieLog) })
+                        MagpieScreen(
+                            onBack = ::popRoute,
+                            onOpenLog = { pushRoute(AppRoute.MagpieLog) },
+                            onOpenProvider = { pushRoute(AppRoute.ModelProviderDetail(MagpieProviderLinker.PROVIDER_ID)) },
+                        )
                     }
                     entry<AppRoute.MagpieLog>(swipeDismiss = activeSwipeDismiss) {
                         MagpieLogScreen(onBack = ::popRoute)
@@ -1116,6 +1122,9 @@ fun AgentAppRoot(
                                 EtaModuleBackup.importSelected(context, input, selection, overwrite)
                             },
                         )
+                    }
+                    entry<AppRoute.StorageUsage>(swipeDismiss = activeSwipeDismiss) {
+                        StorageUsageScreen(onBack = ::popRoute)
                     }
                     entry<AppRoute.Memory>(swipeDismiss = activeSwipeDismiss) {
                         LaunchedEffect(Unit) {

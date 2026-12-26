@@ -35,6 +35,7 @@ import io.github.mangi.eta.agent.browser.BrowserSessionRegistry
 import io.github.mangi.eta.agent.magpie.MagpieController
 import io.github.mangi.eta.agent.magpie.MagpieInstaller
 import io.github.mangi.eta.agent.magpie.MagpiePaths
+import io.github.mangi.eta.agent.magpie.MagpieProviderLinker
 import io.github.mangi.eta.agent.magpie.MagpieStandaloneBackup
 import io.github.mangi.eta.agent.magpie.MagpieUpdater
 import io.github.mangi.eta.ui.components.EtaArrowPreference
@@ -91,7 +92,7 @@ private fun setMagpieGroupCollapsed(group: String, collapsed: Boolean) {
 }
 
 @Composable
-private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
+private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit, onOpenProvider: () -> Unit) {
     val context = LocalContext.current.applicationContext
     // 弹窗必须带 Activity 的 window token；applicationContext 弹 AlertDialog 会崩
     val uiContext = LocalContext.current
@@ -124,6 +125,11 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
     var showKey by remember { mutableStateOf(false) }
     var showRuntime by remember { mutableStateOf(MAGPIE_GROUP_RUNTIME !in magpieCollapsedGroups()) }
     var refreshing by remember { mutableStateOf(false) }
+    // 停止网关要二次确认：快捷操作区第一项，一点就停容易误触
+    var showStopConfirm by remember { mutableStateOf(false) }
+    // 一键接入 Provider 的结果提示（网关控制区常驻一行）
+    var providerLinkState by remember { mutableStateOf("读取接入状态…") }
+    var providerLinked by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
 
@@ -131,6 +137,14 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
         try {
             val current = MagpieController.status()
             status = current
+            providerLinkState = runCatching { MagpieProviderLinker.linkState() }.getOrNull()?.let { s ->
+                providerLinked = s.linked && s.enabled
+                when {
+                    !s.linked -> "未接入：网关在线时点下面一项"
+                    !s.enabled -> "已接入 Magpie 但已禁用 · ${s.modelCount} 个模型 · 点此进入模型管理"
+                    else -> "已接入 Magpie · ${s.modelCount} 个模型 · 点此进入模型管理"
+                }
+            } ?: run { providerLinked = false; "未接入：网关在线时点下面一项" }
             if (current.installed) {
                 installedModuleVersion = MagpieInstaller.installedVersion()
                 installedBunVersion = MagpieInstaller.installedBunVersion()
@@ -407,7 +421,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         "拉起 App 模式实例（3445/3440）"
                     },
                 ) {
-                    if (running) perform(MagpieController.Action.Stop, "停止")
+                    if (running) showStopConfirm = true
                     else perform(MagpieController.Action.Start, "启动")
                 }
                 EtaPreferenceDivider()
@@ -415,6 +429,29 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                     title = "管理中心",
                     summary = "App 内浏览器打开：插件市场、插件登录、路由、日志都在这",
                 ) { openInAppBrowser(context, current?.let { it.webUrlKey.ifBlank { it.webUrl } }.orEmpty()) }
+                EtaPreferenceDivider()
+                EtaArrowPreference(
+                    title = "一键接入模型",
+                    summary = providerLinkState,
+                ) {
+                    if (providerLinked) {
+                        onOpenProvider()
+                    } else if (busy == null) {
+                        busy = "接入 Provider"
+                        providerLinkState = "正在接入 Provider…"
+                        scope.launch {
+                            val n = runCatching { MagpieProviderLinker.linkOrEnable(null) }.getOrDefault(0)
+                            busy = null
+                            providerLinkState = if (n > 0) {
+                                "已接入 Magpie，同步 $n 个模型"
+                            } else {
+                                MagpieProviderLinker.lastFailure ?: "网关未就绪或未运行"
+                            }
+                            Toast.makeText(context, providerLinkState, Toast.LENGTH_LONG).show()
+                            round += 1
+                        }
+                    }
+                }
             }
         }
 
@@ -666,6 +703,18 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
             }
         }
     }
+
+    if (showStopConfirm) {
+        android.app.AlertDialog.Builder(uiContext)
+            .setTitle("停止网关？")
+            .setMessage("停掉 App 模式实例；守护会记住这次手动停止，不再自动拉起")
+            .setPositiveButton("停止") { _, _ ->
+                showStopConfirm = false
+                perform(MagpieController.Action.Stop, "停止")
+            }
+            .setNegativeButton("取消") { _, _ -> showStopConfirm = false }
+            .show()
+    }
 }
 
 /** 形态 + 端口，一行说清“现在走的是哪个网关”。 */
@@ -859,8 +908,8 @@ private fun nowLabel(): String =
 
 /** 入口：统一走 MIUIX 版式（COUI 分支已随去 COUI 移除）。 */
 @Composable
-internal fun MagpieScreen(onBack: () -> Unit, onOpenLog: () -> Unit) {
-    MagpieScreenMiuix(onBack, onOpenLog)
+internal fun MagpieScreen(onBack: () -> Unit, onOpenLog: () -> Unit, onOpenProvider: () -> Unit) {
+    MagpieScreenMiuix(onBack, onOpenLog, onOpenProvider)
 }
 
 /** 单独备份数据（不走 Fta 全量包）。 */

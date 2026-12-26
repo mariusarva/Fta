@@ -101,6 +101,24 @@ class AgentToolRequirementsTest {
             .unavailableCode("search_bills"))
     }
 
+    @Test
+    fun nonColorOsNarrowsContentMatchEnumToNameOnly() {
+        val nonColorOsCatalog = AgentToolCatalog.build(
+            terminalTools = true, browserTools = true, deviceDirectTools = true,
+            deviceSensitiveReadTools = true, deviceSensitiveActionTools = true,
+            skillGitHubDiscovery = true, skillGitHubInstall = true, memoryTools = true,
+            capabilities = AgentToolCapabilities(rootAvailable = true, colorOs = false),
+        )
+        val matchEnum = nonColorOsCatalog.properties("search_media")
+            .getJSONObject("match")
+            .getJSONArray("enum")
+        assertEquals(listOf("name"), (0 until matchEnum.length()).map { matchEnum.getString(it) })
+        val colorOsMatchEnum = catalog(root = true).properties("search_media")
+            .getJSONObject("match")
+            .getJSONArray("enum")
+        assertEquals(listOf("name", "content"), (0 until colorOsMatchEnum.length()).map { colorOsMatchEnum.getString(it) })
+    }
+
     private fun catalog(root: Boolean) = AgentToolCatalog.build(
         terminalTools = true, browserTools = true, deviceDirectTools = true,
         deviceSensitiveReadTools = true, deviceSensitiveActionTools = true,
