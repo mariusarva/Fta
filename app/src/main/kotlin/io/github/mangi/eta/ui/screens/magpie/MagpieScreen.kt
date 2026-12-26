@@ -434,7 +434,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                             providerLinkState = if (n > 0) {
                                 "已接入 Magpie，同步 $n 个模型"
                             } else {
-                                "网关未就绪或未运行"
+                                MagpieProviderLinker.lastFailure ?: "网关未就绪或未运行"
                             }
                             Toast.makeText(context, providerLinkState, Toast.LENGTH_LONG).show()
                             round += 1

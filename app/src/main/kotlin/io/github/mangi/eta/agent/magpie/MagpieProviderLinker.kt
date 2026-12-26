@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.magpie
 
+import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.data.model.OpenAiCompatibleProviderSetting
 import io.github.mangi.eta.data.model.ProviderSourceTypes
 import io.github.mangi.eta.data.repository.ModelRepository
@@ -8,6 +9,8 @@ import io.github.mangi.eta.data.repository.RemoteModelFetcher
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.libxposed.service.XposedService
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -26,6 +29,10 @@ internal object MagpieProviderLinker {
     const val GATEWAY_BASE_URL = "http://$GATEWAY_HOST:$GATEWAY_PORT/v1"
     private const val GATEWAY_API_KEY = "magpie"
 
+    /** 最近一次接入失败的诊断文案；成功时清空。界面在返回 0 时直接展示它。 */
+    @Volatile
+    var lastFailure: String? = null
+
     private val probeClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .connectTimeout(1, TimeUnit.SECONDS)
@@ -35,7 +42,12 @@ internal object MagpieProviderLinker {
             .build()
     }
 
-    /** 3445 端口探活；只认 `/v1/models` 是否 2xx。 */
+    /**
+     * 3445 端口探活；只认 `/v1/models` 是否 2xx。
+     *
+     * 注意：这是阻塞调用（OkHttp 同步 `execute()`），必须在 IO 线程调用；
+     * 在 Android 主线程调用会抛 NetworkOnMainThreadException，并被内部 catch 吞成 false。
+     */
     fun isGatewayReachable(apiKey: String = GATEWAY_API_KEY): Boolean = try {
         val request = Request.Builder()
             .url("$GATEWAY_BASE_URL/models")
@@ -49,11 +61,16 @@ internal object MagpieProviderLinker {
 
     /**
      * 网关在线时：新增或启用 `local-magpie` Provider，拉取模型目录并同步，最后刷新运行期配置。
-     * 返回同步到的模型数量；网关不可达或拉取失败返回 0。
+     * 返回同步到的模型数量；网关不可达或拉取失败返回 0（原因写入 [lastFailure]）。
+     *
+     * 整个函数体跑在 [Dispatchers.IO]：探活与目录拉取都是阻塞网络调用。
      */
-    suspend fun linkOrEnable(service: XposedService? = null): Int {
+    suspend fun linkOrEnable(service: XposedService? = null): Int = withContext(Dispatchers.IO) {
         val apiKey = resolveApiKey()
-        if (!isGatewayReachable(apiKey)) return 0
+        if (!isGatewayReachable(apiKey)) {
+            lastFailure = "网关不可达（127.0.0.1:3445/v1/models 探活失败）"
+            return@withContext finishLink(0)
+        }
         val existing = ProviderRepository.providerById(PROVIDER_ID)
         val provider = if (existing == null) {
             ProviderRepository.addProvider(
@@ -77,10 +94,30 @@ internal object MagpieProviderLinker {
                 enabled
             }
         }
-        val catalog = RemoteModelFetcher.fetchCatalog(provider).getOrNull() ?: return 0
+        val fetched = RemoteModelFetcher.fetchCatalog(provider)
+        val catalog = fetched.getOrNull()
+        if (catalog == null) {
+            val err = fetched.exceptionOrNull()
+            val detail = err?.message?.takeIf { it.isNotBlank() }
+                ?: err?.javaClass?.simpleName
+                ?: "未知错误"
+            lastFailure = "模型目录拉取失败：$detail"
+            return@withContext finishLink(0)
+        }
         val sync = ModelRepository.syncRemoteCatalog(catalog)
         RuntimeConfigRepository.syncToRemotePreferences(service)
-        return sync.fetchedCount
+        val n = sync.fetchedCount
+        if (n == 0) {
+            lastFailure = "模型目录为空"
+            return@withContext finishLink(0)
+        }
+        lastFailure = null
+        finishLink(n)
+    }
+
+    private fun finishLink(n: Int): Int {
+        AndroidAgentLogger.info("magpie provider link: ok=$n reason=${lastFailure ?: "-"}")
+        return n
     }
 
     /** status.json 的 apiKey 优先，读不到就用固定占位 key。 */
