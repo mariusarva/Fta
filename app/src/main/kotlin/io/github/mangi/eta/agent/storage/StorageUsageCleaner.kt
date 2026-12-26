@@ -226,7 +226,7 @@ internal object StorageUsageCleaner {
         )
     }
 
-    private fun cleanMagpieOld(app: Context): StorageCleanOutcome {
+    private suspend fun cleanMagpieOld(app: Context): StorageCleanOutcome {
         var freed = 0L
         var removed = 0
 
