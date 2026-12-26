@@ -102,6 +102,7 @@ import io.github.mangi.eta.ui.model.LOCAL_NETWORK_PERMISSION_ITEM_ID
 import io.github.mangi.eta.ui.model.PermissionHealthAction
 import io.github.mangi.eta.ui.model.PermissionStatusUi
 import io.github.mangi.eta.ui.model.roleplayChatUi
+import io.github.mangi.eta.agent.magpie.MagpieProviderLinker
 import io.github.mangi.eta.ui.navigation.AgentNavigator
 import io.github.mangi.eta.ui.navigation.AppRoute
 import io.github.mangi.eta.ui.pages.providers.CommunityCatalogProviderScreen
@@ -836,7 +837,11 @@ fun AgentAppRoot(
                         FeatureSelfCheckScreen(onBack = ::popRoute)
                     }
                     entry<AppRoute.Magpie>(swipeDismiss = activeSwipeDismiss) {
-                        MagpieScreen(onBack = ::popRoute, onOpenLog = { pushRoute(AppRoute.MagpieLog) })
+                        MagpieScreen(
+                            onBack = ::popRoute,
+                            onOpenLog = { pushRoute(AppRoute.MagpieLog) },
+                            onOpenProvider = { pushRoute(AppRoute.ModelProviderDetail(MagpieProviderLinker.PROVIDER_ID)) },
+                        )
                     }
                     entry<AppRoute.MagpieLog>(swipeDismiss = activeSwipeDismiss) {
                         MagpieLogScreen(onBack = ::popRoute)
