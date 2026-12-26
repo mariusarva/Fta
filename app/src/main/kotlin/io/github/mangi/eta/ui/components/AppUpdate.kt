@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -25,6 +28,8 @@ import io.github.mangi.eta.BuildConfig
 import io.github.mangi.eta.data.update.AppLatestRelease
 import io.github.mangi.eta.data.update.AppUpdateDownloader
 import io.github.mangi.eta.data.update.AppUpdateChecker
+import io.github.mangi.eta.ui.markdown.MarkdownTone
+import io.github.mangi.eta.ui.markdown.StaticMarkdown
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -104,16 +109,24 @@ internal fun AutoUpdateDialog(
             }
         }
     }
+    val notes = release.body.substringBefore("\n---").substringBefore("**APK**").trim()
     EtaWindowDialog(show = true, title = "发现新版本 v${release.version}", onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
                 text = "当前版本 ${BuildConfig.VERSION_NAME}",
                 style = MiuixTheme.textStyles.footnote2,
             )
-            Text(
-                text = "点「立即更新」直接下载安装包，优先走 CNB 通道，失败自动回退 GitHub 镜像，下完自动拉起系统安装器。",
-                style = MiuixTheme.textStyles.footnote1,
-            )
+            if (notes.isNotEmpty()) {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState()),
+                ) {
+                    StaticMarkdown(
+                        content = notes,
+                        tone = MarkdownTone.Answer,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
             val current = progress
             if (current != null) {
                 val fraction = if (current.total > 0) {
