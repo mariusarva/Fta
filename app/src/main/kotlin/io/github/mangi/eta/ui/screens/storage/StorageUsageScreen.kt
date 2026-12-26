@@ -1,5 +1,6 @@
 package io.github.mangi.eta.ui.screens.storage
 
+import android.content.Intent
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -9,9 +10,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
 import io.github.mangi.eta.agent.storage.StorageCleanAction
 import io.github.mangi.eta.agent.storage.StorageCleanOutcome
 import io.github.mangi.eta.agent.storage.StorageUsageCleaner
+import io.github.mangi.eta.agent.storage.StorageUsageReport
 import io.github.mangi.eta.agent.storage.StorageUsageSettings
 import io.github.mangi.eta.agent.storage.StorageUsageSnapshot
 import io.github.mangi.eta.data.repository.StorageUsageRepository
@@ -38,11 +41,13 @@ internal fun StorageUsageScreen(onBack: () -> Unit) {
     var pendingAction by remember { mutableStateOf<StorageCleanAction?>(null) }
     var autoClean by remember { mutableStateOf(StorageUsageSettings.autoCleanEnabled(context)) }
     var records by remember { mutableStateOf(StorageUsageSettings.records(context)) }
+    var history by remember { mutableStateOf(StorageUsageSettings.history(context)) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         StorageUsageRepository.attach(context)
         snapshot = StorageUsageRepository.snapshot(false)
+        history = StorageUsageSettings.history(context)
     }
 
     val activeDetailId = detailId
@@ -81,11 +86,43 @@ internal fun StorageUsageScreen(onBack: () -> Unit) {
                                     refreshing = true
                                     scope.launch {
                                         snapshot = StorageUsageRepository.snapshot(true)
+                                        history = StorageUsageSettings.history(context)
                                         refreshing = false
                                     }
                                 }
                             },
                         )
+                    }
+                }
+            }
+            item(key = "storage-trend") {
+                EtaPreferenceGroup {
+                    if (history.size < 2) {
+                        EtaPreference(
+                            title = "占用趋势",
+                            summary = "数据积累中（已有 " + history.size + " 天）",
+                        )
+                    } else {
+                        val minTotal = history.minOf { it.totalBytes }
+                        val maxTotal = history.maxOf { it.totalBytes }
+                        val firstPoint = history.first()
+                        val lastPoint = history.last()
+                        EtaPreference(
+                            title = "近 " + history.size + " 天趋势",
+                            summary = "总占用 " + formatStorageBytes(minTotal) + " ~ " +
+                                formatStorageBytes(maxTotal) + "，可用 " +
+                                formatStorageBytes(firstPoint.freeBytes) + " → " +
+                                formatStorageBytes(lastPoint.freeBytes),
+                        )
+                        history.takeLast(7).forEach { point ->
+                            EtaPreferenceDivider()
+                            val dayShort = if (point.day.length >= 10) point.day.substring(5) else point.day
+                            EtaPreference(
+                                title = dayShort,
+                                summary = "总占用 " + formatStorageBytes(point.totalBytes) +
+                                    " · 可用 " + formatStorageBytes(point.freeBytes),
+                            )
+                        }
                     }
                 }
             }
@@ -136,6 +173,44 @@ internal fun StorageUsageScreen(onBack: () -> Unit) {
                             )
                         }
                     }
+                }
+            }
+            item(key = "storage-export") {
+                EtaPreferenceGroup {
+                    EtaArrowPreference(
+                        title = "导出空间报告",
+                        summary = "生成文本报告并分享",
+                        onClick = {
+                            scope.launch {
+                                val file = runCatching {
+                                    StorageUsageReport.export(context, snapshot, history)
+                                }.getOrNull()
+                                if (file == null) {
+                                    Toast.makeText(uiContext, "导出失败", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    runCatching {
+                                        val uri = FileProvider.getUriForFile(
+                                            uiContext,
+                                            uiContext.packageName + ".fileprovider",
+                                            file,
+                                        )
+                                        val intent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_STREAM, uri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        uiContext.startActivity(Intent.createChooser(intent, "分享空间报告"))
+                                    }.onFailure { error ->
+                                        Toast.makeText(
+                                            uiContext,
+                                            "分享失败：" + (error.message ?: error.javaClass.simpleName),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    }
+                                }
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -221,6 +296,7 @@ internal fun StorageUsageScreen(onBack: () -> Unit) {
                         }
                         snapshot = StorageUsageRepository.snapshot(true)
                         records = StorageUsageSettings.records(context)
+                        history = StorageUsageSettings.history(context)
                         busyAction = null
                         Toast.makeText(uiContext, outcome.message, Toast.LENGTH_LONG).show()
                     }

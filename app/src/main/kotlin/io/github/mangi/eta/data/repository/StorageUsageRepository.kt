@@ -2,7 +2,9 @@ package io.github.mangi.eta.data.repository
 
 import android.content.Context
 import io.github.mangi.eta.agent.storage.StorageUsageScanner
+import io.github.mangi.eta.agent.storage.StorageUsageSettings
 import io.github.mangi.eta.agent.storage.StorageUsageSnapshot
+import java.time.LocalDate
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -33,6 +35,14 @@ internal object StorageUsageRepository {
             if (again != null && !force) return@withLock again
             val context = appContext ?: throw IllegalStateException("StorageUsageRepository 未初始化")
             val fresh = StorageUsageScanner.scan(context)
+            runCatching {
+                StorageUsageSettings.recordUsage(
+                    context,
+                    LocalDate.now().toString(),
+                    fresh.totalBytes,
+                    fresh.volumeFreeBytes,
+                )
+            }
             cached = fresh
             fresh
         }
