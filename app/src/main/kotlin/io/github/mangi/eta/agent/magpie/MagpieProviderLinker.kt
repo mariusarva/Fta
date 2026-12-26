@@ -33,6 +33,16 @@ internal object MagpieProviderLinker {
     @Volatile
     var lastFailure: String? = null
 
+    /** Provider 接入现状：是否存在、是否启用、启用模型数。 */
+    data class LinkState(val linked: Boolean, val enabled: Boolean, val modelCount: Int)
+
+    /** 只读查询 `local-magpie` Provider 的真实接入状态，供界面进页/刷新时展示。 */
+    suspend fun linkState(): LinkState = withContext(Dispatchers.IO) {
+        val existing = ProviderRepository.providerById(PROVIDER_ID)
+            ?: return@withContext LinkState(false, false, 0)
+        LinkState(true, existing.isEnabled, existing.models.count { it.isEnabled })
+    }
+
     private val probeClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .connectTimeout(1, TimeUnit.SECONDS)

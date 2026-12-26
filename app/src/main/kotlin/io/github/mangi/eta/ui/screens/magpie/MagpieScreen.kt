@@ -128,7 +128,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
     // 停止网关要二次确认：快捷操作区第一项，一点就停容易误触
     var showStopConfirm by remember { mutableStateOf(false) }
     // 一键接入 Provider 的结果提示（网关控制区常驻一行）
-    var providerLinkState by remember { mutableStateOf("未接入：网关在线时点下面一项") }
+    var providerLinkState by remember { mutableStateOf("读取接入状态…") }
 
     val scope = rememberCoroutineScope()
 
@@ -136,6 +136,13 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
         try {
             val current = MagpieController.status()
             status = current
+            providerLinkState = runCatching { MagpieProviderLinker.linkState() }.getOrNull()?.let { s ->
+                when {
+                    !s.linked -> "未接入：网关在线时点下面一项"
+                    !s.enabled -> "已接入 Magpie 但已禁用 · ${s.modelCount} 个模型"
+                    else -> "已接入 Magpie · ${s.modelCount} 个模型"
+                }
+            } ?: "未接入：网关在线时点下面一项"
             if (current.installed) {
                 installedModuleVersion = MagpieInstaller.installedVersion()
                 installedBunVersion = MagpieInstaller.installedBunVersion()
