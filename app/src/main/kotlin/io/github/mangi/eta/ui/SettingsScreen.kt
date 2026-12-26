@@ -1164,6 +1164,12 @@ private fun SettingsPageContent(
                         startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.File)) },
                         onClick = { onNavigate(AppRoute.DataBackup) },
                     )
+                    ArrowPreference(
+                        title = "空间管理",
+                        summary = "查看 Fta 各模块占用与可用空间",
+                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.File)) },
+                        onClick = { onNavigate(AppRoute.StorageUsage) },
+                    )
                     }
             }
         }

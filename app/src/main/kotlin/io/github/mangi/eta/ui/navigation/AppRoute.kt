@@ -175,6 +175,10 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object DataBackup : AppRoute
 
+    /** 空间管理：只读总览 Fta 各模块占用与设备可用空间。 */
+    @Serializable
+    data object StorageUsage : AppRoute
+
     @Serializable
     data object Memory : AppRoute
 

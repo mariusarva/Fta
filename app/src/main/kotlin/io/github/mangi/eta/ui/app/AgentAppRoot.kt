@@ -110,6 +110,7 @@ import io.github.mangi.eta.ui.pages.providers.CommunityCatalogScreen
 import io.github.mangi.eta.ui.pages.providers.ModelProviderDetailScreen
 import io.github.mangi.eta.ui.pages.providers.ModelProviderListScreen
 import io.github.mangi.eta.ui.screens.backup.DataBackupScreen
+import io.github.mangi.eta.ui.screens.storage.StorageUsageScreen
 import io.github.mangi.eta.ui.screens.browser.AgentBrowserActivity
 import io.github.mangi.eta.ui.screens.characters.CharacterDetailScreen
 import io.github.mangi.eta.ui.screens.characters.CharacterEditorScreen
@@ -1121,6 +1122,9 @@ fun AgentAppRoot(
                                 EtaModuleBackup.importSelected(context, input, selection, overwrite)
                             },
                         )
+                    }
+                    entry<AppRoute.StorageUsage>(swipeDismiss = activeSwipeDismiss) {
+                        StorageUsageScreen(onBack = ::popRoute)
                     }
                     entry<AppRoute.Memory>(swipeDismiss = activeSwipeDismiss) {
                         LaunchedEffect(Unit) {
