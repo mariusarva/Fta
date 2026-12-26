@@ -35,6 +35,7 @@ import io.github.mangi.eta.agent.browser.BrowserSessionRegistry
 import io.github.mangi.eta.agent.magpie.MagpieController
 import io.github.mangi.eta.agent.magpie.MagpieInstaller
 import io.github.mangi.eta.agent.magpie.MagpiePaths
+import io.github.mangi.eta.agent.magpie.MagpieProviderLinker
 import io.github.mangi.eta.agent.magpie.MagpieStandaloneBackup
 import io.github.mangi.eta.agent.magpie.MagpieUpdater
 import io.github.mangi.eta.ui.components.EtaArrowPreference
@@ -126,6 +127,8 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
     var refreshing by remember { mutableStateOf(false) }
     // 停止网关要二次确认：快捷操作区第一项，一点就停容易误触
     var showStopConfirm by remember { mutableStateOf(false) }
+    // 一键接入 Provider 的结果提示（网关控制区常驻一行）
+    var providerLinkState by remember { mutableStateOf("未接入：网关在线时点下面一项") }
 
     val scope = rememberCoroutineScope()
 
@@ -417,6 +420,27 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                     title = "管理中心",
                     summary = "App 内浏览器打开：插件市场、插件登录、路由、日志都在这",
                 ) { openInAppBrowser(context, current?.let { it.webUrlKey.ifBlank { it.webUrl } }.orEmpty()) }
+                EtaPreferenceDivider()
+                EtaArrowPreference(
+                    title = "一键接入 Provider",
+                    summary = providerLinkState,
+                ) {
+                    if (busy == null) {
+                        busy = "接入 Provider"
+                        providerLinkState = "正在接入 Provider…"
+                        scope.launch {
+                            val n = runCatching { MagpieProviderLinker.linkOrEnable(null) }.getOrDefault(0)
+                            busy = null
+                            providerLinkState = if (n > 0) {
+                                "已接入 Magpie，同步 $n 个模型"
+                            } else {
+                                "网关未就绪或未运行"
+                            }
+                            Toast.makeText(context, providerLinkState, Toast.LENGTH_LONG).show()
+                            round += 1
+                        }
+                    }
+                }
             }
         }
 

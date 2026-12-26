@@ -79,11 +79,22 @@ internal data class AgentToolCapabilities(
                         val target = tool.getJSONObject("function").getJSONObject("parameters").getJSONObject("properties").getJSONObject("target")
                         target.put("enum", JSONArray(SystemStateControls.targets.filterNot { it == "nfc" && !nfcAvailable || it == "night_light" && !nightLightAvailable }))
                     }
+                    narrowContentMatchIfNeeded(tool.getJSONObject("function"), name)
                     enrichAppFunctionsDescriptionIfNeeded(tool.getJSONObject("function"), name)
                     visible.put(tool)
                 }
             }
         }
+    }
+
+    private fun narrowContentMatchIfNeeded(function: JSONObject, name: String) {
+        if (colorOs) return
+        if (name !in setOf("search_media", "search_files", "personal_search")) return
+        val matchProp = function.optJSONObject("parameters")
+            ?.optJSONObject("properties")
+            ?.optJSONObject("match")
+            ?: return
+        matchProp.put("enum", JSONArray().put("name"))
     }
 
     private fun enrichAppFunctionsDescriptionIfNeeded(function: JSONObject, name: String) {
