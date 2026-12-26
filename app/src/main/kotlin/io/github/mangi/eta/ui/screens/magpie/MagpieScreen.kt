@@ -130,6 +130,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit, onOpenP
     // 一键接入 Provider 的结果提示（网关控制区常驻一行）
     var providerLinkState by remember { mutableStateOf("读取接入状态…") }
     var providerLinked by remember { mutableStateOf(false) }
+    var providerModelCount by remember { mutableStateOf(0) }
 
     val scope = rememberCoroutineScope()
 
@@ -139,12 +140,13 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit, onOpenP
             status = current
             providerLinkState = runCatching { MagpieProviderLinker.linkState() }.getOrNull()?.let { s ->
                 providerLinked = s.linked && s.enabled
+                providerModelCount = s.modelCount
                 when {
                     !s.linked -> "未接入：网关在线时点下面一项"
                     !s.enabled -> "已接入 Magpie 但已禁用 · ${s.modelCount} 个模型"
                     else -> "已接入 Magpie · ${s.modelCount} 个模型"
                 }
-            } ?: run { providerLinked = false; "未接入：网关在线时点下面一项" }
+            } ?: run { providerLinked = false; providerModelCount = 0; "未接入：网关在线时点下面一项" }
             if (current.installed) {
                 installedModuleVersion = MagpieInstaller.installedVersion()
                 installedBunVersion = MagpieInstaller.installedBunVersion()
@@ -450,6 +452,21 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit, onOpenP
                             Toast.makeText(context, providerLinkState, Toast.LENGTH_LONG).show()
                             round += 1
                         }
+                    }
+                }
+                EtaPreferenceDivider()
+                EtaArrowPreference(
+                    title = "模型管理",
+                    summary = if (providerLinked) {
+                        "查看 / 启用 / 禁用 local-magpie 的 $providerModelCount 个模型"
+                    } else {
+                        "接入后在这里管理模型"
+                    },
+                ) {
+                    if (providerLinked) {
+                        onOpenProvider()
+                    } else {
+                        Toast.makeText(context, "先接入 Provider", Toast.LENGTH_SHORT).show()
                     }
                 }
             }
