@@ -15,6 +15,8 @@ import kotlinx.coroutines.sync.withLock
  */
 internal object StorageUsageRepository {
 
+    const val CACHE_TTL_MS = 5 * 60 * 1000L
+
     @Volatile
     private var cached: StorageUsageSnapshot? = null
 
@@ -26,6 +28,12 @@ internal object StorageUsageRepository {
     fun attach(context: Context) {
         if (appContext == null) appContext = context.applicationContext ?: context
     }
+
+    fun peek(): StorageUsageSnapshot? = cached
+
+    fun isStale(): Boolean = cached?.let {
+        System.currentTimeMillis() - it.scannedAtMs > CACHE_TTL_MS
+    } ?: true
 
     suspend fun snapshot(force: Boolean = false): StorageUsageSnapshot {
         val hit = cached
