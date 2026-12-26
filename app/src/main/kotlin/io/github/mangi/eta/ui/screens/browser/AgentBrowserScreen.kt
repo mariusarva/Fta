@@ -2,6 +2,7 @@ package io.github.mangi.eta.ui.screens.browser
 
 import android.content.Intent
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -321,6 +322,23 @@ private fun AgentBrowserTabContent(
     val onConfirmClear: () -> Unit = {
         showClearDataDialog = false
         launchBrowserAction { BrowserSessionRegistry.clearSharedBrowsingData(context.applicationContext) }
+    }
+
+    BackHandler(enabled = true) {
+        when {
+            showClearDataDialog -> showClearDataDialog = false
+            showQrCode -> showQrCode = false
+            showBookmarks -> showBookmarks = false
+            showHistory -> showHistory = false
+            showSearchEngineDialog -> showSearchEngineDialog = false
+            findVisible -> findVisible = false
+            addressFocused -> {
+                focusManager.clearFocus()
+                keyboard?.hide()
+            }
+            snapshot.canGoBack && !actionPending -> launchBrowserAction { session.goBackFromUser() }
+            else -> onBack()
+        }
     }
 
     Column(
