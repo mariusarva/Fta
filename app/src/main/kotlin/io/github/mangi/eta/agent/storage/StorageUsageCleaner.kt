@@ -94,7 +94,7 @@ internal object StorageUsageCleaner {
     suspend fun clean(context: Context, categoryId: String, actionId: String): StorageCleanOutcome =
         withContext(Dispatchers.IO) {
             val app = context.applicationContext ?: context
-            runCatching {
+            val outcome = runCatching {
                 when (categoryId to actionId) {
                     "generated_images" to "older_30d" -> cleanOldImages(app)
                     "generated_images" to "all" -> cleanAllImages(app)
@@ -112,6 +112,11 @@ internal object StorageUsageCleaner {
                     message = "清理失败：" + (error.message ?: error.javaClass.simpleName),
                 )
             }
+            if (outcome.freedBytes > 0L || outcome.removedCount > 0) {
+                val label = actionsFor(categoryId).firstOrNull { it.id == actionId }?.label ?: actionId
+                runCatching { StorageUsageSettings.appendRecord(app, label, outcome.freedBytes) }
+            }
+            outcome
         }
 
     private fun cleanOldImages(app: Context): StorageCleanOutcome {

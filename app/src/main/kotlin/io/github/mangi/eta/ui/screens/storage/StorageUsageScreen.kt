@@ -12,14 +12,18 @@ import androidx.compose.ui.platform.LocalContext
 import io.github.mangi.eta.agent.storage.StorageCleanAction
 import io.github.mangi.eta.agent.storage.StorageCleanOutcome
 import io.github.mangi.eta.agent.storage.StorageUsageCleaner
+import io.github.mangi.eta.agent.storage.StorageUsageSettings
 import io.github.mangi.eta.agent.storage.StorageUsageSnapshot
 import io.github.mangi.eta.data.repository.StorageUsageRepository
 import io.github.mangi.eta.ui.components.EtaArrowPreference
 import io.github.mangi.eta.ui.components.EtaPreference
 import io.github.mangi.eta.ui.components.EtaPreferenceDivider
 import io.github.mangi.eta.ui.components.EtaPreferenceGroup
+import io.github.mangi.eta.ui.components.EtaSwitchPreference
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 /** 空间管理（M2）：总览 + 分类明细页 + 分类清理动作。 */
@@ -32,6 +36,8 @@ internal fun StorageUsageScreen(onBack: () -> Unit) {
     var detailId by remember { mutableStateOf<String?>(null) }
     var busyAction by remember { mutableStateOf<String?>(null) }
     var pendingAction by remember { mutableStateOf<StorageCleanAction?>(null) }
+    var autoClean by remember { mutableStateOf(StorageUsageSettings.autoCleanEnabled(context)) }
+    var records by remember { mutableStateOf(StorageUsageSettings.records(context)) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
@@ -56,6 +62,15 @@ internal fun StorageUsageScreen(onBack: () -> Unit) {
                             summary = "设备可用 " + formatStorageBytes(current.volumeFreeBytes) +
                                 " / 总 " + formatStorageBytes(current.volumeTotalBytes),
                         )
+                        val thresholdBytes = StorageUsageSettings.freeThresholdBytes(context)
+                        if (current.volumeFreeBytes < thresholdBytes) {
+                            EtaPreferenceDivider()
+                            EtaPreference(
+                                title = "可用空间不足",
+                                summary = "剩余 " + formatStorageBytes(current.volumeFreeBytes) +
+                                    "，低于阈值 " + formatStorageBytes(thresholdBytes) + "，建议清理",
+                            )
+                        }
                         EtaPreferenceDivider()
                         EtaArrowPreference(
                             title = if (refreshing) "正在扫描…" else "重新扫描",
@@ -88,6 +103,36 @@ internal fun StorageUsageScreen(onBack: () -> Unit) {
                                 title = category.label,
                                 summary = formatStorageBytes(category.bytes) + suffix + detailSuffix,
                                 onClick = { detailId = category.id },
+                            )
+                        }
+                    }
+                }
+            }
+            item(key = "storage-auto-clean") {
+                EtaPreferenceGroup {
+                    EtaSwitchPreference(
+                        title = "自动清理",
+                        summary = "每日最多一次：清理日志 / 应用缓存 / Linux 安装缓存 / Magpie 旧包；不动生成图片、工作区、对话数据库",
+                        checked = autoClean,
+                        onCheckedChange = { checked ->
+                            autoClean = checked
+                            StorageUsageSettings.setAutoCleanEnabled(context, checked)
+                        },
+                    )
+                }
+            }
+            item(key = "storage-clean-records") {
+                EtaPreferenceGroup {
+                    if (records.isEmpty()) {
+                        EtaPreference(title = "清理记录", summary = "暂无清理记录")
+                    } else {
+                        val formatter = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
+                        records.forEachIndexed { index, record ->
+                            if (index > 0) EtaPreferenceDivider()
+                            EtaPreference(
+                                title = record.label,
+                                summary = formatStorageBytes(record.freedBytes) + " · " +
+                                    formatter.format(Date(record.atMs)),
                             )
                         }
                     }
@@ -175,6 +220,7 @@ internal fun StorageUsageScreen(onBack: () -> Unit) {
                             )
                         }
                         snapshot = StorageUsageRepository.snapshot(true)
+                        records = StorageUsageSettings.records(context)
                         busyAction = null
                         Toast.makeText(uiContext, outcome.message, Toast.LENGTH_LONG).show()
                     }

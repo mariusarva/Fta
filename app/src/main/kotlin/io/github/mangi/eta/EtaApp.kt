@@ -89,6 +89,16 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
                 )
             }
         }
+        // 空间管理 M3：自动清理（开关开启且距上次 ≥24h 才跑）。
+        applicationScope.launch {
+            runCatching {
+                io.github.mangi.eta.agent.storage.StorageAutoClean.maybeRun(this@EtaApp)
+            }.onFailure { throwable ->
+                AndroidAgentLogger.warn(
+                    "Storage auto clean skipped: type=" + throwable.javaClass.simpleName
+                )
+            }
+        }
         val predictiveBackEnabled = runBlocking(Dispatchers.IO) {
             AppearanceSettingsRepository.settings().predictiveBackEnabled
         }
