@@ -16,6 +16,7 @@ import org.jsoup.Jsoup
 internal data class AppLatestRelease(
     val version: String,
     val url: String,
+    val body: String = "",
 )
 
 /**
@@ -64,6 +65,7 @@ internal object AppUpdateChecker {
             val candidate = AppLatestRelease(
                 version = tag.removePrefix("v"),
                 url = "$CNB_REPO_URL/-/releases/tag/$tag",
+                body = obj.optString("body").orEmpty(),
             )
             val current = best
             if (current == null || isNewer(candidate.version, current.version)) best = candidate
@@ -101,7 +103,7 @@ internal object AppUpdateChecker {
             val tag = obj.optString("tag_name").trim()
             val url = obj.optString("html_url").trim()
             if (url.isEmpty() || !isAppReleaseTag(tag)) continue
-            val candidate = AppLatestRelease(version = tag.removePrefix("v"), url = url)
+            val candidate = AppLatestRelease(version = tag.removePrefix("v"), url = url, body = obj.optString("body").orEmpty())
             val current = best
             if (current == null || isNewer(candidate.version, current.version)) best = candidate
         }
