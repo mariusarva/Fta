@@ -44,7 +44,7 @@ internal fun StorageUsageScreen(onBack: () -> Unit) {
                     EtaPreference(
                         title = "Fta 总占用 " + formatStorageBytes(current.totalBytes),
                         summary = "设备可用 " + formatStorageBytes(current.volumeFreeBytes) +
-                            " \/ 总 " + formatStorageBytes(current.volumeTotalBytes),
+                            " / 总 " + formatStorageBytes(current.volumeTotalBytes),
                     )
                     EtaPreferenceDivider()
                     EtaArrowPreference(
