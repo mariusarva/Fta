@@ -74,7 +74,7 @@ import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.glass.GlassPopup
+import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.squircle.squircleBackground
@@ -371,7 +371,7 @@ private fun BlockMenu(
     val reinputText = stringResource(R.string.terminal_reinput)
     val overlayBackdrop = currentGlassOverlayBackdrop()
     EtaTopLayer {
-        GlassPopup(
+        GlassDropdownPopup(
             show = show,
             onDismissRequest = onDismiss,
             anchorBounds = anchorBounds,

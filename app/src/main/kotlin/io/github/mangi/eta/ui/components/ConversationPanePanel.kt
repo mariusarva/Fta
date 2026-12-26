@@ -86,7 +86,7 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.glass.GlassPopup
+import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
@@ -1441,7 +1441,7 @@ private fun ConversationHistoryRow(
         val deleteText = stringResource(R.string.action_delete)
         val overlayBackdrop = currentGlassOverlayBackdrop() ?: miuixBackdrop
         EtaTopLayer {
-            GlassPopup(
+            GlassDropdownPopup(
                 show = showActionMenu,
                 onDismissRequest = { showActionMenu = false },
                 anchorBounds = popupAnchorBounds,
@@ -2123,7 +2123,7 @@ private fun PaneProjectRow(
         }
         if (showMenu) {
             EtaTopLayer {
-                GlassPopup(
+                GlassDropdownPopup(
                     show = showMenu,
                     onDismissRequest = { showMenu = false },
                     // 锚定到「…」按钮本身；Rect.Zero 会让弹窗贴在屏幕左上角。

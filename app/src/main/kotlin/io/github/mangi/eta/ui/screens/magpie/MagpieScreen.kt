@@ -124,6 +124,8 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
     var showKey by remember { mutableStateOf(false) }
     var showRuntime by remember { mutableStateOf(MAGPIE_GROUP_RUNTIME !in magpieCollapsedGroups()) }
     var refreshing by remember { mutableStateOf(false) }
+    // 停止网关要二次确认：快捷操作区第一项，一点就停容易误触
+    var showStopConfirm by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
 
@@ -407,7 +409,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                         "拉起 App 模式实例（3445/3440）"
                     },
                 ) {
-                    if (running) perform(MagpieController.Action.Stop, "停止")
+                    if (running) showStopConfirm = true
                     else perform(MagpieController.Action.Start, "启动")
                 }
                 EtaPreferenceDivider()
@@ -665,6 +667,18 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit) {
                 }
             }
         }
+    }
+
+    if (showStopConfirm) {
+        android.app.AlertDialog.Builder(uiContext)
+            .setTitle("停止网关？")
+            .setMessage("停掉 App 模式实例；守护会记住这次手动停止，不再自动拉起")
+            .setPositiveButton("停止") { _, _ ->
+                showStopConfirm = false
+                perform(MagpieController.Action.Stop, "停止")
+            }
+            .setNegativeButton("取消") { _, _ -> showStopConfirm = false }
+            .show()
     }
 }
 
