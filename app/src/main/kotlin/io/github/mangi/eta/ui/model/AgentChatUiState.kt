@@ -44,6 +44,10 @@ internal data class AgentChatUiState(
     val conversationCharacterId: String? = null,
     val conversationCharacterName: String? = null,
     val conversationCharacterAvatarPath: String? = null,
+    val proactiveLead: ProactiveConversationLeadUi? = null,
+    val quietDeskDispatches: List<ProactiveDispatchUi> = emptyList(),
+    val focusOverview: QuietDeskFocusOverviewUi = QuietDeskFocusOverviewUi(),
+    val proactiveCallbacks: ProactiveHomeCallbacks = ProactiveHomeCallbacks.Empty,
     /** 纯聊天会话：不向模型声明任何工具，只做文本对话。 */
     val chatOnly: Boolean = false,
 ) {

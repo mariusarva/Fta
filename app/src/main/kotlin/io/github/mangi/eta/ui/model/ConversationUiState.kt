@@ -13,6 +13,9 @@ data class ConversationPaneUiState(
     val categoryFilterId: String? = null,
     val projects: List<ProjectSummaryUi> = emptyList(),
     val activeProjectId: String? = null,
+    val proactiveDispatches: List<ProactiveDispatchUi> = emptyList(),
+    val onOpenProactiveDispatch: (ProactiveDispatchUi) -> Unit = {},
+    val onDismissProactiveDispatch: (String) -> Unit = {},
 )
 
 @Immutable

@@ -30,6 +30,8 @@ import io.github.mangi.eta.agent.browser.AgentBrowserSession
 import io.github.mangi.eta.agent.device.DeviceControlUnavailableException
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.device.RootShellDeviceController
+import io.github.mangi.eta.agent.mind.MindToolsExecutor
+import io.github.mangi.eta.agent.model.AgentMindToolCatalog
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.model.AgentModelClient
 import io.github.mangi.eta.agent.model.AgentAskToolCatalog
@@ -201,6 +203,12 @@ internal class AgentLocalTools(
     private val pendingSkillConflict = AtomicReference(pendingSkillConflict)
     private val inspectedGitHubSnapshots =
         ConcurrentHashMap<String, GitHubInspectionSnapshot>()
+
+    private val mindTools = MindToolsExecutor(
+        context = context,
+        memoryToolsEnabled = memoryToolsEnabled,
+        writable = memoryWritable,
+    )
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
@@ -505,6 +513,7 @@ internal class AgentLocalTools(
                 }
                 "memory_get" -> textResult(memoryGet(args))
                 "memory_write" -> textResult(memoryWrite(args))
+                in AgentMindToolCatalog.names -> textResult(mindTools.execute(toolCall.name, args))
                 "skills_list" -> textResult(skillsList(args))
                 "skills_read" -> textResult(skillsRead(args))
                 "skills_read_resource" -> textResult(skillsReadResource(args))
@@ -607,7 +616,7 @@ internal class AgentLocalTools(
     }
 
     private fun memoryToolPermissionError(toolName: String): AgentModelClient.ToolResult? {
-        if (toolName == "memory_write" && !memoryWritable) {
+        if ((toolName == "memory_write" || toolName in AgentMindToolCatalog.writeNames) && !memoryWritable) {
             return AgentModelClient.ToolResult(
                 content = errorResult("REAL_MEMORY_READ_ONLY", "角色会话的现实记忆只读；剧情请使用角色记忆工具"),
                 sensitive = true,
@@ -2229,7 +2238,7 @@ internal class AgentLocalTools(
         val DEVICE_TOOL_NAMES =
             DEVICE_DIRECT_TOOL_NAMES + DEVICE_SENSITIVE_READ_TOOL_NAMES +
                 DEVICE_SENSITIVE_ACTION_TOOL_NAMES
-        val MEMORY_TOOL_NAMES = setOf("memory_get", "memory_write")
+        val MEMORY_TOOL_NAMES = setOf("memory_get", "memory_write") + AgentMindToolCatalog.names
     }
 }
 

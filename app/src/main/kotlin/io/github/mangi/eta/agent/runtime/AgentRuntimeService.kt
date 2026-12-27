@@ -1236,6 +1236,10 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         )
     }
 
+    private fun isSilentBackgroundRun(request: AgentRuntimeWire.RunRequest): Boolean =
+        request.handoff?.source == AgentRuntimeWire.ETA_MIND_PULSE_HANDOFF_SOURCE ||
+            isSilentScheduledRun(request)
+
     private fun isSilentScheduledRun(request: AgentRuntimeWire.RunRequest): Boolean {
         val handoff = request.handoff ?: return false
         if (handoff.source != AgentRuntimeWire.SCHEDULED_TASK_HANDOFF_SOURCE) return false

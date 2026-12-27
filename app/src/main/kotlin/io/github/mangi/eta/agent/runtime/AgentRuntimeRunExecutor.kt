@@ -3,8 +3,14 @@ package io.github.mangi.eta.agent.runtime
 import io.github.mangi.eta.agent.terminal.TerminalExecutionContext
 import io.github.mangi.eta.agent.project.ProjectRunContext
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.accessibility.AgentAccessibilityKeeper
+import io.github.mangi.eta.agent.browser.AgentBrowserSession
+import io.github.mangi.eta.agent.mind.MindPulseSandboxRegistry
+import io.github.mangi.eta.agent.mind.ProactiveActionGate
+import io.github.mangi.eta.agent.model.AgentMindToolCatalog
 import io.github.mangi.eta.agent.browser.BrowserSessionRegistry
 import io.github.mangi.eta.agent.model.AgentConversationCodec
 import io.github.mangi.eta.agent.model.AgentConversationToolCatalog
@@ -98,6 +104,9 @@ internal class AgentRuntimeRunExecutor(
         var toolsBinding: AgentRunController.ResourceBinding? = null
         var guiRun: GuiControlCoordinator.RunControl? = null
         var browserBinding: AutoCloseable? = null
+        var isolatedProactiveBrowser: AgentBrowserSession? = null
+        val proactiveBrowserDisposeRequested = java.util.concurrent.atomic.AtomicBoolean(false)
+        var pulseGate: ProactiveActionGate? = null
         var response: AgentModelClient.ModelResponse.Text? = null
         var cancelled = false
         var checkpointRecorder: AgentRunCheckpointRecorder? = null
@@ -190,7 +199,12 @@ internal class AgentRuntimeRunExecutor(
                 io.github.mangi.eta.agent.device.RootAccess.awaitOrRetryIfPreviouslyGranted(appContext)
             }
             val pendingSkillConflict = PendingSkillConflictCapabilityParser.parse(request.history)
-            val mcpSnapshot = if (scheduledRunContext?.capabilities?.mcpTools == false) {
+            val isMindPulseRun = request.handoff?.source == AgentRuntimeWire.ETA_MIND_PULSE_HANDOFF_SOURCE
+            if (isMindPulseRun) {
+                pulseGate = MindPulseSandboxRegistry.get(request.runId)?.gate
+                    ?: ProactiveActionGate(initiallyTainted = true)
+            }
+            val mcpSnapshot = if (isMindPulseRun || scheduledRunContext?.capabilities?.mcpTools == false) {
                 McpRunSnapshot.EMPTY
             } else {
                 runBlocking {
@@ -204,18 +218,39 @@ internal class AgentRuntimeRunExecutor(
             }
             val mcpTools = JSONArray().also(mcpSnapshot::appendModelTools)
             val browserKey = AgentConversationIdentity.fromHandoff(request.handoff, request.runId)
-            browserBinding = BrowserSessionRegistry.acquireRun(browserKey, request.runId)
-            guiRun = guiControl.openRun(request.runId, runController) { status ->
-                acceptEvent(
-                    session, AgentEvent.GuiControlChanged(status), archivedEvents,
-                    entrySurfaceGuard, checkpointRecorder,
+            val targetBrowserSession = if (isMindPulseRun) {
+                lateinit var proactiveSession: AgentBrowserSession
+                proactiveSession = AgentBrowserSession(
+                    onIdle = {
+                        if (proactiveBrowserDisposeRequested.get()) {
+                            Handler(Looper.getMainLooper()).post {
+                                runCatching { proactiveSession.releaseIdlePage(dispose = true) }
+                            }
+                        }
+                    },
+                    isolatedProfileName = ProactiveActionGate.ISOLATED_BROWSER_PROFILE,
                 )
+                isolatedProactiveBrowser = proactiveSession
+                proactiveSession
+            } else {
+                browserBinding = BrowserSessionRegistry.acquireRun(browserKey, request.runId)
+                BrowserSessionRegistry.get(browserKey)
+            }
+            guiRun = if (isMindPulseRun) {
+                null
+            } else {
+                guiControl.openRun(request.runId, runController) { status ->
+                    acceptEvent(
+                        session, AgentEvent.GuiControlChanged(status), archivedEvents,
+                        entrySurfaceGuard, checkpointRecorder,
+                    )
+                }
             }
             val executor = AgentLocalTools(
                 context = appContext,
                 logger = AndroidAgentLogger,
                 browserRunId = request.runId,
-                browserSession = BrowserSessionRegistry.get(browserKey),
+                browserSession = targetBrowserSession,
                 guiControl = guiRun,
                 conversationId = conversationId,
                 imageBudgetProvider = {
@@ -293,7 +328,7 @@ internal class AgentRuntimeRunExecutor(
             toolsBinding = runController.register(routingExecutor::close)
             timing.preparationFinished(skillContext.installedSkills.size)
             // 手动压缩复用主会话工具目录以保持 Provider 前缀缓存，必须暴露与 OP_CHAT 一致的 conversation_history。
-            val historyTool = if (supportsHistoryTool(request.operation)) {
+            val historyTool = if (!isMindPulseRun && supportsHistoryTool(request.operation)) {
                 val id = conversationId
                 if (id != null) {
                     ConversationHistoryTool {
@@ -313,7 +348,7 @@ internal class AgentRuntimeRunExecutor(
                 }
             } else null
             val subagentAllowed = {
-                request.config.subagentTools && currentPermissions().subagentTools
+                !isMindPulseRun && request.config.subagentTools && currentPermissions().subagentTools
             }
             val subagentExecutor = SubagentExecutor(
                 conversationKey = browserKey,
@@ -344,7 +379,7 @@ internal class AgentRuntimeRunExecutor(
                 context = appContext,
                 activeRunContext = scheduledRunContext,
             )
-            val imageGenEnabled = runBlocking {
+            val imageGenEnabled = !isMindPulseRun && runBlocking {
                 runCatching { ImageGenSettingsRepository.settings().enabled }.getOrDefault(false)
             } && Prefs.isToolEnabled(ImageGenToolCatalog.TOOL_NAME) &&
                 request.operation == AgentRuntimeWire.OP_CHAT
@@ -365,31 +400,33 @@ internal class AgentRuntimeRunExecutor(
                 subagentAllowed = subagentAllowed(),
                 includeHistoryTool = historyTool != null,
                 includeCharacterMemoryTools = characterMemoryTools != null && memoryEnabled,
-                includeScheduledManageTool = scheduledRunContext == null &&
+                includeScheduledManageTool = !isMindPulseRun && scheduledRunContext == null &&
                     supportsHistoryTool(request.operation),
-                includeScheduledSelfRunTools = scheduledRunContext != null,
+                includeScheduledSelfRunTools = !isMindPulseRun && scheduledRunContext != null,
                 includeImageGenTool = imageGenEnabled,
                 providerId = request.config.providerId,
                 modelId = request.config.model,
                 chatOnly = request.chatOnly,
             )
             val scheduledToolFilter: ((JSONArray) -> JSONArray)? =
-                if (scheduledRunContext != null && !scheduledRunContext.capabilities.guiTools) {
-                    { sourceTools ->
-                        JSONArray().also { filtered ->
-                            for (index in 0 until sourceTools.length()) {
-                                val tool = sourceTools.getJSONObject(index)
-                                val name = tool.optJSONObject("function")?.optString("name").orEmpty()
-                                if (!AgentToolRequirements.requiresGuiControl(name)) {
-                                    filtered.put(tool)
+                when {
+                    pulseGate != null -> pulseGate::filterTools
+                    scheduledRunContext != null && !scheduledRunContext.capabilities.guiTools -> {
+                        { sourceTools ->
+                            JSONArray().also { filtered ->
+                                for (index in 0 until sourceTools.length()) {
+                                    val tool = sourceTools.getJSONObject(index)
+                                    val name = tool.optJSONObject("function")?.optString("name").orEmpty()
+                                    if (!AgentToolRequirements.requiresGuiControl(name)) {
+                                        filtered.put(tool)
+                                    }
                                 }
                             }
                         }
                     }
-                } else {
-                    null
+                    else -> null
                 }
-            val runToolExecutor = AgentModelClient.ToolExecutor { call ->
+            val baseRunToolExecutor = AgentModelClient.ToolExecutor { call ->
                 if (call.name in ImageGenToolCatalog.names) {
                     if (!Prefs.isToolEnabled(call.name)) {
                         AgentModelClient.ToolResult(
@@ -446,12 +483,20 @@ internal class AgentRuntimeRunExecutor(
                         characterMemoryTools.execute(call)
                     }
                 } else routingExecutor.execute(call).also { result ->
-                    if (call.name == "memory_write") {
+                    if (call.name == "memory_write" || call.name == AgentMindToolCatalog.UPDATE) {
                         runCatching { JSONObject(result.content) }.getOrNull()
-                            ?.takeIf { it.optBoolean("ok") }
+                            ?.takeIf { it.optBoolean("ok") && (call.name == "memory_write" || it.optString("volume") == "memory") }
                             ?.let { ConversationMemoryPins.recordOwnWrite(conversationId, it.optString("revision")) }
                     }
                 }
+            }
+            val activePulseGate = pulseGate
+            val gatedToolExecutor = if (activePulseGate != null) {
+                AgentModelClient.ToolExecutor { call ->
+                    activePulseGate.executeThroughGate(call, baseRunToolExecutor::execute)
+                }
+            } else {
+                baseRunToolExecutor
             }
             // 持久目标与计划：每轮都注入，模型不用先调 goal_manage 才知道当前目标。
             val workflowContext = conversationId
@@ -536,7 +581,7 @@ internal class AgentRuntimeRunExecutor(
                         chosen
                     }
                 },
-                toolExecutor = runToolExecutor,
+                toolExecutor = gatedToolExecutor,
                 images = request.images,
                 history = request.history,
                 runController = runController,
@@ -619,6 +664,20 @@ internal class AgentRuntimeRunExecutor(
             runCatching { toolExecutor?.close() }
             runCatching { guiRun?.close() }
             runCatching { browserBinding?.close() }
+            isolatedProactiveBrowser?.let { sessionToDispose ->
+                proactiveBrowserDisposeRequested.set(true)
+                runCatching {
+                    val mainLooper = Looper.getMainLooper()
+                    val disposeOnMain = {
+                        runCatching { sessionToDispose.releaseIdlePage(dispose = true) }
+                    }
+                    if (Looper.myLooper() == mainLooper) {
+                        disposeOnMain()
+                    } else {
+                        Handler(mainLooper).post { disposeOnMain() }
+                    }
+                }
+            }
         }
 
         if (cancelled && session.isTerminal) {
@@ -643,6 +702,10 @@ internal class AgentRuntimeRunExecutor(
                     "Agent runtime request snapshot failed: type=${throwable.safeLogType()}"
                 )
                 request
+            }
+            .let { snapped ->
+                val gate = pulseGate
+                if (gate != null) enrichPulseArchivePayload(snapped, gate) else snapped
             }
         val committed = session.complete(result) {
             runCatching { checkpointRecorder?.seal() }
@@ -700,6 +763,33 @@ internal class AgentRuntimeRunExecutor(
     private fun snapshotArchivedEvents(archivedEvents: MutableList<AgentEvent>?): List<AgentEvent> {
         if (archivedEvents == null) return emptyList()
         return synchronized(archivedEvents) { archivedEvents.toList() }
+    }
+
+    private fun enrichPulseArchivePayload(
+        request: AgentRuntimeWire.RunRequest,
+        gate: ProactiveActionGate,
+    ): AgentRuntimeWire.RunRequest {
+        val handoff = request.handoff ?: return request
+        val payload = AgentExternalArchivePayload.from(handoff.payload) ?: return request
+        val briefSlug = gate.writtenBriefSlug ?: payload.briefSlug
+        val proposal = gate.pendingProposal?.let { prop ->
+            if (prop.evidenceBriefSlug == null && briefSlug != null) {
+                prop.copy(evidenceBriefSlug = briefSlug)
+            } else {
+                prop
+            }
+        }
+        val pendingJson = proposal?.encode() ?: payload.pendingActionJson
+        if (briefSlug == payload.briefSlug && pendingJson == payload.pendingActionJson) {
+            return request
+        }
+        val updated = payload.copy(
+            briefSlug = briefSlug,
+            pendingActionJson = pendingJson,
+        )
+        return request.copy(
+            handoff = handoff.copy(payload = updated.toJson()),
+        )
     }
 
     companion object {
