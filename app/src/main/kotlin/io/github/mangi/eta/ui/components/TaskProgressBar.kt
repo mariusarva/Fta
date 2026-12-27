@@ -107,12 +107,13 @@ internal fun TaskProgressBar(
     LaunchedEffect(storeKey) { AgentTaskListStore.refresh(appContext, conversationId) }
     val tasks = all[storeKey].orEmpty()
     if (tasks.isEmpty()) return
-    val staleRun = remember(isStreaming, storeKey, tasks) {
-        if (!isStreaming) {
+    val staleRun = remember(storeKey, tasks, isStreaming) {
+        val active = WorkflowStore.currentRunId(storeKey)
+        if (active.isNullOrBlank()) {
             false
         } else {
             val run = runCatching { WorkflowStore.snapshot(appContext, storeKey) }.getOrNull()?.executionRunId
-            !run.isNullOrBlank() && run != WorkflowStore.currentRunId(storeKey)
+            !run.isNullOrBlank() && run != active
         }
     }
     if (staleRun) return
