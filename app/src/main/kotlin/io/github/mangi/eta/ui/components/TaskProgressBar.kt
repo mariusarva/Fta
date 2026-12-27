@@ -106,6 +106,15 @@ internal fun TaskProgressBar(
     LaunchedEffect(storeKey) { AgentTaskListStore.refresh(appContext, conversationId) }
     val tasks = all[storeKey].orEmpty()
     if (tasks.isEmpty()) return
+    val staleRun = remember(isStreaming, storeKey, tasks) {
+        if (!isStreaming) {
+            false
+        } else {
+            val run = runCatching { WorkflowStore.snapshot(appContext, storeKey) }.getOrNull()?.executionRunId
+            !run.isNullOrBlank() && run != WorkflowStore.currentRunId(storeKey)
+        }
+    }
+    if (staleRun) return
     val stored = remember(storeKey, tasks) {
         runCatching { WorkflowStore.snapshot(appContext, storeKey) }.getOrNull()
     }
@@ -135,18 +144,20 @@ internal fun TaskProgressBar(
     val shape = RoundedCornerShape(18.dp)
     val cardShadowAlpha = 0.10f * (0.4f + 0.6f * cardBg.alpha.coerceIn(0f, 1f))
     val accent = if (allDone) StatusSuccess else colors.primary
+    val collapsedNow = collapsed && allDone
     var showDialog by rememberSaveable { mutableStateOf(false) }
+    var collapsed by rememberSaveable(storeKey) { mutableStateOf(false) }
 
     Row(
         modifier = modifier
-            .fillMaxWidth()
+            .then(if (collapsedNow) Modifier else Modifier.fillMaxWidth())
             .padding(horizontal = 14.dp, vertical = 4.dp)
             .shadow(4.dp, shape, clip = false, ambientColor = colors.onSurface.copy(alpha = cardShadowAlpha), spotColor = colors.onSurface.copy(alpha = cardShadowAlpha))
             .clip(shape)
             .background(cardBg, shape)
             .border(0.5.dp, cardBorderColor, shape)
             .heightIn(min = 48.dp)
-            .clickable { showDialog = true }
+            .clickable { if (collapsedNow) collapsed = false else showDialog = true }
             .padding(horizontal = 12.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -165,14 +176,16 @@ internal fun TaskProgressBar(
                 tint = accent,
             )
         }
-        Text(
-            text = summary,
-            style = MiuixTheme.textStyles.body2.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Medium),
-            color = colors.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        if (!collapsedNow) {
+            Text(
+                text = summary,
+                style = MiuixTheme.textStyles.body2.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Medium),
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
         if (actionLabel != null) {
             Box(
                 modifier = Modifier
@@ -186,6 +199,22 @@ internal fun TaskProgressBar(
             ) {
                 Text(
                     text = actionLabel,
+                    style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                    color = accent,
+                    maxLines = 1,
+                )
+            }
+        } else if (allDone) {
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(accent.copy(alpha = if (isDark) 0.22f else 0.12f), CircleShape)
+                    .clickable { collapsed = !collapsed }
+                    .padding(horizontal = 11.dp, vertical = 5.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(if (collapsedNow) R.string.plan_action_expand else R.string.plan_action_collapse),
                     style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                     color = accent,
                     maxLines = 1,

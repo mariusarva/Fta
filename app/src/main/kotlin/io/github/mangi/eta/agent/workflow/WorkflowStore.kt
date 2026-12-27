@@ -46,7 +46,12 @@ internal object WorkflowStore {
 
     /** 记录当前 scope 正在跑的 run id，供 setPlanSteps / updateStep / adopt 落盘 execution_run_id。 */
     fun noteRun(scopeId: String, runId: String?) {
-        if (scopeId.isNotBlank() && !runId.isNullOrBlank()) runIds[scopeId] = runId
+        if (scopeId.isBlank() || runId.isNullOrBlank()) return
+        val previous = runIds.put(scopeId, runId)
+        if (previous != runId) {
+            // 新一轮开始：上一轮的清单不再占 dock（磁盘数据保留，历史可查）
+            AgentTaskListStore.publish(AgentTaskListStore.scopeKey(scopeId), emptyList())
+        }
     }
 
     /** 当前 scope 的 run id；没记录过返回 null（调用方保留旧值）。 */
