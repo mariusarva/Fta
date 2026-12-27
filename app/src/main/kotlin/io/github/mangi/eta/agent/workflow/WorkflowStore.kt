@@ -31,6 +31,8 @@ internal object WorkflowStore {
     const val MAX_STEPS = 40
     const val MIN_STEPS = 1
     const val REVISION_KEY = "revision"
+    /** 完成态 dock 收敛记忆：仅记 UI 已收敛的 revision，不改 revision、不触发 stale 合并。 */
+    const val DISMISSED_REVISION_KEY = "ui_dismissed_revision"
     const val TITLE_KEY = "title"
     const val EVIDENCE_CALL_ID_KEY = "evidence_call_id"
     const val PROPOSAL_KEY = "proposal"
@@ -112,6 +114,8 @@ internal object WorkflowStore {
         val steps: List<WorkflowStep> = emptyList(),
         /** 每会话单调递增的版本号；每次成功写入 +1，随 JSON 落盘。 */
         val revision: Long = 0,
+        /** 完成态 dock 已收敛到的 revision；仅 UI 投影记忆，不参与 revision 递增与 stale 合并。 */
+        val dismissedRevision: Long = 0,
         /** 清单标题（`update_task_list` 的 title），为空表示没设。 */
         val title: String? = null,
         /** 根级工具回执编号（Nexo `evidence_call_id`）。 */
@@ -132,6 +136,16 @@ internal object WorkflowStore {
 
     fun snapshot(context: Context, scopeId: String): Snapshot = synchronized(this) {
         readSnapshot(context, scopeId)
+    }
+
+    /** 完成态 dock 5 秒后收敛：记下已收敛 revision（不改 revision、不触发 stale 合并），重启/切会话不复现。 */
+    fun markDismissed(context: Context, scopeId: String, revision: Long) = synchronized(this) {
+        if (scopeId.isBlank() || revision <= 0L) return@synchronized
+        val root = read(context, scopeId)
+        val prev = root.optLong(DISMISSED_REVISION_KEY, 0L).coerceAtLeast(0L)
+        if (revision <= prev) return@synchronized
+        root.put(DISMISSED_REVISION_KEY, revision)
+        write(context, scopeId, root)
     }
 
     /** 只读步骤列表，供 UI 首次组合/切会话补齐。 */
@@ -336,6 +350,7 @@ internal object WorkflowStore {
             root.remove("steps")
             root.remove(PLAN_ID_KEY)
             root.remove(EXECUTION_RUN_ID_KEY)
+            root.remove(DISMISSED_REVISION_KEY)
         } else {
             root.put("steps", encodeSteps(steps))
             if (root.optString(PLAN_ID_KEY).isBlank()) root.put(PLAN_ID_KEY, "plan-" + UUID.randomUUID())
@@ -350,9 +365,10 @@ internal object WorkflowStore {
     fun clearSteps(context: Context, scopeId: String): Snapshot = synchronized(this) {
         val snapshot = writeSteps(context, scopeId, emptyList())
         val root = read(context, scopeId)
-        if (root.has(PLAN_ID_KEY) || root.has(EXECUTION_RUN_ID_KEY)) {
+        if (root.has(PLAN_ID_KEY) || root.has(EXECUTION_RUN_ID_KEY) || root.has(DISMISSED_REVISION_KEY)) {
             root.remove(PLAN_ID_KEY)
             root.remove(EXECUTION_RUN_ID_KEY)
+            root.remove(DISMISSED_REVISION_KEY)
             write(context, scopeId, root)
             readSnapshot(context, scopeId)
         } else {
@@ -775,6 +791,7 @@ internal object WorkflowStore {
             goal = goal,
             steps = parseSteps(root.optJSONArray("steps")),
             revision = root.optLong(REVISION_KEY, 0L).coerceAtLeast(0L),
+            dismissedRevision = root.optLong(DISMISSED_REVISION_KEY, 0L).coerceAtLeast(0L),
             title = root.optString(TITLE_KEY).takeIf { it.isNotBlank() },
             evidenceCallId = root.optString(EVIDENCE_CALL_ID_KEY).takeIf { it.isNotBlank() },
             proposal = root.optString(PROPOSAL_KEY).takeIf { it.isNotBlank() },

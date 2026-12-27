@@ -50,6 +50,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.MultiSelect
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlinx.coroutines.delay
 
 /** 任务卡片标题与进度条的展示态：完成态必须同时满足「条目全完成」与「会话已停」。 */
 internal data class TaskListHeaderState(
@@ -133,6 +134,19 @@ internal fun TaskProgressBar(
     val cardShadowAlpha = 0.10f * (0.4f + 0.6f * cardBg.alpha.coerceIn(0f, 1f))
     val accent = if (allDone) StatusSuccess else colors.primary
     var showDialog by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(allDone, plan.revision, storeKey) {
+        if (!allDone || plan.revision <= 0L) return@LaunchedEffect
+        delay(5_000L)
+        val snapshot = runCatching { WorkflowStore.snapshot(appContext, storeKey) }.getOrNull()
+            ?: return@LaunchedEffect
+        if (snapshot.revision == plan.revision &&
+            snapshot.steps.isNotEmpty() &&
+            snapshot.steps.all { it.status == WorkflowStore.STEP_DONE }
+        ) {
+            WorkflowStore.markDismissed(appContext, storeKey, plan.revision)
+            AgentTaskListStore.publish(storeKey, emptyList())
+        }
+    }
 
     Row(
         modifier = modifier
