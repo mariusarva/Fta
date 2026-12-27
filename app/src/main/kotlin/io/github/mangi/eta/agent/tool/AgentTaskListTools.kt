@@ -108,7 +108,12 @@ internal object AgentTaskListStore {
     /** 首次组合 / 切会话时从磁盘补齐当前 scope，保证重启后进度条还在。 */
     fun refresh(context: Context, conversationId: String) {
         val scope = scopeKey(conversationId)
-        val steps = runCatching { WorkflowStore.steps(context, scope) }.getOrDefault(emptyList())
+        val snapshot = runCatching { WorkflowStore.snapshot(context, scope) }.getOrNull()
+        val steps = if (snapshot != null && snapshot.revision > 0L && snapshot.revision <= snapshot.dismissedRevision) {
+            emptyList()
+        } else {
+            snapshot?.steps.orEmpty()
+        }
         publish(scope, steps)
     }
 

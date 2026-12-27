@@ -57,6 +57,7 @@ import io.github.mangi.eta.ui.components.chat.ToolRowTrailingBadge
 import io.github.mangi.eta.ui.components.chat.rememberFileActivityRowPresentation
 import io.github.mangi.eta.ui.components.chat.resolveTerminalDisplayTitle
 import io.github.mangi.eta.agent.tasklist.TaskListSnapshot
+import io.github.mangi.eta.agent.workflow.WorkflowTools
 import io.github.mangi.eta.ui.components.chat.ArchivedTaskListWorkRow
 import io.github.mangi.eta.agent.subagent.AgentSubagentToolCatalog
 import io.github.mangi.eta.agent.subagent.SubagentActivitySnapshot
@@ -119,11 +120,13 @@ internal fun ToolActivityRow(
 ) {
     val running = message.status == ToolActivityStatusUi.Running
     val elapsedSeconds = rememberRunningSeconds(message.id, running)
-    if (message.toolName == AgentTaskListToolCatalog.TOOL_NAME) {
+    if (message.toolName == AgentTaskListToolCatalog.TOOL_NAME ||
+        message.toolName == WorkflowTools.PLAN
+    ) {
         val snapshot = remember(message.command) { TaskListSnapshot.decode(message.command) }
-        if (snapshot != null) {
+        if (snapshot != null || message.toolName == WorkflowTools.PLAN) {
             ArchivedTaskListWorkRow(
-                snapshot = snapshot,
+                snapshot = snapshot ?: TaskListSnapshot(),
                 running = running,
                 modifier = modifier,
             )
