@@ -112,4 +112,27 @@
     <string name="flat_reasoning_short_high">High</string>
     <string name="flat_reasoning_short_xhigh">XHigh</string>
     <string name="flat_reasoning_short_max">Max</string>
+    <string name="plan_message_title">Execution plan</string>
+    <string name="plan_progress_steps">Completed %1$d / %2$d steps</string>
+    <string name="plan_status_review">Needs review</string>
+    <string name="plan_status_done">Completed</string>
+    <string name="plan_status_steps">%1$d steps</string>
+    <string name="plan_status_regenerate">Regenerate required</string>
+    <string name="plan_running_dock">Plan running (%1$d/%2$d)</string>
+    <string name="plan_paused_dock">Plan paused (%1$d/%2$d)</string>
+    <string name="plan_action_pause">Pause</string>
+    <string name="plan_action_resume">Resume</string>
+    <string name="plan_dialog_title">Plan progress</string>
+    <string name="plan_dialog_close">Close</string>
+    <string name="plan_risk_title">Risk summary</string>
+    <string name="plan_risk_fallback">Actions that need confirmation will still follow your permission settings.</string>
+    <string name="plan_risk_blocked">Blocked %1$d steps</string>
+    <string name="plan_risk_unverified">Unverified %1$d steps</string>
+    <string name="plan_risk_irreversible">Irreversible %1$d steps</string>
+    <string name="plan_risk_dependency">Dependency blocked %1$d steps</string>
+    <string name="plan_risk_effects">Changes · %1$s</string>
+    <string name="plan_view">View plan</string>
+    <string name="plan_review">Review plan</string>
+    <string name="plan_expand_all">Show all %1$d steps</string>
+    <string name="plan_collapse_steps">Collapse steps</string>
 </resources>

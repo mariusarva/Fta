@@ -104,7 +104,10 @@ class EtaModuleBackupTest {
             listOf("files/prompt-snapshots"),
             units.getValue("promptSnapshots").roots.map { it.sourceRelative },
         )
-        assertEquals(listOf("files/workflow"), units.getValue("workflow").roots.map { it.sourceRelative })
+        assertEquals(
+            listOf("files/workflow-state", "files/workflow"),
+            units.getValue("workflow").roots.map { it.sourceRelative },
+        )
         assertEquals(listOf("files/kb"), units.getValue("kb").roots.map { it.sourceRelative })
         assertEquals(
             listOf("files/generated_images"),

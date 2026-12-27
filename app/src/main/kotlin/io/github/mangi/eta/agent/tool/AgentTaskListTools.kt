@@ -37,9 +37,19 @@ internal data class AgentTaskItem(
     val description: String? = null,
     val verification: String? = null,
     val dependsOn: List<String> = emptyList(),
+    /** Nexo `PlanStep.required_capabilities`。 */
+    val requiredCapabilities: List<String> = emptyList(),
+    /** Nexo `PlanStep.effect`（READ / REVERSIBLE_WRITE / …）。 */
+    val effectClass: String? = null,
+    val estimatedCost: String? = null,
+    val reversible: Boolean? = null,
+    /** Nexo `PlanStepProgress.evidenceRef`。 */
+    val evidenceRef: String? = null,
+    /** Nexo `PlanStepProgress.recoveryVerification`（"true" 表示只核对不重发）。 */
+    val recoveryVerification: String? = null,
 )
 
-/** `AgentTaskItem` ↔ 持久化模型（`files/workflow/<scopeId>.json` 的 steps[]）。 */
+/** `AgentTaskItem` ↔ 持久化模型（`files/workflow-state/<scopeId>.json` 的 steps[]）。 */
 internal fun AgentTaskItem.toWorkflowStep(): WorkflowStore.WorkflowStep =
     WorkflowStore.WorkflowStep(
         id = id,
@@ -49,6 +59,12 @@ internal fun AgentTaskItem.toWorkflowStep(): WorkflowStore.WorkflowStep =
         description = description.orEmpty(),
         verification = verification.orEmpty(),
         dependsOn = dependsOn,
+        requiredCapabilities = requiredCapabilities,
+        effectClass = effectClass,
+        estimatedCost = estimatedCost,
+        reversible = reversible,
+        evidenceRef = evidenceRef,
+        recoveryVerification = recoveryVerification,
     )
 
 internal fun WorkflowStore.WorkflowStep.toTaskItem(): AgentTaskItem =
@@ -60,10 +76,16 @@ internal fun WorkflowStore.WorkflowStep.toTaskItem(): AgentTaskItem =
         description = description.takeIf { it.isNotBlank() },
         verification = verification.takeIf { it.isNotBlank() },
         dependsOn = dependsOn,
+        requiredCapabilities = requiredCapabilities,
+        effectClass = effectClass,
+        estimatedCost = estimatedCost,
+        reversible = reversible,
+        evidenceRef = evidenceRef,
+        recoveryVerification = recoveryVerification,
     )
 
 /**
- * 任务清单的 UI 投影：数据本体在 [WorkflowStore]（`files/workflow/<scopeId>.json`），
+ * 任务清单的 UI 投影：数据本体在 [WorkflowStore]（`files/workflow-state/<scopeId>.json`），
  * 这里只维护「scopeId → 当前清单」的 StateFlow 供 `TaskProgressBar` 收集。
  *
  * `update_task_list` / `plan_manage` 写盘后都经 [publish] 落到同一份投影，所以两条链路
@@ -143,9 +165,41 @@ internal object TaskListPolicy {
                 description = o.optString("description").takeIf { it.isNotBlank() },
                 verification = o.optString("verification").takeIf { it.isNotBlank() },
                 dependsOn = readStringArray(o, "depends_on", "dependsOn"),
+                requiredCapabilities = readStringArray(o, "required_capabilities", "requiredCapabilities"),
+                effectClass = when {
+                    o.has("effect") -> o.optString("effect").trim().takeIf { it.isNotEmpty() }
+                    o.has("effect_class") -> o.optString("effect_class").trim().takeIf { it.isNotEmpty() }
+                    else -> null
+                },
+                estimatedCost = when {
+                    o.has("estimated_cost") -> o.optString("estimated_cost").trim().takeIf { it.isNotEmpty() }
+                    o.has("estimatedCost") -> o.optString("estimatedCost").trim().takeIf { it.isNotEmpty() }
+                    else -> null
+                },
+                reversible = if (o.has("reversible") && !o.isNull("reversible")) o.optBoolean("reversible") else null,
+                evidenceRef = when {
+                    o.has("evidence_ref") -> o.optString("evidence_ref").trim().takeIf { it.isNotEmpty() }
+                    o.has("evidence_call_id") -> o.optString("evidence_call_id").trim().takeIf { it.isNotEmpty() }
+                    else -> null
+                },
+                recoveryVerification = recoveryOf(o),
             )
         }
         return dedupeIds(raw)
+    }
+
+    private fun recoveryOf(o: JSONObject): String? {
+        val raw = when {
+            o.has("recovery_verification") && !o.isNull("recovery_verification") -> o.opt("recovery_verification")
+            o.has("recoveryVerification") && !o.isNull("recoveryVerification") -> o.opt("recoveryVerification")
+            else -> null
+        }
+        return when (raw) {
+            null -> null
+            is Boolean -> raw.toString()
+            is String -> raw.trim().takeIf { it.isNotEmpty() }
+            else -> raw.toString()
+        }
     }
 
     private fun readStringArray(o: JSONObject, vararg keys: String): List<String> {
@@ -172,7 +226,7 @@ internal object TaskListPolicy {
         }
     }
 
-    /** stale 写入（旧版本号）：按 id 合并，保留旧步骤的 note/status/描述/核验。 */
+    /** stale 写入（旧版本号）：按 id 合并，保留旧步骤的 note/status/描述/核验/能力与回执字段。 */
     fun mergeStale(incoming: List<AgentTaskItem>, existing: List<AgentTaskItem>): List<AgentTaskItem> {
         if (existing.isEmpty()) return incoming
         val byId = existing.associateBy { it.id }
@@ -183,6 +237,12 @@ internal object TaskListPolicy {
                 note = old.note ?: item.note,
                 description = item.description ?: old.description,
                 verification = item.verification ?: old.verification,
+                requiredCapabilities = item.requiredCapabilities.ifEmpty { old.requiredCapabilities },
+                effectClass = item.effectClass ?: old.effectClass,
+                estimatedCost = item.estimatedCost ?: old.estimatedCost,
+                reversible = item.reversible ?: old.reversible,
+                evidenceRef = old.evidenceRef ?: item.evidenceRef,
+                recoveryVerification = old.recoveryVerification ?: item.recoveryVerification,
             )
         }
     }
@@ -287,6 +347,10 @@ internal object TaskListPolicy {
         hasNote: Boolean,
         currentRevision: Long,
         expectedRevision: Long?,
+        evidenceRef: String? = null,
+        hasEvidenceRef: Boolean = false,
+        recoveryVerification: String? = null,
+        hasRecoveryVerification: Boolean = false,
     ): TaskListWriteResult {
         revisionConflict(expectedRevision, currentRevision)?.let { return it }
         if (existing.isEmpty()) {
@@ -307,6 +371,16 @@ internal object TaskListPolicy {
                 item.copy(
                     status = status ?: item.status,
                     note = if (hasNote) note?.takeIf { it.isNotBlank() } else item.note,
+                    evidenceRef = if (hasEvidenceRef) {
+                        evidenceRef?.takeIf { it.isNotBlank() } ?: item.evidenceRef
+                    } else {
+                        item.evidenceRef
+                    },
+                    recoveryVerification = if (hasRecoveryVerification) {
+                        recoveryVerification?.takeIf { it.isNotBlank() }
+                    } else {
+                        item.recoveryVerification
+                    },
                 )
             }
         }
@@ -347,7 +421,8 @@ internal object AgentTaskListTools {
                                     .put("id", JSONObject().put("type", "string").put("description", "稳定唯一标识，缺省自动生成 s1, s2, …；重复自动加 -2/-3"))
                                     .put("title", JSONObject().put("type", "string").put("description", "步骤标题"))
                                     .put("status", JSONObject().put("type", "string").put("enum", statusEnum).put("description", "pending / in_progress / completed / blocked"))
-                                    .put("note", JSONObject().put("type", "string").put("description", "可选备注或结论"))
+                                    .put("note", JSONObject().put("type", "string").put("description", "可选备注或结论（detail 的兼容别名）"))
+                                    .put("detail", JSONObject().put("type", "string").put("description", "可选进度说明或阻塞原因（Nexo 口径，≤1000 字）"))
                                     .put("description", JSONObject().put("type", "string").put("description", "可选补充说明（步内展开可见）"))
                                     .put("verification", JSONObject().put("type", "string").put("description", "可选核验方式；缺省按「${WorkflowStore.DEFAULT_VERIFICATION}」处理"))
                                     .put(
@@ -356,7 +431,19 @@ internal object AgentTaskListTools {
                                             .put("type", "array")
                                             .put("description", "依赖的步骤 id 列表；必须指向本清单里存在的步骤且不成环")
                                             .put("items", JSONObject().put("type", "string")),
-                                    ),
+                                    )
+                                    .put(
+                                        "required_capabilities",
+                                        JSONObject()
+                                            .put("type", "array")
+                                            .put("description", "所需能力标签（Nexo 键名）")
+                                            .put("items", JSONObject().put("type", "string")),
+                                    )
+                                    .put("effect", JSONObject().put("type", "string").put("description", "副作用等级（Nexo 键名 effect / effect_class）：READ / REVERSIBLE_WRITE / IDEMPOTENT_WRITE / NON_IDEMPOTENT_WRITE / DESTRUCTIVE / EXTERNAL_SIDE_EFFECT / GUI_ACTION / HIGH_RISK"))
+                                    .put("estimated_cost", JSONObject().put("type", "string").put("description", "预估代价（Nexo 键名）"))
+                                    .put("reversible", JSONObject().put("type", "boolean").put("description", "该步骤是否可回滚（Nexo 键名）"))
+                                    .put("evidence_ref", JSONObject().put("type", "string").put("description", "工具回执编号（Nexo 键名 evidence_ref / evidence_call_id）"))
+                                    .put("recovery_verification", JSONObject().put("type", "string").put("description", "中断恢复核对标记（Nexo 键名 recovery_verification，true 表示只核对不重发）")),
                             )
                             .put("required", JSONArray().put("title").put("status")),
                     ),
@@ -364,6 +451,10 @@ internal object AgentTaskListTools {
             .put("step_id", JSONObject().put("type", "string").put("description", "update_step 的目标步骤 id（找不到再按 title）"))
             .put("status", JSONObject().put("type", "string").put("enum", statusEnum).put("description", "update_step 的新状态"))
             .put("note", JSONObject().put("type", "string").put("description", "update_step 的新备注"))
+            .put("detail", JSONObject().put("type", "string").put("description", "update_step 的新进度说明（note 的 Nexo 别名）"))
+            .put("evidence_call_id", JSONObject().put("type", "string").put("description", "工具回执编号（Nexo 键名）；写入步骤 evidence_ref 并回显在返回 content 里"))
+            .put("evidence_ref", JSONObject().put("type", "string").put("description", "同 evidence_call_id（Nexo 文档键名）"))
+            .put("recovery_verification", JSONObject().put("type", "string").put("description", "中断恢复核对标记"))
             .put(
                 "expected_revision",
                 JSONObject()
@@ -396,15 +487,27 @@ internal object AgentTaskListTools {
         val outcome = when (action) {
             "update_step" -> {
                 val statusRaw = args.optString("status").takeIf { it.isNotBlank() }
+                val detail = when {
+                    args.has("detail") -> args.optString("detail")
+                    args.has("note") -> args.optString("note")
+                    else -> null
+                }
+                val hasDetail = args.has("detail") || args.has("note")
+                val evidence = args.optString("evidence_call_id").takeIf { it.isNotBlank() }
+                    ?: args.optString("evidence_ref").takeIf { it.isNotBlank() }
                 TaskListPolicy.applyUpdateStep(
                     existing = existing,
                     stepId = args.optString("step_id").takeIf { it.isNotBlank() },
                     title = args.optString("title").takeIf { it.isNotBlank() },
                     status = statusRaw?.let(AgentTaskStatus::from),
-                    note = args.optString("note"),
-                    hasNote = args.has("note"),
+                    note = detail,
+                    hasNote = hasDetail,
                     currentRevision = currentRevision,
                     expectedRevision = expected,
+                    evidenceRef = evidence,
+                    hasEvidenceRef = evidence != null,
+                    recoveryVerification = args.optString("recovery_verification").takeIf { args.has("recovery_verification") },
+                    hasRecoveryVerification = args.has("recovery_verification"),
                 )
             }
             "set", "" -> {
@@ -439,10 +542,12 @@ internal object AgentTaskListTools {
         } else {
             state.title
         }
+        val evidenceCallId = args.optString("evidence_call_id").takeIf { it.isNotBlank() }
+            ?: args.optString("evidence_ref").takeIf { it.isNotBlank() }
         val written = if (ok.cleared) {
             WorkflowStore.clearSteps(context, scopeId)
         } else {
-            WorkflowStore.writeSteps(context, scopeId, ok.items.map { it.toWorkflowStep() }, title)
+            WorkflowStore.writeSteps(context, scopeId, ok.items.map { it.toWorkflowStep() }, title, evidenceCallId)
         }
         val finalItems = if (ok.cleared) emptyList() else ok.items
         val payload = JSONObject()
@@ -450,6 +555,7 @@ internal object AgentTaskListTools {
             .put("count", finalItems.size)
             .put("revision", written.revision)
             .put("stale_merged", ok.staleMerged)
+            .put("evidence_call_id", evidenceCallId ?: written.evidenceCallId ?: JSONObject.NULL)
         if (ok.cleared) {
             payload.put("cleared", true)
         } else {
@@ -483,4 +589,5 @@ internal fun AgentTaskItem.toSnapshotItem(): TaskListItemSnapshot = TaskListItem
         AgentTaskStatus.BLOCKED -> TaskListItemStatus.FAILED
     },
     detail = note,
+    evidenceRef = evidenceRef,
 )

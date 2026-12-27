@@ -25,6 +25,8 @@ internal data class TaskListItemSnapshot(
     val title: String,
     val status: TaskListItemStatus,
     val detail: String? = null,
+    /** Nexo `PlanStepProgress.evidenceRef`；旧快照缺省 null，向后兼容。 */
+    val evidenceRef: String? = null,
 )
 
 /**
@@ -95,11 +97,13 @@ internal data class TaskListSnapshot(
                 val itemId = obj.str("id") ?: "step_${index + 1}"
                 val status = parseStatus(obj.str("status", "state"))
                 val detail = obj.str("detail", "description", "note", "summary")
+                val evidenceRef = obj.str("evidence_ref", "evidenceRef", "evidence_call_id")
                 TaskListItemSnapshot(
                     id = itemId,
                     title = itemTitle,
                     status = status,
                     detail = detail,
+                    evidenceRef = evidenceRef,
                 )
             }.take(MAX_ITEMS)
 

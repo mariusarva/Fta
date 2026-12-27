@@ -102,4 +102,35 @@ class TaskListSnapshotTest {
         // 空清单快照不还原成归档行
         assertNull(TaskListSnapshot.decode(TaskListSnapshot(title = "空").encode()))
     }
+
+    // ---- Nexo 字段：evidence_ref 兼容与旧快照解码 ----
+
+    @Test
+    fun snapshotItemCarriesEvidenceRefAndDecodesLegacyJson() {
+        val item = AgentTaskItem("s1", "构建", AgentTaskStatus.COMPLETED, note = "通过", evidenceRef = "e5")
+        val snapshotItem = item.toSnapshotItem()
+        assertEquals("e5", snapshotItem.evidenceRef)
+
+        val snapshot = TaskListSnapshot(title = "发布", items = listOf(snapshotItem))
+        val restored = TaskListSnapshot.decode(snapshot.encode())!!
+        assertEquals("e5", restored.items.single().evidenceRef)
+        assertEquals("通过", restored.items.single().detail)
+
+        // 旧快照（无 evidenceRef 字段）仍能解码
+        val legacy = """{"version":1,"title":"旧","items":[{"id":"s1","title":"甲","status":"COMPLETED","detail":"完成"}]}"""
+        val decoded = TaskListSnapshot.decode(legacy)!!
+        assertEquals("旧", decoded.title)
+        assertEquals("s1", decoded.items.single().id)
+        assertNull(decoded.items.single().evidenceRef)
+    }
+
+    @Test
+    fun fromArgumentsJsonReadsEvidenceRefAndNexoStatusNames() {
+        val raw = """{"title":"Nexo","steps":[{"id":"s1","title":"甲","status":"running","detail":"跑着","evidence_ref":"e2"}]}"""
+        val snapshot = TaskListSnapshot.fromArgumentsJson(raw)!!
+        val item = snapshot.items.single()
+        assertEquals(TaskListItemStatus.IN_PROGRESS, item.status)
+        assertEquals("跑着", item.detail)
+        assertEquals("e2", item.evidenceRef)
+    }
 }
