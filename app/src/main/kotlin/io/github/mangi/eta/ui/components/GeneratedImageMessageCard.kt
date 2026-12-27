@@ -126,6 +126,7 @@ internal fun GeneratedImageMessageCard(
                         isError = false,
                         title = message.resultSummary ?: stringResource(R.string.imagegen_card_completed),
                         detail = payload?.prompt,
+                        assistantOverlay = assistantOverlay,
                     )
                 }
             }
@@ -140,6 +141,7 @@ internal fun GeneratedImageMessageCard(
                     isError = true,
                     title = failedTitle,
                     detail = detail,
+                    assistantOverlay = assistantOverlay,
                 )
             }
         }
@@ -166,7 +168,11 @@ private fun GeneratingPlaceholderCard(
         LocalAppearanceSettings.current.chatBackground,
         ChatSurfaceRole.CONTENT,
     )
-    val rawSurfaceBg = MiuixTheme.colorScheme.surfaceContainerHigh
+    val rawSurfaceBg = if (assistantOverlay) {
+        MiuixTheme.colorScheme.surfaceContainerHigh
+    } else {
+        MiuixTheme.colorScheme.surfaceContainer
+    }
     val surfaceBg = if (contentAlpha >= 0.999f) rawSurfaceBg else rawSurfaceBg.copy(alpha = contentAlpha)
     val accent = MiuixTheme.colorScheme.primary
     val titleColor = MiuixTheme.colorScheme.onSurface
@@ -284,7 +290,11 @@ private fun GeneratedImagesGalleryCard(
         LocalAppearanceSettings.current.chatBackground,
         ChatSurfaceRole.CONTENT,
     )
-    val rawSurfaceBg = MiuixTheme.colorScheme.surfaceContainerHigh
+    val rawSurfaceBg = if (assistantOverlay) {
+        MiuixTheme.colorScheme.surfaceContainerHigh
+    } else {
+        MiuixTheme.colorScheme.surfaceContainer
+    }
     val surfaceBg = if (contentAlpha >= 0.999f) rawSurfaceBg else rawSurfaceBg.copy(alpha = contentAlpha)
     val titleColor = MiuixTheme.colorScheme.onSurface
     val summaryColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
@@ -614,6 +624,7 @@ private fun GeneratedImageStatusNotice(
     isError: Boolean,
     title: String,
     detail: String?,
+    assistantOverlay: Boolean,
 ) {
     val dark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     val contentAlpha = resolveChatSurfaceAlpha(
@@ -622,7 +633,11 @@ private fun GeneratedImageStatusNotice(
     )
     val rawBg = if (isError) {
         StatusError.copy(alpha = if (dark) 0.16f else 0.09f)
-    } else MiuixTheme.colorScheme.surfaceContainerHigh
+    } else if (assistantOverlay) {
+        MiuixTheme.colorScheme.surfaceContainerHigh
+    } else {
+        MiuixTheme.colorScheme.surfaceContainer
+    }
     val bg = if (!isError && contentAlpha < 0.999f) rawBg.copy(alpha = contentAlpha) else rawBg
     val tint = if (isError) StatusError else MiuixTheme.colorScheme.primary
     val titleColor = MiuixTheme.colorScheme.onSurface
