@@ -14,6 +14,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import io.github.mangi.eta.core.CrashRecorder
+import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.data.datastore.SettingsDataStore
 import io.github.mangi.eta.data.db.ChunkedTextDao
 import io.github.mangi.eta.data.db.EtaDatabase
@@ -252,7 +253,7 @@ private fun probeRootState(): Pair<String, String> {
     val path = SU_PATHS.firstOrNull { File(it).exists() }
         ?: return STATE_MISSING to "未发现 su：灵屏、终端与特权功能会受限"
     return runCatching {
-        val process = ProcessBuilder("su", "-c", "id -u").redirectErrorStream(true).start()
+        val process = RootAccess.processBuilder("id -u").redirectErrorStream(true).start()
         val finished = process.waitFor(4, java.util.concurrent.TimeUnit.SECONDS)
         if (!finished) {
             process.destroyForcibly()

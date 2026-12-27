@@ -86,7 +86,7 @@ internal object WorkspaceMigrator {
 
     private fun runRoot(command: String, timeoutMs: Long): Pair<Int, String> {
         return runCatching {
-            val process = ProcessBuilder("su", "-c", command).redirectErrorStream(true).start()
+            val process = RootAccess.processBuilder(command).redirectErrorStream(true).start()
             val output = process.inputStream.bufferedReader().use { it.readText() }
             if (!process.waitFor(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)) {
                 process.destroyForcibly()

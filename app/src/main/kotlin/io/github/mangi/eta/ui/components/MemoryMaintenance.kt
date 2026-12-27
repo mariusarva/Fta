@@ -1,6 +1,7 @@
 package io.github.mangi.eta.ui.components
 
 import android.content.Context
+import io.github.mangi.eta.agent.device.RootAccess
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -81,9 +82,7 @@ private fun readMemAvailable(): Long? = runCatching {
 
 /** 以 Root 身份做系统级回收；su 不可用、被拒或超时都返回 false，由调用方回退到应用级清理。 */
 private fun cleanSystemMemoryAsRoot(): Boolean = runCatching {
-    val process = ProcessBuilder(
-        "su",
-        "-c",
+    val process = RootAccess.processBuilder(
         "am kill-all; sync; echo 3 > /proc/sys/vm/drop_caches",
     ).redirectErrorStream(true).start()
     val finished = process.waitFor(8, TimeUnit.SECONDS)

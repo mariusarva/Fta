@@ -3,6 +3,7 @@ package io.github.mangi.eta.core
 import android.app.Application
 import android.content.Context
 import android.os.Build
+import io.github.mangi.eta.agent.device.RootAccess
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.text.SimpleDateFormat
@@ -113,10 +114,10 @@ internal object CrashRecorder {
         // 只能靠系统侧 START 记录反推触发点。这里先单独抓本进程 pid 的日志，再补全系统尾部。
         val pid = android.os.Process.myPid()
         val own = runCatching {
-            command(listOf("su", "-c", "logcat -d -v threadtime -t 400 --pid=$pid"))
+            command(RootAccess.command("logcat -d -v threadtime -t 400 --pid=$pid"))
         }.getOrNull()
         val global = runCatching {
-            command(listOf("su", "-c", "logcat -d -v threadtime -t 400"))
+            command(RootAccess.command("logcat -d -v threadtime -t 400"))
         }.getOrNull()
         val plain = runCatching {
             command(listOf("logcat", "-d", "-v", "threadtime", "-t", "200"))
