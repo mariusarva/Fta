@@ -53,8 +53,13 @@ import io.github.mangi.eta.agent.skill.SkillRuntime
 import io.github.mangi.eta.agent.skill.PublicGitHubSkillSource
 import io.github.mangi.eta.agent.tool.AgentLocalTools
 import io.github.mangi.eta.agent.tool.AgentToolRequirements
+import io.github.mangi.eta.agent.approval.AgentRunMode
 import io.github.mangi.eta.agent.approval.RunModeSettings
+import io.github.mangi.eta.agent.workflow.WorkflowEvidence
+import io.github.mangi.eta.agent.workflow.WorkflowInstructions
+import io.github.mangi.eta.agent.workflow.WorkflowRequirements
 import io.github.mangi.eta.agent.workflow.WorkflowStore
+import io.github.mangi.eta.agent.workflow.WorkflowTools
 import io.github.mangi.eta.agent.tool.AgentToolCapabilities
 import io.github.mangi.eta.agent.tool.PendingSkillConflictCapabilityParser
 import io.github.mangi.eta.agent.tool.ToolExecutionDecision
@@ -523,15 +528,42 @@ internal class AgentRuntimeRunExecutor(
             } else {
                 baseRunToolExecutor
             }
+            // 工具回执：最外层包一层，真实执行成功后记进 WorkflowEvidence（跳过 workflow 自身工具与失败结果）。
+            val evidenceToolExecutor = AgentModelClient.ToolExecutor { call ->
+                val result = gatedToolExecutor.execute(call)
+                recordWorkflowEvidence(conversationId, call, result)
+            }
             // 持久目标与计划：每轮都注入，模型不用先调 goal_manage 才知道当前目标。
-            val workflowContext = conversationId
-                ?.let { id -> runCatching { WorkflowStore.contextSummary(appContext, id) }.getOrDefault("") }
-                .orEmpty()
-            // 运行模式（简单/普通/计划/目标）的说明，普通会话返回空串不占 token
-            val runModeHint = runCatching { RunModeSettings.promptHint(RunModeSettings.mode(appContext)) }.getOrDefault("")
+            val runMode = runCatching { RunModeSettings.mode(appContext) }.getOrDefault(AgentRunMode.NORMAL)
+            val workflowSnapshot = conversationId?.let { id ->
+                runCatching { WorkflowStore.noteRun(id, request.runId) }
+                runCatching { WorkflowStore.snapshot(appContext, id) }.getOrNull()
+            }
+            val workflowContext = workflowSnapshot?.let { WorkflowStore.contextSummary(it) }.orEmpty()
             if (workflowContext.isNotBlank()) {
                 runCatching { conversationId?.let { WorkflowStore.bumpRound(appContext, it) } }
             }
+            // 运行模式说明（单一来源：WorkflowInstructions.forRun；SIMPLE 沿用原提示）
+            val toolsSupported = !request.chatOnly && runMode != AgentRunMode.SIMPLE
+            val runModeHint = runCatching {
+                if (runMode == AgentRunMode.SIMPLE) {
+                    RunModeSettings.promptHint(runMode)
+                } else {
+                    val goal = workflowSnapshot?.goal
+                    WorkflowInstructions.forRun(
+                        mode = runMode,
+                        reviewOnly = workflowSnapshot?.reviewOnly == true,
+                        planReviewStage = workflowSnapshot?.reviewOnly == true,
+                        approved = workflowSnapshot?.takeIf { !it.reviewOnly && it.steps.isNotEmpty() },
+                        waiting = null,
+                        toolsSupported = toolsSupported,
+                        goalObjective = goal?.title,
+                        goalConstraints = emptyList(),
+                        completionCriteria = goal?.detail?.let { WorkflowRequirements.criteria(it) }.orEmpty(),
+                        checkpoint = workflowSnapshot,
+                    )
+                }
+            }.getOrDefault("")
             val effectivePrompt = expandComposerDirectivesPrompt(
                 request = request,
                 directives = trustedDirectives,
@@ -617,7 +649,7 @@ internal class AgentRuntimeRunExecutor(
                         chosen
                     }
                 },
-                toolExecutor = gatedToolExecutor,
+                toolExecutor = evidenceToolExecutor,
                 images = request.images,
                 history = request.history,
                 runController = runController,
@@ -988,7 +1020,48 @@ internal class AgentRuntimeRunExecutor(
         )
     }
 
+    /**
+     * 工具回执记录（Nexo `WorkflowEvidence.record` 口径）：
+     * - 跳过 workflow 自身工具（plan_manage / goal_manage / update_task_list / ask_user）与 `ok=false`；
+     * - 记完把 `evidence_label` 回写进 JSON 结果，模型可用编号或原文在 update_step 里引用。
+     */
+    private fun recordWorkflowEvidence(
+        conversationId: String?,
+        call: AgentModelClient.ToolCall,
+        result: AgentModelClient.ToolResult,
+    ): AgentModelClient.ToolResult {
+        val scope = conversationId?.takeIf { it.isNotBlank() } ?: return result
+        if (call.name in EVIDENCE_SKIPPED_TOOLS) return result
+        val parsed = runCatching { JSONObject(result.content) }.getOrNull()
+        if (parsed != null && parsed.has("ok") && !parsed.optBoolean("ok", true)) return result
+        val step = runCatching {
+            WorkflowStore.snapshot(appContext, scope).steps
+                .firstOrNull { it.status == WorkflowStore.STEP_ACTIVE }?.id
+        }.getOrNull()
+        val receipt = runCatching {
+            WorkflowEvidence.record(
+                scope = scope,
+                callId = call.id,
+                item = result.content,
+                tool = call.name,
+                arguments = call.argumentsJson,
+                step = step,
+            )
+        }.getOrNull() ?: return result
+        if (parsed == null) return result
+        return result.copy(
+            content = runCatching { parsed.put("evidence_label", receipt.label).toString() }
+                .getOrDefault(result.content),
+        )
+    }
+
     companion object {
+        /** 回执系统跳过的工具：workflow 自身工具 + 澄清工具。 */
+        private val EVIDENCE_SKIPPED_TOOLS = WorkflowTools.names + setOf(
+            "update_task_list",
+            AgentAskToolCatalog.ASK_USER,
+        )
+
         /**
          * 仅信任来自 Eta UI（`AGENT_UI_HANDOFF_SOURCE`）的正常对话请求；
          * 其他来源或非对话操作一律忽略结构化指令，防止伪造注入。

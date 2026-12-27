@@ -371,7 +371,10 @@ internal fun moduleFileUnits(): List<ModuleFileUnit> = listOf(
     ),
     ModuleFileUnit(
         id = "workflow",
-        roots = listOf(ModuleFileRoot("files/workflow", "workflow", directory = true)),
+        roots = listOf(
+            ModuleFileRoot("files/workflow-state", "workflow-state", directory = true),
+            ModuleFileRoot("files/workflow", "workflow", directory = true),
+        ),
     ),
     ModuleFileUnit(
         id = "kb",

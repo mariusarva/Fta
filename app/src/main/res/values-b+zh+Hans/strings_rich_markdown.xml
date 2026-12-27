@@ -86,6 +86,13 @@
     <string name="task_list_expand">展开任务清单</string>
     <string name="task_list_collapse">收起任务清单</string>
     <string name="task_list_dismiss">收起任务清单</string>
+    <string name="task_list_step_running">进行中</string>
+    <string name="task_list_status_blocked">受阻</string>
+    <string name="task_list_blocked_suffix"> · 受阻 %1$d</string>
+    <string name="task_list_depends_on">依赖 · %1$s</string>
+    <string name="task_list_verification">核验 · %1$s</string>
+    <string name="task_list_expand_all">展开全部 %1$d 步</string>
+    <string name="task_list_collapse_steps">收起步骤</string>
 
     <!-- 三期 3C：外层全局界面 ChatGPT 极简化 -->
     <string name="flat_pane_brand_title">Fta</string>
@@ -105,4 +112,27 @@
     <string name="flat_reasoning_short_high">高</string>
     <string name="flat_reasoning_short_xhigh">超高</string>
     <string name="flat_reasoning_short_max">最高</string>
+    <string name="plan_message_title">执行计划</string>
+    <string name="plan_progress_steps">已完成 %1$d / %2$d 步</string>
+    <string name="plan_status_review">待审阅</string>
+    <string name="plan_status_done">已完成</string>
+    <string name="plan_status_steps">共 %1$d 步</string>
+    <string name="plan_status_regenerate">需重新生成</string>
+    <string name="plan_running_dock">计划执行中 (%1$d/%2$d)</string>
+    <string name="plan_paused_dock">计划已暂停 (%1$d/%2$d)</string>
+    <string name="plan_action_pause">暂停</string>
+    <string name="plan_action_resume">继续</string>
+    <string name="plan_dialog_title">计划执行进度</string>
+    <string name="plan_dialog_close">关闭</string>
+    <string name="plan_risk_title">风险摘要</string>
+    <string name="plan_risk_fallback">执行期间仍会按你的权限设置处理需要确认的操作。</string>
+    <string name="plan_risk_blocked">受阻 %1$d 步</string>
+    <string name="plan_risk_unverified">未核验 %1$d 步</string>
+    <string name="plan_risk_irreversible">不可逆 %1$d 步</string>
+    <string name="plan_risk_dependency">依赖阻塞 %1$d 步</string>
+    <string name="plan_risk_effects">涉及变更 · %1$s</string>
+    <string name="plan_view">查看计划</string>
+    <string name="plan_review">审阅计划</string>
+    <string name="plan_expand_all">展开全部 %1$d 步</string>
+    <string name="plan_collapse_steps">收起步骤</string>
 </resources>

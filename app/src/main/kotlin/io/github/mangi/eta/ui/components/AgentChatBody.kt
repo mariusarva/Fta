@@ -1,6 +1,7 @@
 package io.github.mangi.eta.ui.components
 
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
+import io.github.mangi.eta.ui.components.chat.LocalWorkflowScopeId
 import io.github.mangi.eta.ui.components.chat.EmptyStateSuggestionCatalog
 import io.github.mangi.eta.ui.components.chat.ProactiveLeadActionBlock
 import io.github.mangi.eta.ui.components.chat.ProactiveOriginAndBriefSheet
@@ -356,7 +357,10 @@ internal fun AgentChatBody(
     val compactionHistoryIndex = remember(appState?.homeState?.history) {
         extractCompactionHistoryIndex(appState?.homeState?.history.orEmpty())
     }
-    CompositionLocalProvider(LocalCompactionHistorySummaries provides compactionHistoryIndex) {
+    CompositionLocalProvider(
+        LocalCompactionHistorySummaries provides compactionHistoryIndex,
+        LocalWorkflowScopeId provides conversationId,
+    ) {
     SpeechPlaybackHost {
         SpeechAutoReadAloud(messages = messages, isStreaming = isStreaming)
         AgentChatScaffold(
@@ -641,6 +645,9 @@ private fun AgentChatScaffold(
             TaskProgressBar(
                 conversationId = conversationId,
                 isStreaming = isStreaming,
+                isRunPaused = isRunPaused,
+                onPause = onPause,
+                onResume = onResume,
             )
             AgentChatBottomBar(
                 input = input,
