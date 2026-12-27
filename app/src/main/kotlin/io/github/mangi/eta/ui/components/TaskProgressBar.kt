@@ -32,7 +32,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
@@ -144,9 +143,9 @@ internal fun TaskProgressBar(
     val shape = RoundedCornerShape(18.dp)
     val cardShadowAlpha = 0.10f * (0.4f + 0.6f * cardBg.alpha.coerceIn(0f, 1f))
     val accent = if (allDone) StatusSuccess else colors.primary
-    val collapsedNow = collapsed && allDone
     var showDialog by rememberSaveable { mutableStateOf(false) }
     var collapsed by rememberSaveable(storeKey) { mutableStateOf(false) }
+    val collapsedNow = collapsed && allDone
 
     Row(
         modifier = modifier
@@ -181,8 +180,6 @@ internal fun TaskProgressBar(
                 text = summary,
                 style = MiuixTheme.textStyles.body2.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Medium),
                 color = colors.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -325,24 +322,18 @@ internal fun TaskRow(
                         AgentTaskStatus.BLOCKED -> errorColor
                         else -> colors.onSurface
                     },
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 if (blocked) {
                     Text(
                         text = stringResource(R.string.task_list_status_blocked),
                         style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
                         color = errorColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 } else if (task.status == AgentTaskStatus.IN_PROGRESS) {
                     Text(
                         text = stringResource(R.string.task_list_step_running),
                         style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
                         color = colors.onSurfaceVariantSummary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -357,8 +348,6 @@ internal fun TaskRow(
                         text = description,
                         style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
                         color = colors.onSurfaceVariantActions,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 task.note?.takeIf { it.isNotBlank() }?.let { note ->
@@ -366,8 +355,6 @@ internal fun TaskRow(
                         text = note,
                         style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
                         color = colors.onSurfaceVariantActions,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 if (task.dependsOn.isNotEmpty()) {
@@ -375,8 +362,6 @@ internal fun TaskRow(
                         text = stringResource(R.string.task_list_depends_on, task.dependsOn.joinToString(", ")),
                         style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
                         color = colors.onSurfaceVariantActions,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 verification?.let { value ->
@@ -384,8 +369,6 @@ internal fun TaskRow(
                         text = stringResource(R.string.task_list_verification, value),
                         style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
                         color = colors.onSurfaceVariantActions,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

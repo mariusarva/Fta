@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -230,8 +229,6 @@ internal fun WorkflowDecisionDialog(
                         text = stringResource(R.string.plan_dialog_title),
                         style = MiuixTheme.textStyles.title4.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
                         color = colors.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                     val headerSub = stringResource(R.string.plan_status_steps, plan.total) + " · " +
                         if (plan.reviewOnly) stringResource(R.string.plan_status_review)
@@ -240,8 +237,6 @@ internal fun WorkflowDecisionDialog(
                         text = headerSub,
                         style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.5.sp),
                         color = colors.onSurfaceVariantSummary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Box(
@@ -286,8 +281,6 @@ internal fun WorkflowDecisionDialog(
                             text = request,
                             style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
                             color = colors.onSurface,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
