@@ -113,6 +113,7 @@ import io.github.mangi.eta.ui.model.ToolActivityMessageUi
 import io.github.mangi.eta.ui.model.ToolSummaryMessageUi
 import io.github.mangi.eta.ui.model.UserMessageUi
 import io.github.mangi.eta.ui.components.SpeechReadAloudButton
+import io.github.mangi.eta.ui.layout.rememberIsWideScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -505,7 +506,7 @@ private fun UserMessageBubble(
     val chatBg = LocalAppearanceSettings.current.chatBackground
     val overlayBubbleColor = if (isDark) Color(0xFF37393D) else Color(0xFFE5E7EA)
     val imagePreviewer = LocalChatImagePreviewer.current
-    val hasTextBubble = visiblePrompt.hasVisibleContent
+    val hasTextBubble = sentSkills.isNotEmpty() || visiblePrompt.request.isNotBlank()
     val canCopy = message.content.isNotBlank()
     val canSelectText = visiblePrompt.request.isNotBlank()
     val primaryColor = MiuixTheme.colorScheme.primary
@@ -522,14 +523,6 @@ private fun UserMessageBubble(
             ChatSkillInvocationPillRow(
                 skills = sentSkills,
                 modifier = Modifier.padding(
-                    bottom = if (visiblePrompt.fileReferences.isNotEmpty() || visiblePrompt.request.isNotBlank()) 8.dp else 0.dp,
-                ),
-            )
-        }
-        if (visiblePrompt.fileReferences.isNotEmpty()) {
-            SentFileReferenceFlow(
-                references = visiblePrompt.fileReferences,
-                modifier = Modifier.padding(
                     bottom = if (visiblePrompt.request.isNotBlank()) 8.dp else 0.dp,
                 ),
             )
@@ -542,13 +535,17 @@ private fun UserMessageBubble(
                     lineHeight = 23.sp,
                     lineHeightStyle = EditorialLineHeightStyle,
                 ),
-                color = MiuixTheme.colorScheme.onSurface,
+                color = if (assistantOverlay) {
+                    MiuixTheme.colorScheme.onSurface
+                } else {
+                    MiuixTheme.colorScheme.onSurfaceContainer
+                },
             )
         }
         if (message.isEdited) {
             Text(
                 text = stringResource(R.string.ui_edited_c36776),
-                style = MiuixTheme.textStyles.body2,
+                style = MiuixTheme.textStyles.footnote2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier.padding(top = 4.dp),
             )
@@ -654,6 +651,7 @@ private fun UserMessageBubble(
             focusable = true,
             enableUserInput = longPressEnabled,
         ) {
+            val maxBubbleWidth = if (assistantOverlay) 248.dp else if (rememberIsWideScreen()) 520.dp else 316.dp
             Column(
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -669,13 +667,23 @@ private fun UserMessageBubble(
                         onLongClick = null,
                     )
                 }
+                if (visiblePrompt.fileReferences.isNotEmpty()) {
+                    SentFileReferenceFlow(
+                        references = visiblePrompt.fileReferences,
+                        assistantOverlay = assistantOverlay,
+                        overlaySurfaceColor = overlayBubbleColor,
+                        highlightBorder = isEditing && !hasTextBubble,
+                        highlightColor = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.widthIn(max = maxBubbleWidth),
+                    )
+                }
                 if (hasTextBubble) {
                     val bubbleShape = if (assistantOverlay) OverlayUserBubbleShape else UserBubbleShape
                     val miuixNoBubbleBg = !assistantOverlay &&
                         chatBg.surfaceStyle == ChatMessageSurfaceStyle.TRANSPARENT
                     Column(
                         modifier = Modifier
-                            .widthIn(max = 316.dp)
+                            .widthIn(max = maxBubbleWidth)
                             .clip(bubbleShape)
                             .background(
                                 color = if (assistantOverlay) {
@@ -786,16 +794,17 @@ private fun SelectMessageTextSheet(
  * MIUIX 用户气泡底色：表面容器色向主题主色混合。
  *
  * 原来直接用 `surfaceContainerHigh`，与对话背景只差一档叠加色，浅色主题下几乎看不出来。
- * 混入主色后既有明确色相又保持不透明，深色下比例更高以免糊进深背景。
+ * 现按上游 114ef8bd 统一到 `surfaceContainer` 再混入主色，既有明确色相又保持不透明，
+ * 深色下比例更高以免糊进深背景。
  */
 @Composable
 private fun miuixUserBubbleColor(isDark: Boolean): Color {
     val scheme = MiuixTheme.colorScheme
     // 深色向白混出中性深灰，浅色向主色混出淡色块；深色混主题色会偏蓝紫，与黑背景不协调。
     return if (isDark) {
-        lerp(scheme.surfaceContainerHigh, Color.White, 0.09f)
+        lerp(scheme.surfaceContainer, Color.White, 0.09f)
     } else {
-        lerp(scheme.surfaceContainerHigh, scheme.primary, 0.14f)
+        lerp(scheme.surfaceContainer, scheme.primary, 0.14f)
     }
 }
 
@@ -1392,9 +1401,9 @@ private fun CandidateSwitcher(
         ChatSurfaceRole.NOTICE,
     )
     val candidateBg = if (candidateAlpha >= 0.999f) {
-        MiuixTheme.colorScheme.surfaceContainerHigh
+        MiuixTheme.colorScheme.surfaceContainer
     } else {
-        MiuixTheme.colorScheme.surfaceContainerHigh.copy(alpha = candidateAlpha)
+        MiuixTheme.colorScheme.surfaceContainer.copy(alpha = candidateAlpha)
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,

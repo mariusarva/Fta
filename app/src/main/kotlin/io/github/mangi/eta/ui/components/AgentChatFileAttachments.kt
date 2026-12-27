@@ -56,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -509,9 +510,9 @@ private fun PendingFileReferenceChip(
             .height(42.dp)
             .widthIn(max = 250.dp)
             .squircleSurface(
-                // 主题里的 surfaceContainerHigh 带透明度，垫在消息流上方会透出背后的正文，
+                // 主题里的 surfaceContainer 带透明度，垫在消息流上方会透出背后的正文，
                 // 看着就是「文件看不清」。这里把它合成到不透明的 surface 上，色相不变、只是不再透明。
-                color = MiuixTheme.colorScheme.surfaceContainerHigh.compositeOver(
+                color = MiuixTheme.colorScheme.surfaceContainer.compositeOver(
                     MiuixTheme.colorScheme.surface,
                 ),
                 cornerRadius = 12.dp,
@@ -585,12 +586,32 @@ internal fun Modifier.attachmentItemEntrance(): Modifier = composed {
     }
 }
 
+/**
+ * 已发送文件附件与图片附件保持同一排布语言：独立于文字气泡上方右对齐，
+ * 避免在宽文字气泡左上角形成卡片套娃与大片留白。
+ * fork 保留自有定制：目录用紧凑胶囊、文件用完整 FileCard（类型徽章 + 预览 / 打开 / 保存）。
+ */
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
 internal fun SentFileReferenceFlow(
     references: List<AgentFileReference>,
+    assistantOverlay: Boolean = false,
+    overlaySurfaceColor: Color = MiuixTheme.colorScheme.surfaceContainer,
+    highlightBorder: Boolean = false,
+    highlightColor: Color = MiuixTheme.colorScheme.primary,
     modifier: Modifier = Modifier,
 ) {
+    val cornerRadius = if (assistantOverlay) 10.dp else 14.dp
+    val surfaceColor = if (assistantOverlay) {
+        overlaySurfaceColor
+    } else {
+        MiuixTheme.colorScheme.surfaceContainer
+    }
+    val textColor = if (assistantOverlay) {
+        MiuixTheme.colorScheme.onSurface
+    } else {
+        MiuixTheme.colorScheme.onSurfaceContainer
+    }
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -600,18 +621,24 @@ internal fun SentFileReferenceFlow(
                 // 目录没有可预览内容，保持原来的紧凑胶囊
                 Row(
                     modifier = Modifier
-                        .height(38.dp)
-                        .widthIn(max = 280.dp)
+                        .height(if (assistantOverlay) 34.dp else 38.dp)
+                        .widthIn(max = if (assistantOverlay) 248.dp else 280.dp)
                         .squircleSurface(
-                            color = MiuixTheme.colorScheme.surface,
-                            cornerRadius = 12.dp,
+                            color = surfaceColor,
+                            cornerRadius = cornerRadius,
                         )
-                        .squircleBorder(
-                            width = 0.5.dp,
-                            color = MiuixTheme.colorScheme.outline.copy(alpha = 0.45f),
-                            cornerRadius = 12.dp,
+                        .then(
+                            if (highlightBorder) {
+                                Modifier.squircleBorder(
+                                    width = 1.dp,
+                                    color = highlightColor,
+                                    cornerRadius = cornerRadius,
+                                )
+                            } else {
+                                Modifier
+                            },
                         )
-                        .padding(horizontal = 11.dp),
+                        .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -624,7 +651,7 @@ internal fun SentFileReferenceFlow(
                     Text(
                         text = reference.displayName + "/",
                         style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurface,
+                        color = textColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -639,7 +666,21 @@ internal fun SentFileReferenceFlow(
                         absolutePath = reference.absolutePath,
                     )
                 }
-                FileCard(source = source)
+                Box(
+                    modifier = Modifier.then(
+                        if (highlightBorder) {
+                            Modifier.border(
+                                width = 1.dp,
+                                color = highlightColor,
+                                shape = RoundedCornerShape(cornerRadius),
+                            )
+                        } else {
+                            Modifier
+                        },
+                    ),
+                ) {
+                    FileCard(source = source)
+                }
             }
         }
     }
