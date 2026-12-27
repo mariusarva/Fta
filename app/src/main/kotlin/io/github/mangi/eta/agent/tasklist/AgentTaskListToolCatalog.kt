@@ -18,13 +18,26 @@ internal object AgentTaskListToolCatalog {
                 "status",
                 JSONObject()
                     .put("type", "string")
-                    .put("enum", JSONArray(listOf("pending", "in_progress", "completed", "failed")))
-                    .put("description", "步骤状态：pending / in_progress / completed / failed"),
+                    .put("enum", JSONArray(listOf("pending", "in_progress", "completed", "blocked")))
+                    .put("description", "步骤状态：pending / in_progress / completed / blocked"),
             )
             .put("detail", JSONObject().put("type", "string").put("description", "可选的简短结果或进度说明"))
 
         val properties = JSONObject()
+            .put(
+                "action",
+                JSONObject()
+                    .put("type", "string")
+                    .put("enum", JSONArray(listOf("set", "update_step")))
+                    .put("description", "set（默认）整体替换清单；update_step 只更新一个步骤"),
+            )
             .put("title", JSONObject().put("type", "string").put("description", "任务总标题（可选）"))
+            .put("step_id", JSONObject().put("type", "string").put("description", "update_step 的目标步骤 id"))
+            .put(
+                "expected_revision",
+                JSONObject().put("type", "integer")
+                    .put("description", "乐观并发版本号；缺省取当前版本"),
+            )
             .put(
                 "items",
                 JSONObject()
@@ -47,8 +60,7 @@ internal object AgentTaskListToolCatalog {
                     "每推进关键阶段或结束时更新各步骤状态，客户端会在底部固定进度条展示并在结束后自动归档。",
                 parameters = JSONObject()
                     .put("type", "object")
-                    .put("properties", properties)
-                    .put("required", JSONArray(listOf("items"))),
+                    .put("properties", properties),
             ),
         )
     }

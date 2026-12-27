@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +42,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,6 +52,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.tool.AgentTaskItem
 import io.github.mangi.eta.agent.tool.AgentTaskListStore
 import io.github.mangi.eta.agent.tool.AgentTaskStatus
+import io.github.mangi.eta.agent.workflow.WorkflowStore
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardBorder
@@ -70,17 +73,21 @@ internal data class TaskListHeaderState(
     val progressFraction: Float,
     val isDone: Boolean,
     val isRunning: Boolean,
+    /** 受阻（blocked）步骤数：>0 时卡片不算完成。 */
+    val blocked: Int = 0,
 )
 
 internal fun taskListHeaderState(
     completedCount: Int,
     total: Int,
     sessionRunning: Boolean,
+    blockedCount: Int = 0,
 ): TaskListHeaderState {
     val safeTotal = total.coerceAtLeast(0)
     val completed = completedCount.coerceIn(0, safeTotal)
+    val blocked = blockedCount.coerceIn(0, safeTotal)
     val hasTasks = safeTotal > 0
-    val done = !sessionRunning && hasTasks && completed == safeTotal
+    val done = !sessionRunning && hasTasks && completed == safeTotal && blocked == 0
     val running = sessionRunning && hasTasks
     val fraction = when {
         !hasTasks -> 0f
@@ -88,7 +95,7 @@ internal fun taskListHeaderState(
         running -> minOf(completed, safeTotal - 1).toFloat() / safeTotal.toFloat()
         else -> completed.toFloat() / safeTotal.toFloat()
     }.coerceIn(0f, 1f)
-    return TaskListHeaderState(completed, safeTotal, fraction, done, running)
+    return TaskListHeaderState(completed, safeTotal, fraction, done, running, blocked)
 }
 
 /**
@@ -103,16 +110,16 @@ internal fun TaskProgressBar(
 ) {
     val all by AgentTaskListStore.all.collectAsState()
     // 只认本会话；不再回落到「唯一一份清单」，否则切会话时会看到上一条会话的残留清单。
-    val storeKey = when {
-        all.containsKey(conversationId) -> conversationId
-        all.containsKey("") -> ""
-        else -> null
-    }
-    val tasks = storeKey?.let { all[it] }.orEmpty()
+    // 数据本体在 files/workflow/<scopeId>.json：首次组合 / 切会话时从磁盘补齐一次。
+    val storeKey = AgentTaskListStore.scopeKey(conversationId)
+    val appContext = LocalContext.current
+    LaunchedEffect(storeKey) { AgentTaskListStore.refresh(appContext, conversationId) }
+    val tasks = all[storeKey].orEmpty()
     if (tasks.isEmpty()) return
     val completed = tasks.count { it.status == AgentTaskStatus.COMPLETED }
+    val blockedCount = tasks.count { it.status == AgentTaskStatus.BLOCKED }
     val total = tasks.size
-    val header = taskListHeaderState(completed, total, sessionRunning = isStreaming)
+    val header = taskListHeaderState(completed, total, sessionRunning = isStreaming, blockedCount = blockedCount)
     val fraction = header.progressFraction
     val current = tasks.firstOrNull { it.status == AgentTaskStatus.IN_PROGRESS }
         ?: tasks.firstOrNull { it.status == AgentTaskStatus.PENDING }
@@ -125,6 +132,8 @@ internal fun TaskProgressBar(
     var compact by remember(conversationId) { mutableStateOf(savedUiState.compact) }
     // 用户点 ✕ 才彻底隐藏；隐藏后留一颗还原入口，数据一直在 store 里
     var dismissed by remember(conversationId) { mutableStateOf(savedUiState.dismissed) }
+    // 展开区默认只铺前 3 步，超出时给「展开全部 N 步 / 收起步骤」
+    var showAll by rememberSaveable(conversationId) { mutableStateOf(false) }
 
     LaunchedEffect(expanded, compact, dismissed, conversationId) {
         Prefs.setTaskListUiState(conversationId, expanded, compact, dismissed)
@@ -173,6 +182,11 @@ internal fun TaskProgressBar(
     val cardShadowAlpha = 0.10f * (0.4f + 0.6f * cardBg.alpha.coerceIn(0f, 1f))
     val runningLabel = stringResource(R.string.task_list_status_running, completed, total)
     val completedLabel = stringResource(R.string.task_list_status_completed)
+    val blockedSuffix = if (blockedCount > 0) {
+        stringResource(R.string.task_list_blocked_suffix, blockedCount)
+    } else {
+        ""
+    }
     val summary = buildString {
         if (header.isRunning) {
             append(runningLabel)
@@ -182,6 +196,7 @@ internal fun TaskProgressBar(
             val title = current?.title ?: if (allDone) completedLabel else null
             if (!title.isNullOrBlank()) append(" · ").append(title)
         }
+        if (blockedSuffix.isNotBlank()) append(blockedSuffix)
     }
 
     Column(
@@ -277,8 +292,25 @@ internal fun TaskProgressBar(
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    tasks.forEach { task ->
+                    val visibleTasks = if (showAll || tasks.size <= TASK_LIST_PREVIEW_STEPS) tasks else tasks.take(TASK_LIST_PREVIEW_STEPS)
+                    visibleTasks.forEach { task ->
                         key(task.id) { TaskRow(task) }
+                    }
+                    if (tasks.size > TASK_LIST_PREVIEW_STEPS) {
+                        Text(
+                            text = if (showAll) {
+                                stringResource(R.string.task_list_collapse_steps)
+                            } else {
+                                stringResource(R.string.task_list_expand_all, tasks.size)
+                            },
+                            style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.5.sp),
+                            color = colors.primary,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showAll = !showAll }
+                                .padding(vertical = 6.dp),
+                        )
                     }
                 }
             }
@@ -289,45 +321,119 @@ internal fun TaskProgressBar(
 @Composable
 private fun TaskRow(task: AgentTaskItem) {
     val colors = MiuixTheme.colorScheme
-    Row(
+    // StatusError 是 @Composable getter，先取值再进分支，避免在非组合上下文里读。
+    val errorColor = StatusError
+    var expanded by remember(task.id) { mutableStateOf(false) }
+    val blocked = task.status == AgentTaskStatus.BLOCKED
+    val verification = task.verification?.takeIf {
+        it.isNotBlank() && it != WorkflowStore.DEFAULT_VERIFICATION
+    }
+    val hasDetails = !task.description.isNullOrBlank() ||
+        !task.note.isNullOrBlank() ||
+        task.dependsOn.isNotEmpty() ||
+        verification != null
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .clickable(enabled = hasDetails) { expanded = !expanded },
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .size(9.dp)
-                .clip(CircleShape)
-                .background(
-                    when (task.status) {
-                        AgentTaskStatus.COMPLETED -> StatusSuccess
-                        AgentTaskStatus.IN_PROGRESS -> colors.primary
-                        AgentTaskStatus.PENDING -> colors.onSurface.copy(alpha = 0.18f)
-                    },
-                ),
-        )
-        Spacer(Modifier.width(8.dp))
-        Column {
-            Text(
-                text = task.title,
-                style = MiuixTheme.textStyles.footnote2.copy(fontSize = 12.5.sp, fontWeight = if (task.status == AgentTaskStatus.IN_PROGRESS) FontWeight.Medium else FontWeight.Normal),
-                color = if (task.status == AgentTaskStatus.PENDING) colors.onSurfaceVariantSummary else colors.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                .fillMaxWidth()
+                .padding(vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(9.dp)
+                    .clip(CircleShape)
+                    .background(
+                        when (task.status) {
+                            AgentTaskStatus.COMPLETED -> StatusSuccess
+                            AgentTaskStatus.IN_PROGRESS -> colors.primary
+                            AgentTaskStatus.BLOCKED -> errorColor
+                            AgentTaskStatus.PENDING -> colors.onSurface.copy(alpha = 0.18f)
+                        },
+                    ),
             )
-            task.note?.let { note ->
+            Spacer(Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = note,
-                    style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
-                    color = colors.onSurfaceVariantActions,
-                    maxLines = 1,
+                    text = task.title,
+                    style = MiuixTheme.textStyles.footnote2.copy(
+                        fontSize = 12.5.sp,
+                        fontWeight = when (task.status) {
+                            AgentTaskStatus.IN_PROGRESS, AgentTaskStatus.BLOCKED -> FontWeight.Medium
+                            else -> FontWeight.Normal
+                        },
+                    ),
+                    color = when (task.status) {
+                        AgentTaskStatus.PENDING -> colors.onSurfaceVariantSummary
+                        AgentTaskStatus.BLOCKED -> errorColor
+                        else -> colors.onSurface
+                    },
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (blocked) {
+                    Text(
+                        text = stringResource(R.string.task_list_status_blocked),
+                        style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
+                        color = errorColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        if (expanded) {
+            Column(
+                modifier = Modifier.padding(start = 17.dp, bottom = 3.dp, end = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                task.description?.takeIf { it.isNotBlank() }?.let { description ->
+                    Text(
+                        text = description,
+                        style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
+                        color = colors.onSurfaceVariantActions,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                task.note?.takeIf { it.isNotBlank() }?.let { note ->
+                    Text(
+                        text = note,
+                        style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
+                        color = colors.onSurfaceVariantActions,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (task.dependsOn.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.task_list_depends_on, task.dependsOn.joinToString(", ")),
+                        style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
+                        color = colors.onSurfaceVariantActions,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                verification?.let { value ->
+                    Text(
+                        text = stringResource(R.string.task_list_verification, value),
+                        style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
+                        color = colors.onSurfaceVariantActions,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
 }
+
+/** 展开区默认只铺前 3 步（Nexo 口径），其余收在「展开全部 N 步」后面。 */
+private const val TASK_LIST_PREVIEW_STEPS = 3
 
 /** 完成态收起后的迷你胶囊：只留「3/3」和清单图标，点一下回到完整清单。 */
 @Composable

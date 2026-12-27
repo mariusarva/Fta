@@ -12,7 +12,8 @@ import org.json.JSONObject
  * - `goal_manage` 管「要达成什么」，跨轮次存活，注入 system prompt
  * - `plan_manage` 管「怎么达成」，是目标下的步骤清单
  *
- * 会话内的一次性进度仍然用 `update_task_list`，不要混用：任务清单关掉会话就没了。
+ * `plan_manage` 与 `update_task_list` 现在读写同一份落盘数据（`files/workflow/<scopeId>.json`），
+ * 任一侧写入都会推到 `TaskProgressBar`；`goal_manage` 仍只有 prompt 注入、没有 UI。
  */
 internal object WorkflowTools {
     const val GOAL = "goal_manage"
@@ -52,8 +53,10 @@ internal object WorkflowTools {
         tools.put(
             AgentToolSchema.function(
                 name = PLAN,
-                description = "维护目标下的执行计划。set 用一组步骤标题整体替换计划（会保留同名步骤的状态），" +
-                    "step 更新单个步骤的状态与备注，get 只读。步骤状态：pending / in_progress / completed。",
+                description = "维护目标下的执行计划（与 update_task_list 共用同一份任务清单数据，写入后进度条立即可见）。" +
+                    "set 用一组步骤标题整体替换计划（会保留同名步骤的状态与备注），" +
+                    "step 更新单个步骤的状态与备注，get 只读。步骤状态：pending / in_progress / completed / blocked；" +
+                    "步骤数 1..${WorkflowStore.MAX_STEPS}，同一时刻最多一个 in_progress。",
                 parameters = JSONObject()
                     .put("type", "object")
                     .put(
@@ -67,14 +70,18 @@ internal object WorkflowTools {
                             .put(
                                 "steps",
                                 JSONObject().put("type", "array")
-                                    .put("description", "步骤标题列表，按执行顺序；最多 60 条")
+                                    .put("description", "步骤标题列表，按执行顺序；1..${WorkflowStore.MAX_STEPS} 条")
                                     .put("items", JSONObject().put("type", "string")),
                             )
                             .put("step_id", JSONObject().put("type", "string").put("description", "步骤 ID，由 set 返回"))
                             .put(
                                 "status",
                                 JSONObject().put("type", "string")
-                                    .put("enum", JSONArray().put("pending").put("in_progress").put("completed")),
+                                    .put(
+                                        "enum",
+                                        JSONArray().put("pending").put("in_progress")
+                                            .put("completed").put("blocked"),
+                                    ),
                             )
                             .put("note", JSONObject().put("type", "string").put("description", "该步骤的备注或结论")),
                     )
@@ -114,7 +121,15 @@ internal object WorkflowTools {
                 "set" -> {
                     val array = args.optJSONArray("steps") ?: return failure("set 需要 steps 数组")
                     val titles = (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }
-                    if (titles.isEmpty()) return failure("steps 不能为空")
+                    if (titles.isEmpty()) {
+                        return failure("CHECKLIST_SIZE_INVALID", "steps 不能为空（1..${WorkflowStore.MAX_STEPS}）")
+                    }
+                    if (titles.size > WorkflowStore.MAX_STEPS) {
+                        return failure(
+                            "CHECKLIST_SIZE_INVALID",
+                            "steps 最多 ${WorkflowStore.MAX_STEPS} 条，当前 ${titles.size}",
+                        )
+                    }
                     result("ok", WorkflowStore.setPlan(context, scopeId, titles))
                 }
                 "step" -> {
@@ -150,6 +165,8 @@ internal object WorkflowTools {
                     .put("roundsUsed", goal.roundsUsed),
             )
         } ?: put("goal", JSONObject.NULL)
+        put("revision", snapshot.revision)
+        put("title", snapshot.title ?: JSONObject.NULL)
         put(
             "steps",
             JSONArray().apply {
@@ -159,15 +176,21 @@ internal object WorkflowTools {
                             .put("id", step.id)
                             .put("title", step.title)
                             .put("status", step.status)
-                            .put("note", step.note),
+                            .put("note", step.note)
+                            .put("description", step.description)
+                            .put("verification", step.verification)
+                            .put("depends_on", JSONArray(step.dependsOn)),
                     )
                 }
             },
         )
         put("completed", snapshot.steps.count { it.status == WorkflowStore.STEP_DONE })
+        put("blocked", snapshot.steps.count { it.status == WorkflowStore.STEP_BLOCKED })
         put("total", snapshot.steps.size)
     }
 
-    private fun failure(message: String): JSONObject =
-        JSONObject().put("ok", false).put("error", message)
+    private fun failure(message: String): JSONObject = failure("INVALID_ARGUMENT", message)
+
+    private fun failure(code: String, message: String): JSONObject =
+        JSONObject().put("ok", false).put("code", code).put("error", message)
 }

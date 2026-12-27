@@ -114,7 +114,7 @@ internal data class TaskListSnapshot(
         private fun parseStatus(raw: String?): TaskListItemStatus = when (raw?.trim()?.lowercase()) {
             "in_progress", "running", "active", "working", "doing" -> TaskListItemStatus.IN_PROGRESS
             "completed", "done", "success", "succeeded", "finished" -> TaskListItemStatus.COMPLETED
-            "failed", "error", "cancelled", "canceled" -> TaskListItemStatus.FAILED
+            "failed", "blocked", "error", "cancelled", "canceled" -> TaskListItemStatus.FAILED
             else -> TaskListItemStatus.PENDING
         }
 

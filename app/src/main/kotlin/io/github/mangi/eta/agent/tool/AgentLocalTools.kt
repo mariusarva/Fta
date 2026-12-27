@@ -326,7 +326,7 @@ internal class AgentLocalTools(
             when (toolCall.name) {
                 "get_current_context" -> textResult(DeviceContextTool.current(context))
                 io.github.mangi.eta.agent.inspect.AppInspectToolCatalog.TOOL_NAME -> textResult(appInspectExecutor.execute(args))
-                AgentTaskListTools.NAME -> textResult(AgentTaskListTools.execute(conversationId, args).toString())
+                AgentTaskListTools.NAME -> AgentTaskListTools.execute(context, conversationId, args)
                 WorkflowTools.GOAL -> textResult(WorkflowTools.executeGoal(context, conversationId, args).toString())
                 WorkflowTools.PLAN -> textResult(WorkflowTools.executePlan(context, conversationId, args).toString())
                 KnowledgeTools.INGEST, KnowledgeTools.SEARCH, KnowledgeTools.LIST,
