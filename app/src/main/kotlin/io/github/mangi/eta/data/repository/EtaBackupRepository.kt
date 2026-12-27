@@ -425,6 +425,8 @@ internal object EtaBackupRepository {
                             document.conversationState
                                 ?.takeIf { it.selectedConversationId in plan.conversationIds }
                                 ?.let { dao.insertState(it) }
+                            phase = "fast_forward_mind_watermarks"
+                            database.mindDao().fastForwardRestoredConversations(System.currentTimeMillis())
                             phase = "restore_roleplay"
                             document.roleplay?.let { roleplay ->
                                 database.characterDao().replaceAll(

@@ -40,3 +40,9 @@ Eta 支持全局界面样式切换，提供 **COUI** 与 **Miuix** 两种选择�
 - COUI 的 `Group` 内相邻条目之间显式插入 `Divider()` 或 `CouiIconDivider()`；条件行与其前置分割线放在同一可见分支中，避免首尾出现多余分割线。
 - 长列表使用稳定 key 的独立 Lazy 条目与 `EtaPreferenceGroupItem`（COUI 自动切换为 `CouiGroupItem`），不将大量动态模型或文件塞进单个 `Group` 或 `Card`。
 - 开关、复选、单选、输入框草稿与弹窗开关均由页面或 Store 在 `when (LocalUiStyle.current)` 之上持有，保证运行期切换 `COUI` 与 `Miuix` 时状态与草稿完整保留。
+
+## 主动交互与心智书房契约
+
+- **Agent 先开口会话（AI-Initiated Thread）**：后台心智投递或主动归档导入的会话（`agentInitiated = true`）不伪造右侧用户气泡。消息流顶部居中展示与 `ContextCompactionMarker` 同层级的单行淡色溯源微胶囊（点击滑出 `GlassBottomSheet` 查看触发缘起与关联研究简报），下方紧接真实 `AgentWorkProcess` 查证轨迹与第一人称开场正文；附带简报或待决 `PendingActionProposal` 时，在回复下方以克制的 squircle 动作胶囊承载查看简报、批准执行与停止关注操作。
+- **首页桌角留笺与侧栏主动来信**：首页空状态在键盘收起且存在未读主动来信时，展示最多 2 条 `15.dp` squircle 桌角留笺卡（前导 `5.dp` 主题强调色微圆点、标题与单行摘要、右侧轻量忽略按钮），无未读来信但存在活跃课题时仅在问候语下方呈现单行弱提示；并排会话侧栏在顶部快捷区与置顶分组之间条件显现 `主动来信` 轻分组（无未读时零占位彻底隐藏，最多 3 条，配 `6.dp` 主题色微圆点，不使用红色数字角标或常驻悬浮球）。
+- **主动智能与记忆（三段式管理）**：页面采用 `PageScaffold` + `GlassSegmentedTabRow` 切换 `主动跟进`（`FOCUS.md`）、`长期记忆`（`MEMORY.md`）与 `提醒偏好`（`RAPPORT.md`）。顶栏右侧保持克制的双 `GlassIconButton`（`8.dp` 间距：左侧 `Refresh` 立即整理与行内加载态，右侧 `More` `GlassTransformPopup` 收纳编辑 Markdown、最近 10 版历史快照恢复与感知通知设置抽屉）；三页均按精确行区间将自由段落与列表项渲染为可交互的 `StaticMarkdown` 条目卡片（点按编辑/删除，长按弹出 `GlassDropdownPopup`），所有玻璃弹窗与抽屉输入统一采用 `GlassTextField(useLabelAsPlaceholder = true)`。

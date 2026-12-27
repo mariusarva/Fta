@@ -111,8 +111,8 @@ internal class AgentTraceFormatter {
             AgentSubagentToolCatalog.TOOL_NAME -> summarizeSubagentArguments(toolCall.argumentsJson)
             AgentSubagentToolCatalog.PROFILE_TOOL_NAME -> summarizeSubagentProfileArguments(toolCall.argumentsJson)
             AgentConversationToolCatalog.READ_HISTORY ->
-                AppStrings.get(R.string.trace_arg_read_history, "读取当前会话历史")
-            "memory_get", "character_memory_get", "memory_write", "character_memory_write" ->
+                AppStrings.get(R.string.trace_arg_read_history, "读取会话历史")
+            in AgentPersonalResultFormatter.MEMORY_AND_MIND_TOOLS ->
                 AgentPersonalResultFormatter.summarizeArguments(toolCall.name, toolCall.argumentsJson)
                     ?: AppStrings.get(R.string.trace_arg_memory_fallback, "记忆")
             "skills_search" -> AppStrings.get(R.string.trace_arg_skills_list, "查找技能")
@@ -157,6 +157,10 @@ internal class AgentTraceFormatter {
             io.github.mangi.eta.agent.terminal.files.FileActivityPayload
                 .initialFromArguments(toolCall.name, toolCall.argumentsJson)
                 ?.encodeForWire()
+        } else if (toolCall.name in AgentPersonalResultFormatter.EXPANDABLE_PREVIEW_TOOLS) {
+            AgentPersonalResultFormatter.formatExpandablePreview(toolCall.name, toolCall.argumentsJson)
+                ?.takeIf { it.isNotBlank() && it.length <= MAX_DISPLAY_COMMAND_CHARS }
+                ?.redactDisplaySecrets()
         } else if (toolCall.name in AgentTerminalToolCatalog.names || toolCall.name == "run_command") {
             runCatching {
                 JSONObject(toolCall.argumentsJson)

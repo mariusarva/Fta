@@ -6,6 +6,8 @@ import io.github.mangi.eta.agent.model.format.CitationFormatter
 import io.github.mangi.eta.agent.model.format.CitationSource
 import io.github.mangi.eta.agent.model.AgentContextSnapshot
 import io.github.mangi.eta.agent.model.AssistantScreenContextProjection
+import io.github.mangi.eta.agent.model.AgentComposerDirectivesCodec
+import io.github.mangi.eta.agent.model.AgentContextReference
 
 import android.content.ComponentName
 import android.content.Intent
@@ -49,6 +51,7 @@ internal object AgentRuntimeWire {
     const val AGENT_UI_HANDOFF_SOURCE = "agent_ui"
     const val ETA_VOICE_HANDOFF_SOURCE = "eta_voice"
     const val SCHEDULED_TASK_HANDOFF_SOURCE = "scheduled_task"
+    const val ETA_MIND_PULSE_HANDOFF_SOURCE = "eta_mind_pulse"
 
     internal class PayloadTooLargeException(sizeBytes: Int) : IllegalArgumentException(
         "Agent Runtime 请求元数据过大（$sizeBytes bytes）；请缩短输入或会话历史后重试"
@@ -119,6 +122,8 @@ internal object AgentRuntimeWire {
     private const val KEY_RUN_ID = "run_id"
     private const val KEY_PROMPT = "prompt"
     private const val KEY_ASSISTANT_SCREEN_CONTEXT = "assistant_screen_context"
+    private const val KEY_EXPLICIT_SKILL_IDS_JSON = "explicit_skill_ids_json"
+    private const val KEY_CONTEXT_REFERENCES_JSON = "context_references_json"
     private const val KEY_CHAT_ONLY = "chat_only"
     private const val KEY_MODEL_SESSION_ID = "model_session_id"
     private const val KEY_PROVIDER_ID = "provider_id"
@@ -205,6 +210,8 @@ internal object AgentRuntimeWire {
         val operation: String = OP_CHAT,
         val rewriteTargetMessageId: String? = null,
         val assistantScreenContext: String = "",
+        val explicitSkillIds: List<String> = emptyList(),
+        val contextReferences: List<AgentContextReference> = emptyList(),
         /** 纯聊天会话：不向模型声明任何工具，只做文本对话。 */
         val chatOnly: Boolean = false,
     ) {
@@ -352,6 +359,20 @@ internal object AgentRuntimeWire {
         putString(KEY_RUN_ID, request.runId)
         AgentWireText.put(this, KEY_PROMPT, request.prompt, payloadDirectory)
         putString(KEY_ASSISTANT_SCREEN_CONTEXT, request.assistantScreenContext)
+        if (request.explicitSkillIds.isNotEmpty()) {
+            val encodedSkills = AgentComposerDirectivesCodec.encodeSkillIdsJson(request.explicitSkillIds)
+            require(encodedSkills.length <= AgentComposerDirectivesCodec.MAX_WIRE_JSON_CHARS) {
+                "显式 Skill 指令列表超过容量预算"
+            }
+            putString(KEY_EXPLICIT_SKILL_IDS_JSON, encodedSkills)
+        }
+        if (request.contextReferences.isNotEmpty()) {
+            val encodedReferences = AgentComposerDirectivesCodec.encodeContextReferencesJson(request.contextReferences)
+            require(encodedReferences.length <= AgentComposerDirectivesCodec.MAX_WIRE_JSON_CHARS) {
+                "显式上下文引用超过容量预算"
+            }
+            putString(KEY_CONTEXT_REFERENCES_JSON, encodedReferences)
+        }
         putBoolean(KEY_CHAT_ONLY, request.chatOnly)
         putString(KEY_MODEL_SESSION_ID, request.modelSessionId)
         putString(KEY_PROVIDER_ID, request.config.providerId)
@@ -536,6 +557,14 @@ internal object AgentRuntimeWire {
             assistantScreenContext = bundle.getString(KEY_ASSISTANT_SCREEN_CONTEXT).orEmpty().also {
                 require(it.length <= AssistantScreenContextProjection.MAX_CHARS) { "助理屏幕上下文超过容量预算" }
             },
+            explicitSkillIds = bundle.getString(KEY_EXPLICIT_SKILL_IDS_JSON)?.let { raw ->
+                require(raw.length <= AgentComposerDirectivesCodec.MAX_WIRE_JSON_CHARS) { "显式 Skill 指令列表超过容量预算" }
+                AgentComposerDirectivesCodec.decodeSkillIdsJson(raw)
+            }.orEmpty(),
+            contextReferences = bundle.getString(KEY_CONTEXT_REFERENCES_JSON)?.let { raw ->
+                require(raw.length <= AgentComposerDirectivesCodec.MAX_WIRE_JSON_CHARS) { "显式上下文引用超过容量预算" }
+                AgentComposerDirectivesCodec.decodeContextReferencesJson(raw)
+            }.orEmpty(),
             operation = bundle.getString("operation")?.also { require(it in setOf(OP_CHAT, OP_COMPACT, OP_REWRITE_REPLY)) } ?: OP_CHAT,
             rewriteTargetMessageId = bundle.getString("rewrite_target_message_id")?.also {
                 require(it.isNotBlank() && it.length <= 256) { "Invalid rewrite target" }

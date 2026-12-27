@@ -147,6 +147,7 @@ internal fun AgentAppShell(
     onConversationTogglePin: (ConversationSummaryUi) -> Unit,
     onConversationRename: (ConversationSummaryUi) -> Unit,
     onConversationExport: (ConversationSummaryUi) -> Unit,
+    onConversationCopyId: (ConversationSummaryUi) -> Unit = {},
     onConversationDelete: (ConversationSummaryUi) -> Unit,
     onOpenPromptStudio: () -> Unit,
     onOpenSkills: () -> Unit,
@@ -258,6 +259,7 @@ internal fun AgentAppShell(
                 onConversationTogglePin = onConversationTogglePin,
                 onConversationRename = onConversationRename,
                 onConversationExport = onConversationExport,
+                onConversationCopyId = onConversationCopyId,
                 onConversationDelete = onConversationDelete,
                 onOpenSettings = onOpenSettings,
                 onOpenModelProviders = onOpenModelProviders,
@@ -810,7 +812,7 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.AppIconSettings -> stringResource(R.string.app_icon_settings_title)
     is AppRoute.DataBackup -> stringResource(R.string.data_backup_title)
     is AppRoute.StorageUsage -> stringResource(R.string.route_storage_usage)
-    is AppRoute.Memory -> stringResource(R.string.route_memory)
+    is AppRoute.Memory -> stringResource(R.string.mind_studio_title)
     is AppRoute.LinuxEnvironment -> stringResource(R.string.route_linux_environment)
     is AppRoute.Workspace -> stringResource(R.string.capability_workspace)
     is AppRoute.SharedFolders -> stringResource(R.string.route_shared_folders)

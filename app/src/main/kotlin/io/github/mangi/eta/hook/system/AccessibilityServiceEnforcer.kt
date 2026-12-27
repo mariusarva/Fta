@@ -762,10 +762,10 @@ internal class AccessibilityServiceEnforcer(
     ): Boolean {
         val directBootFlags = directBootFlags()
         val applicationInfo = try {
-            context.packageManager.getApplicationInfo(
+            context.packageManager.getPackageInfo(
                 APP_PACKAGE,
-                PackageManager.ApplicationInfoFlags.of(directBootFlags.toLong()),
-            )
+                PackageManager.PackageInfoFlags.of(directBootFlags.toLong()),
+            ).applicationInfo ?: return false
         } catch (_: PackageManager.NameNotFoundException) {
             return false
         } catch (failure: RuntimeException) {

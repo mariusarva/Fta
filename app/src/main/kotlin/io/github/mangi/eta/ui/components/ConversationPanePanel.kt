@@ -80,6 +80,7 @@ import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.ui.model.ConversationPaneUiState
 import io.github.mangi.eta.ui.navigation.AppRoute
 import io.github.mangi.eta.ui.model.ConversationSummaryUi
+import io.github.mangi.eta.ui.model.ProactiveDispatchUi
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
@@ -123,6 +124,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Backup
 import top.yukonga.miuix.kmp.icon.symbol.Book
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Clear
+import top.yukonga.miuix.kmp.icon.symbol.Copy
 import top.yukonga.miuix.kmp.icon.symbol.DigitalStatistics
 import top.yukonga.miuix.kmp.icon.symbol.Favorites
 import top.yukonga.miuix.kmp.icon.symbol.Notifications
@@ -163,6 +165,7 @@ internal fun ConversationPanePanel(
     onConversationTogglePin: (ConversationSummaryUi) -> Unit,
     onConversationRename: (ConversationSummaryUi) -> Unit,
     onConversationExport: (ConversationSummaryUi) -> Unit,
+    onConversationCopyId: (ConversationSummaryUi) -> Unit = {},
     onConversationDelete: (ConversationSummaryUi) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenModelProviders: () -> Unit,
@@ -194,6 +197,7 @@ internal fun ConversationPanePanel(
     selectedCharacter: RoleplayChatUi? = null,
 
     onOpenPermissions: () -> Unit,
+    onRequestCloseDrawer: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // state.conversations 已由 AgentAppState 按标题、预览与消息内容过滤。
@@ -302,6 +306,33 @@ isRevealed && miuixBackdrop != null -> Modifier.captureGlassBackdrop(miuixBackdr
                             flingBehavior = flingBehavior,
                             overscrollEffect = null,
                         ) {
+                            val visibleProactiveInbox = if (!isSearching) {
+                                state.proactiveDispatches.take(3)
+                            } else {
+                                emptyList()
+                            }
+                            if (visibleProactiveInbox.isNotEmpty()) {
+                                item(key = "section-proactive-inbox") {
+                                    PaneInboxSectionHeader()
+                                }
+                                items(
+                                    items = visibleProactiveInbox,
+                                    key = { "proactive-${it.id}" },
+                                ) { dispatch ->
+                                    ProactiveInboxRow(
+                                        item = dispatch,
+                                        enabled = !selecting,
+                                        selectionProgress = { 0f },
+                                        onClick = {
+                                            state.onOpenProactiveDispatch(dispatch)
+                                            onRequestCloseDrawer()
+                                        },
+                                        onDismiss = {
+                                            state.onDismissProactiveDispatch(dispatch.id)
+                                        },
+                                    )
+                                }
+                            }
                             if (!isSearching) {
                                 item(key = "pane_workbench") {
                                     PaneWorkbenchSection(
@@ -390,6 +421,7 @@ isRevealed && miuixBackdrop != null -> Modifier.captureGlassBackdrop(miuixBackdr
                                                             onTogglePin = { onConversationTogglePin(conversation) },
                                                             onRename = { onConversationRename(conversation) },
                                                             onExport = { onConversationExport(conversation) },
+                                                            onCopyId = { onConversationCopyId(conversation) },
                                                             onDelete = { onConversationDelete(conversation) },
                                                             onRemoveFromProject = { onConversationRemoveFromProject(conversation) },
                                                         )
@@ -410,7 +442,7 @@ isRevealed && miuixBackdrop != null -> Modifier.captureGlassBackdrop(miuixBackdr
                                 groups.forEachIndexed { groupIndex, group ->
                                     appendConversationRows(
                                         group = group,
-                                        isFirstSection = groupIndex == 0,
+                                        isFirstSection = groupIndex == 0 && visibleProactiveInbox.isEmpty(),
                                         hasWorkbenchAbove = !isSearching,
                                         containerColor = containerColor,
                                         selecting = selecting,
@@ -424,6 +456,7 @@ isRevealed && miuixBackdrop != null -> Modifier.captureGlassBackdrop(miuixBackdr
                                         onConversationTogglePin = onConversationTogglePin,
                                         onConversationRename = onConversationRename,
                                         onConversationExport = onConversationExport,
+                                        onConversationCopyId = onConversationCopyId,
                                         onConversationDelete = onConversationDelete,
                                         onConversationMoveToProject = onConversationMoveToProject,
                                     )
@@ -1103,6 +1136,118 @@ private fun CategoryChip(
 }
 
 @Composable
+private fun PaneInboxSectionHeader() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = ConversationPanelMetrics.PaneHorizontalPadding + ConversationPanelMetrics.RowHorizontalPadding,
+                end = ConversationPanelMetrics.PaneHorizontalPadding + ConversationPanelMetrics.RowHorizontalPadding,
+                top = ConversationPanelMetrics.SectionTopPadding,
+                bottom = ConversationPanelMetrics.SectionBottomPadding,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.mind_inbox_section_title),
+            style = MiuixTheme.textStyles.footnote1,
+            fontWeight = FontWeight.Medium,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+    }
+}
+
+@Composable
+private fun ProactiveInboxRow(
+    item: ProactiveDispatchUi,
+    enabled: Boolean,
+    selectionProgress: () -> Float,
+    onClick: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val dismissLabel = stringResource(R.string.mind_inbox_dismiss_desc)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ConversationPanelMetrics.PaneHorizontalPadding)
+            .graphicsLayer { alpha = 1f - 0.52f * selectionProgress() },
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = ConversationPanelMetrics.RowMinHeight)
+                .squircleSurface(
+                    color = Color.Transparent,
+                    cornerRadius = ConversationPanelMetrics.RowCornerRadius,
+                )
+                .clickable(
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = onClick,
+                )
+                .padding(
+                    start = ConversationPanelMetrics.RowHorizontalPadding,
+                    end = 6.dp,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(ConversationPanelMetrics.ActiveDotSize)
+                    .clip(CircleShape)
+                    .background(colors.primary),
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(vertical = ConversationPanelMetrics.RowVerticalPadding),
+            ) {
+                Text(
+                    text = item.title,
+                    style = MiuixTheme.textStyles.body1.copy(fontSize = 15.sp),
+                    fontWeight = FontWeight.Medium,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (item.preview.isNotBlank()) {
+                    Text(
+                        text = item.preview,
+                        style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp),
+                        color = colors.onSurfaceVariantSummary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(4.dp))
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .clickable(
+                        enabled = enabled,
+                        role = Role.Button,
+                        onClickLabel = dismissLabel,
+                        onClick = onDismiss,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
+                    contentDescription = dismissLabel,
+                    modifier = Modifier.size(14.dp),
+                    tint = colors.onSurfaceVariantActions,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun ConversationSectionHeader(
     group: ConversationDrawerGroup,
     isFirstSection: Boolean,
@@ -1215,6 +1360,7 @@ private fun ConversationHistoryRow(
     onTogglePin: () -> Unit,
     onRename: () -> Unit,
     onExport: () -> Unit,
+    onCopyId: () -> Unit,
     onDelete: () -> Unit,
     onMoveToCategory: () -> Unit = {},
     onMoveToProject: (() -> Unit)? = null,
@@ -1447,6 +1593,7 @@ private fun ConversationHistoryRow(
         )
         val renameText = stringResource(R.string.action_rename)
         val exportText = stringResource(R.string.action_export)
+        val copyIdText = stringResource(R.string.action_copy_conversation_id)
         val deleteText = stringResource(R.string.action_delete)
         val overlayBackdrop = currentGlassOverlayBackdrop() ?: miuixBackdrop
         EtaTopLayer {
@@ -1492,6 +1639,14 @@ private fun ConversationHistoryRow(
                         },
                     )
                 }
+                GlassPopupItem(
+                    text = copyIdText,
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.Copy),
+                    onClick = {
+                        showActionMenu = false
+                        onCopyId()
+                    },
+                )
                 GlassPopupItem(
                     text = exportText,
                     icon = rememberSymbolVector(MiuixIcons.Symbol.Download),
@@ -1724,6 +1879,7 @@ private fun LazyListScope.appendConversationRows(
     onConversationTogglePin: (ConversationSummaryUi) -> Unit,
     onConversationRename: (ConversationSummaryUi) -> Unit,
     onConversationExport: (ConversationSummaryUi) -> Unit,
+    onConversationCopyId: (ConversationSummaryUi) -> Unit = {},
     onConversationDelete: (ConversationSummaryUi) -> Unit,
     onConversationMoveToProject: (ConversationSummaryUi) -> Unit = {},
 ) {
@@ -1744,6 +1900,7 @@ private fun LazyListScope.appendConversationRows(
         onConversationTogglePin = onConversationTogglePin,
         onConversationRename = onConversationRename,
         onConversationExport = onConversationExport,
+        onConversationCopyId = onConversationCopyId,
         onConversationDelete = onConversationDelete,
         onConversationMoveToProject = onConversationMoveToProject,
     )
@@ -1764,6 +1921,7 @@ private fun LazyListScope.appendGroupRows(
     onConversationTogglePin: (ConversationSummaryUi) -> Unit,
     onConversationRename: (ConversationSummaryUi) -> Unit,
     onConversationExport: (ConversationSummaryUi) -> Unit,
+    onConversationCopyId: (ConversationSummaryUi) -> Unit = {},
     onConversationDelete: (ConversationSummaryUi) -> Unit,
     onConversationMoveToProject: (ConversationSummaryUi) -> Unit = {},
     isFirstSection: Boolean = false,
@@ -1817,6 +1975,7 @@ private fun LazyListScope.appendGroupRows(
             onTogglePin = { onConversationTogglePin(conversation) },
             onRename = { onConversationRename(conversation) },
             onExport = { onConversationExport(conversation) },
+            onCopyId = { onConversationCopyId(conversation) },
             onDelete = { onConversationDelete(conversation) },
             onMoveToProject = { onConversationMoveToProject(conversation) },
         )
@@ -1838,6 +1997,7 @@ private fun LazyListScope.appendGroupRows(
             onConversationTogglePin = onConversationTogglePin,
             onConversationRename = onConversationRename,
             onConversationExport = onConversationExport,
+            onConversationCopyId = onConversationCopyId,
             onConversationDelete = onConversationDelete,
             onConversationMoveToProject = onConversationMoveToProject,
         )
