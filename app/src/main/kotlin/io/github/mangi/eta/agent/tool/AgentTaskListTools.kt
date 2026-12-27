@@ -6,6 +6,7 @@ import io.github.mangi.eta.agent.model.AgentToolSchema
 import io.github.mangi.eta.agent.tasklist.TaskListItemSnapshot
 import io.github.mangi.eta.agent.tasklist.TaskListItemStatus
 import io.github.mangi.eta.agent.tasklist.TaskListSnapshot
+import io.github.mangi.eta.agent.workflow.WorkflowEvidence
 import io.github.mangi.eta.agent.workflow.WorkflowStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -483,6 +484,7 @@ internal object AgentTaskListTools {
         val existing = state.steps.map { it.toTaskItem() }
         val expected = if (args.has("expected_revision")) args.optLong("expected_revision", currentRevision) else null
         val action = args.optString("action").trim().lowercase().ifBlank { "set" }
+        var resolvedEvidenceRef: String? = null
 
         val outcome = when (action) {
             "update_step" -> {
@@ -493,8 +495,12 @@ internal object AgentTaskListTools {
                     else -> null
                 }
                 val hasDetail = args.has("detail") || args.has("note")
-                val evidence = args.optString("evidence_call_id").takeIf { it.isNotBlank() }
+                val evidenceCallId = args.optString("evidence_call_id").takeIf { it.isNotBlank() }
                     ?: args.optString("evidence_ref").takeIf { it.isNotBlank() }
+                val targetStepId = args.optString("step_id").takeIf { it.isNotBlank() }
+                    ?: existing.firstOrNull { it.title.equals(args.optString("title").trim(), ignoreCase = true) }?.id
+                val evidence = WorkflowEvidence.reference(scopeId, evidenceCallId.orEmpty(), targetStepId.orEmpty())
+                resolvedEvidenceRef = evidence
                 TaskListPolicy.applyUpdateStep(
                     existing = existing,
                     stepId = args.optString("step_id").takeIf { it.isNotBlank() },
@@ -556,6 +562,7 @@ internal object AgentTaskListTools {
             .put("revision", written.revision)
             .put("stale_merged", ok.staleMerged)
             .put("evidence_call_id", evidenceCallId ?: written.evidenceCallId ?: JSONObject.NULL)
+            .put("evidence_ref", resolvedEvidenceRef ?: JSONObject.NULL)
         if (ok.cleared) {
             payload.put("cleared", true)
         } else {

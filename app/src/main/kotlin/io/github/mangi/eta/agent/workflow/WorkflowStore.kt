@@ -6,6 +6,7 @@ import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -35,6 +36,21 @@ internal object WorkflowStore {
     const val PROPOSAL_KEY = "proposal"
     const val ORIGINAL_REQUEST_KEY = "original_request"
     const val REVIEW_ONLY_KEY = "review_only"
+    /** Nexo `PlanDocument.planId`：计划稳定标识，`plan-<uuid>`，clearSteps 时移除。 */
+    const val PLAN_ID_KEY = "plan_id"
+    /** Nexo `PlanDocument.executionRunId`：最近一次推进该计划的 run id。 */
+    const val EXECUTION_RUN_ID_KEY = "execution_run_id"
+
+    /** scopeId → 当前 run id（`AgentRuntimeRunExecutor` 每轮开头 noteRun 写入）。 */
+    private val runIds = ConcurrentHashMap<String, String>()
+
+    /** 记录当前 scope 正在跑的 run id，供 setPlanSteps / updateStep / adopt 落盘 execution_run_id。 */
+    fun noteRun(scopeId: String, runId: String?) {
+        if (scopeId.isNotBlank() && !runId.isNullOrBlank()) runIds[scopeId] = runId
+    }
+
+    /** 当前 scope 的 run id；没记录过返回 null（调用方保留旧值）。 */
+    fun currentRunId(scopeId: String): String? = runIds[scopeId]?.takeIf { it.isNotBlank() }
     /** 核验文案缺省值：等于它时 UI 不额外展示「核验 · …」。 */
     const val DEFAULT_VERIFICATION = "核对执行结果"
 
@@ -101,6 +117,10 @@ internal object WorkflowStore {
         val originalRequest: String? = null,
         /** Nexo `review_only`：true 表示该计划等待用户确认，未执行。 */
         val reviewOnly: Boolean = false,
+        /** Nexo `PlanDocument.planId`。 */
+        val planId: String? = null,
+        /** Nexo `PlanDocument.executionRunId`。 */
+        val executionRunId: String? = null,
     ) {
         val isEmpty: Boolean get() = goal == null && steps.isEmpty()
     }
@@ -147,13 +167,18 @@ internal object WorkflowStore {
         readSnapshot(context, scopeId)
     }
 
-    /** `plan_manage set` 兼容入口：按标题保留同名步骤的 id/状态/备注，其余重建。 */
+    /** `plan_manage set` 兼容入口：按标题复用步骤 id，进度类字段一律重置（不继承旧状态）。 */
     fun setPlan(context: Context, scopeId: String, titles: List<String>): Snapshot = synchronized(this) {
         val existing = snapshot(context, scopeId).steps.associateBy { it.title }
         val steps = titles.map(String::trim).filter(String::isNotBlank).distinct().take(MAX_STEPS).map { title ->
             val previous = existing[title]
-            previous?.copy(title = title.take(MAX_TITLE))
-                ?: WorkflowStep(id = UUID.randomUUID().toString(), title = title.take(MAX_TITLE))
+            previous?.copy(
+                title = title.take(MAX_TITLE),
+                status = STEP_PENDING,
+                note = "",
+                evidenceRef = null,
+                recoveryVerification = null,
+            ) ?: WorkflowStep(id = UUID.randomUUID().toString(), title = title.take(MAX_TITLE))
         }
         writeSteps(context, scopeId, steps)
     }
@@ -192,6 +217,9 @@ internal object WorkflowStore {
         val root = read(context, scopeId)
         val next = current.revision + 1L
         root.put(REVISION_KEY, next)
+        val planId = current.planId?.takeIf { it.isNotBlank() } ?: ("plan-" + UUID.randomUUID())
+        root.put(PLAN_ID_KEY, planId)
+        (currentRunId(scopeId) ?: current.executionRunId)?.let { root.put(EXECUTION_RUN_ID_KEY, it) }
         if (title != null) root.put(TITLE_KEY, title.take(MAX_TITLE))
         if (proposal != null) root.put(PROPOSAL_KEY, proposal)
         if (originalRequest != null) root.put(ORIGINAL_REQUEST_KEY, originalRequest)
@@ -271,6 +299,10 @@ internal object WorkflowStore {
         val root = read(context, scopeId)
         root.put(REVISION_KEY, current.revision + 1L)
         root.put(REVIEW_ONLY_KEY, false)
+        if (root.optString(PLAN_ID_KEY).isBlank()) {
+            root.put(PLAN_ID_KEY, current.planId?.takeIf { it.isNotBlank() } ?: ("plan-" + UUID.randomUUID()))
+        }
+        currentRunId(scopeId)?.let { root.put(EXECUTION_RUN_ID_KEY, it) }
         if (current.proposal != null && !root.has(PROPOSAL_KEY)) root.put(PROPOSAL_KEY, current.proposal)
         if (current.originalRequest != null && !root.has(ORIGINAL_REQUEST_KEY)) {
             root.put(ORIGINAL_REQUEST_KEY, current.originalRequest)
@@ -295,15 +327,32 @@ internal object WorkflowStore {
         root.put(REVISION_KEY, next)
         if (title != null) root.put(TITLE_KEY, title.take(MAX_TITLE))
         evidenceCallId?.takeIf { it.isNotBlank() }?.let { root.put(EVIDENCE_CALL_ID_KEY, it) }
-        if (steps.isEmpty()) root.remove("steps") else root.put("steps", encodeSteps(steps))
+        if (steps.isEmpty()) {
+            root.remove("steps")
+            root.remove(PLAN_ID_KEY)
+            root.remove(EXECUTION_RUN_ID_KEY)
+        } else {
+            root.put("steps", encodeSteps(steps))
+            if (root.optString(PLAN_ID_KEY).isBlank()) root.put(PLAN_ID_KEY, "plan-" + UUID.randomUUID())
+            currentRunId(scopeId)?.let { root.put(EXECUTION_RUN_ID_KEY, it) }
+        }
         write(context, scopeId, root)
         publish(scopeId, steps)
         readSnapshot(context, scopeId)
     }
 
-    /** 清空清单：步骤清空但 revision 仍 +1，防止旧版本的迟来写入复活清单。 */
+    /** 清空清单：步骤清空但 revision 仍 +1，防止旧版本的迟来写入复活清单；plan_id / execution_run_id 一并移除。 */
     fun clearSteps(context: Context, scopeId: String): Snapshot = synchronized(this) {
-        writeSteps(context, scopeId, emptyList())
+        val snapshot = writeSteps(context, scopeId, emptyList())
+        val root = read(context, scopeId)
+        if (root.has(PLAN_ID_KEY) || root.has(EXECUTION_RUN_ID_KEY)) {
+            root.remove(PLAN_ID_KEY)
+            root.remove(EXECUTION_RUN_ID_KEY)
+            write(context, scopeId, root)
+            readSnapshot(context, scopeId)
+        } else {
+            snapshot
+        }
     }
 
     /** 每次 run 开始时累加轮次，供预算提醒使用。 */
@@ -320,6 +369,11 @@ internal object WorkflowStore {
     /** 注入 prompt 的摘要；空快照返回空串，不占 token。同一份数据只输出一次。 */
     fun contextSummary(context: Context, scopeId: String): String {
         val snapshot = runCatching { snapshot(context, scopeId) }.getOrNull() ?: return ""
+        return contextSummary(snapshot)
+    }
+
+    /** 已有快照时的摘要（调用方只读一次盘，同时喂 `WorkflowInstructions.forRun`）。 */
+    fun contextSummary(snapshot: Snapshot): String {
         if (snapshot.isEmpty) return ""
         return buildString {
             snapshot.goal?.let { goal ->
@@ -461,7 +515,9 @@ internal object WorkflowStore {
 
     /**
      * `set` / `propose` 的 steps 解析：字符串元素或没写 id 的对象，按标题继承旧步骤的
-     * id/状态/备注/依赖等（Fta 旧 `setPlan` 的保留语义），显式字段覆盖继承值。
+     * 身份与计划内容（id / 依赖 / 能力 / 副作用 / 说明 / 核验），**进度类字段一律重置**：
+     * status 只认本次显式传入（缺省 pending），note / evidenceRef / recoveryVerification
+     * 不带旧回执（同名步骤重发 set 不能一上来全显示完成）。
      */
     fun buildSetSteps(array: JSONArray, existing: List<WorkflowStep>): List<WorkflowStep> {
         val out = ArrayList<WorkflowStep>(array.length())
@@ -471,8 +527,13 @@ internal object WorkflowStore {
                 val title = array.optString(index).trim()
                 if (title.isEmpty()) continue
                 val previous = existing.firstOrNull { it.title == title }
-                out += previous?.copy(title = title.take(MAX_TITLE))
-                    ?: WorkflowStep(id = defaultStepId(index), title = title.take(MAX_TITLE))
+                out += previous?.copy(
+                    title = title.take(MAX_TITLE),
+                    status = STEP_PENDING,
+                    note = "",
+                    evidenceRef = null,
+                    recoveryVerification = null,
+                ) ?: WorkflowStep(id = defaultStepId(index), title = title.take(MAX_TITLE))
                 continue
             }
             val title = obj.optString("title").trim()
@@ -486,11 +547,12 @@ internal object WorkflowStore {
     private fun parseStepObject(obj: JSONObject, index: Int, base: WorkflowStep?): WorkflowStep {
         val title = obj.optString("title").trim().ifBlank { "步骤 ${index + 1}" }
         val explicitId = obj.optString("id").trim().takeIf { it.isNotEmpty() }
-        val status = if (obj.has("status")) stepStatusOf(obj.optString("status")) else base?.status ?: STEP_PENDING
+        // 进度类字段只认本次显式传入：不从 base 继承，避免旧进度被新清单继承。
+        val status = if (obj.has("status")) stepStatusOf(obj.optString("status")) else STEP_PENDING
         val note = when {
             obj.has("detail") -> obj.optString("detail").take(MAX_DETAIL)
             obj.has("note") -> obj.optString("note").take(MAX_DETAIL)
-            else -> base?.note.orEmpty()
+            else -> ""
         }
         val description = if (obj.has("description")) obj.optString("description").take(MAX_DETAIL)
         else base?.description.orEmpty()
@@ -524,14 +586,14 @@ internal object WorkflowStore {
         val evidenceRef = when {
             obj.has("evidence_ref") -> obj.optString("evidence_ref").trim().takeIf { it.isNotEmpty() }
             obj.has("evidence_call_id") -> obj.optString("evidence_call_id").trim().takeIf { it.isNotEmpty() }
-            else -> base?.evidenceRef
+            else -> null
         }
         val recovery = when {
             obj.has("recovery_verification") && !obj.isNull("recovery_verification") ->
                 normalizeRecovery(obj.opt("recovery_verification"))
             obj.has("recoveryVerification") && !obj.isNull("recoveryVerification") ->
                 normalizeRecovery(obj.opt("recoveryVerification"))
-            else -> base?.recoveryVerification
+            else -> null
         }
         return WorkflowStep(
             id = explicitId ?: base?.id ?: defaultStepId(index),
@@ -653,19 +715,8 @@ internal object WorkflowStore {
         }
     }.trim()
 
-    private val placeholderChecks = setOf("核对实际结果", "核对执行结果", "检查结果", "验证结果")
-    private val nonAction = Regex(
-        """^(?:(?:抱歉|对不起)[，,。]?\s*)?(?:我|本次|当前|暂时|目前)?(?:无法|不能|不支持|拒绝执行|建议|可能|计划生成失败|生成计划失败)|^(?:风险|说明|错误)(?:[:：]|$)""",
-    )
-
     /** Nexo `WorkflowRequirements.isExecutableReview`：每步要有可执行标题与具体核验。 */
-    fun isExecutableProposal(steps: List<WorkflowStep>): Boolean =
-        steps.size in MIN_STEPS..MAX_STEPS && steps.all { step ->
-            val action = step.title.trim().trim('*').trim()
-            val check = step.verification.trim().trim('*').trim().trimEnd('。', '.')
-            action.length >= 2 && action != "执行已审阅的方案" && !nonAction.containsMatchIn(action) &&
-                check.length >= 4 && check !in placeholderChecks
-        }
+    fun isExecutableProposal(steps: List<WorkflowStep>): Boolean = WorkflowRequirements.isExecutableReview(steps)
 
     /** 数据模型 ↔ 磁盘 JSON 的读写路径（纯函数，单测可脱离 Context）。 */
     fun stateFile(filesDir: File, scopeId: String): File =
@@ -724,6 +775,8 @@ internal object WorkflowStore {
             proposal = root.optString(PROPOSAL_KEY).takeIf { it.isNotBlank() },
             originalRequest = root.optString(ORIGINAL_REQUEST_KEY).takeIf { it.isNotBlank() },
             reviewOnly = root.optBoolean(REVIEW_ONLY_KEY, false),
+            planId = root.optString(PLAN_ID_KEY).takeIf { it.isNotBlank() },
+            executionRunId = root.optString(EXECUTION_RUN_ID_KEY).takeIf { it.isNotBlank() },
         )
     }
 

@@ -76,8 +76,8 @@ internal object WorkflowTools {
             AgentToolSchema.function(
                 name = PLAN,
                 description = "维护目标下的执行计划（与 update_task_list 共用同一份任务清单数据，写入后进度条立即可见）。" +
-                    "set / replace 用步骤列表整体替换计划（字符串或对象；对象缺 id 时按标题保留旧步骤状态），" +
-                    "propose 在计划模式提交待审阅方案（写盘 + review_only，等用户确认，不执行），" +
+                    "set / replace 用步骤列表整体替换计划（字符串或对象；缺 id 时按标题复用步骤 id，状态一律从 pending 起，不继承旧进度），" +
+                    "propose 在计划模式提交待审阅方案（写盘 + review_only，等用户确认，不执行；steps 缺省可用 Markdown 正文兜底），" +
                     "update_step（别名 step / progress）更新单个步骤的状态与 detail/evidence，" +
                     "adopt 做中断恢复，status / get / revision 只读。" +
                     "步骤状态：pending / running / done / blocked；步骤数 1..${WorkflowStore.MAX_STEPS}，同一时刻最多一个 running。",
@@ -99,6 +99,7 @@ internal object WorkflowTools {
                             )
                             .put("title", JSONObject().put("type", "string").put("description", "计划标题（propose / set 用）"))
                             .put("summary", JSONObject().put("type", "string").put("description", "计划目标摘要（propose 用）"))
+                            .put("proposal", JSONObject().put("type", "string").put("description", "Markdown 计划正文（propose 缺 steps 时兜底，按编号步骤 + 核验行解析）"))
                             .put("review_only", JSONObject().put("type", "boolean").put("description", "只存待审阅，不执行"))
                             .put("original_request", JSONObject().put("type", "string").put("description", "提交计划时的原始需求"))
                             .put("step_id", JSONObject().put("type", "string").put("description", "update_step / progress 的目标步骤 id"))
@@ -124,7 +125,7 @@ internal object WorkflowTools {
                                             .put(
                                                 "properties",
                                                 JSONObject()
-                                                    .put("id", JSONObject().put("type", "string").put("description", "短步骤 id；缺省按标题继承或自动 s1, s2…"))
+                                                    .put("id", JSONObject().put("type", "string").put("description", "短步骤 id；缺省按标题复用旧 id，否则自动 s1, s2…"))
                                                     .put("title", JSONObject().put("type", "string").put("description", "简短祈使标题"))
                                                     .put("status", JSONObject().put("type", "string").put("enum", JSONArray(STEP_STATUSES)))
                                                     .put("description", JSONObject().put("type", "string").put("description", "该步骤做什么"))
@@ -179,11 +180,14 @@ internal object WorkflowTools {
                     val snapshot = WorkflowStore.snapshot(context, scopeId)
                     result("ok", snapshot).put("current_revision", snapshot.revision)
                         .put("revision_ref", revisionRef(snapshot.revision))
+                        .put("projection", WorkflowRequirements.projection("", snapshot.steps))
                 }
                 "revision" -> {
                     val snapshot = WorkflowStore.snapshot(context, scopeId)
                     JSONObject().put("ok", true).put("revision", snapshot.revision)
                         .put("revision_ref", revisionRef(snapshot.revision))
+                        .put("plan_id", snapshot.planId ?: JSONObject.NULL)
+                        .put("execution_run_id", snapshot.executionRunId ?: JSONObject.NULL)
                 }
                 "set", "replace" -> {
                     val array = args.optJSONArray("steps") ?: return failure("INVALID_ARGUMENT", "set 需要 steps 数组")
@@ -208,15 +212,27 @@ internal object WorkflowTools {
                 "propose" -> {
                     // Nexo：propose 只在计划模式只读规划期可用，否则 PLAN_PROPOSAL_REVIEW_REQUIRED。
                     if (RunModeSettings.mode(context) != AgentRunMode.PLAN) {
-                        return failure("PLAN_PROPOSAL_REVIEW_REQUIRED", "propose 仅在计划模式下可用")
+                        val request = args.optString("original_request").ifBlank { args.optString("summary") }
+                        val hint = if (request.isNotBlank() && WorkflowRequirements.modifiesPlan(request)) {
+                            "；用户要求修改现有计划，改用 plan_manage(action=set/replace) 或切到计划模式"
+                        } else {
+                            ""
+                        }
+                        return failure("PLAN_PROPOSAL_REVIEW_REQUIRED", "propose 仅在计划模式下可用$hint")
                     }
-                    val array = args.optJSONArray("steps") ?: return failure("INVALID_ARGUMENT", "propose 需要 steps 数组")
                     val current = WorkflowStore.snapshot(context, scopeId)
+                    val array = args.optJSONArray("steps") ?: run {
+                        val markdown = listOf("proposal", "plan", "text")
+                            .firstNotNullOfOrNull { key -> args.optString(key).takeIf { it.isNotBlank() } }
+                            ?: return failure("INVALID_ARGUMENT", "propose 需要 steps 数组或 Markdown 计划正文")
+                        WorkflowRequirements.structuredPlan(markdown)
+                            ?: return failure("PLAN_STRUCTURED_PROPOSAL_REQUIRED", "每个步骤需要可执行标题与具体核验方式")
+                    }
                     val steps = WorkflowStore.buildSetSteps(array, current.steps)
                     if (steps.isEmpty()) {
                         return failure(WorkflowStore.CODE_SIZE, "steps 不能为空（1..${WorkflowStore.MAX_STEPS}）")
                     }
-                    if (!WorkflowStore.isExecutableProposal(steps)) {
+                    if (!WorkflowRequirements.isExecutableReview(steps)) {
                         return failure("PLAN_STRUCTURED_PROPOSAL_REQUIRED", "每个步骤需要可执行标题与具体核验方式")
                     }
                     val proposalText = WorkflowStore.buildProposalText(
@@ -256,20 +272,30 @@ internal object WorkflowTools {
                         args.has("note") -> args.optString("note").take(1000)
                         else -> null
                     }
-                    val evidence = args.optString("evidence_call_id").takeIf { it.isNotBlank() }
+                    val evidenceCallId = args.optString("evidence_call_id").trim().takeIf { it.isNotBlank() }
+                    val currentSteps = WorkflowStore.snapshot(context, scopeId).steps
+                    val targetStepId = currentSteps.firstOrNull { it.id == stepId }?.id
+                        ?: titleFallback?.let { title ->
+                            currentSteps.firstOrNull { it.title.equals(title, ignoreCase = true) }?.id
+                        }
+                        ?: stepId
+                    // Nexo：evidence_call_id 只是回执编号，落盘的是按 scope+step 解析出的回执原文。
+                    val evidenceRef = WorkflowEvidence.reference(scopeId, evidenceCallId.orEmpty(), targetStepId)
                     val snapshot = WorkflowStore.updateStep(
                         context = context,
                         scopeId = scopeId,
                         stepId = stepId,
                         status = statusRaw,
                         note = detail,
-                        evidenceRef = evidence,
+                        evidenceRef = evidenceRef,
                         verifiedNotApplied = args.optBoolean("verified_not_applied", false),
                         expectedRevision = if (args.has("expected_revision")) args.optLong("expected_revision", 0L) else null,
-                        evidenceCallId = evidence,
+                        evidenceCallId = evidenceCallId,
                         titleFallback = titleFallback,
                     )
                     result("ok", snapshot).put("current_revision", snapshot.revision)
+                        .put("evidence_call_id", evidenceCallId ?: JSONObject.NULL)
+                        .put("evidence_ref", evidenceRef ?: JSONObject.NULL)
                 }
                 "adopt" -> {
                     val current = WorkflowStore.snapshot(context, scopeId)
@@ -330,6 +356,8 @@ internal object WorkflowTools {
         put("proposal", snapshot.proposal ?: JSONObject.NULL)
         put("original_request", snapshot.originalRequest ?: JSONObject.NULL)
         put("review_only", snapshot.reviewOnly)
+        put("plan_id", snapshot.planId ?: JSONObject.NULL)
+        put("execution_run_id", snapshot.executionRunId ?: JSONObject.NULL)
         put(
             "steps",
             JSONArray().apply {

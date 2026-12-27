@@ -44,17 +44,26 @@ internal object RunModeSettings {
         }
     }
 
-    /** 注入 system prompt 的模式说明；普通会话不占 token。 */
+    /**
+     * 注入 system prompt 的模式说明；普通会话不占 token。
+     * SIMPLE 保留原有提示，其余模式统一委托 `WorkflowInstructions.forRun`（单一来源，避免双份模式说明）。
+     */
     fun promptHint(mode: AgentRunMode): String = when (mode) {
         AgentRunMode.SIMPLE ->
             "**运行模式：简单模式**。本轮不要调用任何工具，直接对话；" +
                 "需要读设备或联网才能回答时，直接说明拿不到，不要编造。"
-        AgentRunMode.PLAN ->
-            "**运行模式：计划模式**。动手前先用 plan_manage(action=set, steps=[...]) 列出步骤，" +
-                "每完成一步用 plan_manage(action=step, step_id=..., status=completed) 更新，再继续下一步。"
-        AgentRunMode.GOAL ->
-            "**运行模式：持久目标**。如果用户给了要持续推进的事，先用 goal_manage(action=set, title=...) " +
-                "建立目标，再拆计划；每轮结束时回看进度，没完成就继续，完成则 goal_manage(action=complete)。"
-        AgentRunMode.NORMAL -> ""
+        AgentRunMode.PLAN, AgentRunMode.GOAL, AgentRunMode.NORMAL ->
+            io.github.mangi.eta.agent.workflow.WorkflowInstructions.forRun(
+                mode = mode,
+                reviewOnly = false,
+                planReviewStage = false,
+                approved = null,
+                waiting = null,
+                toolsSupported = true,
+                goalObjective = null,
+                goalConstraints = emptyList(),
+                completionCriteria = emptyList(),
+                checkpoint = null,
+            )
     }
 }

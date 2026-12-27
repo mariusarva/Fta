@@ -67,6 +67,8 @@ internal data class WorkflowPlanUi(
     val proposal: String? = null,
     val originalRequest: String? = null,
     val revision: Long = 0,
+    val planId: String? = null,
+    val executionRunId: String? = null,
 ) {
     val total: Int get() = steps.size
     val done: Int get() = steps.count { it.status == AgentTaskStatus.COMPLETED }
@@ -83,6 +85,8 @@ internal fun WorkflowStore.Snapshot.toPlanUi(): WorkflowPlanUi = WorkflowPlanUi(
     proposal = proposal,
     originalRequest = originalRequest,
     revision = revision,
+    planId = planId,
+    executionRunId = executionRunId,
 )
 
 /** 快照兜底：WorkflowStore 读不到时退回工具回执里的 `TaskListSnapshot`。 */

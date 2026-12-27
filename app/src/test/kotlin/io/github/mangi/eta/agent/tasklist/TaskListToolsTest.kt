@@ -387,11 +387,12 @@ class TaskListToolsTest {
         )
         val steps = WorkflowStore.buildSetSteps(array, existing)
         assertEquals(3, steps.size)
-        // 字符串元素按标题继承旧 id / 状态 / 备注 / 能力
+        // 字符串元素按标题继承旧 id / 能力，但进度类字段（status / note）一律重置
         assertEquals("keep-me", steps[0].id)
-        assertEquals(WorkflowStore.STEP_DONE, steps[0].status)
-        assertEquals("已跑完", steps[0].note)
+        assertEquals(WorkflowStore.STEP_PENDING, steps[0].status)
+        assertEquals("", steps[0].note)
         assertEquals(listOf("net"), steps[0].requiredCapabilities)
+        assertEquals("READ", steps[0].effectClass)
         // 对象元素缺 id：自动 s2，新字段解析
         assertEquals("s2", steps[1].id)
         assertEquals("REVERSIBLE_WRITE", steps[1].effectClass)
@@ -402,6 +403,36 @@ class TaskListToolsTest {
         assertEquals(WorkflowStore.STEP_ACTIVE, steps[2].status)
         assertEquals(listOf("gui"), steps[2].requiredCapabilities)
         assertEquals("high", steps[2].estimatedCost)
+    }
+
+    @Test
+    fun sameNameSetResetsProgressAndReusesIds() {
+        val existing = listOf(
+            WorkflowStore.WorkflowStep(
+                id = "keep-me",
+                title = "步骤 1",
+                status = WorkflowStore.STEP_DONE,
+                note = "已跑完",
+                description = "读配置",
+                verification = "核对输出",
+                evidenceRef = "e9",
+                recoveryVerification = "true",
+            ),
+        )
+        // 同名步骤重发 set（模型只给 title + verification）：id 复用，进度清零
+        val steps = WorkflowStore.buildSetSteps(
+            JSONArray("""[{"title":"步骤 1","verification":"重新核对输出"}]"""),
+            existing,
+        )
+        val step = steps.single()
+        assertEquals("keep-me", step.id)
+        assertEquals(WorkflowStore.STEP_PENDING, step.status)
+        assertEquals("", step.note)
+        assertEquals(null, step.evidenceRef)
+        assertEquals(null, step.recoveryVerification)
+        // 计划内容（说明 / 核验）显式值覆盖，缺省沿用
+        assertEquals("重新核对输出", step.verification)
+        assertEquals("读配置", step.description)
     }
 
     @Test
