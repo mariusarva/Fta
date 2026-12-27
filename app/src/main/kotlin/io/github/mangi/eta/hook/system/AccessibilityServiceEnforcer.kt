@@ -765,7 +765,7 @@ internal class AccessibilityServiceEnforcer(
             context.packageManager.getPackageInfo(
                 APP_PACKAGE,
                 PackageManager.PackageInfoFlags.of(directBootFlags.toLong()),
-            ).applicationInfo
+            ).applicationInfo ?: return false
         } catch (_: PackageManager.NameNotFoundException) {
             return false
         } catch (failure: RuntimeException) {
