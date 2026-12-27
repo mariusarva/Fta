@@ -45,6 +45,7 @@ import io.github.mangi.eta.agent.tool.toTaskItem
 import io.github.mangi.eta.agent.workflow.WorkflowStore
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.components.TaskRow
+import io.github.mangi.eta.ui.components.TASK_LIST_PREVIEW_STEPS
 import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardBorder
 import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardSurface
 import io.github.mangi.eta.ui.components.rememberSymbolVector
