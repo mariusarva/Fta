@@ -123,7 +123,6 @@
     <string name="plan_action_pause">Pause</string>
     <string name="plan_action_resume">Resume</string>
     <string name="plan_action_collapse">Collapse</string>
-    <string name="plan_action_expand">Expand</string>
     <string name="plan_dialog_title">Plan progress</string>
     <string name="plan_dialog_close">Close</string>
     <string name="plan_risk_title">Risk summary</string>

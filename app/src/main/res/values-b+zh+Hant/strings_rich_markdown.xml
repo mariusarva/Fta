@@ -123,7 +123,6 @@
     <string name="plan_action_pause">暫停</string>
     <string name="plan_action_resume">繼續</string>
     <string name="plan_action_collapse">收起</string>
-    <string name="plan_action_expand">展開</string>
     <string name="plan_dialog_title">計劃執行進度</string>
     <string name="plan_dialog_close">關閉</string>
     <string name="plan_risk_title">風險摘要</string>

@@ -1,5 +1,6 @@
 package io.github.mangi.eta.ui.components
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -149,7 +151,8 @@ internal fun TaskProgressBar(
 
     Row(
         modifier = modifier
-            .then(if (collapsedNow) Modifier else Modifier.fillMaxWidth())
+            .then(if (collapsedNow) Modifier.fillMaxWidth().wrapContentWidth(Alignment.End) else Modifier.fillMaxWidth())
+            .animateContentSize()
             .padding(horizontal = 14.dp, vertical = 4.dp)
             .shadow(4.dp, shape, clip = false, ambientColor = colors.onSurface.copy(alpha = cardShadowAlpha), spotColor = colors.onSurface.copy(alpha = cardShadowAlpha))
             .clip(shape)
@@ -201,7 +204,7 @@ internal fun TaskProgressBar(
                     maxLines = 1,
                 )
             }
-        } else if (allDone) {
+        } else if (allDone && !collapsedNow) {
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
@@ -211,7 +214,7 @@ internal fun TaskProgressBar(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = stringResource(if (collapsedNow) R.string.plan_action_expand else R.string.plan_action_collapse),
+                    text = stringResource(R.string.plan_action_collapse),
                     style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                     color = accent,
                     maxLines = 1,
