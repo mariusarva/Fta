@@ -67,12 +67,10 @@ internal fun ArchivedTaskListWorkRow(
         if (!scopeId.isNullOrBlank()) AgentTaskListStore.refresh(context, scopeId)
     }
     val liveTasks = scopeId?.let { all[AgentTaskListStore.scopeKey(it)] }.orEmpty()
-    val stored = remember(scopeId, liveTasks) {
-        scopeId?.takeIf { it.isNotBlank() }?.let { scope ->
-            runCatching { WorkflowStore.snapshot(context, scope) }.getOrNull()
-        }
+    val stored = scopeId?.takeIf { it.isNotBlank() }?.let { scope ->
+        runCatching { WorkflowStore.snapshot(context, scope) }.getOrNull()
     }
-    val plan = remember(snapshot, stored) {
+    val plan = run {
         val fromStore = stored?.takeIf { it.steps.isNotEmpty() || it.reviewOnly }
         fromStore?.toPlanUi() ?: snapshot.toPlanUi()
     }

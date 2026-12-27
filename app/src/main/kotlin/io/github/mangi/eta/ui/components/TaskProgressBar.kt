@@ -1,6 +1,5 @@
 package io.github.mangi.eta.ui.components
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -89,8 +87,6 @@ internal fun taskListHeaderState(
  * 输入框上方的计划 dock（照 Nexo `PendingActionBar` / `WorkflowStatusCard`）：
  * 48dp 圆角条，左侧 30dp 图标块 + 单行摘要「计划执行中 (done/total)」+ 右侧「暂停 / 继续」，
  * 点整条打开 [WorkflowDecisionDialog]。
- *
- * Fta 自有交互（✕ dismiss、完成 4 秒收拢药丸、26dp 还原钮、Prefs 持久化三布尔）已全部移除。
  */
 @Composable
 internal fun TaskProgressBar(
@@ -107,23 +103,13 @@ internal fun TaskProgressBar(
     LaunchedEffect(storeKey) { AgentTaskListStore.refresh(appContext, conversationId) }
     val tasks = all[storeKey].orEmpty()
     if (tasks.isEmpty()) return
-    val staleRun = remember(storeKey, tasks, isStreaming) {
-        val active = WorkflowStore.currentRunId(storeKey)
-        if (active.isNullOrBlank()) {
-            false
-        } else {
-            val run = runCatching { WorkflowStore.snapshot(appContext, storeKey) }.getOrNull()?.executionRunId
-            !run.isNullOrBlank() && run != active
-        }
-    }
+    val activeRun = WorkflowStore.currentRunId(storeKey)
+    val diskRun = runCatching { WorkflowStore.snapshot(appContext, storeKey) }.getOrNull()?.executionRunId
+    val staleRun = !activeRun.isNullOrBlank() && !diskRun.isNullOrBlank() && diskRun != activeRun
     if (staleRun) return
-    val stored = remember(storeKey, tasks) {
-        runCatching { WorkflowStore.snapshot(appContext, storeKey) }.getOrNull()
-    }
-    val plan: WorkflowPlanUi = remember(tasks, stored) {
-        stored?.takeIf { it.steps.isNotEmpty() || it.reviewOnly }?.toPlanUi()
-            ?: WorkflowPlanUi(title = null, steps = tasks)
-    }
+    val stored = runCatching { WorkflowStore.snapshot(appContext, storeKey) }.getOrNull()
+    val plan: WorkflowPlanUi = stored?.takeIf { it.steps.isNotEmpty() || it.reviewOnly }?.toPlanUi()
+        ?: WorkflowPlanUi(title = null, steps = tasks)
     val completed = plan.done
     val total = plan.total
     val allDone = plan.allDone && !isStreaming
@@ -147,20 +133,17 @@ internal fun TaskProgressBar(
     val cardShadowAlpha = 0.10f * (0.4f + 0.6f * cardBg.alpha.coerceIn(0f, 1f))
     val accent = if (allDone) StatusSuccess else colors.primary
     var showDialog by rememberSaveable { mutableStateOf(false) }
-    var collapsed by rememberSaveable(storeKey) { mutableStateOf(false) }
-    val collapsedNow = collapsed && allDone
 
     Row(
         modifier = modifier
-            .then(if (collapsedNow) Modifier.fillMaxWidth().wrapContentWidth(Alignment.End) else Modifier.fillMaxWidth())
-            .animateContentSize()
+            .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 4.dp)
             .shadow(4.dp, shape, clip = false, ambientColor = colors.onSurface.copy(alpha = cardShadowAlpha), spotColor = colors.onSurface.copy(alpha = cardShadowAlpha))
             .clip(shape)
             .background(cardBg, shape)
             .border(0.5.dp, cardBorderColor, shape)
             .heightIn(min = 48.dp)
-            .clickable { if (collapsedNow) collapsed = false else showDialog = true }
+            .clickable { showDialog = true }
             .padding(horizontal = 12.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -179,14 +162,12 @@ internal fun TaskProgressBar(
                 tint = accent,
             )
         }
-        if (!collapsedNow) {
-            Text(
-                text = summary,
-                style = MiuixTheme.textStyles.body2.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Medium),
-                color = colors.onSurface,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        Text(
+            text = summary,
+            style = MiuixTheme.textStyles.body2.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Medium),
+            color = colors.onSurface,
+            modifier = Modifier.weight(1f),
+        )
         if (actionLabel != null) {
             Box(
                 modifier = Modifier
@@ -200,22 +181,6 @@ internal fun TaskProgressBar(
             ) {
                 Text(
                     text = actionLabel,
-                    style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
-                    color = accent,
-                    maxLines = 1,
-                )
-            }
-        } else if (allDone && !collapsedNow) {
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(accent.copy(alpha = if (isDark) 0.22f else 0.12f), CircleShape)
-                    .clickable { collapsed = !collapsed }
-                    .padding(horizontal = 11.dp, vertical = 5.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(R.string.plan_action_collapse),
                     style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                     color = accent,
                     maxLines = 1,
