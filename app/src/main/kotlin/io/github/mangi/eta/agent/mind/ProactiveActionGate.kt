@@ -576,7 +576,7 @@ internal class ProactiveActionGate(
             add("skills_install_from_github")
             add("generate_image")
             add(AgentSubagentToolCatalog.TOOL_NAME)
-            add(AgentSubagentToolCatalog.LEGACY_PROFILE_TOOL_NAME)
+            add(AgentSubagentToolCatalog.PROFILE_TOOL_NAME)
             addAll(ScheduledTaskToolCatalog.manageNames)
             addAll(ScheduledTaskToolCatalog.selfRunNames)
             addAll(

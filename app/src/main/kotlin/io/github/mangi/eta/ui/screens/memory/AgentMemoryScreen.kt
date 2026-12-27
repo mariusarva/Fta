@@ -78,7 +78,6 @@ import io.github.mangi.eta.ui.components.TopLayer
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.components.rememberDraftTextFieldState
 import io.github.mangi.eta.ui.components.rememberSymbolVector
-import io.github.mangi.eta.ui.layout.MaxPageContentWidth
 import io.github.mangi.eta.ui.layout.horizontalCutoutPadding
 import io.github.mangi.eta.ui.markdown.ANSWER_LINE_HEIGHT_SP
 import io.github.mangi.eta.ui.markdown.MarkdownTone
@@ -140,6 +139,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import top.yukonga.miuix.kmp.utils.springAnimateToPage
+
+/** 与 AdaptivePageLayout 的 MaxPageContentWidth 对齐；该常量在那边是 private，这里独立持有一份只读副本。 */
+private val MemoryMaxContentWidth = 800.dp
 
 private val StudioTabsOrder = listOf(
     MindVolume.FOCUS,
@@ -369,7 +371,7 @@ internal fun AgentMemoryScreen(
                     backdrop = backdrop ?: fallbackBackdrop,
                     surfaceAlpha = if (backdrop != null && contentUnderTopBar) 1f else 0f,
                     modifier = Modifier
-                        .widthIn(max = MaxPageContentWidth)
+                        .widthIn(max = MemoryMaxContentWidth)
                         .fillMaxWidth()
                         .padding(horizontal = GlassTopAppBarDefaults.HorizontalPadding)
                         .padding(top = 6.dp, bottom = 12.dp),
