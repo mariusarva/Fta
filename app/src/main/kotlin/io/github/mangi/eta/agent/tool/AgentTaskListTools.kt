@@ -425,31 +425,32 @@ internal object AgentTaskListTools {
             else -> TaskListWriteResult.Failure("UNKNOWN_ACTION", "未知 action：$action（支持 set / update_step）")
         }
 
-        if (outcome is TaskListWriteResult.Failure) {
-            return toolResult(
+        val ok = when (outcome) {
+            is TaskListWriteResult.Failure -> return toolResult(
                 JSONObject()
                     .put("ok", false)
                     .put("code", outcome.code)
                     .put("error", outcome.message),
             )
+            is TaskListWriteResult.Ok -> outcome
         }
         val title = if (action == "set" || action.isEmpty()) {
             args.optString("title").takeIf { it.isNotBlank() } ?: state.title
         } else {
             state.title
         }
-        val written = if (outcome.cleared) {
+        val written = if (ok.cleared) {
             WorkflowStore.clearSteps(context, scopeId)
         } else {
-            WorkflowStore.writeSteps(context, scopeId, outcome.items.map { it.toWorkflowStep() }, title)
+            WorkflowStore.writeSteps(context, scopeId, ok.items.map { it.toWorkflowStep() }, title)
         }
-        val finalItems = if (outcome.cleared) emptyList() else outcome.items
+        val finalItems = if (ok.cleared) emptyList() else ok.items
         val payload = JSONObject()
             .put("ok", true)
             .put("count", finalItems.size)
             .put("revision", written.revision)
-            .put("stale_merged", outcome.staleMerged)
-        if (outcome.cleared) {
+            .put("stale_merged", ok.staleMerged)
+        if (ok.cleared) {
             payload.put("cleared", true)
         } else {
             payload
