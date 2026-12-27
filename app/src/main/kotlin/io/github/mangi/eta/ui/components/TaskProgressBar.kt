@@ -14,8 +14,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -293,8 +295,8 @@ internal fun TaskProgressBar(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     val visibleTasks = if (showAll || tasks.size <= TASK_LIST_PREVIEW_STEPS) tasks else tasks.take(TASK_LIST_PREVIEW_STEPS)
-                    visibleTasks.forEach { task ->
-                        key(task.id) { TaskRow(task) }
+                    visibleTasks.forEachIndexed { index, task ->
+                        key(task.id) { TaskRow(task, index, index < visibleTasks.lastIndex) }
                     }
                     if (tasks.size > TASK_LIST_PREVIEW_STEPS) {
                         Text(
@@ -319,7 +321,7 @@ internal fun TaskProgressBar(
 }
 
 @Composable
-private fun TaskRow(task: AgentTaskItem) {
+private fun TaskRow(task: AgentTaskItem, index: Int, showConnector: Boolean) {
     val colors = MiuixTheme.colorScheme
     // StatusError 是 @Composable getter，先取值再进分支，避免在非组合上下文里读。
     val errorColor = StatusError
@@ -340,32 +342,66 @@ private fun TaskRow(task: AgentTaskItem) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .height(IntrinsicSize.Min)
                 .padding(vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Top,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(9.dp)
-                    .clip(CircleShape)
-                    .background(
-                        when (task.status) {
-                            AgentTaskStatus.COMPLETED -> StatusSuccess
-                            AgentTaskStatus.IN_PROGRESS -> colors.primary
-                            AgentTaskStatus.BLOCKED -> errorColor
-                            AgentTaskStatus.PENDING -> colors.onSurface.copy(alpha = 0.18f)
-                        },
-                    ),
-            )
+            val statusColor = when (task.status) {
+                AgentTaskStatus.COMPLETED -> StatusSuccess
+                AgentTaskStatus.IN_PROGRESS -> colors.primary
+                AgentTaskStatus.BLOCKED -> errorColor
+                AgentTaskStatus.PENDING -> colors.onSurface.copy(alpha = 0.18f)
+            }
+            Column(
+                modifier = Modifier.padding(top = 2.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(statusColor.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (task.status == AgentTaskStatus.COMPLETED) {
+                        Text(
+                            text = "✓",
+                            color = StatusSuccess,
+                            style = MiuixTheme.textStyles.footnote2.copy(
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            maxLines = 1,
+                        )
+                    } else {
+                        Text(
+                            text = (index + 1).toString(),
+                            color = statusColor,
+                            style = MiuixTheme.textStyles.footnote2.copy(
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            maxLines = 1,
+                        )
+                    }
+                }
+                if (showConnector) {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 3.dp)
+                            .width(1.dp)
+                            .fillMaxHeight()
+                            .background(statusColor.copy(alpha = 0.18f)),
+                    )
+                }
+            }
             Spacer(Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = task.title,
                     style = MiuixTheme.textStyles.footnote2.copy(
-                        fontSize = 12.5.sp,
-                        fontWeight = when (task.status) {
-                            AgentTaskStatus.IN_PROGRESS, AgentTaskStatus.BLOCKED -> FontWeight.Medium
-                            else -> FontWeight.Normal
-                        },
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
                     ),
                     color = when (task.status) {
                         AgentTaskStatus.PENDING -> colors.onSurfaceVariantSummary
@@ -383,12 +419,20 @@ private fun TaskRow(task: AgentTaskItem) {
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                } else if (task.status == AgentTaskStatus.IN_PROGRESS) {
+                    Text(
+                        text = stringResource(R.string.task_list_step_running),
+                        style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
+                        color = colors.onSurfaceVariantSummary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
         if (expanded) {
             Column(
-                modifier = Modifier.padding(start = 17.dp, bottom = 3.dp, end = 2.dp),
+                modifier = Modifier.padding(start = 32.dp, bottom = 3.dp, end = 2.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 task.description?.takeIf { it.isNotBlank() }?.let { description ->
