@@ -132,10 +132,15 @@ internal class AgentRuntimeRunExecutor(
                 cacheRoot = appContext.cacheDir,
                 baseClient = AgentHttpClient.client,
             )
-            val skillContext = SkillContext(
-                installedSkills = skillIndexService.listInstalledSkills()
-                    .filter { SkillCompatibilityChecker.evaluate(it).available },
-            )
+            val skillContext = runCatching {
+                SkillContext(
+                    installedSkills = skillIndexService.listInstalledSkills()
+                        .filter { SkillCompatibilityChecker.evaluate(it).available },
+                )
+            }.getOrElse { error ->
+                AndroidAgentLogger.warn("Agent skill index load skipped: type=${error.safeLogType()}")
+                SkillContext.EMPTY
+            }
             val memoryEnabled = runBlocking { AgentMemoryRepository.isEnabled() }
             val uiPayload = request.handoff
                 ?.takeIf { it.source == AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE }
@@ -667,14 +672,8 @@ internal class AgentRuntimeRunExecutor(
             isolatedProactiveBrowser?.let { sessionToDispose ->
                 proactiveBrowserDisposeRequested.set(true)
                 runCatching {
-                    val mainLooper = Looper.getMainLooper()
-                    val disposeOnMain = {
+                    Handler(Looper.getMainLooper()).post {
                         runCatching { sessionToDispose.releaseIdlePage(dispose = true) }
-                    }
-                    if (Looper.myLooper() == mainLooper) {
-                        disposeOnMain()
-                    } else {
-                        Handler(mainLooper).post { disposeOnMain() }
                     }
                 }
             }
