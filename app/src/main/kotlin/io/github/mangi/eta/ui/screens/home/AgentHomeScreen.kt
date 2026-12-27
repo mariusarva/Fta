@@ -137,6 +137,8 @@ internal fun AgentHomeScreen(
                     focusOverview = state.focusOverview,
                     proactiveCallbacks = state.proactiveCallbacks,
                     isDrawerOpen = isDrawerOpen,
+                    composerState = state.composerState,
+                    composerCallbacks = state.composerCallbacks,
                     modifier = modifier,
                 )
             }

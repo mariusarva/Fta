@@ -124,6 +124,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Backup
 import top.yukonga.miuix.kmp.icon.symbol.Book
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Clear
+import top.yukonga.miuix.kmp.icon.symbol.Copy
 import top.yukonga.miuix.kmp.icon.symbol.DigitalStatistics
 import top.yukonga.miuix.kmp.icon.symbol.Favorites
 import top.yukonga.miuix.kmp.icon.symbol.Notifications
@@ -164,6 +165,7 @@ internal fun ConversationPanePanel(
     onConversationTogglePin: (ConversationSummaryUi) -> Unit,
     onConversationRename: (ConversationSummaryUi) -> Unit,
     onConversationExport: (ConversationSummaryUi) -> Unit,
+    onConversationCopyId: (ConversationSummaryUi) -> Unit = {},
     onConversationDelete: (ConversationSummaryUi) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenModelProviders: () -> Unit,
@@ -419,6 +421,7 @@ isRevealed && miuixBackdrop != null -> Modifier.captureGlassBackdrop(miuixBackdr
                                                             onTogglePin = { onConversationTogglePin(conversation) },
                                                             onRename = { onConversationRename(conversation) },
                                                             onExport = { onConversationExport(conversation) },
+                                                            onCopyId = { onConversationCopyId(conversation) },
                                                             onDelete = { onConversationDelete(conversation) },
                                                             onRemoveFromProject = { onConversationRemoveFromProject(conversation) },
                                                         )
@@ -453,6 +456,7 @@ isRevealed && miuixBackdrop != null -> Modifier.captureGlassBackdrop(miuixBackdr
                                         onConversationTogglePin = onConversationTogglePin,
                                         onConversationRename = onConversationRename,
                                         onConversationExport = onConversationExport,
+                                        onConversationCopyId = onConversationCopyId,
                                         onConversationDelete = onConversationDelete,
                                         onConversationMoveToProject = onConversationMoveToProject,
                                     )
@@ -1356,6 +1360,7 @@ private fun ConversationHistoryRow(
     onTogglePin: () -> Unit,
     onRename: () -> Unit,
     onExport: () -> Unit,
+    onCopyId: () -> Unit,
     onDelete: () -> Unit,
     onMoveToCategory: () -> Unit = {},
     onMoveToProject: (() -> Unit)? = null,
@@ -1588,6 +1593,7 @@ private fun ConversationHistoryRow(
         )
         val renameText = stringResource(R.string.action_rename)
         val exportText = stringResource(R.string.action_export)
+        val copyIdText = stringResource(R.string.action_copy_conversation_id)
         val deleteText = stringResource(R.string.action_delete)
         val overlayBackdrop = currentGlassOverlayBackdrop() ?: miuixBackdrop
         EtaTopLayer {
@@ -1633,6 +1639,14 @@ private fun ConversationHistoryRow(
                         },
                     )
                 }
+                GlassPopupItem(
+                    text = copyIdText,
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.Copy),
+                    onClick = {
+                        showActionMenu = false
+                        onCopyId()
+                    },
+                )
                 GlassPopupItem(
                     text = exportText,
                     icon = rememberSymbolVector(MiuixIcons.Symbol.Download),
@@ -1865,6 +1879,7 @@ private fun LazyListScope.appendConversationRows(
     onConversationTogglePin: (ConversationSummaryUi) -> Unit,
     onConversationRename: (ConversationSummaryUi) -> Unit,
     onConversationExport: (ConversationSummaryUi) -> Unit,
+    onConversationCopyId: (ConversationSummaryUi) -> Unit = {},
     onConversationDelete: (ConversationSummaryUi) -> Unit,
     onConversationMoveToProject: (ConversationSummaryUi) -> Unit = {},
 ) {
@@ -1885,6 +1900,7 @@ private fun LazyListScope.appendConversationRows(
         onConversationTogglePin = onConversationTogglePin,
         onConversationRename = onConversationRename,
         onConversationExport = onConversationExport,
+        onConversationCopyId = onConversationCopyId,
         onConversationDelete = onConversationDelete,
         onConversationMoveToProject = onConversationMoveToProject,
     )
@@ -1905,6 +1921,7 @@ private fun LazyListScope.appendGroupRows(
     onConversationTogglePin: (ConversationSummaryUi) -> Unit,
     onConversationRename: (ConversationSummaryUi) -> Unit,
     onConversationExport: (ConversationSummaryUi) -> Unit,
+    onConversationCopyId: (ConversationSummaryUi) -> Unit = {},
     onConversationDelete: (ConversationSummaryUi) -> Unit,
     onConversationMoveToProject: (ConversationSummaryUi) -> Unit = {},
     isFirstSection: Boolean = false,
@@ -1958,6 +1975,7 @@ private fun LazyListScope.appendGroupRows(
             onTogglePin = { onConversationTogglePin(conversation) },
             onRename = { onConversationRename(conversation) },
             onExport = { onConversationExport(conversation) },
+            onCopyId = { onConversationCopyId(conversation) },
             onDelete = { onConversationDelete(conversation) },
             onMoveToProject = { onConversationMoveToProject(conversation) },
         )
@@ -1979,6 +1997,7 @@ private fun LazyListScope.appendGroupRows(
             onConversationTogglePin = onConversationTogglePin,
             onConversationRename = onConversationRename,
             onConversationExport = onConversationExport,
+            onConversationCopyId = onConversationCopyId,
             onConversationDelete = onConversationDelete,
             onConversationMoveToProject = onConversationMoveToProject,
         )

@@ -8,9 +8,12 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.key
@@ -22,6 +25,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,12 +58,15 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -74,7 +81,6 @@ import io.github.mangi.eta.agent.model.AgentFileReferenceKind
 import io.github.mangi.eta.ui.model.PendingFileReferenceUi
 import java.io.File
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -86,6 +92,7 @@ import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.glass.GlassTransformPopup
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
+import top.yukonga.miuix.kmp.glass.glassPress
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.material.GlassShape
@@ -98,6 +105,8 @@ import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.File
 import top.yukonga.miuix.kmp.icon.symbol.Folder
 import top.yukonga.miuix.kmp.icon.symbol.Image
+import top.yukonga.miuix.kmp.icon.symbol.Link
+import top.yukonga.miuix.kmp.icon.symbol.Widget
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 
 internal val ChatInputPopupMargin = 8.dp
@@ -184,6 +193,7 @@ internal fun rememberInputBarPopupLayout(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun AgentAttachmentPickerButton(
     glassBackdrop: Backdrop?,
@@ -192,9 +202,12 @@ internal fun AgentAttachmentPickerButton(
     onAttachFiles: (List<String>) -> Unit,
     onAttachFolder: (String) -> Unit,
     onAttachFilePath: (String) -> Unit,
+    onTriggerReference: (() -> Unit)? = null,
+    onTriggerCommand: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     var showPopup by remember { mutableStateOf(false) }
     var showPathDialog by remember { mutableStateOf(false) }
     var showPhotoPickerFallbackDialog by remember { mutableStateOf(false) }
@@ -272,12 +285,11 @@ internal fun AgentAttachmentPickerButton(
         anchorBottomPx = buttonBottomPx,
         measuredHeightPx = measuredPopupHeightPx,
     )
+    val buttonInteractionSource = remember { MutableInteractionSource() }
     Box(modifier = modifier) {
-        IconButton(
-            onClick = { showPopup = true },
-            minWidth = ChatInputControlHitSize,
-            minHeight = ChatInputControlHitSize,
+        Box(
             modifier = Modifier
+                .size(ChatInputControlHitSize)
                 .glassPopupAnchor(
                     anchor = popupAnchor,
                     cornerRadius = ChatInputControlVisualSize / 2,
@@ -286,7 +298,24 @@ internal fun AgentAttachmentPickerButton(
                     val bounds = it.boundsInWindow()
                     buttonTopPx = bounds.top
                     buttonBottomPx = bounds.bottom
-                },
+                }
+                .clip(CircleShape)
+                .glassPress(buttonInteractionSource)
+                .combinedClickable(
+                    interactionSource = buttonInteractionSource,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = { showPopup = true },
+                    onLongClick = if (onTriggerCommand != null) {
+                        {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onTriggerCommand()
+                        }
+                    } else {
+                        null
+                    },
+                ),
+            contentAlignment = Alignment.Center,
         ) {
             // 与深度/审批胶囊、麦克风、运行键同一个玻璃圆，不再是裸图标
             Box(
@@ -317,6 +346,8 @@ internal fun AgentAttachmentPickerButton(
         val optionIcons = remember(symbolImage, symbolFile, symbolFolder, symbolEdit) {
             listOf(symbolImage, symbolFile, symbolFolder, symbolEdit)
         }
+        val referenceIcon = rememberSymbolVector(MiuixIcons.Symbol.Link)
+        val commandIcon = rememberSymbolVector(MiuixIcons.Symbol.Widget)
         EtaTopLayer {
             GlassTransformPopup(
                 show = showPopup,
@@ -345,6 +376,31 @@ internal fun AgentAttachmentPickerButton(
                             onSelectOption(index)
                         },
                     )
+                }
+                if (onTriggerReference != null || onTriggerCommand != null) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    if (onTriggerReference != null) {
+                        GlassPopupItem(
+                            text = "引用上下文 (@)",
+                            icon = referenceIcon,
+                            onClick = {
+                                showPopup = false
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onTriggerReference()
+                            },
+                        )
+                    }
+                    if (onTriggerCommand != null) {
+                        GlassPopupItem(
+                            text = "快捷命令 (/)",
+                            icon = commandIcon,
+                            onClick = {
+                                showPopup = false
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onTriggerCommand()
+                            },
+                        )
+                    }
                 }
             }
         }

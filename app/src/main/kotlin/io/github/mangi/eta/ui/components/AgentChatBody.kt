@@ -39,6 +39,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -113,6 +115,10 @@ import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.repository.ConversationBranchBoundary
 import io.github.mangi.eta.ui.app.AgentConversationRevisionReducer
 import io.github.mangi.eta.ui.layout.rememberFloatingBottomBarInsets
+import io.github.mangi.eta.ui.components.composer.ComposerOverflowDockLayout
+import io.github.mangi.eta.ui.components.composer.ComposerPopupOverlay
+import io.github.mangi.eta.ui.model.ComposerCallbacks
+import io.github.mangi.eta.ui.model.ComposerUiState
 import io.github.mangi.eta.ui.markdown.StreamingMarkdownStateCache
 import io.github.mangi.eta.agent.ask.AskAnswer
 import io.github.mangi.eta.agent.ask.PendingAsk
@@ -239,6 +245,8 @@ internal fun AgentChatBody(
     focusOverview: QuietDeskFocusOverviewUi = QuietDeskFocusOverviewUi(),
     proactiveCallbacks: ProactiveHomeCallbacks = ProactiveHomeCallbacks.Empty,
     isDrawerOpen: Boolean = false,
+    composerState: ComposerUiState = ComposerUiState(),
+    composerCallbacks: ComposerCallbacks = ComposerCallbacks.Empty,
     topInset: Dp = 0.dp,
     modifier: Modifier = Modifier,
     conversationId: String = "",
@@ -438,6 +446,9 @@ internal fun AgentChatBody(
             quietDeskDispatches = quietDeskDispatches,
             focusOverview = focusOverview,
             proactiveCallbacks = proactiveCallbacks,
+            composerState = composerState,
+            composerCallbacks = composerCallbacks,
+            isDrawerOpen = isDrawerOpen,
             topInset = topInset,
             modifier = modifier,
         )
@@ -512,6 +523,9 @@ private fun AgentChatScaffold(
     focusOverview: QuietDeskFocusOverviewUi,
     proactiveCallbacks: ProactiveHomeCallbacks,
     topInset: Dp,
+    composerState: ComposerUiState = ComposerUiState(),
+    composerCallbacks: ComposerCallbacks = ComposerCallbacks.Empty,
+    isDrawerOpen: Boolean = false,
     modifier: Modifier = Modifier,
     allTurns: List<ChatTurnEntry> = emptyList(),
     pendingJumpMessageId: String? = null,
@@ -537,6 +551,11 @@ private fun AgentChatScaffold(
         if (allTurns.isNotEmpty()) allTurns else visibleMessages.toChatTurns()
     }
     val chatBackdrop = rememberGlassBackdrop()
+    val bottomBarInsets = rememberFloatingBottomBarInsets(
+        baseInsets = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
+        fixedBottomPadding = 10.dp,
+    )
+    var inputBarHeightPx by remember { mutableIntStateOf(0) }
 
     // 把手与面板分处两行，共享同一份展开状态。
     val turnNavigatorState = rememberChatTurnNavigatorState()
@@ -584,8 +603,15 @@ private fun AgentChatScaffold(
         LocalCustomContinue provides customContinueHandler,
         LocalChatOverlayAvoid provides chatOverlayAvoid,
     ) {
+    ComposerOverflowDockLayout(
+        imeAvoidanceEnabled = !isDrawerOpen,
+        bottomBarInsets = bottomBarInsets,
+        anchorHeightPx = { inputBarHeightPx },
+        topSafeInset = topInset,
+        modifier = modifier,
+        stageContent = {
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(
             left = 0.dp,
@@ -632,6 +658,10 @@ private fun AgentChatScaffold(
                 messageEdit = messageEdit,
                 glassBackdrop = chatBackdrop,
                 backdropReady = chatBackdropActive,
+                composerState = composerState,
+                composerCallbacks = composerCallbacks,
+                onInputBarHeightChanged = { inputBarHeightPx = it },
+                bottomBarInsetsOverride = bottomBarInsets,
                 onSubmit = onSubmit,
                 onInterruptAndSubmit = onInterruptAndSubmit,
                 onSteerQueuedMessage = onSteerQueuedMessage,
@@ -796,6 +826,15 @@ private fun AgentChatScaffold(
         }
         }
     }
+    },
+        overlayContent = {
+            ComposerPopupOverlay(
+                state = composerState.popup,
+                callbacks = composerCallbacks,
+                backdrop = chatBackdrop,
+            )
+        },
+    )
     }
 }
 
@@ -1616,6 +1655,10 @@ private fun AgentChatBottomBar(
     messageEdit: MessageEditUiState?,
     glassBackdrop: Backdrop?,
     backdropReady: Boolean = true,
+    composerState: ComposerUiState = ComposerUiState(),
+    composerCallbacks: ComposerCallbacks = ComposerCallbacks.Empty,
+    onInputBarHeightChanged: ((Int) -> Unit)? = null,
+    bottomBarInsetsOverride: WindowInsets? = null,
     onSubmit: (String) -> Unit,
     onInterruptAndSubmit: (String) -> Unit,
     onSteerQueuedMessage: (String) -> Unit,
@@ -1641,7 +1684,7 @@ private fun AgentChatBottomBar(
     latestUsage: TokenUsageUi? = null,
 ) {
     val surface = MiuixTheme.colorScheme.surface
-    val bottomBarInsets = rememberFloatingBottomBarInsets(
+    val bottomBarInsets = bottomBarInsetsOverride ?: rememberFloatingBottomBarInsets(
         baseInsets = WindowInsets.navigationBars,
         fixedBottomPadding = 10.dp,
     )
@@ -1757,6 +1800,9 @@ private fun AgentChatBottomBar(
                 onAttachFilePath = onAttachFilePath,
                 onRemoveFileReference = onRemoveFileReference,
                 onCancelMessageEdit = onCancelMessageEdit,
+                composerState = composerState,
+                composerCallbacks = composerCallbacks,
+                onInputBarHeightChanged = onInputBarHeightChanged,
                 glassBackdrop = glassBackdrop,
                 topStartSlot = topStartSlot,
                 latestUsage = latestUsage,
