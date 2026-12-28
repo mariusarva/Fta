@@ -430,28 +430,75 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit, onOpenP
                     summary = "App 内浏览器打开：插件市场、插件登录、路由、日志都在这",
                 ) { openInAppBrowser(context, current?.let { it.webUrlKey.ifBlank { it.webUrl } }.orEmpty()) }
                 EtaPreferenceDivider()
-                EtaArrowPreference(
+                EtaPreference(
                     title = "一键接入模型",
                     summary = providerLinkState,
-                ) {
-                    if (busy == null) {
-                        val wasLinked = providerLinked
-                        busy = "接入 Provider"
-                        providerLinkState = "正在同步模型…"
-                        scope.launch {
-                            val n = runCatching { MagpieProviderLinker.linkOrEnable(null) }.getOrDefault(0)
-                            busy = null
-                            val message = if (n > 0) {
-                                "已${if (wasLinked) "同步" else "接入"} Magpie，$n 个模型"
-                            } else {
-                                MagpieProviderLinker.lastFailure ?: "网关未就绪或未运行"
-                            }
-                            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-                            round += 1
-                            if (wasLinked) onOpenProvider()
+                    endActions = {
+                        InlineAction("模型管理", MiuixTheme.colorScheme.primary) {
+                            onOpenProvider()
                         }
-                    }
-                }
+                    },
+                    onClick = {
+                        if (busy == null) {
+                            if (providerLinked) {
+                                busy = "检查模型"
+                                providerLinkState = "正在检查网关新增模型…"
+                                scope.launch {
+                                    val newCount = runCatching {
+                                        MagpieProviderLinker.countNewGatewayModels()
+                                    }.getOrDefault(0)
+                                    busy = null
+                                    if (newCount <= 0) {
+                                        onOpenProvider()
+                                    } else {
+                                        runCatching {
+                                            android.app.AlertDialog.Builder(uiContext)
+                                                .setTitle("发现 $newCount 个新模型")
+                                                .setMessage("Magpie 网关新增了 $newCount 个模型，是否一键接入？")
+                                                .setPositiveButton("一键接入") { _, _ ->
+                                                    if (busy != null) return@setPositiveButton
+                                                    busy = "接入 Provider"
+                                                    providerLinkState = "正在同步模型…"
+                                                    scope.launch {
+                                                        val n = runCatching {
+                                                            MagpieProviderLinker.linkOrEnable(null)
+                                                        }.getOrDefault(0)
+                                                        busy = null
+                                                        val msg = if (n > 0) {
+                                                            "已同步 Magpie，$n 个模型"
+                                                        } else {
+                                                            MagpieProviderLinker.lastFailure ?: "网关未就绪或未运行"
+                                                        }
+                                                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                                        round += 1
+                                                        onOpenProvider()
+                                                    }
+                                                }
+                                                .setNegativeButton("仅看模型管理") { _, _ -> onOpenProvider() }
+                                                .show()
+                                        }.onFailure {
+                                            Toast.makeText(context, "界面已离开，稍后再试", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
+                            } else {
+                                busy = "接入 Provider"
+                                providerLinkState = "正在接入 Provider…"
+                                scope.launch {
+                                    val n = runCatching { MagpieProviderLinker.linkOrEnable(null) }.getOrDefault(0)
+                                    busy = null
+                                    providerLinkState = if (n > 0) {
+                                        "已接入 Magpie，同步 $n 个模型"
+                                    } else {
+                                        MagpieProviderLinker.lastFailure ?: "网关未就绪或未运行"
+                                    }
+                                    Toast.makeText(context, providerLinkState, Toast.LENGTH_LONG).show()
+                                    round += 1
+                                }
+                            }
+                        }
+                    },
+                )
             }
         }
 
