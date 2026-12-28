@@ -182,11 +182,11 @@ internal object MagpieLifecycle {
     /**
      * HyperOS 划掉最近任务时不一定回调 Service.onTaskRemoved，改用 Activity 生命周期双触发：
      * - 所有 Activity stopped 后延迟 1.2s 检查本包任务列表，任务已消失则停网关（Home 键任务仍在，不触发）；
-     * - onActivityDestroyed 里用 API 29+ 的移除标记作为即时兜底。
+     * - onActivityDestroyed 后 600ms 复核任务列表作为即时兜底。
      */
-    fun watchTaskRemoval(context: Context) {
-        val app = context.applicationContext
-        context.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+    fun watchTaskRemoval(application: Application) {
+        val app = application
+        app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             private var startedCount = 0
             private val handler = Handler(Looper.getMainLooper())
             private var pendingCheck: Runnable? = null
@@ -199,6 +199,18 @@ internal object MagpieLifecycle {
                 lastStopAtMs = now
                 AndroidAgentLogger.info("magpie exit-kill: task-removed trigger=$trigger")
                 MagpieExitService.stopGatewayDetached(context)
+            }
+
+            private fun checkTaskGone() {
+                val am = app.getSystemService(ActivityManager::class.java)
+                val hasOurTask = runCatching {
+                    am?.appTasks?.any { info ->
+                        val t = info.taskInfo
+                        t?.topActivity?.packageName == app.packageName ||
+                            t?.baseActivity?.packageName == app.packageName
+                    } == true
+                }.getOrDefault(true)
+                if (!hasOurTask) triggerStop(app, "appTasks-empty")
             }
 
             override fun onActivityCreated(activity: Activity, savedInstanceState: android.os.Bundle?) = Unit
@@ -214,24 +226,18 @@ internal object MagpieLifecycle {
                 if (startedCount == 0) {
                     pendingCheck = Runnable {
                         pendingCheck = null
-                        val am = app.getSystemService(ActivityManager::class.java)
-                        val hasOurTask = runCatching {
-                            am?.appTasks?.any { info ->
-                                val t = info.taskInfo
-                                t?.topActivity?.packageName == app.packageName ||
-                                    t?.baseActivity?.packageName == app.packageName
-                            } == true
-                        }.getOrDefault(true)
-                        if (!hasOurTask) triggerStop(app, "appTasks-empty")
+                        checkTaskGone()
                     }.also { handler.postDelayed(it, 1200L) }
                 }
             }
             override fun onActivitySaveInstanceState(activity: Activity, outState: android.os.Bundle) = Unit
             override fun onActivityDestroyed(activity: Activity) {
-                if (activity.isTaskRemoved) {
+                if (!activity.isChangingConfigurations) {
                     pendingCheck?.let { handler.removeCallbacks(it) }
-                    pendingCheck = null
-                    triggerStop(app, "isTaskRemoved")
+                    pendingCheck = Runnable {
+                        pendingCheck = null
+                        checkTaskGone()
+                    }.also { handler.postDelayed(it, 600L) }
                 }
             }
         })
