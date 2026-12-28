@@ -2,6 +2,7 @@ package io.github.mangi.eta.agent.magpie
 
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.data.model.OpenAiCompatibleProviderSetting
+import io.github.mangi.eta.data.model.ProviderSetting
 import io.github.mangi.eta.data.model.ProviderSourceTypes
 import io.github.mangi.eta.data.repository.ModelRepository
 import io.github.mangi.eta.data.repository.ProviderRepository
@@ -36,11 +37,38 @@ internal object MagpieProviderLinker {
     /** Provider 接入现状：是否存在、是否启用、启用模型数。 */
     data class LinkState(val linked: Boolean, val enabled: Boolean, val modelCount: Int)
 
-    /** 只读查询 `local-magpie` Provider 的真实接入状态，供界面进页/刷新时展示。 */
+    /**
+     * Provider 接入现状：是否存在、是否启用、启用模型数。
+     *
+     * 已接入且网关在线时，顺带比对网关 /v1/models 与本地模型目录；出现新增模型就静默增量同步，
+     * 避免只在首次一键接入时识别一次、后续网关新增模型永远进不来。
+     */
     suspend fun linkState(): LinkState = withContext(Dispatchers.IO) {
         val existing = ProviderRepository.providerById(PROVIDER_ID)
             ?: return@withContext LinkState(false, false, 0)
-        LinkState(true, existing.isEnabled, existing.models.count { it.isEnabled })
+        if (existing.isEnabled) {
+            runCatching { syncAddedModels(existing) }.onFailure { error ->
+                AndroidAgentLogger.warn("magpie provider auto sync skipped: type=${error.javaClass.simpleName}")
+            }
+        }
+        val current = ProviderRepository.providerById(PROVIDER_ID) ?: existing
+        LinkState(true, current.isEnabled, current.models.count { it.isEnabled })
+    }
+
+    /** 网关目录出现本地尚未收录的模型时增量同步；无新增不做写操作。返回新增模型数。 */
+    suspend fun syncAddedModels(existing: ProviderSetting): Int {
+        val apiKey = resolveApiKey()
+        if (!isGatewayReachable(apiKey)) return 0
+        val catalog = RemoteModelFetcher.fetchCatalog(existing).getOrNull() ?: return 0
+        val localIds = existing.models.mapTo(mutableSetOf()) { it.modelId.trim().lowercase() }
+        val hasNew = catalog.models.any {
+            it.modelId.isNotBlank() && it.modelId.trim().lowercase() !in localIds
+        }
+        if (!hasNew) return 0
+        val sync = ModelRepository.syncRemoteCatalog(catalog)
+        RuntimeConfigRepository.syncToRemotePreferences(null)
+        AndroidAgentLogger.info("magpie provider auto sync: added=${sync.addedCount}, fetched=${sync.fetchedCount}")
+        return sync.addedCount
     }
 
     private val probeClient: OkHttpClient by lazy {
