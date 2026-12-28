@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.magpie
 
 import android.content.Context
+import android.net.Uri
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.core.AndroidAgentLogger
 import java.io.File
@@ -305,36 +306,59 @@ internal object MagpieInstaller {
         onProgress: (Progress) -> Unit,
         onDone: (InstallResult) -> Unit,
     ) {
-        installScope.launch { onDone(doInstall(context, onProgress)) }
+        installScope.launch { onDone(doInstall(context, onProgress, null)) }
+    }
+
+    /** 从用户选择的本地 ZIP 安装 App 模式：先复制到沙盒缓存，再复用在线安装的完整校验与改写流水线。 */
+    fun installLocalZip(
+        context: Context,
+        source: Uri,
+        onProgress: (Progress) -> Unit,
+        onDone: (InstallResult) -> Unit,
+    ) {
+        installScope.launch {
+            val copied = runCatching {
+                val workDir = File(context.cacheDir, "magpie-install").apply { mkdirs() }
+                val target = File(workDir, "magpie-local.zip")
+                context.contentResolver.openInputStream(source)?.use { input ->
+                    FileOutputStream(target).use { output -> input.copyTo(output) }
+                } ?: error("无法读取所选文件")
+                target
+            }
+            onDone(copied.fold(
+                onSuccess = { doInstall(context, onProgress, it) },
+                onFailure = { InstallResult(false, "读取本地模块包失败：${it.message ?: it.javaClass.simpleName}") },
+            ))
+        }
     }
 
     private suspend fun doInstall(
         context: Context,
         onProgress: (Progress) -> Unit,
+        localZip: File?,
     ): InstallResult = withContext(Dispatchers.IO) {
         MagpiePaths.attach(context)
         val root = MagpiePaths.root()
-        onProgress(Progress(Phase.Checking, message = "读取最新版本信息"))
-        val zipUrl = latestZipUrl() ?: FALLBACK_ZIP
-        val candidates = mirrorUrls(zipUrl)
-
+        onProgress(Progress(Phase.Checking, message = if (localZip != null) "读取本地模块包" else "读取最新版本信息"))
         val workDir = File(context.cacheDir, "magpie-install").apply { mkdirs() }
-        val zipFile = File(workDir, "magpie.zip")
+        val zipFile = if (localZip != null) localZip else File(workDir, "magpie.zip").also { it.delete() }
         val stageDir = File(workDir, "stage")
-        zipFile.delete()
-
-        var downloaded = DownloadOutcome(false, "")
-        for (candidate in candidates) {
-            downloaded = download(candidate, zipFile, onProgress)
-            if (downloaded.ok) {
-                AndroidAgentLogger.info("magpie install download ok via ${candidate.take(80)}")
-                break
+        if (localZip == null) {
+            val zipUrl = latestZipUrl() ?: FALLBACK_ZIP
+            val candidates = mirrorUrls(zipUrl)
+            var downloaded = DownloadOutcome(false, "")
+            for (candidate in candidates) {
+                downloaded = download(candidate, zipFile, onProgress)
+                if (downloaded.ok) {
+                    AndroidAgentLogger.info("magpie install download ok via ${candidate.take(80)}")
+                    break
+                }
+                AndroidAgentLogger.info("magpie install download failed via ${candidate.take(80)}: ${downloaded.message.take(80)}")
+                zipFile.delete()
             }
-            AndroidAgentLogger.info("magpie install download failed via ${candidate.take(80)}: ${downloaded.message.take(80)}")
-            zipFile.delete()
-        }
-        if (!downloaded.ok) {
-            return@withContext InstallResult(false, "下载失败：${downloaded.message.ifBlank { "直连与镜像都不通" }}")
+            if (!downloaded.ok) {
+                return@withContext InstallResult(false, "下载失败：${downloaded.message.ifBlank { "直连与镜像都不通" }}")
+            }
         }
 
         onProgress(Progress(Phase.Verifying, message = "校验压缩包"))

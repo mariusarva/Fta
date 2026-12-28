@@ -8,6 +8,8 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -132,6 +134,11 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit, onOpenP
     var providerLinked by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
+    val localZipLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri: Uri? ->
+        if (uri != null) installLocal(context, uri)
+    }
 
     LaunchedEffect(round) {
         try {
@@ -264,6 +271,30 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit, onOpenP
         // 挂在页面 scope 上会被退出页面直接取消（表现为「总是失败」）。
         MagpieInstaller.install(
             context,
+            onProgress = { p ->
+                if (p.phase != MagpieInstaller.Phase.Downloading || p.percent != lastPercent) {
+                    lastPercent = p.percent
+                    runCatching { scope.launch { progress = p } }
+                }
+            },
+            onDone = { result ->
+                runCatching {
+                    progress = null
+                    busy = null
+                    Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
+                    round += 1
+                }
+            },
+        )
+    }
+
+    fun installLocal(context: Context, uri: Uri) {
+        if (busy != null) return
+        busy = "本地安装"
+        var lastPercent = -1
+        MagpieInstaller.installLocalZip(
+            context,
+            uri,
             onProgress = { p ->
                 if (p.phase != MagpieInstaller.Phase.Downloading || p.percent != lastPercent) {
                     lastPercent = p.percent
@@ -562,6 +593,11 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit, onOpenP
                         },
                     ) { install() }
                 }
+                EtaPreferenceDivider()
+                EtaArrowPreference(
+                    title = "从本地模块包安装（App 模式）",
+                    summary = "选择本地 magpie-*.zip，走同一套校验与路径改写，不联网",
+                ) { localZipLauncher.launch(arrayOf("application/zip", "*/*")) }
                 EtaPreferenceDivider()
                 run {
                     val (dot, title, summary) = updateEntrySummary(
