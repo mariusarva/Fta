@@ -7,12 +7,10 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
+import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.ui.icon.AppIconManager
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
+import java.util.concurrent.TimeUnit
 
 /**
  * 策略为「退出即杀」时启动的轻量前台服务。
@@ -20,17 +18,14 @@ import kotlinx.coroutines.launch
  * 用户在最近任务里划掉 Fta 时会回调 [onTaskRemoved]：这里停掉网关并写停止标记，
  * 防止下次打开 Fta 时 watchdog 又把它拉回来。
  *
- * 注意两点（都是踩过的坑）：
- * - 不能在 onTaskRemoved 里 `scope.launch{}` 之后立刻 stopSelf + onDestroy 里 scope.cancel()，
- *   那样停止命令没跑完就被掐断，策略等于没生效；
- * - 因此 onDestroy 不再 cancel，改由协程跑完后自己 [stopSelf]。
+ * 注意（踩过的坑）：onTaskRemoved 里启动的协程会被 HyperOS 划掉最近任务时的进程回收掐断，
+ * 因此这里同步写退出标记，并通过 `setsid` 拉起脱离 FTA 进程的独立停止脚本，
+ * 不依赖 FTA 协程存活；[stopSelf] 在 finally 里立即执行。
  *
  * 通知小图标跟随「桌面图标样式」当前启用的 activity-alias 图标（[AppIconCatalog]），
  * 切换桌面图标后由 [onAppIconChanged] 立即刷新常驻通知。
  */
 internal class MagpieExitService : Service() {
-
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
         super.onCreate()
@@ -74,15 +69,30 @@ internal class MagpieExitService : Service() {
             super.onTaskRemoved(rootIntent)
             return
         }
-        scope.launch {
-            try {
-                val message = MagpieController.control(MagpieController.Action.StopForExit)
-                AndroidAgentLogger.info("magpie exit-kill: $message")
-            } catch (error: Throwable) {
-                AndroidAgentLogger.warn("magpie exit-kill failed: type=${error::class.java.simpleName}")
-            } finally {
-                stopSelf()
+        try {
+            val root = MagpiePaths.root()
+            val q = root.replace("'", "'\\''")
+            val marker = "touch '$q/run/.exit_stopped'"
+            val markerProcess = if (RootAccess.isGranted) {
+                RootAccess.processBuilder(marker)
+            } else {
+                ProcessBuilder("sh", "-c", marker)
             }
+            markerProcess.start().use { runCatching { it.waitFor(2, TimeUnit.SECONDS) } }
+            val script = "touch '$q/run/.exit_stopped'; sh '$q/scripts/magpie.service' stop; rm -f '$q/run/.user_stopped'"
+            val escaped = script.replace("'", "'\\''")
+            val detached = "setsid sh -c '$escaped' >/dev/null 2>&1 &"
+            val detachedProcess = if (RootAccess.isGranted) {
+                RootAccess.processBuilder(detached)
+            } else {
+                ProcessBuilder("sh", "-c", detached)
+            }
+            detachedProcess.start()
+            AndroidAgentLogger.info("magpie exit-kill: onTaskRemoved detached stop, root=$root")
+        } catch (error: Throwable) {
+            AndroidAgentLogger.warn("magpie exit-kill failed: type=${error::class.java.simpleName}")
+        } finally {
+            stopSelf()
         }
         super.onTaskRemoved(rootIntent)
     }
@@ -90,8 +100,7 @@ internal class MagpieExitService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        // 故意不 cancel：协程还在跑停止命令时被取消，策略就白做了。
-        // 进程被回收时 scope 随进程一起结束，不会泄漏。
+        // 停止动作已交给脱离进程的独立脚本，这里无需取消协程。
         if (instance === this) instance = null
         super.onDestroy()
     }

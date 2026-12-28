@@ -237,7 +237,7 @@ internal object MagpieController {
             Action.Refresh -> "sh ${layout.statusScript}"
             Action.ClearLog -> "sh ${layout.logClearScript}"
         }
-        val longAction = action == Action.Start || action == Action.Stop || action == Action.Restart
+        val longAction = action == Action.Start || action == Action.Stop || action == Action.Restart || action == Action.StopForExit
         val timeout = if (longAction) 45_000L else 20_000L
         val result = run(command, timeout, 32 * 1024)
         if (!result.ok) {
