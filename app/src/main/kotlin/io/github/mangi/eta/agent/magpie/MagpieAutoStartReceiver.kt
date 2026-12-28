@@ -23,7 +23,7 @@ class MagpieAutoStartReceiver : BroadcastReceiver() {
             runCatching {
                 // 复活策略交给 MagpieReviveReceiver 的检查器，避免两路同时拉起抢 3445
                 val reviveMode = MagpieLifecycle.policy(context) == MagpieLifecycle.POLICY_REVIVE
-                if (!reviveMode && MagpieInstaller.isAppModeInstalled() && !isUserStopped()) {
+                if (!reviveMode && MagpieInstaller.isAppModeInstalled() && !isStopped()) {
                     AndroidAgentLogger.info("magpie autostart: 开机拉起 App 实例")
                     MagpieController.control(MagpieController.Action.Start)
                 }
@@ -33,11 +33,12 @@ class MagpieAutoStartReceiver : BroadcastReceiver() {
         }
     }
 
-    private suspend fun isUserStopped(): Boolean {
+    private suspend fun isStopped(): Boolean {
         val executor = BoundedRootCommandExecutor(AndroidAgentLogger)
+        val root = MagpiePaths.root()
         return try {
             val result = executor.execute(
-                "test -f ${MagpiePaths.root()}/run/.user_stopped && echo 1 || echo 0",
+                "test -f $root/run/.user_stopped -o -f $root/run/.exit_stopped && echo 1 || echo 0",
                 timeoutMillis = 8_000L,
                 maxOutputBytes = 16,
             )

@@ -44,6 +44,7 @@ internal class MagpieExitService : Service() {
             runCatching { startForeground(NOTIFICATION_ID, notification) }
                 .onFailure { stopSelf() }
         }
+        startExitProbe(applicationContext)
     }
 
     private fun buildNotification(): Notification {
@@ -92,6 +93,43 @@ internal class MagpieExitService : Service() {
 
         @Volatile
         private var instance: MagpieExitService? = null
+
+        /**
+         * 脱离 FTA 进程的 setsid 退出探针：轮询主进程 PID 与 /proc/OWN_PID，
+         * 一旦 FTA 进程消失且策略仍为 kill，写 .exit_stopped 并停止网关。
+         * 解决 HyperOS 划掉最近任务时进程内延迟回调随进程死亡的问题。
+         */
+        internal fun startExitProbe(context: Context) {
+            if (MagpieLifecycle.policy(context) != MagpieLifecycle.POLICY_KILL) return
+            try {
+                val root = MagpiePaths.root()
+                val q = root.replace("'", "'\\''")
+                val prefs = "/data/data/${context.packageName}/shared_prefs/eta_agent_preferences.xml"
+                val pq = prefs.replace("'", "'\\''")
+                val pid = android.os.Process.myPid()
+                val pkg = context.packageName
+                val script =
+                    "ROOT='$q'; OWN_PID=$pid; PREFS='$pq'; " +
+                    "exec 9>\"\$ROOT/run/.exit_probe.lock\"; flock -n 9 || exit 0; " +
+                    "while :; do cur=\$(pidof $pkg 2>/dev/null); " +
+                    "[ -d \"/proc/\$OWN_PID\" ] || break; " +
+                    "case \" \$cur \" in *\" \$OWN_PID \"*) ;; *) break;; esac; " +
+                    "sleep 0.2; done; " +
+                    "grep -q 'name=\"agent_magpie_exit_policy\">kill<' \"\$PREFS\" 2>/dev/null || exit 0; " +
+                    "touch \"\$ROOT/run/.exit_stopped\"; sh \"\$ROOT/scripts/magpie.service\" stop"
+                val escaped = script.replace("'", "'\\''")
+                val detached = "setsid sh -c '$escaped' >/dev/null 2>&1 &"
+                val proc = if (RootAccess.isGranted) {
+                    RootAccess.processBuilder(detached)
+                } else {
+                    ProcessBuilder("sh", "-c", detached)
+                }
+                proc.start()
+                AndroidAgentLogger.info("magpie exit-kill: detached probe started, pid=$pid, root=$root")
+            } catch (error: Throwable) {
+                AndroidAgentLogger.warn("magpie exit-kill probe failed: type=${error::class.java.simpleName}")
+            }
+        }
 
         /**
          * 脱离 FTA 进程停止网关：同步写停止标记，再用 setsid 拉起独立停止脚本。
