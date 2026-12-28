@@ -7,6 +7,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -74,8 +75,8 @@ internal object MagpieShell {
         }
         val pool = Executors.newFixedThreadPool(2)
         return try {
-            val stdoutFuture = pool.submit { process.inputStream.readBounded(maxOutputBytes) }
-            val stderrFuture = pool.submit { process.errorStream.readBounded(maxOutputBytes) }
+            val stdoutFuture = pool.submit(Callable { process.inputStream.readBounded(maxOutputBytes) })
+            val stderrFuture = pool.submit(Callable { process.errorStream.readBounded(maxOutputBytes) })
             val completed = runCatching {
                 process.waitFor(timeoutMs.coerceIn(500L, 600_000L), TimeUnit.MILLISECONDS)
             }.getOrDefault(false)
