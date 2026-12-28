@@ -110,7 +110,6 @@ internal class MagpieExitService : Service() {
                 val pkg = context.packageName
                 val script =
                     "ROOT='$q'; OWN_PID=$pid; PREFS='$pq'; " +
-                    "exec 9>\"\$ROOT/run/.exit_probe.lock\"; flock -n 9 || exit 0; " +
                     "while :; do cur=\$(pidof $pkg 2>/dev/null); " +
                     "[ -d \"/proc/\$OWN_PID\" ] || break; " +
                     "case \" \$cur \" in *\" \$OWN_PID \"*) ;; *) break;; esac; " +
