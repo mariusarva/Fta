@@ -8,6 +8,8 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -19,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
+import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.magpie.MagpieLifecycle
 import io.github.mangi.eta.ui.components.EtaSwitchPreference
 import androidx.compose.runtime.Composable
@@ -141,8 +144,8 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit, onOpenP
                 providerLinked = s.linked && s.enabled
                 when {
                     !s.linked -> "未接入：网关在线时点下面一项"
-                    !s.enabled -> "已接入 Magpie 但已禁用 · ${s.modelCount} 个模型 · 点此进入模型管理"
-                    else -> "已接入 Magpie · ${s.modelCount} 个模型 · 点此进入模型管理"
+                    !s.enabled -> "已接入 Magpie 但已禁用 · ${s.modelCount} 个模型"
+                    else -> "已接入 Magpie · ${s.modelCount} 个模型"
                 }
             } ?: run { providerLinked = false; "未接入：网关在线时点下面一项" }
             if (current.installed) {
@@ -281,6 +284,30 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit, onOpenP
         )
     }
 
+    fun installLocal(context: Context, uri: Uri) {
+        if (busy != null) return
+        busy = "本地安装"
+        var lastPercent = -1
+        MagpieInstaller.installLocalZip(
+            context,
+            uri,
+            onProgress = { p ->
+                if (p.phase != MagpieInstaller.Phase.Downloading || p.percent != lastPercent) {
+                    lastPercent = p.percent
+                    runCatching { scope.launch { progress = p } }
+                }
+            },
+            onDone = { result ->
+                runCatching {
+                    progress = null
+                    busy = null
+                    Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
+                    round += 1
+                }
+            },
+        )
+    }
+
     fun uninstall() {
         if (busy != null) return
         busy = "卸载"
@@ -369,6 +396,12 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit, onOpenP
         }
     }
 
+    val localZipLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri: Uri? ->
+        if (uri != null) installLocal(context, uri)
+    }
+
     MiuixScaffoldPage(title = "Magpie 网关", onBack = onBack) {
         // ── 状态卡（常驻）
         item(key = "status-card") {
@@ -430,28 +463,75 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit, onOpenP
                     summary = "App 内浏览器打开：插件市场、插件登录、路由、日志都在这",
                 ) { openInAppBrowser(context, current?.let { it.webUrlKey.ifBlank { it.webUrl } }.orEmpty()) }
                 EtaPreferenceDivider()
-                EtaArrowPreference(
+                EtaPreference(
                     title = "一键接入模型",
                     summary = providerLinkState,
-                ) {
-                    if (busy == null) {
-                        val wasLinked = providerLinked
-                        busy = "接入 Provider"
-                        providerLinkState = "正在同步模型…"
-                        scope.launch {
-                            val n = runCatching { MagpieProviderLinker.linkOrEnable(null) }.getOrDefault(0)
-                            busy = null
-                            val message = if (n > 0) {
-                                "已${if (wasLinked) "同步" else "接入"} Magpie，$n 个模型"
-                            } else {
-                                MagpieProviderLinker.lastFailure ?: "网关未就绪或未运行"
-                            }
-                            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-                            round += 1
-                            if (wasLinked) onOpenProvider()
+                    endActions = {
+                        InlineAction("模型管理", MiuixTheme.colorScheme.primary) {
+                            onOpenProvider()
                         }
-                    }
-                }
+                    },
+                    onClick = {
+                        if (busy == null) {
+                            if (providerLinked) {
+                                busy = "检查模型"
+                                providerLinkState = "正在检查网关新增模型…"
+                                scope.launch {
+                                    val newCount = runCatching {
+                                        MagpieProviderLinker.countNewGatewayModels()
+                                    }.getOrDefault(0)
+                                    busy = null
+                                    if (newCount <= 0) {
+                                        onOpenProvider()
+                                    } else {
+                                        runCatching {
+                                            android.app.AlertDialog.Builder(uiContext)
+                                                .setTitle("发现 $newCount 个新模型")
+                                                .setMessage("Magpie 网关新增了 $newCount 个模型，是否一键接入？")
+                                                .setPositiveButton("一键接入") { _, _ ->
+                                                    if (busy != null) return@setPositiveButton
+                                                    busy = "接入 Provider"
+                                                    providerLinkState = "正在同步模型…"
+                                                    scope.launch {
+                                                        val n = runCatching {
+                                                            MagpieProviderLinker.linkOrEnable(null)
+                                                        }.getOrDefault(0)
+                                                        busy = null
+                                                        val msg = if (n > 0) {
+                                                            "已同步 Magpie，$n 个模型"
+                                                        } else {
+                                                            MagpieProviderLinker.lastFailure ?: "网关未就绪或未运行"
+                                                        }
+                                                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                                        round += 1
+                                                        onOpenProvider()
+                                                    }
+                                                }
+                                                .setNegativeButton("仅看模型管理") { _, _ -> onOpenProvider() }
+                                                .show()
+                                        }.onFailure {
+                                            Toast.makeText(context, "界面已离开，稍后再试", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
+                            } else {
+                                busy = "接入 Provider"
+                                providerLinkState = "正在接入 Provider…"
+                                scope.launch {
+                                    val n = runCatching { MagpieProviderLinker.linkOrEnable(null) }.getOrDefault(0)
+                                    busy = null
+                                    providerLinkState = if (n > 0) {
+                                        "已接入 Magpie，同步 $n 个模型"
+                                    } else {
+                                        MagpieProviderLinker.lastFailure ?: "网关未就绪或未运行"
+                                    }
+                                    Toast.makeText(context, providerLinkState, Toast.LENGTH_LONG).show()
+                                    round += 1
+                                }
+                            }
+                        }
+                    },
+                )
             }
         }
 
@@ -493,7 +573,8 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit, onOpenP
                             installedBunVersion.takeIf { it.isNotBlank() }?.let { "BUN $it" }
                                 ?: "BUN 未安装",
                         ).joinToString(" · ") + "\n" +
-                            MagpiePaths.root(),
+                            MagpiePaths.root() +
+                            (if (!RootAccess.isGranted) " · 非 Root（应用私有目录）" else ""),
                     ) { pickParentDir(uiContext) }
                     EtaPreferenceDivider()
                     EtaArrowPreference(
@@ -515,6 +596,11 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit, onOpenP
                         },
                     ) { install() }
                 }
+                EtaPreferenceDivider()
+                EtaArrowPreference(
+                    title = "从本地模块包安装（App 模式）",
+                    summary = "选择本地 magpie-*.zip，走同一套校验与路径改写，不联网",
+                ) { localZipLauncher.launch(arrayOf("application/zip", "*/*")) }
                 EtaPreferenceDivider()
                 run {
                     val (dot, title, summary) = updateEntrySummary(
@@ -982,7 +1068,11 @@ private fun pickParentDir(context: Context) {
     // 必须是 Activity：application context 没有 window token，AlertDialog.show() 会抛
     // BadTokenException 直接把进程带走（1.0.51 实测崩过一次）。
     val host = context.findActivity() ?: context
-    val presets = MagpiePaths.PRESET_ROOTS
+    val presets = if (RootAccess.isGranted) {
+        MagpiePaths.PRESET_ROOTS
+    } else {
+        listOf(MagpiePaths.appPrivateRoot(context))
+    }
     val labels = (presets + "自定义…").toTypedArray()
     try {
         android.app.AlertDialog.Builder(host)

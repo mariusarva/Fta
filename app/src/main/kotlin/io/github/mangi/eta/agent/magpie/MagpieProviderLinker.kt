@@ -38,37 +38,23 @@ internal object MagpieProviderLinker {
     data class LinkState(val linked: Boolean, val enabled: Boolean, val modelCount: Int)
 
     /**
-     * Provider 接入现状：是否存在、是否启用、启用模型数。
-     *
-     * 已接入且网关在线时，顺带比对网关 /v1/models 与本地模型目录；出现新增模型就静默增量同步，
-     * 避免只在首次一键接入时识别一次、后续网关新增模型永远进不来。
+     * Provider 接入现状：是否存在、是否启用、启用模型数（只读本地目录，不打网关）。
      */
     suspend fun linkState(): LinkState = withContext(Dispatchers.IO) {
         val existing = ProviderRepository.providerById(PROVIDER_ID)
             ?: return@withContext LinkState(false, false, 0)
-        if (existing.isEnabled) {
-            runCatching { syncAddedModels(existing) }.onFailure { error ->
-                AndroidAgentLogger.warn("magpie provider auto sync skipped: type=${error.javaClass.simpleName}")
-            }
-        }
-        val current = ProviderRepository.providerById(PROVIDER_ID) ?: existing
-        LinkState(true, current.isEnabled, current.models.count { it.isEnabled })
+        LinkState(true, existing.isEnabled, existing.models.count { it.isEnabled })
     }
 
-    /** 网关目录出现本地尚未收录的模型时增量同步；无新增不做写操作。返回新增模型数。 */
-    suspend fun syncAddedModels(existing: ProviderSetting): Int {
-        val apiKey = resolveApiKey()
-        if (!isGatewayReachable(apiKey)) return 0
+    /** 比对网关 /v1/models 与本地目录，返回尚未收录的新增模型数；只读不写库，失败返回 0。 */
+    suspend fun countNewGatewayModels(): Int {
+        val existing = ProviderRepository.providerById(PROVIDER_ID) ?: return 0
+        if (!existing.isEnabled) return 0
         val catalog = RemoteModelFetcher.fetchCatalog(existing).getOrNull() ?: return 0
         val localIds = existing.models.mapTo(mutableSetOf()) { it.modelId.trim().lowercase() }
-        val hasNew = catalog.models.any {
+        return catalog.models.count {
             it.modelId.isNotBlank() && it.modelId.trim().lowercase() !in localIds
         }
-        if (!hasNew) return 0
-        val sync = ModelRepository.syncRemoteCatalog(catalog)
-        RuntimeConfigRepository.syncToRemotePreferences(null)
-        AndroidAgentLogger.info("magpie provider auto sync: added=${sync.addedCount}, fetched=${sync.fetchedCount}")
-        return sync.addedCount
     }
 
     private val probeClient: OkHttpClient by lazy {

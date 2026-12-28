@@ -1,6 +1,8 @@
 package io.github.mangi.eta.agent.magpie
 
 import android.content.Context
+import io.github.mangi.eta.agent.device.RootAccess
+import java.io.File
 
 /**
  * Magpie App 模式的安装目录。
@@ -48,11 +50,15 @@ internal object MagpiePaths {
     }
 
     /** 当前安装目录（完整路径）。 */
+    /** 无 Root 时的默认安装目录：应用私有 filesDir 下，App 自身 UID 可读写执行。 */
+    fun appPrivateRoot(context: Context): String = File(context.filesDir, DIR_NAME).absolutePath
+
     fun root(): String {
         val context = appContext ?: return "$DEFAULT_PARENT/$DIR_NAME"
+        if (!RootAccess.isGranted && !isConfigured()) return appPrivateRoot(context)
         val prefs = runCatching {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        }.getOrNull() ?: return "$DEFAULT_PARENT/$DIR_NAME"
+        }.getOrNull() ?: return if (RootAccess.isGranted) "$DEFAULT_PARENT/$DIR_NAME" else appPrivateRoot(context)
 
         val storedRoot = prefs.getString(KEY_ROOT, null)
         if (!storedRoot.isNullOrBlank()) {
