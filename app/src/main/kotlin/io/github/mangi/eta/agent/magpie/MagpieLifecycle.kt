@@ -12,10 +12,12 @@ import android.os.Looper
 import android.os.SystemClock
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
+import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.core.AndroidAgentLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -153,14 +155,16 @@ internal object MagpieLifecycle {
             runCatching {
                 val executor = BoundedRootCommandExecutor(AndroidAgentLogger)
                 try {
-                    repeat(2) { attempt ->
+                    RootAccess.awaitOrRetryIfPreviouslyGranted(app, 3_000L)
+                    for (attempt in 0 until 6) {
                         val result = executor.execute(
                             "if test -f $exitFlag; then rm -f $userFlag; fi; rm -f $exitFlag",
                             timeoutMillis = 15_000L,
                             maxOutputBytes = 16,
                         )
-                        if (result.ok) return@repeat
-                        AndroidAgentLogger.warn("magpie exit flag clear failed: attempt=$attempt timedOut=${result.timedOut} exit=${result.exitCode}")
+                        if (result.ok) break
+                        AndroidAgentLogger.warn("magpie exit flag clear failed: attempt=$attempt code=${result.errorCode} timedOut=${result.timedOut} exit=${result.exitCode}")
+                        delay(500L)
                     }
                 } finally {
                     executor.close()
