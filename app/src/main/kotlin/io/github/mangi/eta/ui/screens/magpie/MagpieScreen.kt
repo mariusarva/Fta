@@ -144,8 +144,8 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit, onOpenP
                 providerLinked = s.linked && s.enabled
                 when {
                     !s.linked -> "未接入：网关在线时点下面一项"
-                    !s.enabled -> "已接入 Magpie 但已禁用 · ${s.modelCount} 个模型 · 点此进入模型管理"
-                    else -> "已接入 Magpie · ${s.modelCount} 个模型 · 点此进入模型管理"
+                    !s.enabled -> "已接入 Magpie 但已禁用 · ${s.modelCount} 个模型"
+                    else -> "已接入 Magpie · ${s.modelCount} 个模型"
                 }
             } ?: run { providerLinked = false; "未接入：网关在线时点下面一项" }
             if (current.installed) {
