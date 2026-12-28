@@ -78,7 +78,9 @@ internal class MagpieExitService : Service() {
             } else {
                 ProcessBuilder("sh", "-c", marker)
             }
-            markerProcess.start().use { runCatching { it.waitFor(2, TimeUnit.SECONDS) } }
+            val markerChild = markerProcess.start()
+            runCatching { markerChild.waitFor(2, TimeUnit.SECONDS) }
+            markerChild.destroy()
             val script = "touch '$q/run/.exit_stopped'; sh '$q/scripts/magpie.service' stop; rm -f '$q/run/.user_stopped'"
             val escaped = script.replace("'", "'\\''")
             val detached = "setsid sh -c '$escaped' >/dev/null 2>&1 &"
