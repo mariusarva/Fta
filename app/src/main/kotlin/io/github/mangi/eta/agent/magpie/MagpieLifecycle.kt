@@ -153,11 +153,15 @@ internal object MagpieLifecycle {
             runCatching {
                 val executor = BoundedRootCommandExecutor(AndroidAgentLogger)
                 try {
-                    executor.execute(
-                        "if test -f $exitFlag; then rm -f $userFlag; fi; rm -f $exitFlag",
-                        timeoutMillis = 5_000L,
-                        maxOutputBytes = 16,
-                    )
+                    repeat(2) { attempt ->
+                        val result = executor.execute(
+                            "if test -f $exitFlag; then rm -f $userFlag; fi; rm -f $exitFlag",
+                            timeoutMillis = 15_000L,
+                            maxOutputBytes = 16,
+                        )
+                        if (result.ok) return@repeat
+                        AndroidAgentLogger.warn("magpie exit flag clear failed: attempt=$attempt timedOut=${result.timedOut} exit=${result.exitCode}")
+                    }
                 } finally {
                     executor.close()
                 }

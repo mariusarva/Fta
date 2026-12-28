@@ -115,7 +115,7 @@ internal class MagpieExitService : Service() {
                     "case \" \$cur \" in *\" \$OWN_PID \"*) ;; *) break;; esac; " +
                     "sleep 0.2; done; " +
                     "grep -q 'name=\"agent_magpie_exit_policy\">kill<' \"\$PREFS\" 2>/dev/null || exit 0; " +
-                    "touch \"\$ROOT/run/.exit_stopped\"; sh \"\$ROOT/scripts/magpie.service\" stop"
+                    "touch \"\$ROOT/run/.exit_stopped\"; sh \"\$ROOT/scripts/magpie.service\" stop; rm -f \"\$ROOT/run/.user_stopped\""
                 val escaped = script.replace("'", "'\\''")
                 val detached = "setsid sh -c '$escaped' >/dev/null 2>&1 &"
                 val proc = if (RootAccess.isGranted) {
