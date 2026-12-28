@@ -434,21 +434,21 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit, onOpenP
                     title = "一键接入模型",
                     summary = providerLinkState,
                 ) {
-                    if (providerLinked) {
-                        onOpenProvider()
-                    } else if (busy == null) {
+                    if (busy == null) {
+                        val wasLinked = providerLinked
                         busy = "接入 Provider"
-                        providerLinkState = "正在接入 Provider…"
+                        providerLinkState = "正在同步模型…"
                         scope.launch {
                             val n = runCatching { MagpieProviderLinker.linkOrEnable(null) }.getOrDefault(0)
                             busy = null
-                            providerLinkState = if (n > 0) {
-                                "已接入 Magpie，同步 $n 个模型"
+                            val message = if (n > 0) {
+                                "已${if (wasLinked) "同步" else "接入"} Magpie，$n 个模型"
                             } else {
                                 MagpieProviderLinker.lastFailure ?: "网关未就绪或未运行"
                             }
-                            Toast.makeText(context, providerLinkState, Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                             round += 1
+                            if (wasLinked) onOpenProvider()
                         }
                     }
                 }
