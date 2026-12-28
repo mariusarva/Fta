@@ -77,6 +77,7 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
         }
         io.github.mangi.eta.agent.magpie.MagpieWatchdog.start()
         io.github.mangi.eta.agent.magpie.MagpieLifecycle.ensureServices(this)
+        io.github.mangi.eta.agent.magpie.MagpieLifecycle.watchTaskRemoval(this)
         // 自动备份：进程起来先排闹钟，再按周期判断要不要补一次（没开启直接跳过）。
         applicationScope.launch {
             runCatching {

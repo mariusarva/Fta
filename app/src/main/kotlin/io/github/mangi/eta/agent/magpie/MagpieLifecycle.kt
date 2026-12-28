@@ -1,9 +1,14 @@
 package io.github.mangi.eta.agent.magpie
 
+import android.app.Activity
+import android.app.ActivityManager
 import android.app.AlarmManager
+import android.app.Application
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
@@ -172,5 +177,63 @@ internal object MagpieLifecycle {
                 else -> Unit
             }
         }
+    }
+
+    /**
+     * HyperOS 划掉最近任务时不一定回调 Service.onTaskRemoved，改用 Activity 生命周期双触发：
+     * - 所有 Activity stopped 后延迟 1.2s 检查本包任务列表，任务已消失则停网关（Home 键任务仍在，不触发）；
+     * - onActivityDestroyed 里用 API 29+ 的移除标记作为即时兜底。
+     */
+    fun watchTaskRemoval(context: Context) {
+        val app = context.applicationContext
+        context.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+            private var startedCount = 0
+            private val handler = Handler(Looper.getMainLooper())
+            private var pendingCheck: Runnable? = null
+            private var lastStopAtMs = 0L
+
+            private fun triggerStop(context: Context, trigger: String) {
+                if (policy(context) != POLICY_KILL) return
+                val now = System.currentTimeMillis()
+                if (now - lastStopAtMs < 3000L) return
+                lastStopAtMs = now
+                AndroidAgentLogger.info("magpie exit-kill: task-removed trigger=$trigger")
+                MagpieExitService.stopGatewayDetached(context)
+            }
+
+            override fun onActivityCreated(activity: Activity, savedInstanceState: android.os.Bundle?) = Unit
+            override fun onActivityStarted(activity: Activity) {
+                startedCount += 1
+                pendingCheck?.let { handler.removeCallbacks(it) }
+                pendingCheck = null
+            }
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) {
+                startedCount = (startedCount - 1).coerceAtLeast(0)
+                if (startedCount == 0) {
+                    pendingCheck = Runnable {
+                        pendingCheck = null
+                        val am = app.getSystemService(ActivityManager::class.java)
+                        val hasOurTask = runCatching {
+                            am?.appTasks?.any { info ->
+                                val t = info.taskInfo
+                                t?.topActivity?.packageName == app.packageName ||
+                                    t?.baseActivity?.packageName == app.packageName
+                            } == true
+                        }.getOrDefault(true)
+                        if (!hasOurTask) triggerStop(app, "appTasks-empty")
+                    }.also { handler.postDelayed(it, 1200L) }
+                }
+            }
+            override fun onActivitySaveInstanceState(activity: Activity, outState: android.os.Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) {
+                if (activity.isTaskRemoved) {
+                    pendingCheck?.let { handler.removeCallbacks(it) }
+                    pendingCheck = null
+                    triggerStop(app, "isTaskRemoved")
+                }
+            }
+        })
     }
 }

@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
@@ -70,29 +71,7 @@ internal class MagpieExitService : Service() {
             return
         }
         try {
-            val root = MagpiePaths.root()
-            val q = root.replace("'", "'\\''")
-            val marker = "touch '$q/run/.exit_stopped'"
-            val markerProcess = if (RootAccess.isGranted) {
-                RootAccess.processBuilder(marker)
-            } else {
-                ProcessBuilder("sh", "-c", marker)
-            }
-            val markerChild = markerProcess.start()
-            runCatching { markerChild.waitFor(2, TimeUnit.SECONDS) }
-            markerChild.destroy()
-            val script = "touch '$q/run/.exit_stopped'; sh '$q/scripts/magpie.service' stop; rm -f '$q/run/.user_stopped'"
-            val escaped = script.replace("'", "'\\''")
-            val detached = "setsid sh -c '$escaped' >/dev/null 2>&1 &"
-            val detachedProcess = if (RootAccess.isGranted) {
-                RootAccess.processBuilder(detached)
-            } else {
-                ProcessBuilder("sh", "-c", detached)
-            }
-            detachedProcess.start()
-            AndroidAgentLogger.info("magpie exit-kill: onTaskRemoved detached stop, root=$root")
-        } catch (error: Throwable) {
-            AndroidAgentLogger.warn("magpie exit-kill failed: type=${error::class.java.simpleName}")
+            stopGatewayDetached(this)
         } finally {
             stopSelf()
         }
@@ -113,6 +92,38 @@ internal class MagpieExitService : Service() {
 
         @Volatile
         private var instance: MagpieExitService? = null
+
+        /**
+         * 脱离 FTA 进程停止网关：同步写停止标记，再用 setsid 拉起独立停止脚本。
+         * 供 [onTaskRemoved] 与 Activity 生命周期感知的任务划掉检测共用。
+         */
+        internal fun stopGatewayDetached(context: Context) {
+            try {
+                val root = MagpiePaths.root()
+                val q = root.replace("'", "'\\''")
+                val marker = "touch '$q/run/.exit_stopped'"
+                val markerProcess = if (RootAccess.isGranted) {
+                    RootAccess.processBuilder(marker)
+                } else {
+                    ProcessBuilder("sh", "-c", marker)
+                }
+                val markerChild = markerProcess.start()
+                runCatching { markerChild.waitFor(2, TimeUnit.SECONDS) }
+                markerChild.destroy()
+                val script = "touch '$q/run/.exit_stopped'; sh '$q/scripts/magpie.service' stop; rm -f '$q/run/.user_stopped'"
+                val escaped = script.replace("'", "'\\''")
+                val detached = "setsid sh -c '$escaped' >/dev/null 2>&1 &"
+                val detachedProcess = if (RootAccess.isGranted) {
+                    RootAccess.processBuilder(detached)
+                } else {
+                    ProcessBuilder("sh", "-c", detached)
+                }
+                detachedProcess.start()
+                AndroidAgentLogger.info("magpie exit-kill: detached stop, root=$root")
+            } catch (error: Throwable) {
+                AndroidAgentLogger.warn("magpie exit-kill failed: type=${error::class.java.simpleName}")
+            }
+        }
 
         fun onAppIconChanged() {
             instance?.refreshNotification()
