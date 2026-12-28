@@ -2,7 +2,7 @@ package io.github.mangi.eta.agent.magpie
 
 import android.content.Context
 import android.net.Uri
-import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
+import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.core.AndroidAgentLogger
 import java.io.File
 import java.io.FileOutputStream
@@ -409,36 +409,34 @@ internal object MagpieInstaller {
         patchScripts(stageDir)
 
         onProgress(Progress(Phase.Installing, message = "安装到 $root"))
-        // root 单次调用上限 30 秒（BoundedRootCommandExecutor 的 MAX_TIMEOUT_MS），
+        // root 单次调用上限 30 秒（根执行器 MAX_TIMEOUT_MS），
         // 168 MB 的 cp -a 装到一半会被掐断 —— 实测 1.0.20 装完 bin/bun 就停摆，
         // webroot 没落地、status 读不出来、页面 ②③ 组整个消失。
         // 所以复制放后台跑，用完成标记轮询，落地后再校验。
         val marker = "$root/.install-done"
         val stagePath = stageDir.absolutePath
-        val legacy = MagpiePaths.legacyRoot()
+        val allowLegacyMigration = RootAccess.isGranted
         val kickoff = buildString {
-            // 目录名从 eta-magpie 换到 fta-magpie 后第一次安装：先把旧目录整个带过来，
-            // 否则 data/（插件清单、登录态）留在旧位置，新实例等于从零开始。
-            // 迁移只在「目标还没有登录态」时做：先同父目录的 eta-magpie，再兜底经典位置
-            // /data/local/tmp/eta-magpie（用户可能把新目录指到别处）。
-            // 每一步都写 $root/run/migrate.log：cp 失败（空间不足、权限）不能静默吞掉。
             append("mkdir -p ").append(root).append(" ").append(root).append("/run; ")
             append(": > ").append(root).append("/run/migrate.log 2>/dev/null; ")
             append("df -k ").append(root).append(" 2>/dev/null | awk 'NR==2{print \"free_kb \"\$4}' >> ")
             append(root).append("/run/migrate.log; ")
-            append("if [ ! -f ").append(root).append("/data/.config/magpie/logins.json ]; then ")
-            append("for _l in ").append(legacy).append(" ").append(MagpiePaths.CLASSIC_LEGACY_ROOT).append("; do ")
-            append("if [ -d \"\$_l\" ] && [ \"\$_l\" != ").append(root).append(" ]; then ")
-            // 旧实例还在写的时候复制会拿到半截 json，先停一次（best effort）
-            append("if [ -x \"\$_l/scripts/magpie.service\" ]; then ")
-            append("sh \"\$_l/scripts/magpie.service\" stop >/dev/null 2>&1; sleep 1; fi; ")
-            append("if cp -a \"\$_l\"/. ").append(root).append("/ 2>>").append(root).append("/run/migrate.log; then ")
-            append("echo \"migrated from \$_l\" >> ").append(root).append("/run/migrate.log; ")
-            append("else echo \"copy failed from \$_l\" >> ").append(root).append("/run/migrate.log; fi; ")
-            append("fi; done; ")
-            // 旧目录里的 *.lock 搬过来会让新实例以为有别人持锁，迁移后清掉（运行中的实例已停）
-            append("find ").append(root).append("/data/.config/magpie -maxdepth 1 -name '*.lock' -delete 2>/dev/null; ")
-            append("fi; ")
+            if (allowLegacyMigration) {
+                val legacy = MagpiePaths.legacyRoot()
+                append("if [ ! -f ").append(root).append("/data/.config/magpie/logins.json ]; then ")
+                append("for _l in ").append(legacy).append(" ").append(MagpiePaths.CLASSIC_LEGACY_ROOT).append("; do ")
+                append("if [ -d \"\$_l\" ] && [ \"\$_l\" != ").append(root).append(" ]; then ")
+                // 旧实例还在写的时候复制会拿到半截 json，先停一次（best effort）
+                append("if [ -x \"\$_l/scripts/magpie.service\" ]; then ")
+                append("sh \"\$_l/scripts/magpie.service\" stop >/dev/null 2>&1; sleep 1; fi; ")
+                append("if cp -a \"\$_l\"/. ").append(root).append("/ 2>>").append(root).append("/run/migrate.log; then ")
+                append("echo \"migrated from \$_l\" >> ").append(root).append("/run/migrate.log; ")
+                append("else echo \"copy failed from \$_l\" >> ").append(root).append("/run/migrate.log; fi; ")
+                append("fi; done; ")
+                // 旧目录里的 *.lock 搬过来会让新实例以为有别人持锁，迁移后清掉（运行中的实例已停）
+                append("find ").append(root).append("/data/.config/magpie -maxdepth 1 -name '*.lock' -delete 2>/dev/null; ")
+                append("fi; ")
+            }
             append("rm -rf ").append(root).append("/bin ").append(root).append("/bun ")
             append(root).append("/scripts ").append(root).append("/webroot ")
             append(root).append("/META-INF ").append(root).append("/*.sh ").append(root).append("/module.prop; ")
@@ -814,12 +812,5 @@ write_state() { # ${'$'}1=版本(空则读二进制) ${'$'}2=stage(默认 done)
     private data class DownloadOutcome(val ok: Boolean, val message: String)
 
     private suspend fun run(command: String, timeoutMs: Long, maxBytes: Int = 8192) =
-        withContext(Dispatchers.IO) {
-            val executor = BoundedRootCommandExecutor(AndroidAgentLogger)
-            try {
-                executor.execute(command, timeoutMillis = timeoutMs, maxOutputBytes = maxBytes)
-            } finally {
-                executor.close()
-            }
-        }
+        MagpieShell.execute(command, timeoutMs, maxBytes)
 }

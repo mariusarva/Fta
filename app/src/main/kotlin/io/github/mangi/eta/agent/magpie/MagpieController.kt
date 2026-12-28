@@ -1,6 +1,5 @@
 package io.github.mangi.eta.agent.magpie
 
-import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.core.AndroidAgentLogger
 import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
@@ -359,12 +358,5 @@ internal object MagpieController {
     }
 
     private suspend fun run(command: String, timeoutMs: Long, maxBytes: Int) =
-        withContext(Dispatchers.IO) {
-            val executor = BoundedRootCommandExecutor(AndroidAgentLogger)
-            try {
-                executor.execute(command, timeoutMillis = timeoutMs, maxOutputBytes = maxBytes)
-            } finally {
-                executor.close()
-            }
-        }
+        MagpieShell.execute(command, timeoutMs, maxBytes)
 }

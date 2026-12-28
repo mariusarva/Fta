@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
+import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.magpie.MagpieLifecycle
 import io.github.mangi.eta.ui.components.EtaSwitchPreference
 import androidx.compose.runtime.Composable
@@ -134,11 +135,6 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit, onOpenP
     var providerLinked by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
-    val localZipLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri: Uri? ->
-        if (uri != null) installLocal(context, uri)
-    }
 
     LaunchedEffect(round) {
         try {
@@ -400,6 +396,12 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit, onOpenP
         }
     }
 
+    val localZipLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri: Uri? ->
+        if (uri != null) installLocal(context, uri)
+    }
+
     MiuixScaffoldPage(title = "Magpie 网关", onBack = onBack) {
         // ── 状态卡（常驻）
         item(key = "status-card") {
@@ -571,7 +573,8 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit, onOpenP
                             installedBunVersion.takeIf { it.isNotBlank() }?.let { "BUN $it" }
                                 ?: "BUN 未安装",
                         ).joinToString(" · ") + "\n" +
-                            MagpiePaths.root(),
+                            MagpiePaths.root() +
+                            (if (!RootAccess.isGranted) " · 非 Root（应用私有目录）" else ""),
                     ) { pickParentDir(uiContext) }
                     EtaPreferenceDivider()
                     EtaArrowPreference(
@@ -1065,7 +1068,11 @@ private fun pickParentDir(context: Context) {
     // 必须是 Activity：application context 没有 window token，AlertDialog.show() 会抛
     // BadTokenException 直接把进程带走（1.0.51 实测崩过一次）。
     val host = context.findActivity() ?: context
-    val presets = MagpiePaths.PRESET_ROOTS
+    val presets = if (RootAccess.isGranted) {
+        MagpiePaths.PRESET_ROOTS
+    } else {
+        listOf(MagpiePaths.appPrivateRoot(context))
+    }
     val labels = (presets + "自定义…").toTypedArray()
     try {
         android.app.AlertDialog.Builder(host)
