@@ -470,7 +470,7 @@ internal fun ToolImageMessageCard(
                                 val isTall = item.isTallCandidate()
                                 topAlignedSlots[idx] = isTall
                                 val isHidden = if (idx == 3 && overflow > 0) {
-                                    previewer?.isPresentingInRange(messageId, 3..images.lastIndex) == true
+                                    (3..images.lastIndex).any { previewer?.isPresenting(messageId, it) == true }
                                 } else {
                                     previewer?.isPresenting(messageId, idx) == true
                                 }
