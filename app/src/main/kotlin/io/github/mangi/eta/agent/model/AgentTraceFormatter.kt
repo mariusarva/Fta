@@ -107,6 +107,7 @@ internal class AgentTraceFormatter {
             }
             "present" -> if (toolAction(toolCall.argumentsJson, "show") == "release") "释放操作权" else "投屏给用户"
             "read_image" -> AppStrings.get(R.string.trace_arg_read_image, "查看图片")
+            "show_image" -> AppStrings.get(R.string.trace_arg_show_image, "展示图片")
             ImageGenToolCatalog.TOOL_NAME -> summarizeImageGenArguments(toolCall.argumentsJson)
             AgentSubagentToolCatalog.TOOL_NAME -> summarizeSubagentArguments(toolCall.argumentsJson)
             AgentSubagentToolCatalog.PROFILE_TOOL_NAME -> summarizeSubagentProfileArguments(toolCall.argumentsJson)
@@ -436,6 +437,20 @@ internal class AgentTraceFormatter {
             AgentSubagentToolCatalog.PROFILE_TOOL_NAME -> json?.let(::summarizeSubagentProfileResult) ?: done
             AgentConversationToolCatalog.READ_HISTORY ->
                 AppStrings.get(R.string.trace_res_history_read, "已读取历史分页")
+            "show_image" -> {
+                val count = json?.optInt("count", 0) ?: 0
+                if (count > 0) {
+                    AppStrings.quantity(
+                        R.plurals.trace_res_image_count,
+                        count,
+                        "%1\$d 张图片",
+                        "%1\$d 张图片",
+                        count,
+                    )
+                } else {
+                    AppStrings.get(R.string.trace_res_image_shown, "已展示图片")
+                }
+            }
             "observe_screen" -> if (result.images.isNotEmpty()) {
                 AppStrings.get(R.string.trace_res_screen_captured, "已截取当前屏幕")
             } else {
