@@ -12,7 +12,7 @@ import org.json.JSONTokener
 /** Provider JSON 与 Fta 稳定会话 DTO 之间的转换；脱敏不改变普通文本与工具批次。 */
 internal object AgentConversationCodec {
 
-    private const val IMAGE_OMITTED_TEXT = "[图片观察已在当前回合使用，未写入持久会话]"
+    const val IMAGE_OMITTED_TEXT = "[图片观察已在当前回合使用，未写入持久会话]"
     private const val SENSITIVE_TOOL_OMITTED_TEXT =
         "[敏感工具参数与原始结果仅供当前回合使用，未写入持久会话]"
     private val json = Json {
@@ -252,6 +252,25 @@ internal object AgentConversationCodec {
 
     fun encodedSize(messages: List<AgentModelClient.ConversationMessage>): Int =
         json.encodeToString(messages).length
+
+    fun extractPlainText(message: AgentModelClient.ConversationMessage): String {
+        if (message.contentJson.isBlank()) return message.content
+        val parsed = runCatching { JSONTokener(message.contentJson).nextValue() }.getOrNull()
+        return when (parsed) {
+            is JSONArray -> buildString {
+                for (index in 0 until parsed.length()) {
+                    val item = parsed.optJSONObject(index) ?: continue
+                    if (item.optString("type") in setOf("text", "input_text")) {
+                        if (isNotEmpty()) append('\n')
+                        append(item.optString("text"))
+                    }
+                }
+            }
+            is JSONObject -> parsed.optString("text", message.content)
+            is String -> parsed
+            else -> message.content
+        }
+    }
 
     private fun sanitizeMessage(
         message: AgentModelClient.ConversationMessage,

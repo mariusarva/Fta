@@ -30,44 +30,19 @@ internal class ConversationTitleGenerator(
     ): String? {
         val snippet = buildUserInputSnippet(userPrompt, assistantReply) ?: return null
         val config = loadConfig(conversationModelId) ?: return null
-        val raw = withTimeout(timeoutMs) { request(config, snippet) }
-        return raw?.let(::sanitizeTitle)
-    }
-
-    private suspend fun request(
-        config: AgentModelClient.ModelConfig,
-        snippet: String,
-    ): String? = coroutineScope {
-        val controller = AgentRunController()
         val messages = JSONArray()
             .put(JSONObject().put("role", "system").put("content", SYSTEM_PROMPT))
             .put(AgentConversationCodec.userTextMessage(snippet))
-        // Provider 请求阻塞在 HTTP 流读取上，超时或上层取消时通过 controller 中止底层连接。
-        val work = async(Dispatchers.IO) {
-            val response = providerFor(config).complete(
-                ProviderRequest(
-                    config = config,
-                    messages = messages,
-                    tools = JSONArray(),
-                    purpose = ProviderRequestPurpose.TITLE_GENERATION,
-                ),
-                controller,
-            ) { event ->
-                if (event is ProviderEvent.HostedToolStarted ||
-                    (event is ProviderEvent.BlockStart && event.kind == AssistantBlockKind.TOOL_CALL)
-                ) {
-                    throw IllegalStateException("title_generator_tool_call_rejected")
-                }
-            }
-            if (response.stopReason != AssistantStopReason.END_TURN) return@async null
-            response.assistantMessage.optString("content")
-        }
-        try {
-            work.await()
-        } catch (cancelled: CancellationException) {
-            controller.cancel()
-            throw cancelled
-        }
+        val raw = providerFor(config).completeToolFreeText(
+            ProviderRequest(
+                config = config,
+                messages = messages,
+                tools = JSONArray(),
+                purpose = ProviderRequestPurpose.TITLE_GENERATION,
+            ),
+            timeoutMs,
+        )
+        return raw?.let(::sanitizeTitle)
     }
 
     internal companion object {

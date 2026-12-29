@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.mangi.eta.config.Prefs
+import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.data.mind.MindSettings
 import io.github.mangi.eta.data.model.AppearanceAccentColor
 import io.github.mangi.eta.data.model.AutoBackupSettings
@@ -30,10 +31,15 @@ import io.github.mangi.eta.data.model.ConversationTitleSettings
 import io.github.mangi.eta.data.model.CustomQuickPrompt
 import io.github.mangi.eta.data.model.EmptyStateSuggestionMode
 import io.github.mangi.eta.data.model.ImageGenSettings
+import io.github.mangi.eta.data.model.InputPredictionSettings
 import io.github.mangi.eta.data.model.SpeechSettings
 import io.github.mangi.eta.data.model.SubagentSettings
 import io.github.mangi.eta.data.model.WebToolsSettings
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
 import io.github.mangi.eta.data.model.Settings
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
@@ -49,6 +55,7 @@ internal object SettingsDataStore {
     private val IMAGE_GEN_SETTINGS = stringPreferencesKey("image_gen_settings_v1")
     private val SUBAGENT_SETTINGS = stringPreferencesKey("subagent_settings_v1")
     private val CONVERSATION_TITLE_SETTINGS = stringPreferencesKey("conversation_title_settings_v1")
+    private val INPUT_PREDICTION_SETTINGS = stringPreferencesKey("input_prediction_settings_v1")
     private val ASSISTANT_OVERLAY_SETTINGS = stringPreferencesKey("assistant_overlay_settings_v1")
     private val MIND_SETTINGS = stringPreferencesKey("mind_settings_v1")
     // 功能自检的 Root 实测结论：只在用户点「重新检测」时刷新，进页面优先读这份，避免每次都回落成「未实测」。
@@ -220,6 +227,41 @@ internal object SettingsDataStore {
     suspend fun setConversationTitleSettings(settings: ConversationTitleSettings) {
         ensureInitialized()
         dataStore.edit { it[CONVERSATION_TITLE_SETTINGS] = speechJson.encodeToString(settings) }
+    }
+
+    fun inputPredictionSettingsFlow(): Flow<InputPredictionSettings> {
+        ensureInitialized()
+        return dataStore.data
+            .map { prefs ->
+                try {
+                    val raw = prefs[INPUT_PREDICTION_SETTINGS] ?: return@map InputPredictionSettings()
+                    // 仅首次使用时默认开启。已保存的开关必须是布尔值，避免容错解码意外发起计费请求。
+                    val value = speechJson.parseToJsonElement(raw)
+                    val enabled = (value as? JsonObject)?.get("enabled")
+                    if (enabled != JsonPrimitive(true) && enabled != JsonPrimitive(false)) {
+                        throw SerializationException("Invalid input prediction switch")
+                    }
+                    speechJson.decodeFromJsonElement<InputPredictionSettings>(value)
+                } catch (cause: Exception) {
+                    if (cause !is SerializationException && cause !is ClassCastException) throw cause
+                    AndroidAgentLogger.warnThrottled("input_prediction_settings_invalid") {
+                        "Invalid input prediction settings"
+                    }
+                    InputPredictionSettings(enabled = false)
+                }
+            }
+            .catch { cause ->
+                if (cause !is IOException) throw cause
+                AndroidAgentLogger.warnThrottled("input_prediction_settings_read_failed") {
+                    "Failed to read input prediction settings"
+                }
+                emit(InputPredictionSettings(enabled = false))
+            }
+    }
+
+    suspend fun setInputPredictionSettings(settings: InputPredictionSettings) {
+        ensureInitialized()
+        dataStore.edit { it[INPUT_PREDICTION_SETTINGS] = speechJson.encodeToString(settings) }
     }
 
     fun assistantOverlaySettingsFlow(): Flow<AssistantOverlaySettings> {

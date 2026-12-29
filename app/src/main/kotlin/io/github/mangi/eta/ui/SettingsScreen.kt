@@ -915,6 +915,11 @@ private fun SettingsPageContent(
                         onClick = { onNavigate(AppRoute.ConversationTitleSettings) },
                     )
                     ArrowPreference(
+                        title = stringResource(R.string.input_prediction_title),
+                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Ai)) },
+                        onClick = { onNavigate(AppRoute.InputPredictionSettings) },
+                    )
+                    ArrowPreference(
                         title = "提示词与工具边界",
                         startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Edit)) },
                         onClick = { onNavigate(AppRoute.PromptStudio) },
