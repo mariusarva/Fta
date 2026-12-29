@@ -49,6 +49,7 @@ internal class InputPredictionGenerator(
             history, assistantReply, userMessages, inputBudget,
             window, config.knownMaxOutputTokens,
         ) ?: return@withContext null
+        AndroidAgentLogger.info("input_prediction request msgs=${messages.length()} model=${requestConfig.model}")
         val raw = providerFor(requestConfig).completeToolFreeText(
             ProviderRequest(
                 config = requestConfig,
@@ -58,6 +59,7 @@ internal class InputPredictionGenerator(
             ),
             timeoutMs = 15_000L,
         )
+        AndroidAgentLogger.info("input_prediction response null=${raw == null} len=${raw?.length ?: -1}")
         raw?.let(::decodeSuggestion)
     }
 

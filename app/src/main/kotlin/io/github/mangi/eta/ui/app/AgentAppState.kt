@@ -65,6 +65,7 @@ import io.github.mangi.eta.data.model.ScheduledTaskSessionMode
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
+import io.github.mangi.eta.core.safeStackTrace
 import io.github.mangi.eta.data.model.InputPredictionSettings
 import io.github.mangi.eta.data.model.ModelReasoningCapabilities
 import io.github.mangi.eta.data.model.ProviderSetting
@@ -4076,10 +4077,6 @@ internal class AgentAppState(
             AndroidAgentLogger.info("input_prediction skip reason=state_null conv=${conversationId.take(8)}")
             return
         }
-        if (state.roleplay != null) {
-            AndroidAgentLogger.info("input_prediction skip reason=roleplay conv=${conversationId.take(8)}")
-            return
-        }
         if (state.messageEdit != null) {
             AndroidAgentLogger.info("input_prediction skip reason=edit conv=${conversationId.take(8)}")
             return
@@ -4102,6 +4099,7 @@ internal class AgentAppState(
                     )
                     return@launch
                 }
+                AndroidAgentLogger.info("input_prediction start model=${config.model} provider=${config.providerId} window=${config.knownContextWindow} maxOut=${config.knownMaxOutputTokens}")
                 val userMessages = state.messages.filterIsInstance<UserMessageUi>()
                     .associateTo(mutableMapOf()) { it.id to it.content }
                 if (state.hasEarlierMessages) {
@@ -4116,9 +4114,7 @@ internal class AgentAppState(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                AndroidAgentLogger.warnThrottled("input_prediction_failed") {
-                    "Input prediction failed: type=${failure.safeLogType()}"
-                }
+                AndroidAgentLogger.warn("Input prediction failed: type=${failure.safeLogType()} message=${failure.message.orEmpty().replace('\n', ' ').take(300)} stack=${failure.safeStackTrace().replace('\n', ' ').take(700)}")
                 return@launch
             }
             val current = conversationsById[conversationId] ?: return@launch
