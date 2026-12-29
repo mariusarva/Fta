@@ -83,6 +83,16 @@ import io.github.mangi.eta.ui.screens.settings.TokenUsageScreen
 import io.github.mangi.eta.ui.screens.settings.AppIconSettingsScreen
 import io.github.mangi.eta.ui.IncomingShareRequest
 import io.github.mangi.eta.ui.SettingsScreen
+import io.github.mangi.eta.ui.AboutUpdatePage
+import io.github.mangi.eta.ui.AiAssistSettingsPage
+import io.github.mangi.eta.ui.AppearanceIconsPage
+import io.github.mangi.eta.ui.InteractionPrefsPage
+import io.github.mangi.eta.ui.KnowledgeMemoryPage
+import io.github.mangi.eta.ui.PermissionsAlivePage
+import io.github.mangi.eta.ui.SelfCheckCenterPage
+import io.github.mangi.eta.ui.SkillsSubagentsPage
+import io.github.mangi.eta.ui.ToolExecSettingsPage
+import io.github.mangi.eta.ui.UsageStoragePage
 import io.github.mangi.eta.ui.components.CharacterAvatar
 import io.github.mangi.eta.ui.components.ApprovalPromptHost
 import io.github.mangi.eta.ui.components.ChatImagePreviewHost
@@ -1117,6 +1127,69 @@ fun AgentAppRoot(
                             context = context,
                             onNavigate = { route -> pushRoute(route) },
                             onBack = ::popRoute
+                        )
+                    }
+                    entry<AppRoute.AiAssistSettings>(swipeDismiss = activeSwipeDismiss) {
+                        AiAssistSettingsPage(
+                            context = context,
+                            onNavigate = { route -> pushRoute(route) },
+                            onBack = ::popRoute,
+                        )
+                    }
+                    entry<AppRoute.ToolExecSettings>(swipeDismiss = activeSwipeDismiss) {
+                        ToolExecSettingsPage(
+                            context = context,
+                            onNavigate = { route -> pushRoute(route) },
+                            onBack = ::popRoute,
+                        )
+                    }
+                    entry<AppRoute.SkillsSubagents>(swipeDismiss = activeSwipeDismiss) {
+                        SkillsSubagentsPage(
+                            onNavigate = { route -> pushRoute(route) },
+                            onBack = ::popRoute,
+                        )
+                    }
+                    entry<AppRoute.KnowledgeMemory>(swipeDismiss = activeSwipeDismiss) {
+                        KnowledgeMemoryPage(
+                            context = context,
+                            onNavigate = { route -> pushRoute(route) },
+                            onBack = ::popRoute,
+                        )
+                    }
+                    entry<AppRoute.AppearanceIcons>(swipeDismiss = activeSwipeDismiss) {
+                        AppearanceIconsPage(
+                            onNavigate = { route -> pushRoute(route) },
+                            onBack = ::popRoute,
+                        )
+                    }
+                    entry<AppRoute.InteractionPrefs>(swipeDismiss = activeSwipeDismiss) {
+                        InteractionPrefsPage(
+                            context = context,
+                            onBack = ::popRoute,
+                        )
+                    }
+                    entry<AppRoute.PermissionsAlive>(swipeDismiss = activeSwipeDismiss) {
+                        PermissionsAlivePage(
+                            context = context,
+                            onBack = ::popRoute,
+                        )
+                    }
+                    entry<AppRoute.SelfCheckCenter>(swipeDismiss = activeSwipeDismiss) {
+                        SelfCheckCenterPage(
+                            onNavigate = { route -> pushRoute(route) },
+                            onBack = ::popRoute,
+                        )
+                    }
+                    entry<AppRoute.UsageStorage>(swipeDismiss = activeSwipeDismiss) {
+                        UsageStoragePage(
+                            onNavigate = { route -> pushRoute(route) },
+                            onBack = ::popRoute,
+                        )
+                    }
+                    entry<AppRoute.AboutUpdate>(swipeDismiss = activeSwipeDismiss) {
+                        AboutUpdatePage(
+                            context = context,
+                            onBack = ::popRoute,
                         )
                     }
                     entry<AppRoute.SpeechSettings>(swipeDismiss = activeSwipeDismiss) {
