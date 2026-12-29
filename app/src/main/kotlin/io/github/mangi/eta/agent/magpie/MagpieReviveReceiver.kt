@@ -30,6 +30,10 @@ internal class MagpieReviveReceiver : BroadcastReceiver() {
                 if (MagpieLifecycle.policy(app) == MagpieLifecycle.POLICY_REVIVE &&
                     MagpieInstaller.isAppModeInstalled()
                 ) {
+                    if (!MagpieLifecycle.awaitRootReady(app, 12_000L)) {
+                        AndroidAgentLogger.warn("magpie revive: root 未就绪，跳过本轮")
+                        return@launch
+                    }
                     val executor = BoundedRootCommandExecutor(AndroidAgentLogger)
                     try {
                         val stopped = executor.execute(

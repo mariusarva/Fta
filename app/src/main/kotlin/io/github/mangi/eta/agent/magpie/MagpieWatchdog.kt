@@ -1,6 +1,8 @@
 package io.github.mangi.eta.agent.magpie
 
+import android.content.Context
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
+import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.core.AndroidAgentLogger
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -42,8 +44,11 @@ internal object MagpieWatchdog {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val started = AtomicBoolean(false)
     private val lastAttemptMs = AtomicLong(0L)
+    @Volatile
+    private var appContext: Context? = null
 
-    fun start() {
+    fun start(context: Context) {
+        appContext = context.applicationContext
         if (!started.compareAndSet(false, true)) return
         scope.launch {
             AndroidAgentLogger.info("magpie watchdog started")
@@ -63,6 +68,10 @@ internal object MagpieWatchdog {
     private suspend fun pollOnce() {
         val installed = MagpieInstaller.isAppModeInstalled()
         if (!installed) return
+        val ctx = appContext ?: return
+        // 开机阶段 RootAccess 是异步探测的：没就绪时先等，未就绪不算一次尝试、不写 lastAttemptMs，
+        // 下一轮 30s 再试；否则 MagpieShell 会降级到无权限 shell，读不到 module.prop 而静默失败。
+        if (!RootAccess.isGranted && !MagpieLifecycle.awaitRootReady(ctx, 12_000L)) return
         // 「退出即停」写下的标记：说明用户已经把 Fta 从最近任务移除，别再拉回来。
         // 回到 App 时由 MagpieLifecycle.onAppForeground() 清掉它并 kick()。
         // 先判 exit 标记：它存在时即使同时有残留的 .user_stopped，也属于退出流程，不是手动停止。
@@ -76,14 +85,18 @@ internal object MagpieWatchdog {
             return
         }
         val now = android.os.SystemClock.elapsedRealtime()
-        if (now - lastAttemptMs.get() < GRACE_MS) return
+        // lastAttemptMs=0 表示「本进程还没尝试过」：开机后 elapsedRealtime 从 0 起算，
+        // 3 分钟内 now - 0 < GRACE_MS 恒成立，会把看门狗和 kick() 全部吞掉。
+        val last = lastAttemptMs.get()
+        if (last != 0L && now - last < GRACE_MS) return
         // 探测失败（超时/取不到出口）时返回 null —— 这种情况绝不拉起，
         // 否则会把「网关正忙」误判成「网关已死」，stop 掉正在处理的请求。
         val alive = readIntOrNull(ALIVE_PROBE) ?: return
         if (alive > 0) return
         // 进程没了：拉一次，宽限 180 秒再看
         AndroidAgentLogger.warn("magpie watchdog: App 实例不在运行，尝试拉起")
-        MagpieController.control(MagpieController.Action.Start)
+        val startResult = MagpieController.control(MagpieController.Action.Start)
+        AndroidAgentLogger.info("magpie watchdog: start result=$startResult")
         lastAttemptMs.set(now)
     }
 
