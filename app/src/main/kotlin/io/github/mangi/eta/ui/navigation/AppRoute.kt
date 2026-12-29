@@ -151,6 +151,46 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object Settings : AppRoute
 
+    /** 设置二级页：AI 辅助（思考开关、思考深度、标题与输入预测入口）。 */
+    @Serializable
+    data object AiAssistSettings : AppRoute
+
+    /** 设置二级页：工具与执行。 */
+    @Serializable
+    data object ToolExecSettings : AppRoute
+
+    /** 设置二级页：Skills 与子代理。 */
+    @Serializable
+    data object SkillsSubagents : AppRoute
+
+    /** 设置二级页：知识库与记忆。 */
+    @Serializable
+    data object KnowledgeMemory : AppRoute
+
+    /** 设置二级页：外观与图标。 */
+    @Serializable
+    data object AppearanceIcons : AppRoute
+
+    /** 设置二级页：交互偏好。 */
+    @Serializable
+    data object InteractionPrefs : AppRoute
+
+    /** 设置二级页：权限与保活。 */
+    @Serializable
+    data object PermissionsAlive : AppRoute
+
+    /** 设置二级页：自检与巡检。 */
+    @Serializable
+    data object SelfCheckCenter : AppRoute
+
+    /** 设置二级页：用量与空间。 */
+    @Serializable
+    data object UsageStorage : AppRoute
+
+    /** 设置二级页：关于与更新。 */
+    @Serializable
+    data object AboutUpdate : AppRoute
+
     @Serializable
     data object TokenUsage : AppRoute
 

@@ -142,6 +142,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.icon.symbol.Profile
 import top.yukonga.miuix.kmp.icon.symbol.Security1
 import top.yukonga.miuix.kmp.icon.symbol.Theme
+import top.yukonga.miuix.kmp.icon.symbol.SystemUpdate
 import top.yukonga.miuix.kmp.icon.symbol.Tune
 import top.yukonga.miuix.kmp.icon.symbol.Widget
 
@@ -796,14 +797,16 @@ private fun PaneWorkbenchSection(
         )
 
         // —— 设置页其余入口：控制台把设置项全部纳入 ——
-        add(WorkbenchEntry(id = "appearance", icon = rememberSymbolVector(MiuixIcons.Symbol.Theme), title = "外观") { onOpenSettingsRoute(AppRoute.AppearanceSettings) })
+        // 历史兼容：入口 id 沿用旧值，旧版保存在 AGENT_CONSOLE_HIDDEN_ITEMS / AGENT_CONSOLE_ORDER
+        // 里的 id 依旧能匹配；设置页 1.8.47 分组重构后，旧入口按需指向新二级页或直达页。
+        add(WorkbenchEntry(id = "appearance", icon = rememberSymbolVector(MiuixIcons.Symbol.Theme), title = stringResource(R.string.settings_sub_appearance_icons)) { onOpenSettingsRoute(AppRoute.AppearanceIcons) })
         add(WorkbenchEntry(id = "title_settings", icon = rememberSymbolVector(MiuixIcons.Symbol.File), title = "会话标题") { onOpenSettingsRoute(AppRoute.ConversationTitleSettings) })
         add(WorkbenchEntry(id = "backup", icon = rememberSymbolVector(MiuixIcons.Symbol.Backup), title = "备份与恢复") { onOpenSettingsRoute(AppRoute.DataBackup) })
-        add(WorkbenchEntry(id = "patrol", icon = rememberSymbolVector(MiuixIcons.Symbol.Security1), title = "极致自动排查") { onOpenSettingsRoute(AppRoute.DiagnosticsPatrol) })
+        add(WorkbenchEntry(id = "patrol", icon = rememberSymbolVector(MiuixIcons.Symbol.Security1), title = stringResource(R.string.settings_row_diag_patrol)) { onOpenSettingsRoute(AppRoute.DiagnosticsPatrol) })
         add(WorkbenchEntry(id = "github", icon = rememberSymbolVector(MiuixIcons.Symbol.Profile), title = "GitHub 账号") { onOpenSettingsRoute(AppRoute.GitHubAccount) })
         add(WorkbenchEntry(id = "imagegen", icon = rememberSymbolVector(MiuixIcons.Symbol.Ai), title = "AI 生图") { onOpenSettingsRoute(AppRoute.ImageGenSettings) })
         add(WorkbenchEntry(id = "linux", icon = rememberSymbolVector(MiuixIcons.Symbol.Computer), title = "Linux 环境") { onOpenSettingsRoute(AppRoute.LinuxEnvironment) })
-        add(WorkbenchEntry(id = "selfcheck", icon = rememberSymbolVector(MiuixIcons.Symbol.Ok), title = "功能自检") { onOpenSettingsRoute(AppRoute.SelfCheck) })
+        add(WorkbenchEntry(id = "selfcheck", icon = rememberSymbolVector(MiuixIcons.Symbol.Ok), title = stringResource(R.string.settings_row_self_check)) { onOpenSettingsRoute(AppRoute.SelfCheck) })
         add(WorkbenchEntry(id = "magpie", icon = MagpieBirdIcon, title = "Magpie 网关") { onOpenSettingsRoute(AppRoute.Magpie) })
         add(WorkbenchEntry(id = "speech", icon = rememberSymbolVector(MiuixIcons.Symbol.Mic), title = "语音") { onOpenSettingsRoute(AppRoute.SpeechSettings) })
         add(WorkbenchEntry(id = "subagents", icon = rememberSymbolVector(MiuixIcons.Symbol.MoreConnections), title = "子智能体") { onOpenSettingsRoute(AppRoute.Subagents) })
@@ -816,6 +819,16 @@ private fun PaneWorkbenchSection(
         add(WorkbenchEntry(id = "token_usage", icon = rememberSymbolVector(MiuixIcons.Symbol.DigitalStatistics), title = stringResource(R.string.token_usage_title)) { onOpenSettingsRoute(AppRoute.TokenUsage) })
         add(WorkbenchEntry(id = "app_icon", icon = rememberSymbolVector(MiuixIcons.Symbol.Favorites), title = stringResource(R.string.app_icon_settings_title)) { onOpenSettingsRoute(AppRoute.AppIconSettings) })
         add(WorkbenchEntry(id = "storage", icon = rememberSymbolVector(MiuixIcons.Symbol.File), title = "空间管理") { onOpenSettingsRoute(AppRoute.StorageUsage) })
+        // 设置页 1.8.47 十个二级页入口
+        add(WorkbenchEntry(id = "ai_assist", icon = rememberSymbolVector(MiuixIcons.Symbol.Ai), title = stringResource(R.string.settings_sub_ai_assist)) { onOpenSettingsRoute(AppRoute.AiAssistSettings) })
+        add(WorkbenchEntry(id = "tool_exec", icon = rememberSymbolVector(MiuixIcons.Symbol.Maintenance), title = stringResource(R.string.settings_sub_tool_exec)) { onOpenSettingsRoute(AppRoute.ToolExecSettings) })
+        add(WorkbenchEntry(id = "skills_subagents", icon = rememberSymbolVector(MiuixIcons.Symbol.MoreConnections), title = stringResource(R.string.settings_sub_skills_subagents)) { onOpenSettingsRoute(AppRoute.SkillsSubagents) })
+        add(WorkbenchEntry(id = "knowledge_memory", icon = rememberSymbolVector(MiuixIcons.Symbol.Book), title = stringResource(R.string.settings_sub_knowledge_memory)) { onOpenSettingsRoute(AppRoute.KnowledgeMemory) })
+        add(WorkbenchEntry(id = "interaction_prefs", icon = rememberSymbolVector(MiuixIcons.Symbol.Tune), title = stringResource(R.string.settings_sub_interaction_prefs)) { onOpenSettingsRoute(AppRoute.InteractionPrefs) })
+        add(WorkbenchEntry(id = "permissions_alive", icon = rememberSymbolVector(MiuixIcons.Symbol.Security1), title = stringResource(R.string.settings_sub_permissions_alive)) { onOpenSettingsRoute(AppRoute.PermissionsAlive) })
+        add(WorkbenchEntry(id = "self_check_center", icon = rememberSymbolVector(MiuixIcons.Symbol.Ok), title = stringResource(R.string.settings_sub_self_check_center)) { onOpenSettingsRoute(AppRoute.SelfCheckCenter) })
+        add(WorkbenchEntry(id = "usage_storage", icon = rememberSymbolVector(MiuixIcons.Symbol.DigitalStatistics), title = stringResource(R.string.settings_sub_usage_storage)) { onOpenSettingsRoute(AppRoute.UsageStorage) })
+        add(WorkbenchEntry(id = "about_update", icon = rememberSymbolVector(MiuixIcons.Symbol.SystemUpdate), title = stringResource(R.string.settings_sub_about_update)) { onOpenSettingsRoute(AppRoute.AboutUpdate) })
     }
 
     val consoleOrderIds = consoleOrder.split(',').map { it.trim() }.filter { it.isNotEmpty() }

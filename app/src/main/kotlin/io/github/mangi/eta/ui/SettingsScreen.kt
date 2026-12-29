@@ -4,102 +4,51 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import android.database.ContentObserver
 import android.net.Uri
-import android.os.Handler
-import android.os.Looper
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import io.github.mangi.eta.BuildConfig
+import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.saveable.rememberSaveable
 import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
-import io.github.mangi.eta.agent.accessibility.AccessibilityProtectionClient
 import io.github.mangi.eta.agent.accessibility.AgentAccessibilityService
-import io.github.mangi.eta.agent.voice.AssistantRoleHelper
-import io.github.mangi.eta.agent.voice.AssistantRoleStatus
-import io.github.mangi.eta.agent.voice.DefaultAssistantOwner
-import io.github.mangi.eta.config.PowerAssistantTarget
 import io.github.mangi.eta.config.Prefs
-import io.github.mangi.eta.data.datastore.SettingsDataStore
-import io.github.mangi.eta.data.mind.MindMarkdownStructuredCodec
-import io.github.mangi.eta.data.mind.MindSettings
-import io.github.mangi.eta.data.mind.MindVaultRepository
-import io.github.mangi.eta.data.mind.MindVolume
-import io.github.mangi.eta.core.ModuleConfig
-import io.github.mangi.eta.data.model.ImageGenSettings
-import io.github.mangi.eta.data.model.ReasoningEffort
-import io.github.mangi.eta.data.model.StartupConversationMode
-import io.github.mangi.eta.data.model.enabledModel
 import io.github.mangi.eta.data.provider.BuiltinProviders
-import io.github.mangi.eta.data.repository.ImageGenSettingsRepository
 import io.github.mangi.eta.data.repository.ProviderRepository
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
-import io.github.mangi.eta.data.update.AppLatestRelease
-import io.github.mangi.eta.data.update.AppUpdateChecker
 import io.github.mangi.eta.ui.app.EnhancementSettingsHistory
-import io.github.mangi.eta.ui.components.LanguagePreference
-import io.github.mangi.eta.ui.components.rememberAutoUpdateEnabled
-import io.github.mangi.eta.ui.components.MiuixDialogActions
+import io.github.mangi.eta.ui.components.ListEmptyState
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
 import io.github.mangi.eta.ui.components.StatusSuccess
 import io.github.mangi.eta.ui.components.StatusWarning
-import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
-import io.github.mangi.eta.ui.model.AgentModelPickerProjector
+import io.github.mangi.eta.ui.components.rememberSymbolVector
 import io.github.mangi.eta.ui.navigation.AppRoute
-import io.github.mangi.eta.ui.screens.imagegen.shortName
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassDialog
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import androidx.compose.runtime.saveable.rememberSaveable
-import io.github.mangi.eta.ui.components.ListEmptyState
-import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Ai
 import top.yukonga.miuix.kmp.icon.symbol.Book
@@ -107,33 +56,25 @@ import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.CloudFill
 import top.yukonga.miuix.kmp.icon.symbol.Contacts
 import top.yukonga.miuix.kmp.icon.symbol.DigitalStatistics
-import top.yukonga.miuix.kmp.icon.symbol.DisplayBrightness
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.ExpandList
-import top.yukonga.miuix.kmp.icon.symbol.Favorites
 import top.yukonga.miuix.kmp.icon.symbol.File
-import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
-import top.yukonga.miuix.kmp.icon.symbol.HtmlViewer
-import top.yukonga.miuix.kmp.icon.symbol.Image
-import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Layers
-import top.yukonga.miuix.kmp.icon.symbol.Messages
 import top.yukonga.miuix.kmp.icon.symbol.Mic
-import top.yukonga.miuix.kmp.icon.symbol.MindMap
 import top.yukonga.miuix.kmp.icon.symbol.Notifications
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.icon.symbol.Profile
 import top.yukonga.miuix.kmp.icon.symbol.Schedule
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.Security1
-import top.yukonga.miuix.kmp.icon.symbol.SharedMembers
-import top.yukonga.miuix.kmp.icon.symbol.Store
 import top.yukonga.miuix.kmp.icon.symbol.SystemUpdate
-import top.yukonga.miuix.kmp.icon.symbol.Talkback
 import top.yukonga.miuix.kmp.icon.symbol.Theme
 import top.yukonga.miuix.kmp.icon.symbol.Tune
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private object SettingsIconColors {
+internal object SettingsIconColors {
     val Blue = Color(0xFF4285F4)
     val Green = StatusSuccess
     val Orange = Color(0xFFFA7B17)
@@ -142,7 +83,7 @@ private object SettingsIconColors {
 }
 
 @Composable
-private fun SettingsGroupCard(content: @Composable () -> Unit) {
+internal fun SettingsGroupCard(content: @Composable () -> Unit) {
     Card(
         modifier = Modifier
             .padding(horizontal = 12.dp)
@@ -154,7 +95,7 @@ private fun SettingsGroupCard(content: @Composable () -> Unit) {
 
 /** MIUIX 风格的可折叠分组标题：整行可点，右侧箭头表示展开状态。 */
 @Composable
-private fun SettingsGroupHeaderMiuix(
+internal fun SettingsGroupHeaderMiuix(
     title: String,
     collapsed: Boolean,
     onToggle: () -> Unit,
@@ -188,7 +129,7 @@ private fun SettingsGroupHeaderMiuix(
 }
 
 @Composable
-private fun SettingsIcon(
+internal fun SettingsIcon(
     icon: ImageVector,
     enabled: Boolean = true,
 ) {
@@ -206,20 +147,20 @@ private fun SettingsIcon(
     )
 }
 
-private data class SettingsSystemStatus(
+internal data class SettingsSystemStatus(
     val overlayGranted: Boolean = false,
     val accessibilityGranted: Boolean = false,
     val accessibilityProtectionEnabled: Boolean = false,
-    val assistantRoleStatus: AssistantRoleStatus = AssistantRoleStatus(isDefaultAssistant = false),
     val activeFocusCount: Int = 0,
 )
 
 @Volatile
-private var cachedSettingsSystemStatus: SettingsSystemStatus? = null
+internal var cachedSettingsSystemStatus: SettingsSystemStatus? = null
 
 /**
  * 模块配置界面。
  *
+ * 主屏只保留搜索栏与 5 组入口；具体设置项拆到 [SettingsSubScreens.kt] 里的二级页。
  * 开关默认值由 [Prefs.Keys.BOOLEAN_DEFAULTS] 统一定义。Fta Runtime 自己消费的开关写入
  * App 本地配置；仅 Hook 消费的开关通过 RemotePreferences 提交到 LSPosed。
  */
@@ -238,107 +179,13 @@ private fun SettingsPageContent(
     onNavigate: (AppRoute) -> Unit,
     onBack: () -> Unit,
 ) {
-    val coroutineScope = rememberCoroutineScope()
     val enhancementHistory = remember(context.applicationContext) { EnhancementSettingsHistory(context) }
-    var hasConnectedFramework by remember { mutableStateOf(enhancementHistory.hasConnected) }
-
-    // 悬浮窗与无障碍状态走异步查询，避免首帧进入设置页时在主线程触发同步 Binder IPC。
-    var systemStatus by remember {
-        mutableStateOf(cachedSettingsSystemStatus ?: SettingsSystemStatus())
-    }
-    val overlayGranted = systemStatus.overlayGranted
-    val accessibilityGranted = systemStatus.accessibilityGranted
-    val accessibilityProtectionEnabled = systemStatus.accessibilityProtectionEnabled
-    val assistantRoleStatus = systemStatus.assistantRoleStatus
-    var accessibilityProtectionPending by remember { mutableStateOf(false) }
-
-    // 关于组：版本信息与更新检查。结果对话框在列表外渲染，状态需要页面级 owner。
-    val appVersionName = BuildConfig.VERSION_NAME
-    val appVersionSummary = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+    val agentPrefs = remember { Prefs.localAgentPreferences() }
     // 设置搜索：两种 UI 样式共用同一个查询串。
     var settingsQuery by rememberSaveable { mutableStateOf("") }
+    val updateController = rememberSettingsUpdateController(context)
     val openUrl: (String) -> Unit = { url ->
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-    }
-    // 自动检测更新开关：默认开，写入独立 prefs（eta_auto_update）
-    val (autoUpdateEnabled, onAutoUpdateToggle) = rememberAutoUpdateEnabled()
-    var checkingUpdate by remember { mutableStateOf(false) }
-    var availableUpdate by remember { mutableStateOf<AppLatestRelease?>(null) }
-    var retainedUpdate by remember { mutableStateOf<AppLatestRelease?>(null) }
-    if (availableUpdate != null) retainedUpdate = availableUpdate
-    var updateDownloading by remember { mutableStateOf(false) }
-    var updateProgress by remember { mutableStateOf<io.github.mangi.eta.data.update.AppUpdateDownloader.Progress?>(null) }
-    var updateDownloadError by remember { mutableStateOf<String?>(null) }
-    var updateDownloadJob by remember { mutableStateOf<Job?>(null) }
-    val startUpdateDownload: (AppLatestRelease) -> Unit = { release ->
-        if (!updateDownloading) {
-            updateDownloading = true
-            updateDownloadError = null
-            updateProgress = io.github.mangi.eta.data.update.AppUpdateDownloader.Progress(0L, 0L, 0)
-            updateDownloadJob?.cancel()
-            updateDownloadJob = coroutineScope.launch {
-                try {
-                    val apk = withContext(Dispatchers.IO) {
-                        io.github.mangi.eta.data.update.AppUpdateDownloader.download(
-                            context.applicationContext, release.version,
-                        ) { p -> updateProgress = p }
-                    }
-                    updateDownloading = false
-                    updateDownloadJob = null
-                    updateProgress = null
-                    availableUpdate = null
-                    io.github.mangi.eta.data.update.AppUpdateDownloader.install(context, apk)
-                } catch (c: kotlinx.coroutines.CancellationException) {
-                    updateDownloading = false
-                    updateDownloadJob = null
-                    updateProgress = null
-                    // 取消下载不关弹窗，留在原地可重新点「下载」；断点文件保留供下次续传。
-                } catch (t: Throwable) {
-                    updateDownloading = false
-                    updateDownloadJob = null
-                    updateProgress = null
-                    updateDownloadError = t.message ?: "下载失败"
-                }
-            }
-        }
-    }
-    val cancelUpdateDownload: () -> Unit = {
-        updateDownloadJob?.cancel()
-        updateDownloadJob = null
-        updateDownloading = false
-        updateProgress = null
-        updateDownloadError = null
-    }
-    val checkForUpdate: () -> Unit = {
-        if (!checkingUpdate) {
-            checkingUpdate = true
-            coroutineScope.launch {
-                val outcome = runCatching {
-                    withContext(Dispatchers.IO) { AppUpdateChecker.fetchLatest() }
-                }
-                val release = outcome.getOrNull()
-                checkingUpdate = false
-                when {
-                    release == null && outcome.exceptionOrNull() is io.github.mangi.eta.data.update.UpdateCheckRateLimitedException ->
-                        Toast.makeText(
-                            context.applicationContext,
-                            context.getString(R.string.update_err_rate_limited),
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    release == null -> Toast.makeText(
-                        context.applicationContext,
-                        context.getString(R.string.ui_update_check_failed),
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                    AppUpdateChecker.isNewer(release.version, appVersionName) -> availableUpdate = release
-                    else -> Toast.makeText(
-                        context.applicationContext,
-                        context.getString(R.string.ui_update_already_latest),
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }
-            }
-        }
     }
 
     // Provider / Model 选中状态展示
@@ -350,21 +197,6 @@ private fun SettingsPageContent(
         .collectAsState(initial = initialProviderId)
     val selectedModelId by RuntimeConfigRepository.selectedModelIdFlow()
         .collectAsState(initial = initialModelId)
-    remember(context.applicationContext) {
-        SettingsDataStore.init(context.applicationContext)
-        true
-    }
-    val mindSettings by SettingsDataStore.mindSettingsFlow()
-        .collectAsState(initial = MindSettings())
-    val memoryEnabled by SettingsDataStore.memoryEnabledFlow()
-        .collectAsState(initial = true)
-    val mindEntryBadge: String? = when {
-        !mindSettings.enabled && !memoryEnabled ->
-            stringResource(R.string.mind_settings_summary_disabled)
-        mindSettings.enabled && systemStatus.activeFocusCount > 0 ->
-            stringResource(R.string.mind_settings_badge_tracking, systemStatus.activeFocusCount)
-        else -> null
-    }
     val selectedProvider = remember(providers, selectedProviderId) {
         providers.find { it.id == selectedProviderId }
     }
@@ -375,342 +207,6 @@ private fun SettingsPageContent(
         val providerDisplayName = BuiltinProviders.defaultNameRes(provider.id, provider.name)?.let { stringResource(it) } ?: provider.name
         "$providerDisplayName / ${selectedModel?.displayName ?: stringResource(R.string.settings_model_not_selected)}"
     } ?: stringResource(R.string.settings_not_configured)
-
-    // prefs 绑定到 XposedService：service 到达时切换到 RemotePreferences（跨进程提交到
-    // LSPosed 数据库）；未就绪时保持 null，UI 禁止修改。
-    var prefs by remember {
-        mutableStateOf(Prefs.cachedRemotePreferencesForUi(EtaApp.serviceInstance))
-    }
-    val agentPrefs = remember { Prefs.localAgentPreferences() }
-    val pickerState = remember(providers, selectedProviderId, selectedModelId) {
-        AgentModelPickerProjector.project(providers, selectedProviderId, selectedModelId)
-    }
-    val effectivePrimary = remember(providers, pickerState.selectedModel?.id) {
-        providers.enabledModel(pickerState.selectedModel?.id)
-    }
-    val effectiveCapabilities = remember(effectivePrimary) {
-        effectivePrimary?.let { (provider, model) ->
-            RuntimeConfigRepository.reasoningCapabilities(provider, model)
-        }
-    }
-    val effortOptions = remember(effectiveCapabilities) {
-        effectiveCapabilities?.selectableEfforts
-            ?.filter { it != ReasoningEffort.OFF }
-            .orEmpty()
-    }
-    val providerDefaultLabel = stringResource(R.string.conversation_title_settings_reasoning_provider_default)
-    val effortLabels = remember(effortOptions, providerDefaultLabel) {
-        effortOptions.map { effort ->
-            when (effort) {
-                ReasoningEffort.DEFAULT -> providerDefaultLabel
-                else -> effort.displayName
-            }
-        }
-    }
-    val defaultThinkingKey = Prefs.Keys.AGENT_THINKING_ENABLED
-    val defaultThinkingFallback = Prefs.Keys.BOOLEAN_DEFAULTS.getValue(defaultThinkingKey)
-    var defaultThinkingEnabled by remember(agentPrefs) {
-        mutableStateOf(
-            agentPrefs?.getBoolean(defaultThinkingKey, defaultThinkingFallback)
-                ?: enhancementHistory.checked(defaultThinkingKey, defaultThinkingFallback),
-        )
-    }
-    var savedDefaultEffort by remember(agentPrefs) {
-        mutableStateOf(Prefs.defaultReasoningEffort(agentPrefs))
-    }
-    var startupConversationMode by remember(agentPrefs) {
-        mutableStateOf(Prefs.startupConversationMode(agentPrefs))
-    }
-    DisposableEffect(agentPrefs) {
-        val targetPrefs = agentPrefs ?: return@DisposableEffect onDispose {}
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { changedPrefs, key ->
-            when (key) {
-                defaultThinkingKey -> {
-                    defaultThinkingEnabled = changedPrefs.getBoolean(defaultThinkingKey, defaultThinkingFallback)
-                }
-                Prefs.Keys.AGENT_DEFAULT_REASONING_EFFORT -> {
-                    savedDefaultEffort = Prefs.defaultReasoningEffort(changedPrefs)
-                }
-                Prefs.Keys.STARTUP_CONVERSATION_MODE, Prefs.Keys.AGENT_START_IN_NEW_CHAT -> {
-                    startupConversationMode = Prefs.startupConversationMode(changedPrefs)
-                }
-            }
-        }
-        targetPrefs.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { targetPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
-    val startupConversationModes = StartupConversationMode.entries
-    val startupConversationLabels = listOf(
-        stringResource(R.string.settings_startup_conversation_new),
-        stringResource(R.string.settings_startup_conversation_resume),
-    )
-    val startupConversationTitle = stringResource(R.string.settings_startup_conversation)
-    val onStartupConversationModeSelect: (Int) -> Unit = { index ->
-        val chosen = startupConversationModes.getOrNull(index)
-        if (chosen != null) {
-            startupConversationMode = chosen
-            Prefs.setStartupConversationMode(chosen)
-        }
-    }
-    val effectiveSelectedEffort = remember(effectiveCapabilities, savedDefaultEffort) {
-        effectiveCapabilities?.normalize(savedDefaultEffort) ?: ReasoningEffort.DEFAULT
-    }
-    val selectedEffortIndex = remember(effortOptions, effectiveSelectedEffort) {
-        effortOptions.indexOf(effectiveSelectedEffort).takeIf { it >= 0 } ?: 0
-    }
-    val onDefaultEffortSelect: (Int) -> Unit = { index ->
-        val chosen = effortOptions.getOrNull(index)
-        val targetPrefs = agentPrefs
-        if (chosen != null && targetPrefs != null) {
-            if (putStringSync(targetPrefs, Prefs.Keys.AGENT_DEFAULT_REASONING_EFFORT, chosen.wireValue)) {
-                savedDefaultEffort = chosen
-            } else {
-                Toast.makeText(
-                    context.applicationContext,
-                    context.getString(R.string.settings_write_failed),
-                    Toast.LENGTH_SHORT,
-                ).show()
-            }
-        }
-    }
-    val defaultEffortTitle = stringResource(R.string.settings_default_reasoning_effort)
-    val defaultEffortUnsupported = stringResource(R.string.conversation_title_settings_reasoning_unsupported)
-    val defaultEffortEnabled = agentPrefs != null && defaultThinkingEnabled && effortOptions.size > 1
-    var powerAssistantTarget by remember(prefs) {
-        mutableStateOf(prefs?.let(Prefs::powerAssistantTarget) ?: enhancementHistory.powerTarget())
-    }
-    var assistantRefreshJob by remember { mutableStateOf<Job?>(null) }
-    val scheduleAssistantRoleRefresh: () -> Unit = {
-        assistantRefreshJob?.cancel()
-        assistantRefreshJob = coroutineScope.launch {
-            val status = withContext(Dispatchers.IO) { AssistantRoleHelper.queryStatus(context) }
-            val next = systemStatus.copy(assistantRoleStatus = status)
-            cachedSettingsSystemStatus = next
-            systemStatus = next
-            delay(450L)
-            val delayedStatus = withContext(Dispatchers.IO) { AssistantRoleHelper.queryStatus(context) }
-            val settled = systemStatus.copy(assistantRoleStatus = delayedStatus)
-            cachedSettingsSystemStatus = settled
-            systemStatus = settled
-        }
-    }
-    LaunchedEffect(context) {
-        val resolver = context.contentResolver
-        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) {
-                scheduleAssistantRoleRefresh()
-            }
-        }
-        val registered = withContext(Dispatchers.IO) {
-            runCatching {
-                resolver.registerContentObserver(
-                    Settings.Secure.getUriFor(ModuleConfig.SECURE_ASSISTANT),
-                    false,
-                    observer,
-                )
-                resolver.registerContentObserver(
-                    Settings.Secure.getUriFor(ModuleConfig.SECURE_VOICE_INTERACTION_SERVICE),
-                    false,
-                    observer,
-                )
-                true
-            }.getOrDefault(false)
-        }
-        try {
-            awaitCancellation()
-        } finally {
-            assistantRefreshJob?.cancel()
-            if (registered) {
-                withContext(NonCancellable + Dispatchers.IO) {
-                    runCatching { resolver.unregisterContentObserver(observer) }
-                }
-            }
-        }
-    }
-    val syncPowerTargetAfterManualAssistantChange: (AssistantRoleStatus) -> Unit = { updated ->
-        val targetPrefs = prefs
-        val autoConfigDefault = Prefs.Keys.BOOLEAN_DEFAULTS.getValue(Prefs.Keys.ASSISTANT_AUTO_CONFIG)
-        if (targetPrefs != null &&
-            targetPrefs.getBoolean(Prefs.Keys.ASSISTANT_AUTO_CONFIG, autoConfigDefault)
-        ) {
-            val mappedTarget = when (updated.owner) {
-                DefaultAssistantOwner.ETA -> PowerAssistantTarget.ETA
-                DefaultAssistantOwner.GEMINI -> PowerAssistantTarget.GEMINI
-                DefaultAssistantOwner.OTHER,
-                DefaultAssistantOwner.NONE -> PowerAssistantTarget.OEM
-            }
-            if (powerAssistantTarget != mappedTarget &&
-                putStringSync(
-                    prefs = targetPrefs,
-                    key = Prefs.Keys.POWER_KEY_ASSISTANT_TARGET,
-                    value = mappedTarget.persistedValue,
-                )
-            ) {
-                powerAssistantTarget = mappedTarget
-                enhancementHistory.recordCommittedTarget(mappedTarget)
-            }
-        }
-    }
-    var ownerBeforeAssistantSettings by remember { mutableStateOf<DefaultAssistantOwner?>(null) }
-    val openAssistantSettings: () -> Unit = {
-        val currentStatus = AssistantRoleHelper.queryStatus(context)
-        val next = systemStatus.copy(assistantRoleStatus = currentStatus)
-        cachedSettingsSystemStatus = next
-        systemStatus = next
-        if (AssistantRoleHelper.openSystemSettings(context)) {
-            ownerBeforeAssistantSettings = currentStatus.owner
-        } else {
-            Toast.makeText(context, context.getString(R.string.settings_open_assistant_failed), Toast.LENGTH_SHORT).show()
-        }
-    }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val refreshSystemStatuses: (Boolean) -> Unit = { checkAssistantTransition ->
-        coroutineScope.launch {
-            val snapshot = withContext(Dispatchers.IO) {
-                val activeFocusCount = runCatching {
-                    val focusSnap = MindVaultRepository.snapshot(context, MindVolume.FOCUS)
-                    MindMarkdownStructuredCodec.parse(focusSnap.content)
-                        .findSection(MindMarkdownStructuredCodec.FOCUS_SECTION_ACTIVE)
-                        ?.items
-                        ?.size
-                        ?: 0
-                }.getOrDefault(0)
-                SettingsSystemStatus(
-                    overlayGranted = android.provider.Settings.canDrawOverlays(context),
-                    accessibilityGranted = isAgentAccessibilityEnabled(context),
-                    accessibilityProtectionEnabled = AccessibilityProtectionClient.isEnabled(context),
-                    assistantRoleStatus = AssistantRoleHelper.queryStatus(context),
-                    activeFocusCount = activeFocusCount,
-                )
-            }
-            cachedSettingsSystemStatus = snapshot
-            systemStatus = snapshot
-            if (checkAssistantTransition) {
-                val previousOwner = ownerBeforeAssistantSettings
-                if (previousOwner != null) {
-                    ownerBeforeAssistantSettings = null
-                    if (snapshot.assistantRoleStatus.owner != previousOwner) {
-                        syncPowerTargetAfterManualAssistantChange(snapshot.assistantRoleStatus)
-                    }
-                }
-            }
-        }
-    }
-    LaunchedEffect(Unit) {
-        refreshSystemStatuses(false)
-    }
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                refreshSystemStatuses(true)
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-    DisposableEffect(prefs) {
-        val targetPrefs = prefs ?: return@DisposableEffect onDispose {}
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { changedPrefs, key ->
-            when (key) {
-                Prefs.Keys.POWER_KEY_ASSISTANT_TARGET,
-                Prefs.Keys.POWER_KEY_TAKEOVER -> {
-                    powerAssistantTarget = Prefs.powerAssistantTarget(changedPrefs)
-                    scheduleAssistantRoleRefresh()
-                }
-                Prefs.Keys.ASSISTANT_AUTO_CONFIG -> {
-                    scheduleAssistantRoleRefresh()
-                }
-            }
-        }
-        targetPrefs.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { targetPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
-    DisposableEffect(Unit) {
-        var lastService = EtaApp.serviceInstance
-        val initialCached = Prefs.cachedRemotePreferencesForUi(lastService)
-        if (initialCached != null) {
-            prefs = initialCached
-            hasConnectedFramework = true
-        }
-        val listener = object : EtaApp.ServiceStateListener {
-            override fun onServiceStateChanged(service: io.github.libxposed.service.XposedService?) {
-                if (service === lastService && prefs != null) return
-                lastService = service
-                coroutineScope.launch {
-                    val resolvedPrefs = withContext(Dispatchers.IO) {
-                        Prefs.remotePreferencesForUi(service).also { connected ->
-                            if (connected != null) {
-                                enhancementHistory.captureConnected(connected)
-                            }
-                            Prefs.reconcileAgentPreferences(service)
-                            RuntimeConfigRepository.ensureDefaults(service)
-                        }
-                    }
-                    prefs = resolvedPrefs
-                    if (resolvedPrefs != null) {
-                        hasConnectedFramework = true
-                    }
-                }
-            }
-        }
-        EtaApp.addServiceStateListener(listener, notifyImmediately = initialCached == null)
-        onDispose { EtaApp.removeServiceStateListener(listener) }
-    }
-    val powerAssistantTargets = PowerAssistantTarget.entries
-    val powerAssistantItems = powerAssistantTargets.map { target -> target.displayName() }
-    val onPowerTargetSelect: (Int) -> Unit = { index ->
-        val target = powerAssistantTargets.getOrNull(index)
-        val targetPrefs = prefs
-        if (target != null && targetPrefs != null) {
-            if (putStringSync(
-                    prefs = targetPrefs,
-                    key = Prefs.Keys.POWER_KEY_ASSISTANT_TARGET,
-                    value = target.persistedValue,
-                )
-            ) {
-                powerAssistantTarget = target
-                enhancementHistory.recordCommittedTarget(target)
-                scheduleAssistantRoleRefresh()
-            } else {
-                Toast.makeText(
-                    context.applicationContext,
-                    context.getString(R.string.settings_write_failed),
-                    Toast.LENGTH_SHORT,
-                ).show()
-            }
-        }
-    }
-    val onAccessibilityProtectionToggle: (Boolean) -> Unit = { enabled ->
-        if (!accessibilityProtectionPending) {
-            accessibilityProtectionPending = true
-            AccessibilityProtectionClient.setEnabled(
-                context = context,
-                enabled = enabled,
-            ) { result ->
-                accessibilityProtectionPending = false
-                val updated = systemStatus.copy(
-                    accessibilityProtectionEnabled = result.enabled,
-                    accessibilityGranted = isAgentAccessibilityEnabled(context),
-                )
-                cachedSettingsSystemStatus = updated
-                systemStatus = updated
-                val failureMessage = when (result.status) {
-                    AccessibilityProtectionClient.ControlStatus.APPLIED -> null
-                    AccessibilityProtectionClient.ControlStatus.UNAVAILABLE ->
-                        context.getString(R.string.accessibility_protection_unavailable)
-                    AccessibilityProtectionClient.ControlStatus.REJECTED ->
-                        context.getString(R.string.accessibility_protection_rejected)
-                }
-                if (failureMessage != null) {
-                    Toast.makeText(
-                        context.applicationContext,
-                        failureMessage,
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }
-            }
-        }
-    }
 
     // 分组折叠状态：分组 id 集合存在本地偏好里，杀进程/重启后保持。
     var collapsedSettingsGroups by remember(agentPrefs) {
@@ -732,78 +228,7 @@ private fun SettingsPageContent(
     MiuixScaffoldPage(
         title = stringResource(R.string.ui_set_up_7debf9),
         onBack = onBack,
-        overlay = {
-            val activeUpdate = availableUpdate ?: retainedUpdate
-            GlassDialog(
-                show = availableUpdate != null,
-                backdrop = currentGlassOverlayBackdrop(),
-                title = stringResource(R.string.ui_update_available_title),
-                summary = activeUpdate?.let { update ->
-                    stringResource(R.string.ui_update_available_message, update.version, appVersionName)
-                },
-                onDismissRequest = {
-                    if (updateDownloading) {
-                        cancelUpdateDownload()
-                    } else {
-                        availableUpdate = null
-                    }
-                },
-                onDismissFinished = { if (availableUpdate == null) retainedUpdate = null },
-            ) {
-                val p = updateProgress
-                if (p != null) {
-                    val fraction = if (p.total > 0) (p.downloaded.toFloat() / p.total.toFloat()).coerceIn(0f, 1f) else null
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp, bottom = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = if (fraction == null) "正在下载" else "正在下载 ${(fraction * 100).toInt()}%",
-                                style = MiuixTheme.textStyles.footnote2,
-                            )
-                            Text(
-                                text = if (fraction == null) "${(p.downloaded / 1048576)} MB"
-                                else "${(p.downloaded / 1048576)} / ${(p.total / 1048576)} MB",
-                                style = MiuixTheme.textStyles.footnote2,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
-                        }
-                        top.yukonga.miuix.kmp.basic.LinearProgressIndicator(
-                            modifier = Modifier.fillMaxWidth(),
-                            progress = fraction,
-                        )
-                    }
-                } else if (!updateDownloading) {
-                    Spacer(Modifier.height(6.dp))
-                }
-                updateDownloadError?.let { message ->
-                    Text(text = "下载失败：$message", style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.error)
-                }
-                MiuixDialogActions(
-                    confirmText = if (updateDownloading) "正在下载…" else stringResource(R.string.ui_update_go_download),
-                    confirmEnabled = activeUpdate != null && !updateDownloading,
-                    cancelText = if (updateDownloading) "取消下载" else "取消",
-                    onCancel = {
-                        if (updateDownloading) {
-                            cancelUpdateDownload()
-                        } else {
-                            availableUpdate = null
-                        }
-                    },
-                    onConfirm = {
-                        val target = activeUpdate
-                        if (target != null) startUpdateDownload(target)
-                    },
-                )
-            }
-        },
+        overlay = { SettingsUpdateDialogHost(updateController) },
     ) {
         item(key = "settings_search") {
             MiuixSettingsSearchBar(
@@ -838,7 +263,7 @@ private fun SettingsPageContent(
                                     settingsQuery = ""
                                     when (val target = entry.route) {
                                         is SettingsSearchRoute.Navigate -> onNavigate(target.route)
-                                        SettingsSearchRoute.CheckForUpdate -> checkForUpdate()
+                                        SettingsSearchRoute.CheckForUpdate -> updateController.checkForUpdate()
                                         SettingsSearchRoute.StarOnGitHub ->
                                             openUrl("https://github.com/mariusarva/Fta")
                                     }
@@ -849,463 +274,180 @@ private fun SettingsPageContent(
                 }
             }
         } else {
-        item(key = "section_model_chat_title") {
-            SettingsGroupHeaderMiuix(
-                title = stringResource(R.string.settings_group_model_chat),
-                collapsed = collapsedSettingsGroups.contains("model_chat"),
-                onToggle = { onToggleSettingsGroup("model_chat") },
-            )
-        }
-        if (!collapsedSettingsGroups.contains("model_chat")) {
-            item(key = "section_model_chat") {
+            item(key = "section_model_chat_title") {
+                SettingsGroupHeaderMiuix(
+                    title = stringResource(R.string.settings_group_model_chat),
+                    collapsed = collapsedSettingsGroups.contains("model_chat"),
+                    onToggle = { onToggleSettingsGroup("model_chat") },
+                )
+            }
+            if (!collapsedSettingsGroups.contains("model_chat")) {
+                item(key = "section_model_chat") {
                     SettingsGroupCard {
-                    ArrowPreference(
-                        title = stringResource(R.string.ui_model_provider_e8c7f5),
-                        summary = providerSummary,
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.CloudFill)) },
-                        onClick = { onNavigate(AppRoute.ModelProviders) },
-                    )
-                    SwitchPref(
-                        context = context,
-                        prefs = agentPrefs,
-                        title = stringResource(R.string.ui_deep_thinking_enabled_by_default_c032d6),
-                        key = Prefs.Keys.AGENT_THINKING_ENABLED,
-                        icon = rememberSymbolVector(MiuixIcons.Symbol.Ai),
-                        history = enhancementHistory,
-                    )
-                    if (effortOptions.size > 1) {
-                        GlassDropdownPreference(
-                            title = defaultEffortTitle,
-                            items = effortLabels,
-                            selectedIndex = selectedEffortIndex,
-                            backdrop = currentGlassOverlayBackdrop(),
-                            enabled = defaultEffortEnabled,
-                            onSelectedIndexChange = onDefaultEffortSelect,
-                            startAction = {
-                                SettingsIcon(
-                                    icon = rememberSymbolVector(MiuixIcons.Symbol.Tune),
-                                    enabled = defaultEffortEnabled,
-                                )
-                            },
+                        ArrowPreference(
+                            title = stringResource(R.string.ui_model_provider_e8c7f5),
+                            summary = providerSummary,
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.CloudFill)) },
+                            onClick = { onNavigate(AppRoute.ModelProviders) },
                         )
-                    } else {
-                        BasicComponent(
-                            title = defaultEffortTitle,
-                            summary = defaultEffortUnsupported,
-                            startAction = {
-                                SettingsIcon(
-                                    icon = rememberSymbolVector(MiuixIcons.Symbol.Tune),
-                                    enabled = false,
-                                )
-                            },
-                            enabled = false,
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_sub_ai_assist),
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Ai)) },
+                            onClick = { onNavigate(AppRoute.AiAssistSettings) },
+                        )
+                        SwitchPref(
+                            context = context,
+                            prefs = agentPrefs,
+                            title = stringResource(R.string.settings_auto_compaction),
+                            key = Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED,
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Layers),
+                            history = enhancementHistory,
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_row_prompt_boundary),
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Edit)) },
+                            onClick = { onNavigate(AppRoute.PromptStudio) },
                         )
                     }
-                    SwitchPref(
-                        context = context,
-                        prefs = agentPrefs,
-                        title = stringResource(R.string.settings_auto_compaction),
-                        key = Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED,
-                        icon = rememberSymbolVector(MiuixIcons.Symbol.Layers),
-                        history = enhancementHistory,
-                    )
-                    ArrowPreference(
-                        title = stringResource(R.string.conversation_title_settings_title),
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Ai)) },
-                        onClick = { onNavigate(AppRoute.ConversationTitleSettings) },
-                    )
-                    ArrowPreference(
-                        title = stringResource(R.string.input_prediction_title),
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Ai)) },
-                        onClick = { onNavigate(AppRoute.InputPredictionSettings) },
-                    )
-                    ArrowPreference(
-                        title = "提示词与工具边界",
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Edit)) },
-                        onClick = { onNavigate(AppRoute.PromptStudio) },
-                    )
-                    }
+                }
             }
-        }
 
-        item(key = "section_capabilities_title") {
-            SettingsGroupHeaderMiuix(
-                title = stringResource(R.string.settings_group_capabilities),
-                collapsed = collapsedSettingsGroups.contains("capabilities"),
-                onToggle = { onToggleSettingsGroup("capabilities") },
-            )
-        }
-        if (!collapsedSettingsGroups.contains("capabilities")) {
-            item(key = "section_capabilities") {
-                    SettingsGroupCard {
-                    ArrowPreference(
-                        title = stringResource(R.string.route_skills),
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Contacts)) },
-                        onClick = { onNavigate(AppRoute.Skills) },
-                    )
-                    ArrowPreference(
-                        title = "知识库",
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Book)) },
-                        onClick = { onNavigate(AppRoute.Knowledge) },
-                    )
-                    ArrowPreference(
-                        title = "主动助手",
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Notifications)) },
-                        onClick = { onNavigate(AppRoute.ProactiveAssistant) },
-                    )
-                    ArrowPreference(
-                        title = stringResource(R.string.route_mcp_servers),
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.MindMap)) },
-                        onClick = { onNavigate(AppRoute.McpServers) },
-                    )
-                    ArrowPreference(
-                        title = stringResource(R.string.ui_misc_route_subagents),
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.SharedMembers)) },
-                        onClick = { onNavigate(AppRoute.Subagents) },
-                    )
-                    ArrowPreference(
-                        title = stringResource(R.string.route_scheduled_tasks),
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Schedule)) },
-                        onClick = { onNavigate(AppRoute.ScheduledTasks) },
-                    )
-                    ArrowPreference(
-                        title = stringResource(R.string.mind_studio_title),
-                        summary = stringResource(R.string.mind_settings_entry_summary),
-                        endActions = {
-                            if (mindEntryBadge != null) {
-                                Text(
-                                    text = mindEntryBadge,
-                                    fontSize = MiuixTheme.textStyles.body2.fontSize,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                                )
-                            }
-                        },
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Book)) },
-                        onClick = { onNavigate(AppRoute.Memory) },
-                    )
-                    ArrowPreference(
-                        title = stringResource(R.string.conversation_dock_characters),
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Contacts)) },
-                        onClick = { onNavigate(AppRoute.Characters) },
-                    )
-                    }
+            item(key = "section_capabilities_tools_title") {
+                SettingsGroupHeaderMiuix(
+                    title = stringResource(R.string.settings_group_capabilities_tools),
+                    collapsed = collapsedSettingsGroups.contains("capabilities_tools"),
+                    onToggle = { onToggleSettingsGroup("capabilities_tools") },
+                )
             }
-        }
-
-        item(key = "section_tools_title") {
-            SettingsGroupHeaderMiuix(
-                title = stringResource(R.string.settings_group_tools_exec),
-                collapsed = collapsedSettingsGroups.contains("tools"),
-                onToggle = { onToggleSettingsGroup("tools") },
-            )
-        }
-        if (!collapsedSettingsGroups.contains("tools")) {
-            item(key = "section_tools") {
+            if (!collapsedSettingsGroups.contains("capabilities_tools")) {
+                item(key = "section_capabilities_tools") {
                     SettingsGroupCard {
-                    ArrowPreference(
-                        title = stringResource(R.string.settings_tools_list),
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.DigitalStatistics)) },
-                        onClick = { onNavigate(AppRoute.Tools) },
-                    )
-                    ArrowPreference(
-                        title = stringResource(R.string.web_tools_settings_title),
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn)) },
-                        onClick = { onNavigate(AppRoute.WebToolsSettings) },
-                    )
-                    ArrowPreference(
-                        title = stringResource(R.string.connector_center_title),
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn)) },
-                        onClick = { onNavigate(AppRoute.ConnectorCenter) },
-                    )
-                    val imageGenSettings by remember { ImageGenSettingsRepository.settingsFlow() }
-                        .collectAsState(initial = ImageGenSettings())
-                    ArrowPreference(
-                        title = stringResource(R.string.image_gen_settings_title),
-                        summary = if (imageGenSettings.enabled) {
-                            stringResource(R.string.ui_misc_enabled_with_value, imageGenSettings.backend.shortName())
-                        } else {
-                            stringResource(R.string.ui_misc_not_enabled)
-                        },
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Image)) },
-                        onClick = { onNavigate(AppRoute.ImageGenSettings) },
-                    )
-                    SwitchPref(
-                        context = context,
-                        prefs = agentPrefs,
-                        title = stringResource(R.string.settings_virtual_display_title),
-                        key = Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED,
-                        icon = rememberSymbolVector(MiuixIcons.Symbol.Layers),
-                        history = enhancementHistory,
-                    )
-                    ArrowPreference(
-                        title = stringResource(R.string.ui_linux_tool_environment_314d22),
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Store)) },
-                        onClick = { onNavigate(AppRoute.LinuxEnvironment) },
-                    )
-                    ArrowPreference(
-                        title = stringResource(R.string.capability_enhancements),
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Security1)) },
-                        onClick = { onNavigate(AppRoute.SystemEnhance) },
-                    )
-                    }
-            }
-        }
-
-        item(key = "section_permissions_title") {
-            SettingsGroupHeaderMiuix(
-                title = stringResource(R.string.settings_group_permissions_alive),
-                collapsed = collapsedSettingsGroups.contains("permissions"),
-                onToggle = { onToggleSettingsGroup("permissions") },
-            )
-        }
-        if (!collapsedSettingsGroups.contains("permissions")) {
-            item(key = "section_permissions") {
-                    SettingsGroupCard {
-                    ArrowPreference(
-                        title = stringResource(R.string.ui_floating_window_permissions_076b77),
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Layers)) },
-                        endActions = {
-                            Text(
-                                text = stringResource(
-                                    if (overlayGranted) R.string.status_authorized else R.string.status_unauthorized,
-                                ),
-                                fontSize = MiuixTheme.textStyles.body2.fontSize,
-                                color = if (overlayGranted) {
-                                    MiuixTheme.colorScheme.onSurfaceVariantActions
-                                } else {
-                                    MiuixTheme.colorScheme.error
-                                },
-                            )
-                        },
-                        onClick = {
-                            if (!overlayGranted) {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(
-                                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                            Uri.parse("package:${context.packageName}"),
-                                        ),
-                                    )
-                                }
-                            }
-                        },
-                    )
-                    ArrowPreference(
-                        title = stringResource(R.string.ui_accessibility_enhancement_tools_8fd257),
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Talkback)) },
-                        endActions = {
-                            val enabled = accessibilityGranted || AgentAccessibilityService.isAvailable()
-                            Text(
-                                text = stringResource(
-                                    if (enabled) R.string.status_enabled else R.string.status_disabled,
-                                ),
-                                fontSize = MiuixTheme.textStyles.body2.fontSize,
-                                color = if (enabled) {
-                                    MiuixTheme.colorScheme.onSurfaceVariantActions
-                                } else {
-                                    MiuixTheme.colorScheme.primary
-                                },
-                            )
-                        },
-                        onClick = {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
-                                )
-                            }
-                        },
-                    )
-                    if (prefs != null || hasConnectedFramework) {
-                        SwitchPreference(
-                            title = stringResource(R.string.ui_enforce_accessibility_55e838),
-                            checked = accessibilityProtectionEnabled,
-                            onCheckedChange = onAccessibilityProtectionToggle,
-                            startAction = {
-                                SettingsIcon(
-                                    icon = rememberSymbolVector(MiuixIcons.Symbol.Security1),
-                                    enabled = prefs != null && !accessibilityProtectionPending,
-                                )
-                            },
-                            enabled = prefs != null && !accessibilityProtectionPending,
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_sub_tool_exec),
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.DigitalStatistics)) },
+                            onClick = { onNavigate(AppRoute.ToolExecSettings) },
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_sub_skills_subagents),
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Contacts)) },
+                            onClick = { onNavigate(AppRoute.SkillsSubagents) },
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_sub_knowledge_memory),
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Book)) },
+                            onClick = { onNavigate(AppRoute.KnowledgeMemory) },
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_row_proactive_assistant),
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Notifications)) },
+                            onClick = { onNavigate(AppRoute.ProactiveAssistant) },
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.route_scheduled_tasks),
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Schedule)) },
+                            onClick = { onNavigate(AppRoute.ScheduledTasks) },
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.conversation_dock_characters),
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Contacts)) },
+                            onClick = { onNavigate(AppRoute.Characters) },
                         )
                     }
-                    }
+                }
             }
-        }
 
-        item(key = "section_appearance_title") {
-            SettingsGroupHeaderMiuix(
-                title = stringResource(R.string.settings_group_appearance),
-                collapsed = collapsedSettingsGroups.contains("appearance"),
-                onToggle = { onToggleSettingsGroup("appearance") },
-            )
-        }
-        if (!collapsedSettingsGroups.contains("appearance")) {
-            item(key = "section_appearance") {
-                    SettingsGroupCard {
-                    ArrowPreference(
-                        title = stringResource(R.string.appearance_title),
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Theme)) },
-                        onClick = { onNavigate(AppRoute.AppearanceSettings) },
-                    )
-                    ArrowPreference(
-                        title = stringResource(R.string.token_usage_title),
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.DigitalStatistics)) },
-                        onClick = { onNavigate(AppRoute.TokenUsage) },
-                    )
-                    ArrowPreference(
-                        title = stringResource(R.string.app_icon_settings_title),
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Favorites)) },
-                        onClick = { onNavigate(AppRoute.AppIconSettings) },
-                    )
-                    ArrowPreference(
-                        title = stringResource(R.string.speech_settings_title),
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Mic)) },
-                        onClick = { onNavigate(AppRoute.SpeechSettings) },
-                    )
-                    LanguagePreference(
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn)) },
-                    )
-                    SwitchPref(
-                        context = context,
-                        prefs = agentPrefs,
-                        title = stringResource(R.string.settings_keep_screen_on),
-                        key = Prefs.Keys.AGENT_KEEP_SCREEN_ON_ENABLED,
-                        icon = rememberSymbolVector(MiuixIcons.Symbol.DisplayBrightness),
-                        history = enhancementHistory,
-                    )
-                    GlassDropdownPreference(
-                        title = startupConversationTitle,
-                        items = startupConversationLabels,
-                        selectedIndex = startupConversationModes
-                            .indexOf(startupConversationMode).coerceAtLeast(0),
-                        backdrop = currentGlassOverlayBackdrop(),
-                        onSelectedIndexChange = onStartupConversationModeSelect,
-                        startAction = {
-                            SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Messages))
-                        },
-                    )
-                    }
+            item(key = "section_interface_interaction_title") {
+                SettingsGroupHeaderMiuix(
+                    title = stringResource(R.string.settings_group_interface_interaction),
+                    collapsed = collapsedSettingsGroups.contains("interface_interaction"),
+                    onToggle = { onToggleSettingsGroup("interface_interaction") },
+                )
             }
-        }
+            if (!collapsedSettingsGroups.contains("interface_interaction")) {
+                item(key = "section_interface_interaction") {
+                    SettingsGroupCard {
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_sub_appearance_icons),
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Theme)) },
+                            onClick = { onNavigate(AppRoute.AppearanceIcons) },
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.speech_settings_title),
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Mic)) },
+                            onClick = { onNavigate(AppRoute.SpeechSettings) },
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_sub_interaction_prefs),
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Tune)) },
+                            onClick = { onNavigate(AppRoute.InteractionPrefs) },
+                        )
+                    }
+                }
+            }
 
-        item(key = "section_account_data_title") {
-            SettingsGroupHeaderMiuix(
-                title = stringResource(R.string.settings_group_account_data),
-                collapsed = collapsedSettingsGroups.contains("account_data"),
-                onToggle = { onToggleSettingsGroup("account_data") },
-            )
-        }
-        if (!collapsedSettingsGroups.contains("account_data")) {
-            item(key = "section_account_data") {
-                    SettingsGroupCard {
-                    ArrowPreference(
-                        title = "GitHub 账号",
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Profile)) },
-                        onClick = { onNavigate(AppRoute.GitHubAccount) },
-                    )
-                    ArrowPreference(
-                        title = stringResource(R.string.data_backup_title),
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.File)) },
-                        onClick = { onNavigate(AppRoute.DataBackup) },
-                    )
-                    ArrowPreference(
-                        title = "空间管理",
-                        summary = "查看 Fta 各模块占用与可用空间",
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.File)) },
-                        onClick = { onNavigate(AppRoute.StorageUsage) },
-                    )
-                    }
+            item(key = "section_permissions_diagnostics_title") {
+                SettingsGroupHeaderMiuix(
+                    title = stringResource(R.string.settings_group_permissions_diagnostics),
+                    collapsed = collapsedSettingsGroups.contains("permissions_diagnostics"),
+                    onToggle = { onToggleSettingsGroup("permissions_diagnostics") },
+                )
             }
-        }
+            if (!collapsedSettingsGroups.contains("permissions_diagnostics")) {
+                item(key = "section_permissions_diagnostics") {
+                    SettingsGroupCard {
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_sub_permissions_alive),
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Security1)) },
+                            onClick = { onNavigate(AppRoute.PermissionsAlive) },
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_sub_self_check_center),
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Ok)) },
+                            onClick = { onNavigate(AppRoute.SelfCheckCenter) },
+                        )
+                    }
+                }
+            }
 
-        item(key = "section_diagnostics_title") {
-            SettingsGroupHeaderMiuix(
-                title = stringResource(R.string.settings_group_diagnostics),
-                collapsed = collapsedSettingsGroups.contains("diagnostics"),
-                onToggle = { onToggleSettingsGroup("diagnostics") },
-            )
-        }
-        if (!collapsedSettingsGroups.contains("diagnostics")) {
-            item(key = "section_diagnostics") {
-                    SettingsGroupCard {
-                    ArrowPreference(
-                        title = "功能自检",
-                        summary = "逐项检查权限、Root、存储、数据库与日志",
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Ok)) },
-                        onClick = { onNavigate(AppRoute.SelfCheck) },
-                    )
-                    ArrowPreference(
-                        title = "极致自动排查",
-                        summary = "定时巡检，异常才提醒",
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Security1)) },
-                        onClick = { onNavigate(AppRoute.DiagnosticsPatrol) },
-                    )
-                    }
+            item(key = "section_account_about_title") {
+                SettingsGroupHeaderMiuix(
+                    title = stringResource(R.string.settings_group_account_about),
+                    collapsed = collapsedSettingsGroups.contains("account_about"),
+                    onToggle = { onToggleSettingsGroup("account_about") },
+                )
             }
-        }
-
-        item(key = "section_about_title") {
-            SettingsGroupHeaderMiuix(
-                title = stringResource(R.string.ui_about_bed172),
-                collapsed = collapsedSettingsGroups.contains("about"),
-                onToggle = { onToggleSettingsGroup("about") },
-            )
-        }
-        if (!collapsedSettingsGroups.contains("about")) {
-            item(key = "section_about") {
+            if (!collapsedSettingsGroups.contains("account_about")) {
+                item(key = "section_account_about") {
                     SettingsGroupCard {
-                    BasicComponent(
-                        title = stringResource(R.string.ui_about_version_title),
-                        summary = appVersionSummary,
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Info)) },
-                    )
-                    SwitchPreference(
-                        title = "自动检测更新",
-                        summary = "启动时检查新版本（CNB 通道，不限次数）",
-                        checked = autoUpdateEnabled,
-                        onCheckedChange = onAutoUpdateToggle,
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.SystemUpdate)) },
-                    )
-                    ArrowPreference(
-                        title = stringResource(R.string.ui_about_update_title),
-                        summary = if (checkingUpdate) {
-                            stringResource(R.string.ui_about_update_checking)
-                        } else {
-                            null
-                        },
-                        startAction = {
-                            SettingsIcon(
-                                icon = rememberSymbolVector(MiuixIcons.Symbol.SystemUpdate),
-                                enabled = !checkingUpdate,
-                            )
-                        },
-                        enabled = !checkingUpdate,
-                        onClick = checkForUpdate,
-                    )
-                    ArrowPreference(
-                        title = stringResource(R.string.ui_about_github_star_title),
-                        summary = stringResource(R.string.ui_about_github_star_hint),
-                        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.HtmlViewer)) },
-                        onClick = { openUrl("https://github.com/mariusarva/Fta") },
-                    )
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_github_account),
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Profile)) },
+                            onClick = { onNavigate(AppRoute.GitHubAccount) },
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.data_backup_title),
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.File)) },
+                            onClick = { onNavigate(AppRoute.DataBackup) },
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_sub_usage_storage),
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.DigitalStatistics)) },
+                            onClick = { onNavigate(AppRoute.UsageStorage) },
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_sub_about_update),
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.SystemUpdate)) },
+                            onClick = { onNavigate(AppRoute.AboutUpdate) },
+                        )
                     }
+                }
             }
-        }
         }
     }
 }
 
 @Composable
-private fun AssistantRoleStatus.displayValue(): String = when (owner) {
-    DefaultAssistantOwner.ETA -> "Fta"
-    DefaultAssistantOwner.GEMINI -> "Gemini"
-    DefaultAssistantOwner.OTHER -> ownerLabel ?: stringResource(R.string.assistant_role_status_other)
-    DefaultAssistantOwner.NONE -> stringResource(R.string.assistant_role_status_unset)
-}
-
-@Composable
-private fun SwitchPref(
+internal fun SwitchPref(
     context: Context,
     prefs: SharedPreferences?,
     title: String,
@@ -1363,29 +505,21 @@ private fun SwitchPref(
     )
 }
 
-private fun putBooleanSync(
+internal fun putBooleanSync(
     prefs: SharedPreferences,
     key: String,
     value: Boolean,
 ): Boolean =
     runCatching { prefs.edit().putBoolean(key, value).commit() }.getOrDefault(false)
 
-private fun putStringSync(
+internal fun putStringSync(
     prefs: SharedPreferences,
     key: String,
     value: String,
 ): Boolean =
     runCatching { prefs.edit().putString(key, value).commit() }.getOrDefault(false)
 
-@Composable
-private fun PowerAssistantTarget.displayName(): String =
-    when (this) {
-        PowerAssistantTarget.OEM -> stringResource(R.string.power_assistant_system_default)
-        PowerAssistantTarget.GEMINI -> "Gemini"
-        PowerAssistantTarget.ETA -> "Fta"
-    }
-
-private fun isAgentAccessibilityEnabled(context: Context): Boolean {
+internal fun isAgentAccessibilityEnabled(context: Context): Boolean {
     val expected = ComponentName(
         context,
         AgentAccessibilityService::class.java,
