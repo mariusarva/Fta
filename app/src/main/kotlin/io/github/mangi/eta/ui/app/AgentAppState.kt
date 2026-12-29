@@ -282,8 +282,15 @@ internal class AgentAppState(
     val composerCallbacks: ComposerCallbacks by lazy(LazyThreadSafetyMode.NONE) {
         composerController.callbacks.copy(
             onPredictionTargetChanged = { conversationId ->
-                if (predictionTarget != conversationId) predictionJob?.cancel()
-                predictionTarget = conversationId
+                if (predictionTarget != conversationId) {
+                    predictionJob?.cancel()
+                    predictionTarget = conversationId
+                    val targetLog = conversationId?.take(8)
+                    AndroidAgentLogger.info(
+                        if (targetLog != null) "input_prediction target set=$targetLog"
+                        else "input_prediction target cleared"
+                    )
+                }
             },
         )
     }
@@ -4039,20 +4046,62 @@ internal class AgentAppState(
     }
 
     private fun maybePredictInput(conversationId: String, runId: String, reply: String) {
-        val settings = predictionSettings ?: return
-        if (!settings.enabled || conversationId != predictionTarget || conversationId != selectedConversationId ||
-            conversationId.isReadOnlyExternalArchiveConversation()
-        ) return
-        val state = conversationsById[conversationId] ?: return
-        if (state.roleplay != null || state.messageEdit != null ||
-            state.pendingImages.isNotEmpty() || state.pendingFileReferences.isNotEmpty()
-        ) return
+        val settings = predictionSettings
+        if (settings == null) {
+            AndroidAgentLogger.info("input_prediction skip reason=settings_null")
+            return
+        }
+        if (!settings.enabled) {
+            AndroidAgentLogger.info("input_prediction skip reason=disabled")
+            return
+        }
+        if (conversationId != predictionTarget) {
+            AndroidAgentLogger.info(
+                "input_prediction skip reason=target_mismatch conv=${conversationId.take(8)} target=${predictionTarget?.take(8)}"
+            )
+            return
+        }
+        if (conversationId != selectedConversationId) {
+            AndroidAgentLogger.info(
+                "input_prediction skip reason=not_selected conv=${conversationId.take(8)} selected=${selectedConversationId?.take(8)}"
+            )
+            return
+        }
+        if (conversationId.isReadOnlyExternalArchiveConversation()) {
+            AndroidAgentLogger.info("input_prediction skip reason=readonly_archive conv=${conversationId.take(8)}")
+            return
+        }
+        val state = conversationsById[conversationId]
+        if (state == null) {
+            AndroidAgentLogger.info("input_prediction skip reason=state_null conv=${conversationId.take(8)}")
+            return
+        }
+        if (state.roleplay != null) {
+            AndroidAgentLogger.info("input_prediction skip reason=roleplay conv=${conversationId.take(8)}")
+            return
+        }
+        if (state.messageEdit != null) {
+            AndroidAgentLogger.info("input_prediction skip reason=edit conv=${conversationId.take(8)}")
+            return
+        }
+        if (state.pendingImages.isNotEmpty() || state.pendingFileReferences.isNotEmpty()) {
+            AndroidAgentLogger.info(
+                "input_prediction skip reason=pending_attachments conv=${conversationId.take(8)} images=${state.pendingImages.size} files=${state.pendingFileReferences.size}"
+            )
+            return
+        }
 
         predictionJob = scope.launch {
             val suggestion = try {
                 val config = RuntimeConfigRepository.inputPredictionConfig(
                     settings, state.modelId, state.reasoningEffort,
-                ) ?: return@launch
+                )
+                if (config == null) {
+                    AndroidAgentLogger.info(
+                        "input_prediction skip reason=config_null model=${state.modelId} effort=${state.reasoningEffort}"
+                    )
+                    return@launch
+                }
                 val userMessages = state.messages.filterIsInstance<UserMessageUi>()
                     .associateTo(mutableMapOf()) { it.id to it.content }
                 if (state.hasEarlierMessages) {
@@ -4073,10 +4122,16 @@ internal class AgentAppState(
                 return@launch
             }
             val current = conversationsById[conversationId] ?: return@launch
+            val appliedLast = current.appliedRuntimeRunIds.lastOrNull()
             if (conversationId == selectedConversationId && conversationId == predictionTarget &&
-                current.appliedRuntimeRunIds.lastOrNull() == runId && !current.isStreaming
+                appliedLast == runId && !current.isStreaming
             ) {
                 updateConversation(conversationId, current.copy(inputPrediction = suggestion), updateTimestamp = false)
+                AndroidAgentLogger.info("input_prediction ok suggestion_len=${suggestion.length}")
+            } else {
+                AndroidAgentLogger.info(
+                    "input_prediction skip reason=gate appliedLast=${appliedLast?.take(8)} runId=${runId.take(8)} streaming=${current.isStreaming}"
+                )
             }
         }
     }
