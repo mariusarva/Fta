@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.model
 
 import io.github.mangi.eta.agent.runtime.AgentRunController
+import io.github.mangi.eta.core.AndroidAgentLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -20,14 +21,30 @@ internal suspend fun AgentProviderClient.completeToolFreeText(
                 throw IllegalStateException("unexpected_tool_call")
             }
         }
-        if (response.stopReason != AssistantStopReason.END_TURN) return@async null
+        if (response.stopReason != AssistantStopReason.END_TURN) {
+            if (request.purpose == ProviderRequestPurpose.INPUT_PREDICTION) {
+                AndroidAgentLogger.info(
+                    "input_prediction skip reason=stop_reason value=${response.stopReason.name}"
+                )
+            }
+            return@async null
+        }
         val message = response.assistantMessage
         if (request.purpose == ProviderRequestPurpose.INPUT_PREDICTION &&
             (message.optString("refusal").isNotBlank() ||
                 message.optString("refusal_explanation").isNotBlank() ||
                 (message.optJSONArray("tool_calls")?.length() ?: 0) > 0)
-        ) return@async null
-        message.optString("content")
+        ) {
+            AndroidAgentLogger.info(
+                "input_prediction skip reason=refusal toolCalls=${message.optJSONArray("tool_calls")?.length() ?: 0}"
+            )
+            return@async null
+        }
+        message.optString("content").also { content ->
+            if (request.purpose == ProviderRequestPurpose.INPUT_PREDICTION && content.isBlank()) {
+                AndroidAgentLogger.info("input_prediction skip reason=empty_content")
+            }
+        }
     }
     try {
         work.await()

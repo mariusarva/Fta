@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.model
 
 import android.content.res.AssetManager
+import io.github.mangi.eta.core.AndroidAgentLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -44,7 +45,10 @@ internal class InputPredictionGenerator(
             } else capabilities
             requestConfig = config.copy(maxOutputTokens = outputTokens, reasoningCapabilities = requestCapabilities)
         }
-        val messages = buildMessages(history, assistantReply, userMessages, inputBudget) ?: return@withContext null
+        val messages = buildMessages(
+            history, assistantReply, userMessages, inputBudget,
+            window, config.knownMaxOutputTokens,
+        ) ?: return@withContext null
         val raw = providerFor(requestConfig).completeToolFreeText(
             ProviderRequest(
                 config = requestConfig,
@@ -62,6 +66,8 @@ internal class InputPredictionGenerator(
         assistantReply: String,
         userMessages: Map<String, String>,
         inputBudget: Int,
+        window: Int?,
+        knownMaxOutputTokens: Int?,
     ): JSONArray? {
         var tokens = 0
         // 记录每轮起点和此前的用量，超窗时只移除完整的前缀。
@@ -107,7 +113,13 @@ internal class InputPredictionGenerator(
         tokens += estimateTokens(prompt)
         val start = turnStarts.firstOrNull { (index, skipped) ->
             index < messages.lastIndex && tokens - skipped <= inputBudget
-        }?.first ?: return null
+        }?.first
+        if (start == null) {
+            AndroidAgentLogger.info(
+                "input_prediction skip reason=trim_null budget=$inputBudget window=$window maxOut=$knownMaxOutputTokens tokens=$tokens msgs=${messages.size} turns=${turnStarts.size}"
+            )
+            return null
+        }
         return JSONArray().also { array ->
             messages.subList(start, messages.size).forEach { array.put(it) }
         }
@@ -151,18 +163,34 @@ internal class InputPredictionGenerator(
         }
 
         fun decodeSuggestion(raw: String): String? {
-            val payload = extractSuggestionJson(raw) ?: return null
-            val text = try {
-                suggestionJson.decodeFromString<Prediction>(payload).suggestion ?: return null
-            } catch (_: SerializationException) {
-                return null
-            } catch (_: IllegalArgumentException) {
+            val payload = extractSuggestionJson(raw)
+            if (payload == null) {
+                logDecodeFail(raw)
                 return null
             }
-            if (text.isBlank() || text.codePointCount(0, text.length) > 240 ||
+            val text = try {
+                suggestionJson.decodeFromString<Prediction>(payload).suggestion
+            } catch (_: SerializationException) {
+                logDecodeFail(raw)
+                return null
+            } catch (_: IllegalArgumentException) {
+                logDecodeFail(raw)
+                return null
+            }
+            if (text == null || text.isBlank() || text.codePointCount(0, text.length) > 240 ||
                 text.any { it.isISOControl() || it == '\u2028' || it == '\u2029' }
-            ) return null
-            return text.trim()
+            ) {
+                logDecodeFail(raw)
+                return null
+            }
+            val trimmed = text.trim()
+            AndroidAgentLogger.info("input_prediction decoded len=${trimmed.length}")
+            return trimmed
+        }
+
+        private fun logDecodeFail(raw: String) {
+            val preview = raw.take(200).replace('\n', ' ').replace('\r', ' ')
+            AndroidAgentLogger.info("input_prediction decode_fail raw=$preview")
         }
     }
 }
