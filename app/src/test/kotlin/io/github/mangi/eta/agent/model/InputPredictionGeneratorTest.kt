@@ -160,4 +160,17 @@ class InputPredictionGeneratorTest {
             assertNull(raw, predict())
         }
     }
+
+    @Test
+    fun acceptsFencedOrPrefixedSuggestionJson() = runBlocking {
+        suspend fun predict(): String? = generator.generate(config, emptyList(), "完整回复", emptyMap())
+        for (raw in listOf(
+            "```json\n{\"suggestion\":\"怎么复现？\"}\n```",
+            "结果如下：\n```json\n{\"suggestion\":\"怎么复现？\"}\n```\n以上。",
+            "```\n{\"suggestion\":\"怎么复现？\",\"confidence\":0.8}\n```",
+        )) {
+            reply = assistantMessage(raw)
+            assertEquals(raw, "怎么复现？", predict())
+        }
+    }
 }

@@ -135,10 +135,28 @@ internal class InputPredictionGenerator(
             return 4 + (ascii + 2) / 3 + other
         }
 
+        private val suggestionJson = Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+        }
+
+        /** 去掉 ```json 围栏与前后缀旁白，只取第一个完整的 JSON 对象。 */
+        fun extractSuggestionJson(raw: String): String? {
+            val body = raw.trim()
+            if (body.isEmpty()) return null
+            val start = body.indexOf('{')
+            val end = body.lastIndexOf('}')
+            if (start < 0 || end <= start) return null
+            return body.substring(start, end + 1)
+        }
+
         fun decodeSuggestion(raw: String): String? {
+            val payload = extractSuggestionJson(raw) ?: return null
             val text = try {
-                Json.decodeFromString<Prediction>(raw).suggestion ?: return null
+                suggestionJson.decodeFromString<Prediction>(payload).suggestion ?: return null
             } catch (_: SerializationException) {
+                return null
+            } catch (_: IllegalArgumentException) {
                 return null
             }
             if (text.isBlank() || text.codePointCount(0, text.length) > 240 ||
