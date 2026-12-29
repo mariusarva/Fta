@@ -137,6 +137,20 @@ internal object MagpieLifecycle {
         }
     }
 
+    /** 开机阶段 RootAccess 是异步探测的：这里循环等它就绪，最多 [timeoutMs]。 */
+    suspend fun awaitRootReady(context: Context, timeoutMs: Long = 12_000L): Boolean {
+        if (RootAccess.isGranted) return true
+        val app = context.applicationContext
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (RootAccess.isGranted) return true
+            RootAccess.awaitOrRetryIfPreviouslyGranted(app, 1_500L)
+            if (RootAccess.isGranted) return true
+            delay(200L)
+        }
+        return RootAccess.isGranted
+    }
+
     /**
      * App 回到前台：实现「进入即自动打开网关」。
      *
@@ -155,7 +169,7 @@ internal object MagpieLifecycle {
             runCatching {
                 val executor = BoundedRootCommandExecutor(AndroidAgentLogger)
                 try {
-                    RootAccess.awaitOrRetryIfPreviouslyGranted(app, 3_000L)
+                    awaitRootReady(app, 12_000L)
                     for (attempt in 0 until 6) {
                         val result = executor.execute(
                             "if test -f $exitFlag; then rm -f $userFlag; fi; rm -f $exitFlag",

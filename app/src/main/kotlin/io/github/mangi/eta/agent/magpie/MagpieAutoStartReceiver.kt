@@ -19,16 +19,27 @@ import kotlinx.coroutines.launch
 class MagpieAutoStartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        val app = context.applicationContext
+        val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            runCatching {
-                // 复活策略交给 MagpieReviveReceiver 的检查器，避免两路同时拉起抢 3445
-                val reviveMode = MagpieLifecycle.policy(context) == MagpieLifecycle.POLICY_REVIVE
-                if (!reviveMode && MagpieInstaller.isAppModeInstalled() && !isStopped()) {
-                    AndroidAgentLogger.info("magpie autostart: 开机拉起 App 实例")
-                    MagpieController.control(MagpieController.Action.Start)
+            try {
+                runCatching {
+                    // 开机阶段 RootAccess 异步探测未完成时不能跑：MagpieShell 会降级成无权限 shell
+                    if (!MagpieLifecycle.awaitRootReady(app, 12_000L)) {
+                        AndroidAgentLogger.warn("magpie autostart: root 未就绪，跳过本轮")
+                        return@runCatching
+                    }
+                    // 复活策略交给 MagpieReviveReceiver 的检查器，避免两路同时拉起抢 3445
+                    val reviveMode = MagpieLifecycle.policy(context) == MagpieLifecycle.POLICY_REVIVE
+                    if (!reviveMode && MagpieInstaller.isAppModeInstalled() && !isStopped()) {
+                        AndroidAgentLogger.info("magpie autostart: 开机拉起 App 实例")
+                        MagpieController.control(MagpieController.Action.Start)
+                    }
                 }
                 // 复活策略下，开机要把一次性闹钟链重新排上（重启会清掉 AlarmManager 里的闹钟）
-                MagpieLifecycle.scheduleRevive(context.applicationContext)
+                runCatching { MagpieLifecycle.scheduleRevive(app) }
+            } finally {
+                pending.finish()
             }
         }
     }
