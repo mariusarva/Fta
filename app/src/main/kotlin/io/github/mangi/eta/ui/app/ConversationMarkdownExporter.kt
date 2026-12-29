@@ -113,7 +113,12 @@ internal object ConversationMarkdownExporter {
 
         is ToolActivityMessageUi -> buildList {
             add(labels.toolLineFormat.format(toolName, labels.toolStatus(status)))
-            command?.takeIf { it.isNotBlank() }?.let(::add)
+            command?.takeIf { it.isNotBlank() }?.let { raw ->
+                val formatted = io.github.mangi.eta.agent.media.ToolImageActivityPayload
+                    .decode(raw)?.toMarkdownSummary()
+                    ?: raw
+                if (formatted.isNotBlank()) add(formatted)
+            }
             argumentsSummary.takeIf { it.isNotBlank() }
                 ?.let { add(labels.argumentsFormat.format(it)) }
             resultSummary?.takeIf { it.isNotBlank() }

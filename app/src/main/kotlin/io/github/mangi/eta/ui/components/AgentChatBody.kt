@@ -112,6 +112,7 @@ import io.github.mangi.eta.data.model.ChatBackgroundType
 import io.github.mangi.eta.ui.components.chat.shell.ChatBackgroundLayer
 import io.github.mangi.eta.ui.components.chat.shell.ChatSurfaceRole
 import io.github.mangi.eta.ui.components.chat.shell.resolveChatControlSurfaceColor
+import io.github.mangi.eta.agent.media.ToolImageActivityPayload
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.repository.ConversationBranchBoundary
 import io.github.mangi.eta.ui.app.AgentConversationRevisionReducer
@@ -950,7 +951,11 @@ internal fun AgentConversationMessages(
         onJumpHandled()
     }
     val activeWorkProcessKey = if (isStreaming) {
-        (timelineEntries.lastOrNull() as? AgentTimelineEntry.WorkProcess)?.key
+        timelineEntries
+            .dropLastWhile { it is AgentTimelineEntry.ToolMedia }
+            .lastOrNull()
+            .let { it as? AgentTimelineEntry.WorkProcess }
+            ?.key
     } else {
         null
     }
@@ -1420,6 +1425,16 @@ internal fun AgentConversationMessages(
                                 modifier = itemModifier.padding(horizontal = 12.dp, vertical = 6.dp),
                             )
                         }
+
+                        is AgentTimelineEntry.ToolMedia -> {
+                            ToolImageMessageCard(
+                                messageId = entry.message.id,
+                                payload = entry.payload,
+                                assistantOverlay = assistantOverlay,
+                                onAttachImage = if (!assistantOverlay) onEditGeneratedImage else null,
+                                modifier = itemModifier,
+                            )
+                        }
                     }
                 }
                 item(key = ChatBottomSentinelKey) {
@@ -1567,6 +1582,12 @@ internal sealed interface AgentTimelineEntry {
     ) : AgentTimelineEntry {
         override val key: String = "ask-card-${ask.token}"
     }
+
+    data class ToolMedia(
+        override val key: String,
+        val message: ToolActivityMessageUi,
+        val payload: ToolImageActivityPayload,
+    ) : AgentTimelineEntry
 }
 
 /**
@@ -1580,6 +1601,9 @@ internal fun List<AgentChatMessageUi>.toTimelineEntries(
         .filterIsInstance<AgentTimelineEntry.WorkProcess>()
         .flatMap { entry -> entry.messages.asSequence().map { it.id to entry } }
         .toMap()
+    val previousMediaByMessageId = previous.asSequence()
+        .filterIsInstance<AgentTimelineEntry.ToolMedia>()
+        .associateBy { it.message.id }
     val workMessages = mutableListOf<AgentChatMessageUi>()
 
     fun flushWorkProcess() {
@@ -1594,6 +1618,25 @@ internal fun List<AgentChatMessageUi>.toTimelineEntries(
                 entry.messages.indices.all { index -> entry.messages[index] === workMessages[index] }
         }
         add(reusable ?: AgentTimelineEntry.WorkProcess(key = key, messages = workMessages.toList()))
+        // 工具返回的图片独立投影在工作过程下方：既不撕裂时间线，也不随工作过程自动收起而隐藏。
+        workMessages.forEach { message ->
+            if (message is ToolActivityMessageUi) {
+                val previousMedia = previousMediaByMessageId[message.id]
+                if (previousMedia != null && previousMedia.message === message) {
+                    add(previousMedia)
+                } else {
+                    ToolImageActivityPayload.decode(message.command)?.let { payload ->
+                        add(
+                            AgentTimelineEntry.ToolMedia(
+                                key = "media-${message.id}",
+                                message = message,
+                                payload = payload,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
         workMessages.clear()
     }
 
@@ -1637,6 +1680,7 @@ internal fun List<AgentTimelineEntry>.insertAskCard(ask: PendingAsk?): List<Agen
 
 private fun AgentTimelineEntry.contentType(): Any = when (this) {
     is AgentTimelineEntry.WorkProcess -> AgentTimelineEntry.WorkProcess::class
+    is AgentTimelineEntry.ToolMedia -> AgentTimelineEntry.ToolMedia::class
     is AgentTimelineEntry.Message -> message::class
     is AgentTimelineEntry.Ask -> AgentTimelineEntry.Ask::class
 }

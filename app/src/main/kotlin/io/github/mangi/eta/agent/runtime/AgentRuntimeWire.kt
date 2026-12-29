@@ -17,6 +17,7 @@ import android.os.Message
 import android.os.Messenger
 import android.os.Parcel
 import android.os.ParcelFileDescriptor
+import io.github.mangi.eta.agent.media.ToolImageActivityPayload
 import io.github.mangi.eta.agent.model.AgentConversationCodec
 import io.github.mangi.eta.agent.model.AgentModelClient
 import io.github.mangi.eta.agent.subagent.AgentSubagentToolCatalog
@@ -976,13 +977,15 @@ internal object AgentRuntimeWire {
                 putInt("image_bytes", event.imageBytes)
                 event.success?.let { putBoolean("success", it) }
                 event.command?.let { raw ->
-                    val safeCommand = if (event.name == AgentSubagentToolCatalog.TOOL_NAME) {
-                        SubagentActivitySnapshot.sanitizeForWire(raw, MAX_DRAIN_CONTENT_CHARS)
-                            ?: raw.boundedText(MAX_DRAIN_CONTENT_CHARS)
-                    } else {
-                        raw.boundedText(MAX_DRAIN_CONTENT_CHARS)
+                    val safeCommand = when {
+                        event.name == AgentSubagentToolCatalog.TOOL_NAME ->
+                            SubagentActivitySnapshot.sanitizeForWire(raw, MAX_DRAIN_CONTENT_CHARS)
+                                ?: raw.boundedText(MAX_DRAIN_CONTENT_CHARS)
+                        ToolImageActivityPayload.isEncoded(raw) ->
+                            ToolImageActivityPayload.sanitizeForWire(raw, MAX_DRAIN_CONTENT_CHARS)
+                        else -> raw.boundedText(MAX_DRAIN_CONTENT_CHARS)
                     }
-                    putString("command", safeCommand)
+                    if (safeCommand != null) putString("command", safeCommand)
                 }
             }
 
