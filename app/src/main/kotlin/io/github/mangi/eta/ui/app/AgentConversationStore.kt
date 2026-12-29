@@ -348,7 +348,7 @@ internal object AgentConversationStore {
                 hasEarlierMessages = page.hasEarlierMessages,
             )
             RoleplayConversationReducer.decorate(state.copy(roleplayOriginalContents =
-                loadRoleplayMessageContents(dao, conversationId, RoleplayConversationReducer.requiredOriginalContentIds(state))))
+                loadMessageContents(dao, conversationId, RoleplayConversationReducer.requiredOriginalContentIds(state))))
         }
     }
 
@@ -363,13 +363,13 @@ internal object AgentConversationStore {
 
     fun shouldReleaseEarlierMessages(messageCount: Int): Boolean = messageCount > MESSAGE_LOAD_PAGE_SIZE * 3
 
-    suspend fun loadRoleplayMessageContents(context: Context, conversationId: String, ids: Set<String>): Map<String, String> =
+    suspend fun loadMessageContents(context: Context, conversationId: String, ids: Set<String>): Map<String, String> =
         withContext(Dispatchers.IO) {
             val database = EtaDatabase.get(context.applicationContext)
-            database.withTransaction { loadRoleplayMessageContents(database.conversationDao(), conversationId, ids) }
+            database.withTransaction { loadMessageContents(database.conversationDao(), conversationId, ids) }
         }
 
-    private suspend fun loadRoleplayMessageContents(dao: ConversationDao, conversationId: String, ids: Set<String>): Map<String, String> =
+    private suspend fun loadMessageContents(dao: ConversationDao, conversationId: String, ids: Set<String>): Map<String, String> =
         buildMap {
             for (page in ids.chunked(MESSAGE_LOAD_PAGE_SIZE)) {
                 dao.messageContents(conversationId, page).forEach { row ->

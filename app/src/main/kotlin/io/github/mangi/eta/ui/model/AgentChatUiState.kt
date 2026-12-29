@@ -53,6 +53,8 @@ internal data class AgentChatUiState(
     val composerState: ComposerUiState = ComposerUiState(),
     val composerCallbacks: ComposerCallbacks = ComposerCallbacks.Empty,
     /** 纯聊天会话：不向模型声明任何工具，只做文本对话。 */
+    /** 本轮灰字仅随会话保存在内存中，接受前不属于草稿。 */
+    val inputPrediction: String? = null,
     val chatOnly: Boolean = false,
 ) {
     val canCompactContext: Boolean get() = !isStreaming && messageEdit == null && history.any {

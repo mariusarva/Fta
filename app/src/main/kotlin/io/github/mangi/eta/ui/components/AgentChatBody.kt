@@ -117,6 +117,9 @@ import io.github.mangi.eta.data.repository.ConversationBranchBoundary
 import io.github.mangi.eta.ui.app.AgentConversationRevisionReducer
 import io.github.mangi.eta.ui.layout.rememberFloatingBottomBarInsets
 import io.github.mangi.eta.ui.components.composer.ComposerOverflowDockLayout
+import io.github.mangi.eta.ui.components.composer.ComposerPanelMaxHeight
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.offset
 import io.github.mangi.eta.ui.components.composer.ComposerPopupOverlay
 import io.github.mangi.eta.ui.model.ComposerCallbacks
 import io.github.mangi.eta.ui.model.ComposerUiState
@@ -249,6 +252,7 @@ internal fun AgentChatBody(
     composerState: ComposerUiState = ComposerUiState(),
     composerCallbacks: ComposerCallbacks = ComposerCallbacks.Empty,
     topInset: Dp = 0.dp,
+    inputPrediction: String? = null,
     modifier: Modifier = Modifier,
     conversationId: String = "",
     /** 会话状态宿主：快捷菜单的「引用追问 / 在新对话中继续」需要它。 */
@@ -454,11 +458,14 @@ internal fun AgentChatBody(
             composerCallbacks = composerCallbacks,
             isDrawerOpen = isDrawerOpen,
             topInset = topInset,
+            inputPrediction = inputPrediction,
             modifier = modifier,
         )
     }
     }
 }
+
+private val ChatInputTopPadding = 12.dp
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
@@ -527,6 +534,7 @@ private fun AgentChatScaffold(
     focusOverview: QuietDeskFocusOverviewUi,
     proactiveCallbacks: ProactiveHomeCallbacks,
     topInset: Dp,
+    inputPrediction: String? = null,
     composerState: ComposerUiState = ComposerUiState(),
     composerCallbacks: ComposerCallbacks = ComposerCallbacks.Empty,
     isDrawerOpen: Boolean = false,
@@ -560,6 +568,7 @@ private fun AgentChatScaffold(
         fixedBottomPadding = 10.dp,
     )
     var inputBarHeightPx by remember { mutableIntStateOf(0) }
+    val inputTopMargin = ChatInputTopPadding
 
     // 把手与面板分处两行，共享同一份展开状态。
     val turnNavigatorState = rememberChatTurnNavigatorState()
@@ -612,6 +621,7 @@ private fun AgentChatScaffold(
         bottomBarInsets = bottomBarInsets,
         anchorHeightPx = { inputBarHeightPx },
         topSafeInset = topInset,
+        topMargin = inputTopMargin,
         modifier = modifier,
         stageContent = {
     Scaffold(
@@ -650,6 +660,9 @@ private fun AgentChatScaffold(
                 onResume = onResume,
             )
             AgentChatBottomBar(
+                conversationKey = conversationId,
+                minInputTop = topInset + inputTopMargin,
+                inputPrediction = inputPrediction,
                 input = input,
                 isCompacting = isCompacting,
                 contextUsage = contextUsage,
@@ -1647,6 +1660,9 @@ private fun SystemNoticeMessageUi.isTurnTerminalNotice(): Boolean =
 
 @Composable
 private fun AgentChatBottomBar(
+    minInputTop: Dp,
+    conversationKey: String? = null,
+    inputPrediction: String? = null,
     input: String,
     isCompacting: Boolean,
     contextUsage: AgentContextUsageUi,
@@ -1691,6 +1707,7 @@ private fun AgentChatBottomBar(
     latestUsage: TokenUsageUi? = null,
 ) {
     val surface = MiuixTheme.colorScheme.surface
+    var inputExpanded by rememberSaveable(conversationKey) { mutableStateOf(false) }
     val bottomBarInsets = bottomBarInsetsOverride ?: rememberFloatingBottomBarInsets(
         baseInsets = WindowInsets.navigationBars,
         fixedBottomPadding = 10.dp,
@@ -1768,9 +1785,13 @@ private fun AgentChatBottomBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(bottomBarInsets)
-                .padding(top = 14.dp, start = 14.dp, end = 14.dp, bottom = 10.dp),
+                .padding(top = ChatInputTopPadding, start = 14.dp, end = 14.dp, bottom = 10.dp),
         ) {
             AgentChatInputBar(
+                conversationKey = conversationKey,
+                expanded = inputExpanded,
+                onExpandedChange = { inputExpanded = it },
+                inputPrediction = inputPrediction,
                 input = input,
                 isCompacting = isCompacting,
                 contextUsage = contextUsage,
@@ -1813,7 +1834,18 @@ private fun AgentChatBottomBar(
                 glassBackdrop = glassBackdrop,
                 topStartSlot = topStartSlot,
                 latestUsage = latestUsage,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.layout { measurable, constraints ->
+                    // 外层已留出顶部内边距，只限制剩余高度，不增加消息列表的底部留白。
+                    val reservedTop = minInputTop.roundToPx() - ChatInputTopPadding.roundToPx()
+                    val available = constraints.offset(vertical = -reservedTop)
+                    val popupSpace = if (composerState.isPopupVisible) {
+                        min(available.maxHeight / 2, (ComposerPanelMaxHeight + ChatInputPopupMargin).roundToPx())
+                    } else {
+                        0
+                    }
+                    val bar = measurable.measure(available.offset(vertical = -popupSpace))
+                    layout(bar.width, bar.height) { bar.placeRelative(0, 0) }
+                },
             )
         }
     }

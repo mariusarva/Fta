@@ -132,6 +132,7 @@ internal fun AgentHomeScreen(
                     historyLoadState = historyLoadState,
                     onLoadEarlierMessages = { onAction(AgentHomeAction.LoadEarlierMessages) },
                     onHistoryViewportChanged = { onAction(AgentHomeAction.HistoryViewportChanged(it)) },
+                    inputPrediction = state.inputPrediction,
                     proactiveLead = state.proactiveLead,
                     quietDeskDispatches = state.quietDeskDispatches,
                     focusOverview = state.focusOverview,

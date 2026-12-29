@@ -155,6 +155,7 @@ import io.github.mangi.eta.ui.screens.selfcheck.DiagnosticsPatrolScreen
 import io.github.mangi.eta.ui.screens.selfcheck.FeatureSelfCheckScreen
 import io.github.mangi.eta.ui.screens.settings.AssistantOverlaySettingsScreen
 import io.github.mangi.eta.ui.screens.settings.ConversationTitleSettingsScreen
+import io.github.mangi.eta.ui.screens.settings.InputPredictionSettingsScreen
 import io.github.mangi.eta.ui.screens.skills.AgentSkillsScreen
 import io.github.mangi.eta.ui.screens.subagent.SubagentSettingsScreen
 import io.github.mangi.eta.ui.screens.terminal.LinuxEnvironmentScreen
@@ -869,6 +870,12 @@ fun AgentAppRoot(
                     }
                     entry<AppRoute.ConversationTitleSettings>(swipeDismiss = activeSwipeDismiss) {
                         ConversationTitleSettingsScreen(onBack = ::popRoute)
+                    }
+                    entry<AppRoute.InputPredictionSettings>(swipeDismiss = activeSwipeDismiss) {
+                        InputPredictionSettingsScreen(
+                            pickerState = agentState.modelPickerState,
+                            onBack = ::popRoute,
+                        )
                     }
                     entry<AppRoute.AssistantOverlaySettings>(swipeDismiss = activeSwipeDismiss) {
                         AssistantOverlaySettingsScreen(onBack = ::popRoute)
