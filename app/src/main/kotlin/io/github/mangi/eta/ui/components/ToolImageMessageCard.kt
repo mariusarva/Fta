@@ -192,7 +192,6 @@ internal fun ToolImageMessageCard(
         isWideScreen -> 360.dp
         else -> 312.dp
     }
-    val viewerAttachLabel = stringResource(R.string.tool_image_card_attach_viewer_label)
 
     val openPreviewAt: (Int) -> Unit = { idx ->
         if (previewer != null && managedFlags.getOrNull(idx) == true) {
@@ -211,15 +210,7 @@ internal fun ToolImageMessageCard(
                     val slot = if (images.size > 4) page.coerceAtMost(3) else page
                     tileBitmaps[slot]
                 },
-                sourceTopAlignedProvider = { page ->
-                    val slot = if (images.size > 4) page.coerceAtMost(3) else page
-                    topAlignedSlots[slot] == true
-                },
-                preferLightCanvasProvider = { page ->
-                    images.getOrNull(page)?.preferLightCanvas == true
-                },
                 sourceCornerRadius = OUTER_CORNER_RADIUS,
-                editActionLabel = viewerAttachLabel,
                 onEditImage = onAttachImage?.let { attachCb ->
                     { path ->
                         if (path.isNotBlank() && ToolImageStore.isManagedToolImageFile(context, File(path))) {
@@ -526,7 +517,7 @@ internal fun ToolImageMessageCard(
                     surfaceBg = surfaceBg,
                     contentColor = titleColor,
                     onClick = {
-                        if (saving) return@ImageCardChipButton
+                        if (saving) return@ToolImageChipButton
                         saving = true
                         scope.launch {
                             val okCount = withContext(Dispatchers.IO) {
