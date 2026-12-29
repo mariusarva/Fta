@@ -1020,7 +1020,11 @@ internal fun AgentConversationMessages(
     LaunchedEffect(overlayAvoidPx) {
         if (overlayAvoidPx > 0 && latestKeepBottomForAvoid) {
             withFrameNanos { }
-            scrollState.scrollToItem(bottomItemIndex)
+            // 此时 historyPaging 尚未建立（分页器在后面声明），直接按当前完整条数定位底部哨兵：
+            // 有更早历史时不再渲染 proactive 起始标记，条数口径与 bottomItemIndex 一致。
+            val targetIndex = latestTimelineEntries.size +
+                if (!assistantOverlay && proactiveLead != null && !hasEarlierMessages) 1 else 0
+            scrollState.scrollToItem(targetIndex)
         }
     }
     val scrollDragging by scrollState.interactionSource.collectIsDraggedAsState()
