@@ -23,7 +23,7 @@ class McpServerToolPolicyTest {
             "memory_get", "memory_write", "character_memory_get", "character_memory_write",
             "mind_read", "mind_update", "mind_write_brief", "mind_forget",
             "skills_list", "skills_read", "skills_read_resource", "skills_list_curated",
-            "skills_inspect_github", "skills_install_from_github", "generate_image",
+            "skills_inspect_github", "skills_install_from_github", "generate_image", "show_image",
             "skills_search", "skills_inspect", "update_task_list", "goal_manage", "plan_manage",
             "connector_install", "connector_list", "connector_call",
             "kb_ingest", "kb_search", "kb_list", "kb_read_section", "kb_table_query", "kb_table_upsert",

@@ -230,4 +230,10 @@
     <string name="imagegen_http_error_summary">%1$s請求失敗（HTTP %2$d）：%3$s</string>
     <string name="imagegen_http_error_summary_with_code">%1$s請求失敗（HTTP %2$d / %3$s）：%4$s</string>
     <string name="imagegen_deprecation_gpt_image_1">OpenAI 官方已下線 gpt-image-1，請改用 gpt-image-2.6-flare / gpt-image-2.5-flare 或 gpt-image-1.5</string>
+    <string name="tool_image_card_action_attach">引用</string>
+    <string name="tool_image_card_attach_loaded_hint">已加入輸入框，可直接追問或編輯</string>
+    <string name="tool_image_card_attach_viewer_label">引用追問</string>
+    <string name="tool_image_card_badge_tall">長圖</string>
+    <string name="tool_image_card_badge_wide">寬圖</string>
+    <string name="tool_image_card_desc">工具傳回的圖片</string>
 </resources>

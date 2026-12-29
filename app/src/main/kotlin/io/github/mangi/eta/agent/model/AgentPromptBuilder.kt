@@ -219,7 +219,7 @@ internal object AgentPromptBuilder {
                     "对同一个文件夹操作时，按当前步骤所需能力切换 environment 并使用该环境对应的路径（例如在 linux 下用 git/python/node/apktool 处理该目录中的文件，需要调用 pm/am 等 Android 系统能力时直接切回 android 用对应宿主路径操作同一文件）。" +
                     "ready=true 仅表示基础 rootfs 已安装；curl、git、jq、rg、fd、sqlite3、wget、ps 等常用工具是否已装看 common_tools，python、node、ssh、apk_analysis 等可选组件看 profiles；ready=false 时若任务依赖 Linux 开发环境，提示用户在设置中安装，不要退回 android 硬跑不存在的开发命令。" +
                     "分析 APK 使用 Linux 环境的 APK 分析工具；未安装时提示用户在设置中安装，当前 apktool 不支持回编译。" +
-                    "读取图片内容调用 read_image；同一轮最多读取一张，观察返回内容后再读下一张。" +
+                    "读取图片内容调用 read_image（仅作为你的视觉输入，不会显示在用户聊天界面）；同一轮最多读取一张，观察返回内容后再读下一张；要把本地图片展示到用户聊天界面时调用 show_image。" +
                     "图片请求先分清意图：要“找图/搜图/有没有这张/来几张某某的图”用 image_search 检索网络上已存在的图片，搜到后按 render_hint 用 eta-gallery 展示；" +
                     "只有用户明确要求画图、生成图片、改图或换风格时才用 generate_image。即使设置里已开启 AI 生图，也不得用生图替代搜图，反过来也不得用搜图敷衍明确的画图请求。" +
                     executionContext?.let { "\n" + it.description(rootAvailable) }.orEmpty(),
