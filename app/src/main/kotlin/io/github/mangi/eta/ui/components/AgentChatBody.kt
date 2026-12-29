@@ -927,6 +927,7 @@ internal fun AgentConversationMessages(
                 is AgentTimelineEntry.WorkProcess -> entry.messages.any { it.id == targetId }
                 // 提问卡不是消息，永远不会是跳转目标。
                 is AgentTimelineEntry.Ask -> false
+                is AgentTimelineEntry.ToolMedia -> entry.message.id == targetId
             }
         }
         var guard = 0
@@ -1672,6 +1673,7 @@ internal fun List<AgentTimelineEntry>.insertAskCard(ask: PendingAsk?): List<Agen
             is AgentTimelineEntry.Message -> entry.message.createdAtMillis
             is AgentTimelineEntry.WorkProcess -> entry.messages.firstOrNull()?.createdAtMillis ?: 0L
             is AgentTimelineEntry.Ask -> 0L
+            is AgentTimelineEntry.ToolMedia -> entry.message.createdAtMillis
         }
         createdAt > 0L && createdAt > ask.createdAtMillis
     }
