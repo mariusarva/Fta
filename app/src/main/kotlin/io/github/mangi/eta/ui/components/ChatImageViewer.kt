@@ -48,6 +48,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -110,7 +111,10 @@ internal class ChatImagePreviewer {
         groupKey: Any? = null,
         sourceBoundsProvider: ((Int) -> Rect?)? = null,
         placeholderBitmapProvider: ((Int) -> ImageBitmap?)? = null,
+        sourceTopAlignedProvider: ((Int) -> Boolean)? = null,
+        preferLightCanvasProvider: ((Int) -> Boolean)? = null,
         sourceCornerRadius: Dp = 16.dp,
+        editActionLabel: String? = null,
         onEditImage: ((String) -> Unit)? = null,
         referers: List<String?> = emptyList(),
         fallbacks: List<String?> = emptyList(),
@@ -126,7 +130,10 @@ internal class ChatImagePreviewer {
             groupKey = groupKey,
             sourceBoundsProvider = sourceBoundsProvider,
             placeholderBitmapProvider = placeholderBitmapProvider,
+            sourceTopAlignedProvider = sourceTopAlignedProvider,
+            preferLightCanvasProvider = preferLightCanvasProvider,
             sourceCornerRadius = sourceCornerRadius,
+            editActionLabel = editActionLabel,
             onEditImage = onEditImage,
             referers = referers.toList(),
             fallbacks = fallbacks.toList(),
@@ -150,6 +157,12 @@ internal class ChatImagePreviewer {
         return groupKey != null && current.groupKey == groupKey && activePage == index
     }
 
+    /** 用于多图折叠槽位（如 2×2 的第 4 格 +N）：任意归属页飞行时统一隐藏该槽位。 */
+    fun isPresentingInRange(groupKey: Any?, range: IntRange): Boolean {
+        val current = request ?: return false
+        return groupKey != null && current.groupKey == groupKey && activePage in range
+    }
+
     internal fun clearIfClosed(id: Int) {
         if (!targetOpen && request?.id == id) {
             request = null
@@ -164,7 +177,10 @@ internal class ChatImagePreviewRequest(
     val groupKey: Any?,
     val sourceBoundsProvider: ((Int) -> Rect?)?,
     val placeholderBitmapProvider: ((Int) -> ImageBitmap?)?,
+    val sourceTopAlignedProvider: ((Int) -> Boolean)? = null,
+    val preferLightCanvasProvider: ((Int) -> Boolean)? = null,
     val sourceCornerRadius: Dp,
+    val editActionLabel: String? = null,
     val onEditImage: ((String) -> Unit)? = null,
     val referers: List<String?> = emptyList(),
     val fallbacks: List<String?> = emptyList(),
@@ -341,6 +357,8 @@ private fun ChatImageViewerOverlay(
                 translateX = -hostWindowOffset.x,
                 translateY = -hostWindowOffset.y,
             )
+            val sourceTopAligned = request.sourceTopAlignedProvider?.invoke(0) == true
+            val preferLightCanvas = request.preferLightCanvasProvider?.invoke(0) == true
             HeroZoomableImageCanvas(
                 bitmap = fullBitmap ?: placeholder,
                 progress = { progress.value },
@@ -350,6 +368,8 @@ private fun ChatImageViewerOverlay(
                 gestureCornerPx = gestureCornerPx,
                 sourceRect = sourceRect,
                 sourceCornerPx = sourceCornerPx,
+                sourceTopAligned = sourceTopAligned,
+                preferLightCanvas = preferLightCanvas,
                 isActivePage = true,
                 onDragDismissProgress = { dragDismissProgress.floatValue = it },
                 onZoomedChange = {},
@@ -394,6 +414,8 @@ private fun ChatImageViewerOverlay(
                 } else {
                     null
                 }
+                val sourceTopAligned = request.sourceTopAlignedProvider?.invoke(page) == true
+                val preferLightCanvas = request.preferLightCanvasProvider?.invoke(page) == true
                 HeroZoomableImageCanvas(
                     bitmap = fullBitmap ?: placeholder,
                     progress = { progress.value },
@@ -403,6 +425,8 @@ private fun ChatImageViewerOverlay(
                     gestureCornerPx = gestureCornerPx,
                     sourceRect = sourceRect,
                     sourceCornerPx = sourceCornerPx,
+                    sourceTopAligned = sourceTopAligned,
+                    preferLightCanvas = preferLightCanvas,
                     isActivePage = pagerState.settledPage == page,
                     onDragDismissProgress = { value ->
                         if (pagerState.currentPage == page) {
@@ -554,7 +578,7 @@ private fun ChatImageViewerOverlay(
                 request.onEditImage?.let { onEdit ->
                     ViewerActionPill(
                         icon = rememberSymbolVector(MiuixIcons.Symbol.AiWriting),
-                        label = stringResource(R.string.ui_misc_continue_editing),
+                        label = request.editActionLabel ?: stringResource(R.string.ui_misc_continue_editing),
                         onClick = {
                             viewerHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             previewer.dismiss()
@@ -609,6 +633,8 @@ private fun HeroZoomableImageCanvas(
     gestureCornerPx: Float,
     sourceRect: Rect?,
     sourceCornerPx: Float,
+    sourceTopAligned: Boolean = false,
+    preferLightCanvas: Boolean = false,
     isActivePage: Boolean,
     onDragDismissProgress: (Float) -> Unit,
     onZoomedChange: (Boolean) -> Unit,
@@ -866,8 +892,9 @@ private fun HeroZoomableImageCanvas(
             dismissPose.startProgress = p.coerceAtLeast(0.001f)
             if (src != null && p < 0.999f) {
                 val cropScale = maxOf(src.width / fitW, src.height / fitH)
+                val startCenterY = if (sourceTopAligned) src.top + (fitH * cropScale) / 2f else src.center.y
                 dismissPose.centerOffsetX = lerp(src.center.x, viewW / 2f, p) - viewW / 2f + liveCenterOffsetX * p
-                dismissPose.centerOffsetY = lerp(src.center.y, viewH / 2f, p) - viewH / 2f + liveCenterOffsetY * p
+                dismissPose.centerOffsetY = lerp(startCenterY, viewH / 2f, p) - viewH / 2f + liveCenterOffsetY * p
                 dismissPose.scale = lerp(cropScale, liveScale, p)
                 dismissPose.clipLeft = lerp(src.left, targetLeft, p)
                 dismissPose.clipTop = lerp(src.top, targetTop, p)
@@ -894,9 +921,10 @@ private fun HeroZoomableImageCanvas(
             val normT = (p / dismissPose.startProgress).coerceIn(0f, 1f)
             if (src != null) {
                 val cropScale = maxOf(src.width / fitW, src.height / fitH)
+                val startCenterY = if (sourceTopAligned) src.top + (fitH * cropScale) / 2f else src.center.y
                 val currentScale = lerp(cropScale, dismissPose.scale, normT)
                 val centerX = lerp(src.center.x, viewW / 2f + dismissPose.centerOffsetX, normT)
-                val centerY = lerp(src.center.y, viewH / 2f + dismissPose.centerOffsetY, normT)
+                val centerY = lerp(startCenterY, viewH / 2f + dismissPose.centerOffsetY, normT)
                 val clipLeft = lerp(src.left, dismissPose.clipLeft, normT)
                 val clipTop = lerp(src.top, dismissPose.clipTop, normT)
                 val clipRight = lerp(src.right, dismissPose.clipRight, normT)
@@ -917,6 +945,7 @@ private fun HeroZoomableImageCanvas(
                     clipBottom = clipBottom,
                     cornerPx = corner,
                     alpha = 1f,
+                    preferLightCanvas = preferLightCanvas,
                     clipPath = clipPath,
                 )
             } else {
@@ -941,6 +970,7 @@ private fun HeroZoomableImageCanvas(
                     clipBottom = centerY + halfH,
                     cornerPx = corner,
                     alpha = normT,
+                    preferLightCanvas = preferLightCanvas,
                     clipPath = clipPath,
                 )
             }
@@ -950,9 +980,10 @@ private fun HeroZoomableImageCanvas(
         if (src != null && p < 0.999f) {
             // 从缩略图的 Crop 矩形连续插值到全屏 Fit 矩形，亚像素浮点矩阵变换无抖动。
             val cropScale = maxOf(src.width / fitW, src.height / fitH)
+            val startCenterY = if (sourceTopAligned) src.top + (fitH * cropScale) / 2f else src.center.y
             val currentScale = lerp(cropScale, 1f, p) * liveScale
             val centerX = lerp(src.center.x, viewW / 2f, p) + liveCenterOffsetX * p
-            val centerY = lerp(src.center.y, viewH / 2f, p) + liveCenterOffsetY * p
+            val centerY = lerp(startCenterY, viewH / 2f, p) + liveCenterOffsetY * p
             val clipLeft = lerp(src.left, targetLeft, p)
             val clipTop = lerp(src.top, targetTop, p)
             val clipRight = lerp(src.right, targetRight, p)
@@ -973,6 +1004,7 @@ private fun HeroZoomableImageCanvas(
                 clipBottom = clipBottom,
                 cornerPx = corner,
                 alpha = 1f,
+                preferLightCanvas = preferLightCanvas,
                 clipPath = clipPath,
             )
         } else {
@@ -999,16 +1031,25 @@ private fun HeroZoomableImageCanvas(
                     clipBottom = centerY + halfH,
                     cornerPx = interactiveCorner,
                     alpha = fallbackAlpha,
+                    preferLightCanvas = preferLightCanvas,
                     clipPath = clipPath,
                 )
             } else {
                 val totalScaleX = (fitW / bmpW.toFloat()) * currentScale
                 val totalScaleY = (fitH / bmpH.toFloat()) * currentScale
-                withTransform({
-                    translate(
-                        left = centerX - (bmpW * totalScaleX) / 2f,
-                        top = centerY - (bmpH * totalScaleY) / 2f,
+                val drawW = bmpW * totalScaleX
+                val drawH = bmpH * totalScaleY
+                val drawLeft = centerX - drawW / 2f
+                val drawTop = centerY - drawH / 2f
+                if (preferLightCanvas) {
+                    drawRect(
+                        color = LightImageCanvasColor.copy(alpha = fallbackAlpha),
+                        topLeft = Offset(drawLeft, drawTop),
+                        size = Size(drawW, drawH),
                     )
+                }
+                withTransform({
+                    translate(left = drawLeft, top = drawTop)
                     scale(scaleX = totalScaleX, scaleY = totalScaleY, pivot = Offset.Zero)
                 }) {
                     drawImage(
@@ -1038,6 +1079,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawClippedBitmap(
     clipBottom: Float,
     cornerPx: Float,
     alpha: Float,
+    preferLightCanvas: Boolean,
     clipPath: Path,
 ) {
     clipPath.reset()
@@ -1053,6 +1095,13 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawClippedBitmap(
     val totalScaleX = (fitW / bmpW.toFloat()) * currentScale
     val totalScaleY = (fitH / bmpH.toFloat()) * currentScale
     clipPath(clipPath) {
+        if (preferLightCanvas) {
+            drawRect(
+                color = LightImageCanvasColor.copy(alpha = alpha),
+                topLeft = Offset(clipLeft, clipTop),
+                size = Size((clipRight - clipLeft).coerceAtLeast(0f), (clipBottom - clipTop).coerceAtLeast(0f)),
+            )
+        }
         withTransform({
             translate(
                 left = centerX - (bmpW * totalScaleX) / 2f,
@@ -1069,6 +1118,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawClippedBitmap(
         }
     }
 }
+
 
 private const val OPEN_SPRING_DAMPING = 0.9f
 private const val OPEN_SPRING_STIFFNESS = 400f

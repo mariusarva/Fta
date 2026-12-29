@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.luminance
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.browser.BrowserSessionSnapshot
+import io.github.mangi.eta.agent.media.ToolImageActivityPayload
 import io.github.mangi.eta.agent.overlay.toolDisplayName
 import io.github.mangi.eta.agent.tasklist.AgentTaskListToolCatalog
 import io.github.mangi.eta.agent.terminal.files.FileActivityPayload
@@ -169,6 +170,10 @@ internal fun ToolActivityRow(
     // 文件类工具：command 里带结构化摘要（路径 / 行数 / 逐行 diff），优先用它渲染。
     val filePayload = remember(message.command) { FileActivityPayload.decode(message.command) }
     val outcomePreview = remember(message.status, message.resultSummary) { message.outcomeLine() }
+    val toolImagePayload = remember(message.command) { ToolImageActivityPayload.decode(message.command) }
+    val isEncodedStructuredPayload = remember(message.command) {
+        FileActivityPayload.isEncoded(message.command) || ToolImageActivityPayload.isEncoded(message.command)
+    }
     val filePresentation = filePayload?.let { payload ->
         rememberFileActivityRowPresentation(
             payload = payload,
@@ -180,6 +185,8 @@ internal fun ToolActivityRow(
     }
     val title = when {
         filePresentation != null -> filePresentation.title
+        toolImagePayload != null -> toolImagePayload.displaySourceLabel()
+            .ifBlank { message.argumentsSummary.ifBlank { toolDisplayName(message.toolName) } }
         message.isTerminalTool() -> resolveTerminalDisplayTitle(
             argumentsSummary = message.argumentsSummary,
             command = message.command,
@@ -199,9 +206,14 @@ internal fun ToolActivityRow(
     val subtitle = browserLine ?: filePresentation?.subtitle ?: outcome
     // 结果只有一行且已作为结论显示时，展开不会带来新信息，不提供展开入口。
     val resultDetail = message.resultSummary?.trim()?.takeIf { it.isNotEmpty() && it != outcome }
-    val hasDetail = !message.command.isNullOrBlank() ||
-        resultDetail != null ||
-        showBrowserShortcut
+    val hasDetail = when {
+        filePayload != null -> filePayload.hasExpandableBody ||
+            (failed && (!outcome.isNullOrBlank() || resultDetail != null)) ||
+            showBrowserShortcut
+        else -> (!message.command.isNullOrBlank() && !isEncodedStructuredPayload) ||
+            resultDetail != null ||
+            showBrowserShortcut
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -432,7 +444,11 @@ private fun ToolActivityDetail(
             .padding(top = 2.dp, bottom = 8.dp, end = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (!message.command.isNullOrBlank()) {
+        if (
+            !message.command.isNullOrBlank() &&
+            !FileActivityPayload.isEncoded(message.command) &&
+            !ToolImageActivityPayload.isEncoded(message.command)
+        ) {
             ToolCommandBlock(command = message.command, context = message.argumentsSummary)
         }
         val result = message.resultSummary?.takeIf(String::isNotBlank)
