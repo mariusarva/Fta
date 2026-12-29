@@ -32,9 +32,10 @@ internal class InputPredictionGenerator(
             inputBudget = UNKNOWN_WINDOW_INPUT_TOKENS
         } else {
             // 思考和正文共用输出额度，目录中的输出上限可能与整个窗口一样大。
+            // 预测是短文本，思考预算也要封顶，避免网关按超大 max_tokens 做计费预检报 429。
             val reasoning = config.effectiveReasoningEffort.enablesReasoning
             val limit = minOf(window / 2, config.knownMaxOutputTokens ?: window)
-            val outputTokens = if (reasoning) limit else minOf(limit, MAX_ANSWER_TOKENS)
+            val outputTokens = if (reasoning) minOf(limit, MAX_REASONING_OUTPUT_TOKENS) else minOf(limit, MAX_ANSWER_TOKENS)
             inputBudget = (window * CONTEXT_USAGE_RATIO).toInt() - outputTokens
             val capabilities = config.reasoningCapabilities
             val requestCapabilities = if (reasoning && capabilities != null) {
@@ -134,6 +135,7 @@ internal class InputPredictionGenerator(
         const val CONTEXT_USAGE_RATIO = 0.85
         const val UNKNOWN_WINDOW_INPUT_TOKENS = 2_048
         const val MAX_ANSWER_TOKENS = 1_024
+        const val MAX_REASONING_OUTPUT_TOKENS = 4_096
 
         // 每条消息给角色标记留出余量，中文和表情按英文字符比例估算会低估用量。
         fun estimateTokens(text: String): Int {
