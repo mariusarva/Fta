@@ -9,6 +9,8 @@ internal data class ApprovalRequest(
     val argumentsSummary: String,
     val risk: ApprovalRisk,
     val reason: String,
+    /** 命中越权场景红线（HardRedLineDetector）时为 true：提示走 REDLINE 通道。 */
+    val hardRedLine: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
 )
 

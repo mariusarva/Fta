@@ -15,11 +15,14 @@ import android.os.IBinder
 import android.os.Looper
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.overlay.AgentOverlayStatus
+import io.github.mangi.eta.agent.overlay.OverlayNoticeStore
 import io.github.mangi.eta.agent.overlay.localizedText
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.ui.MainActivity
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /** 只在用户任务存活期间持有前台执行生命周期；进程被系统停止后不重放任务。 */
 internal class AgentExecutionService : Service() {
@@ -37,6 +40,10 @@ internal class AgentExecutionService : Service() {
         Thread(runnable, "eta-execution-pause").apply { isDaemon = true }
     }
     private val owner = ownerSequence.incrementAndGet()
+    /** 待拍板提示变化时立刻重建通知（审批 / 红线 / 守卫硬停）。 */
+    private val noticeScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate,
+    )
     private var foregroundActive = false
     private var lastStartId = 0
     @Volatile private var startRejected = false
@@ -78,6 +85,11 @@ internal class AgentExecutionService : Service() {
             },
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+        noticeScope.launch {
+            OverlayNoticeStore.notice.collect {
+                if (foregroundActive) refreshNotification()
+            }
+        }
         ensureForeground()
     }
 
@@ -139,6 +151,7 @@ internal class AgentExecutionService : Service() {
 
     override fun onDestroy() {
         if (instance === this) instance = null
+        noticeScope.cancel()
         runCatching { unregisterReceiver(lockStateReceiver) }
         runCatching { pauseDispatch.shutdownNow() }
         // 销毁时同样收回本服务拥有的任务。回收在独立有界工作线程上完成，不阻塞 Main。
@@ -198,8 +211,9 @@ internal class AgentExecutionService : Service() {
         )
         val taskCount = if (activeRunCount > 0) activeRunCount else leases.count()
         // 标题说明任务本身、正文说明当前进展；锁屏/息屏时换成不含任务原文的脱敏版本
+        val notice = OverlayNoticeStore.notice.value
         val content = ExecutionNotificationContent.of(
-            resources, status, taskCount, currentTaskTitle, backgroundCommandLabels,
+            resources, status, taskCount, currentTaskTitle, backgroundCommandLabels, notice,
         )
         // 仅剩后台命令时点通知直达终端，而不是回到上次的对话
         val tap = if (content.kind == ExecutionNotificationContent.Kind.BACKGROUND_COMMANDS) {
@@ -315,10 +329,10 @@ internal class AgentExecutionService : Service() {
 
         // 只有 Agent run 在跑、且当前未由 GUI 悬浮窗接管顶部视觉位时才申请提升为 Live Update；
         // GUI 运行或虚拟屏微缩镜显示期间退回普通前台通知，避免顶部同时出现两个胶囊冲突。
-        if (status != null && !suppressLiveUpdate && Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+        if ((status != null || notice != null) && !suppressLiveUpdate && Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
             builder
                 .setStyle(Notification.BigTextStyle().bigText(""))
-                .setShortCriticalText(status.shortText())
+                .setShortCriticalText(content.chipText ?: status?.shortText())
             if (startedAtSnapshot > 0L) {
                 builder
                     .setWhen(startedAtSnapshot)
@@ -328,7 +342,11 @@ internal class AgentExecutionService : Service() {
             // 请求方法从 API 36.1 才公开；标准 extra 也可供支持该协议的 API 36 系统读取。
             builder.extras.putBoolean("android.requestPromotedOngoing", true)
         } else if (status != null) {
-            builder.setContentText(resources.getQuantityString(R.plurals.execution_summary, taskCount, taskCount))
+            if (notice != null) {
+                builder.setContentText(content.text)
+            } else {
+                builder.setContentText(resources.getQuantityString(R.plurals.execution_summary, taskCount, taskCount))
+            }
         }
         return builder.build()
     }

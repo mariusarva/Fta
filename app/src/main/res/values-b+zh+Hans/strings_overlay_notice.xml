@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="overlay_notice_chip_approval">待审批</string>
+  <string name="overlay_notice_chip_redline">需确认</string>
+  <string name="overlay_notice_chip_guard">轮次确认</string>
+  <string name="overlay_notice_title_approval">需要你确认</string>
+  <string name="overlay_notice_title_redline">越权操作待确认</string>
+  <string name="overlay_notice_title_guard">执行已暂停，待你决定</string>
+</resources>

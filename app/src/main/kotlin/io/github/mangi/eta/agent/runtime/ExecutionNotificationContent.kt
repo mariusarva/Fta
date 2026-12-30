@@ -3,6 +3,8 @@ package io.github.mangi.eta.agent.runtime
 import android.content.res.Resources
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.overlay.AgentOverlayStatus
+import io.github.mangi.eta.agent.overlay.OverlayNotice
+import io.github.mangi.eta.agent.overlay.OverlayNoticeKind
 import io.github.mangi.eta.agent.overlay.localizedText
 
 /**
@@ -37,8 +39,21 @@ internal data class ExecutionNotificationContent(
             taskCount: Int,
             taskTitle: String,
             backgroundCommands: List<String> = emptyList(),
+            notice: OverlayNotice? = null,
         ): ExecutionNotificationContent {
             val defaultTitle = resources.getString(R.string.execution_title)
+            if (notice != null) {
+                // 待拍板提示优先：审批 / 红线 / 守卫硬停都要立刻在胶囊与通知上露出来。
+                val detail = notice.detail.ifBlank { notice.title }
+                return ExecutionNotificationContent(
+                    kind = Kind.AGENT_RUN,
+                    title = notice.title,
+                    text = detail,
+                    publicTitle = notice.title,
+                    publicText = detail,
+                    chipText = notice.chipText(resources),
+                )
+            }
             if (status == null) {
                 // 后台命令共用一个租约；还有终端会话等其他任务时，停止按钮会一并结束它们，不能只展示后台命令。
                 if (backgroundCommands.isNotEmpty() && taskCount == 1) {
@@ -69,6 +84,13 @@ internal data class ExecutionNotificationContent(
                 publicText = text,
                 chipText = chip,
             )
+        }
+
+        /** 待拍板提示的胶囊短词，三语资源。 */
+        private fun OverlayNotice.chipText(resources: Resources): String = when (kind) {
+            OverlayNoticeKind.APPROVAL -> resources.getString(R.string.overlay_notice_chip_approval)
+            OverlayNoticeKind.REDLINE -> resources.getString(R.string.overlay_notice_chip_redline)
+            OverlayNoticeKind.GUARD -> resources.getString(R.string.overlay_notice_chip_guard)
         }
 
         /** 状态栏胶囊约 7 个字符可完整显示；工具名等具体动作只留在正文。 */

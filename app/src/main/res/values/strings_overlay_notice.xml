@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="overlay_notice_chip_approval">Approval</string>
+  <string name="overlay_notice_chip_redline">Confirm</string>
+  <string name="overlay_notice_chip_guard">Round check</string>
+  <string name="overlay_notice_title_approval">Confirmation needed</string>
+  <string name="overlay_notice_title_redline">Red-line action needs confirmation</string>
+  <string name="overlay_notice_title_guard">Paused, waiting for your decision</string>
+</resources>
