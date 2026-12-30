@@ -952,7 +952,11 @@ internal fun AboutUpdatePage(
     val updateController = rememberSettingsUpdateController(context)
     val (autoUpdateEnabled, onAutoUpdateToggle) = rememberAutoUpdateEnabled()
     val openUrl: (String) -> Unit = { url ->
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            },
+        )
     }
 
     MiuixScaffoldPage(
