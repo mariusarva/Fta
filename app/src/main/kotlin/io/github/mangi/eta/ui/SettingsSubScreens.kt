@@ -61,6 +61,10 @@ import io.github.mangi.eta.ui.components.rememberSymbolVector
 import io.github.mangi.eta.ui.model.AgentModelPickerProjector
 import io.github.mangi.eta.ui.navigation.AppRoute
 import io.github.mangi.eta.ui.screens.imagegen.shortName
+import io.github.mangi.eta.ui.screens.tools.AppInspectEntryPreference
+import io.github.mangi.eta.ui.screens.tools.ApprovalModeQuickCard
+import io.github.mangi.eta.ui.screens.tools.GuardSettingsQuickCard
+import io.github.mangi.eta.ui.screens.tools.LocalToolProfileQuickCard
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -71,6 +75,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
@@ -277,6 +282,9 @@ internal fun ToolExecSettingsPage(
         title = stringResource(R.string.settings_sub_tool_exec),
         onBack = onBack,
     ) {
+        item(key = "tool_exec_group_tools_title") {
+            SmallTitle(stringResource(R.string.tool_exec_group_tools))
+        }
         item(key = "tool_exec_group") {
             SettingsGroupCard {
                 ArrowPreference(
@@ -313,6 +321,22 @@ internal fun ToolExecSettingsPage(
                     title = stringResource(R.string.ui_linux_tool_environment_314d22),
                     startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Store)) },
                     onClick = { onNavigate(AppRoute.LinuxEnvironment) },
+                )
+            }
+        }
+        item(key = "tool_exec_group_runtime_title") {
+            SmallTitle(stringResource(R.string.tool_exec_group_runtime))
+        }
+        item(key = "tool_exec_runtime_profile") { LocalToolProfileQuickCard() }
+        item(key = "tool_exec_runtime_guard") { GuardSettingsQuickCard() }
+        item(key = "tool_exec_runtime_approval") { ApprovalModeQuickCard() }
+        item(key = "tool_exec_group_device_title") {
+            SmallTitle(stringResource(R.string.tool_exec_group_device))
+        }
+        item(key = "tool_exec_group_device") {
+            SettingsGroupCard {
+                AppInspectEntryPreference(
+                    onOpenSettings = { onNavigate(AppRoute.AppInspectSettings) },
                 )
                 SwitchPref(
                     context = context,

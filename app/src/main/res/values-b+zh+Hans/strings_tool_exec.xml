@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="tool_exec_group_tools">工具与能力</string>
+  <string name="tool_exec_group_runtime">运行策略</string>
+  <string name="tool_exec_group_device">设备与增强</string>
+  <string name="app_inspect_entry_summary_standard">已启用 · 标准档</string>
+  <string name="app_inspect_entry_summary_advanced">已启用 · 高级档</string>
+  <string name="app_inspect_entry_summary_off">已关闭</string>
+</resources>

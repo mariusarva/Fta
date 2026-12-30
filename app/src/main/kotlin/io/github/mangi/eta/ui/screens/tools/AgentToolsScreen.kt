@@ -7,7 +7,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,7 +29,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -47,9 +45,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
-import io.github.mangi.eta.agent.approval.AgentPermissionMode
-import io.github.mangi.eta.agent.approval.ApprovalSettings
-import io.github.mangi.eta.agent.approval.TaskApprovalGrant
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.ui.app.rememberDeviceCapabilities
 import io.github.mangi.eta.ui.components.EtaPreferenceGroupItem
@@ -61,7 +56,6 @@ import io.github.mangi.eta.ui.model.AgentToolsUiState
 import io.github.mangi.eta.ui.model.ToolGroupUi
 import io.github.mangi.eta.ui.model.projectToolGroups
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
@@ -70,7 +64,6 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.glassPress
-import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -85,7 +78,6 @@ fun AgentToolsScreen(
     state: AgentToolsUiState,
     onAction: (AgentToolsAction) -> Unit,
     modifier: Modifier = Modifier,
-    onOpenAppInspectSettings: () -> Unit = {},
 ) {
     val context = LocalContext.current
     remember(context.applicationContext) {
@@ -94,10 +86,6 @@ fun AgentToolsScreen(
     }
     val localPrefs = remember { Prefs.localAgentPreferences() }
     var disabledTools by remember { mutableStateOf(Prefs.disabledTools(localPrefs)) }
-    var permissionMode by remember { mutableStateOf(ApprovalSettings.mode(context)) }
-    // 订阅单一数据源：运行收尾 TaskApprovalGrant.clear() 后勾选态自动复位，
-    // 不再出现「界面显示已勾选、实际仍弹授权」
-    val taskGrant by TaskApprovalGrant.flow.collectAsStateWithLifecycle()
     DisposableEffect(localPrefs) {
         val target = localPrefs ?: return@DisposableEffect onDispose {}
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { changed, key ->
@@ -259,9 +247,6 @@ fun AgentToolsScreen(
                                 end = sidePadding,
                             ),
                         ) {
-                            item(key = "app-inspect") { AppInspectQuickCard(onOpenSettings = onOpenAppInspectSettings) }
-                            item(key = "tool-profile") { LocalToolProfileQuickCard() }
-                            item(key = "guard-settings") { GuardSettingsQuickCard() }
                             item(key = "category-filter") {
     ToolCategoryFilterStrip(
                                     groups = pageVisibleGroups,
@@ -269,57 +254,6 @@ fun AgentToolsScreen(
                                     selectedGroupId = pageFilterId,
                                     onSelectGroup = { selectedGroupId = it },
                                 )
-                            }
-                            if (pageFilterId == ALL_GROUP_FILTER) {
-                                item(key = "approval-mode") {
-                                    Card(
-                                        modifier = Modifier
-                                            .padding(horizontal = 12.dp)
-                                            .padding(top = 4.dp, bottom = 8.dp),
-                                    ) {
-                                        Column {
-                                            AgentPermissionMode.entries.forEach { mode ->
-                                                ArrowPreference(
-                                                    title = mode.label,
-                                                    summary = mode.summary,
-                                                    endActions = {
-                                                        Text(if (permissionMode == mode) "已启用" else "")
-                                                    },
-                                                    onClick = {
-                                                        ApprovalSettings.setMode(context, mode)
-                                                        permissionMode = mode
-                                                    },
-                                                )
-                                            }
-                                            ArrowPreference(
-                                                title = "本次任务允许",
-                                                summary = if (taskGrant) {
-                                                    "已开启：这一轮不再弹审批（硬红线仍拒绝），运行结束自动关闭"
-                                                } else {
-                                                    "开启后这一轮不打断，运行结束自动回到「${permissionMode.label}」"
-                                                },
-                                                endActions = { Text(if (taskGrant) "已开启" else "") },
-                                                onClick = {
-                                                    val next = !taskGrant
-                                                    TaskApprovalGrant.set(next)
-                                                },
-                                            )
-                                        }
-                                    }
-                                }
-                                item(key = "capability-discovery") {
-                                    Card(
-                                        modifier = Modifier
-                                            .padding(horizontal = 12.dp)
-                                            .padding(top = 4.dp, bottom = 8.dp),
-                                    ) {
-                                        ArrowPreference(
-                                            title = stringResource(R.string.capability_enhancements),
-                                            summary = stringResource(R.string.capability_enhancements_summary),
-                                            onClick = { onAction(AgentToolsAction.OpenEnhancements) },
-                                        )
-                                    }
-                                }
                             }
                             pageDisplayedGroups.forEach { group ->
                                 val enabledCount = group.tools.count { Prefs.isToolEnabledInSet(it.id, disabledTools) }

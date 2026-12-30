@@ -789,7 +789,6 @@ fun AgentAppRoot(
                     entry<AppRoute.Tools>(swipeDismiss = activeSwipeDismiss) {
                         AgentToolsScreen(
                             state = toolsState,
-                            onOpenAppInspectSettings = { pushRoute(AppRoute.AppInspectSettings) },
                             onAction = { action ->
                                 when (action) {
                                     AgentToolsAction.NavigateBack -> popRoute()
