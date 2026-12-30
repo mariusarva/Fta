@@ -22,6 +22,9 @@ import io.github.mangi.eta.agent.terminal.AlpineEnvironmentState
 import io.github.mangi.eta.agent.terminal.AlpineInstallProgress
 import io.github.mangi.eta.agent.terminal.AlpineInstallResult
 import io.github.mangi.eta.agent.terminal.AlpineInstallStage
+import io.github.mangi.eta.agent.terminal.AndroidBuildInstallProgress
+import io.github.mangi.eta.agent.terminal.AndroidBuildInstallResult
+import io.github.mangi.eta.agent.terminal.AndroidBuildInstallStage
 import io.github.mangi.eta.agent.terminal.ApkAnalysisInstallProgress
 import io.github.mangi.eta.agent.terminal.ApkAnalysisInstallResult
 import io.github.mangi.eta.agent.terminal.ApkAnalysisInstallStage
@@ -30,6 +33,7 @@ import io.github.mangi.eta.agent.terminal.DebianEnvironmentState
 import io.github.mangi.eta.agent.terminal.DebianInstallProgress
 import io.github.mangi.eta.agent.terminal.DebianInstallResult
 import io.github.mangi.eta.agent.terminal.DebianInstallStage
+import io.github.mangi.eta.agent.terminal.LinuxAndroidBuildInstaller
 import io.github.mangi.eta.agent.terminal.LinuxApkAnalysisInstaller
 import io.github.mangi.eta.agent.terminal.LinuxDistribution
 import io.github.mangi.eta.agent.terminal.LinuxExecutionBackend
@@ -58,6 +62,7 @@ private enum class InstallTarget {
     BASE,
     TOOLS,
     APK_ANALYSIS,
+    ANDROID_BUILD,
     PYTHON,
     NODE,
     SSH,
@@ -127,6 +132,9 @@ internal fun LinuxEnvironmentScreen(
     val apkAnalysisInstaller = remember(appContext, selectedDistribution, backend) {
         LinuxApkAnalysisInstaller(appContext, selectedDistribution)
     }
+    val androidBuildInstaller = remember(appContext, selectedDistribution, backend) {
+        LinuxAndroidBuildInstaller(appContext, selectedDistribution)
+    }
     val profileInstallers = remember(appContext, selectedDistribution, backend) {
         packageProfileUis.associate { profileUi ->
             profileUi.target to LinuxPackageProfileInstaller(
@@ -150,6 +158,10 @@ internal fun LinuxEnvironmentScreen(
         mutableStateOf(apkAnalysisInstaller.isReady())
     }
     var apkAnalysisProgress by remember { mutableStateOf<ApkAnalysisInstallProgress?>(null) }
+    var androidBuildReady by remember(selectedDistribution, backend) {
+        mutableStateOf(androidBuildInstaller.isReady())
+    }
+    var androidBuildProgress by remember { mutableStateOf<AndroidBuildInstallProgress?>(null) }
     val selectedBaseReady = when (selectedDistribution) {
         LinuxDistribution.ALPINE -> status.state != AlpineEnvironmentState.NOT_INSTALLED
         LinuxDistribution.DEBIAN -> debianStatus.state != DebianEnvironmentState.NOT_INSTALLED
@@ -168,6 +180,7 @@ internal fun LinuxEnvironmentScreen(
                 debianProgress = null
                 profileProgressSummary = null
                 apkAnalysisProgress = null
+                androidBuildProgress = null
                 busyTarget = null
             }
         }
@@ -226,6 +239,7 @@ internal fun LinuxEnvironmentScreen(
                 it.target to profileInstallers.getValue(it.target).isReady()
             }
             apkAnalysisReady = apkAnalysisInstaller.isReady()
+            androidBuildReady = androidBuildInstaller.isReady()
             progress = null
             debianProgress = null
             busyTarget = null
@@ -244,6 +258,7 @@ internal fun LinuxEnvironmentScreen(
                     LinuxDistribution.DEBIAN -> debianProgress?.summary(context)
                 }
                 InstallTarget.APK_ANALYSIS -> apkAnalysisProgress?.summary(context)
+                InstallTarget.ANDROID_BUILD -> androidBuildProgress?.summary(context)
                 else -> profileProgressSummary
             }
             LinuxEnvironmentStatusCard(
@@ -445,6 +460,51 @@ internal fun LinuxEnvironmentScreen(
                             )
                         },
                     )
+                    val androidBuildSupported = selectedDistribution == LinuxDistribution.DEBIAN
+                    val androidBuildSummary = androidBuildProgress?.summary(context) ?: when {
+                        !androidBuildSupported -> context.getString(R.string.linux_android_build_debian_only_summary)
+                        androidBuildReady -> context.getString(R.string.linux_android_build_ready)
+                        else -> context.getString(R.string.linux_android_build_summary)
+                    }
+                    val androidBuildButtonText = when {
+                        !androidBuildSupported -> context.getString(R.string.linux_debian_only)
+                        androidBuildReady -> context.getString(R.string.linux_installed)
+                        busyTarget == InstallTarget.ANDROID_BUILD -> context.getString(R.string.linux_installing)
+                        else -> context.getString(R.string.linux_install)
+                    }
+                    val androidBuildEnabled =
+                        androidBuildSupported && busyTarget == null && !requiresRoot && !androidBuildReady
+                    val onAndroidBuildInstall: () -> Unit = {
+                        if (busyTarget == null && androidBuildSupported && !androidBuildReady) {
+                            busyTarget = InstallTarget.ANDROID_BUILD
+                            resultMessage = null
+                            launchInstallation {
+                                val result = androidBuildInstaller.install { update ->
+                                    withContext(Dispatchers.Main.immediate) {
+                                        androidBuildProgress = update
+                                    }
+                                }
+                                androidBuildReady = androidBuildInstaller.isReady()
+                                androidBuildProgress = null
+                                busyTarget = null
+                                resultMessage = result.toMessage(context)
+                            }
+                        }
+                    }
+                    BasicComponent(
+                        title = stringResource(R.string.linux_android_build_title),
+                        summary = androidBuildSummary,
+                        endActions = {
+                            TextButton(
+                                text = androidBuildButtonText,
+                                enabled = androidBuildEnabled,
+                                minWidth = 0.dp,
+                                minHeight = 32.dp,
+                                insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                onClick = onAndroidBuildInstall,
+                            )
+                        },
+                    )
                 }
                                 Card(
                     modifier = Modifier
@@ -511,6 +571,20 @@ private fun ApkAnalysisInstallProgress.summary(context: Context): String {
         "apktool" -> "Apktool"
         "smali" -> "smali"
         "baksmali" -> "baksmali"
+        "aapt2" -> "AAPT2"
+        else -> context.getString(R.string.linux_tool)
+    }
+    return context.getString(R.string.linux_tool_progress_percent, stageName, name, percent)
+}
+
+private fun AndroidBuildInstallProgress.summary(context: Context): String {
+    val stageName = stage.displayName(context)
+    if (stage != AndroidBuildInstallStage.DOWNLOADING || totalBytes <= 0L) {
+        return stageName
+    }
+    val percent = (downloadedBytes * 100L / totalBytes).coerceIn(0L, 100L)
+    val name = when (artifactName) {
+        "android-cli-launcher", "android-cli" -> "Android CLI"
         else -> context.getString(R.string.linux_tool)
     }
     return context.getString(R.string.linux_tool_progress_percent, stageName, name, percent)
@@ -575,6 +649,23 @@ private fun ApkAnalysisInstallResult.toMessage(context: Context): String = when 
     is ApkAnalysisInstallResult.Failed -> context.getString(R.string.linux_apk_stage_failed, stage.displayName(context))
 }
 
+private fun AndroidBuildInstallResult.toMessage(context: Context): String = when (this) {
+    AndroidBuildInstallResult.AlreadyReady -> context.getString(R.string.linux_android_build_already_ready)
+    AndroidBuildInstallResult.UnsupportedDistribution ->
+        context.getString(R.string.linux_android_build_debian_only_summary)
+    is AndroidBuildInstallResult.UnsupportedAbi -> context.getString(R.string.linux_unsupported_abi, abi)
+    AndroidBuildInstallResult.EnvironmentNotReady -> context.getString(R.string.linux_base_required)
+    is AndroidBuildInstallResult.InsufficientSpace ->
+        context.getString(
+            R.string.linux_insufficient_space,
+            requiredBytes.toReadableSize(context),
+            availableBytes.toReadableSize(context),
+        )
+    AndroidBuildInstallResult.Installed -> context.getString(R.string.linux_android_build_installed)
+    is AndroidBuildInstallResult.Failed ->
+        context.getString(R.string.linux_apk_stage_failed, stage.displayName(context))
+}
+
 private fun AlpineInstallStage.displayName(context: Context): String = context.getString(
     when (this) {
         AlpineInstallStage.CHECKING -> R.string.linux_stage_checking
@@ -604,6 +695,18 @@ private fun ApkAnalysisInstallStage.displayName(context: Context): String = cont
         ApkAnalysisInstallStage.ACTIVATING -> R.string.linux_apk_stage_activating
         ApkAnalysisInstallStage.VERIFYING -> R.string.linux_apk_stage_verifying
         ApkAnalysisInstallStage.COMPLETE -> R.string.linux_apk_stage_complete
+    },
+)
+
+private fun AndroidBuildInstallStage.displayName(context: Context): String = context.getString(
+    when (this) {
+        AndroidBuildInstallStage.CHECKING -> R.string.linux_apk_stage_checking
+        AndroidBuildInstallStage.DOWNLOADING -> R.string.linux_android_build_stage_downloading
+        AndroidBuildInstallStage.INSTALLING_JAVA -> R.string.linux_apk_stage_installing_java
+        AndroidBuildInstallStage.ACTIVATING -> R.string.linux_android_build_stage_activating
+        AndroidBuildInstallStage.INSTALLING_SDK -> R.string.linux_android_build_stage_installing_sdk
+        AndroidBuildInstallStage.VERIFYING -> R.string.linux_android_build_stage_verifying
+        AndroidBuildInstallStage.COMPLETE -> R.string.linux_android_build_stage_complete
     },
 )
 
