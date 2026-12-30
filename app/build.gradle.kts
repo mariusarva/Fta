@@ -59,8 +59,9 @@ android {
         // 1.6 大版本：基准跳到 2026160000，必须大于 1.5 最后构建值 2026150078。
         // 1.7 大版本：基准跳到 2026170000，必须大于 1.6 最后构建值 2026160016。
         // 1.8 大版本：基准跳到 2026180000，必须大于 1.7 最后构建值 2026170032（COUI 收口版）。
-        val forkBaseCode = 2026180000
-        val forkBaseName = "1.8"
+        // 1.9 大版本：基准跳到 2026190000，必须大于 1.8 最后构建值 2026180056（结构对齐版）。
+        val forkBaseCode = 2026190000
+        val forkBaseName = "1.9"
         versionCode = forkBaseCode + forkVersion
         versionName = "$forkBaseName.$forkVersion"
 
