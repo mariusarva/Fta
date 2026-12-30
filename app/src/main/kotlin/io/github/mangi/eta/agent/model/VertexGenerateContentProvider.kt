@@ -48,26 +48,22 @@ internal object VertexGenerateContentProvider : AgentProviderClient {
             .post(payload.toRequestBody(jsonMediaType))
             .build()
         val client = AgentHttpClient.vertexClient(AgentHttpClient.modelClient(request.purpose))
-        val call = client.newCall(httpRequest)
-        val binding = runController.register(call::cancel)
-        try {
-            runController.throwIfCancelled()
-            onEvent(ProviderEvent.RequestStarted)
-            call.execute().use { response ->
-                runController.throwIfCancelled()
-                onEvent(ProviderEvent.ResponseHeaders(response.code))
-                if (!response.isSuccessful) {
-                    throw AgentModelFailure.http(response.code, response.peekBody(16_384).string(), includeParameterDetails = true)
-                }
-                val assistant = VertexGenerateContentStream(onEvent).read(response.body.byteStream(), runController)
-                onEvent(ProviderEvent.Completed(assistant.optString("finish_reason")))
-                return ProviderResponse(assistant)
+        runController.throwIfCancelled()
+        onEvent(ProviderEvent.RequestStarted)
+        return ProviderHttp.execute(
+            client = client,
+            providerId = config.providerId,
+            authMode = config.authMode,
+            request = httpRequest,
+            controller = runController,
+        ) { response ->
+            onEvent(ProviderEvent.ResponseHeaders(response.code))
+            if (!response.isSuccessful) {
+                throw AgentModelFailure.http(response.code, response.peekBody(16_384).string(), includeParameterDetails = true)
             }
-        } catch (failure: Exception) {
-            runController.throwIfCancelled()
-            throw failure
-        } finally {
-            binding.close()
+            val assistant = VertexGenerateContentStream(onEvent).read(response.body.byteStream(), runController)
+            onEvent(ProviderEvent.Completed(assistant.optString("finish_reason")))
+            ProviderResponse(assistant)
         }
     }
 }

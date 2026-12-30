@@ -49,6 +49,8 @@ internal object MagpiePaths {
         if (appContext == null) appContext = context.applicationContext
     }
 
+    internal fun contextOrNull(): Context? = appContext
+
     /** 当前安装目录（完整路径）。 */
     /** 无 Root 时的默认安装目录：应用私有 filesDir 下，App 自身 UID 可读写执行。 */
     fun appPrivateRoot(context: Context): String = File(context.filesDir, DIR_NAME).absolutePath
