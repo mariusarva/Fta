@@ -1,5 +1,7 @@
 package io.github.mangi.eta.agent.approval
 
+import io.github.mangi.eta.agent.overlay.OverlayNoticeKind
+import io.github.mangi.eta.agent.overlay.OverlayNoticeStore
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
 import java.util.concurrent.ConcurrentHashMap
@@ -30,6 +32,17 @@ internal object PendingApprovalStore {
         val deferred = CompletableDeferred<ApprovalOutcome>()
         waiting[request.id] = deferred
         _queue.value = request
+        val noticeKind = if (request.hardRedLine) OverlayNoticeKind.REDLINE else OverlayNoticeKind.APPROVAL
+        val noticeTitle = if (request.hardRedLine) {
+            io.github.mangi.eta.core.AppStrings.get(
+                io.github.mangi.eta.R.string.overlay_notice_title_redline, "越权操作待确认",
+            )
+        } else {
+            io.github.mangi.eta.core.AppStrings.get(
+                io.github.mangi.eta.R.string.overlay_notice_title_approval, "需要你确认",
+            )
+        }
+        OverlayNoticeStore.show(noticeKind, noticeTitle, "${request.risk.label} · ${request.toolName}")
         AndroidAgentLogger.info(
             "Approval requested: tool=${request.toolName} risk=${request.risk.name}",
         )
@@ -48,15 +61,23 @@ internal object PendingApprovalStore {
         } finally {
             waiting.remove(request.id)
             if (_queue.value?.id == request.id) _queue.value = null
+            if (_queue.value == null) {
+                OverlayNoticeStore.clear(OverlayNoticeKind.APPROVAL)
+                OverlayNoticeStore.clear(OverlayNoticeKind.REDLINE)
+            }
         }
     }
 
     fun approve(id: String) {
         waiting[id]?.complete(ApprovalOutcome.Approved)
+        OverlayNoticeStore.clear(OverlayNoticeKind.APPROVAL)
+        OverlayNoticeStore.clear(OverlayNoticeKind.REDLINE)
     }
 
     fun deny(id: String) {
         waiting[id]?.complete(ApprovalOutcome.Denied)
+        OverlayNoticeStore.clear(OverlayNoticeKind.APPROVAL)
+        OverlayNoticeStore.clear(OverlayNoticeKind.REDLINE)
     }
 
     /** 运行被取消或界面销毁时调用，避免残留挂起。 */
@@ -64,5 +85,7 @@ internal object PendingApprovalStore {
         waiting.values.forEach { it.complete(ApprovalOutcome.Cancelled) }
         waiting.clear()
         _queue.value = null
+        OverlayNoticeStore.clear(OverlayNoticeKind.APPROVAL)
+        OverlayNoticeStore.clear(OverlayNoticeKind.REDLINE)
     }
 }

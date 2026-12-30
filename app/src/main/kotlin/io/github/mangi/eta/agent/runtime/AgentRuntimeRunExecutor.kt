@@ -614,6 +614,13 @@ internal class AgentRuntimeRunExecutor(
                     if (targetConversation.isNullOrBlank()) {
                         null
                     } else {
+                        io.github.mangi.eta.agent.overlay.OverlayNoticeStore.show(
+                            io.github.mangi.eta.agent.overlay.OverlayNoticeKind.GUARD,
+                            io.github.mangi.eta.core.AppStrings.get(
+                                io.github.mangi.eta.R.string.overlay_notice_title_guard, "执行已暂停，待你决定",
+                            ),
+                            stop.title,
+                        )
                         runCatching {
                             PendingAskStore.init(appContext)
                             PendingAskStore.put(
@@ -646,6 +653,9 @@ internal class AgentRuntimeRunExecutor(
                                 break
                             }
                         }
+                        io.github.mangi.eta.agent.overlay.OverlayNoticeStore.clear(
+                            io.github.mangi.eta.agent.overlay.OverlayNoticeKind.GUARD,
+                        )
                         chosen
                     }
                 },

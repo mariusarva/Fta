@@ -39,6 +39,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -189,7 +190,9 @@ internal fun AgentOverlayCapsule(
         label = "capsule_clearance",
     )
     val accent by animateColorAsState(overlayPhaseAccent(state.phase), tween(240), label = "capsule_accent")
-    val statusText = state.status.localizedText()
+    // 待拍板提示（审批 / 红线 / 守卫硬停）优先占胶囊主文字位，收起与展开都能立刻看见。
+    val pendingNotice by OverlayNoticeStore.notice.collectAsState()
+    val statusText = pendingNotice?.title ?: state.status.localizedText()
     val expandDescription = stringResource(R.string.overlay_capsule_toggle, statusText)
     // 展开进度只驱动绘制层的透明度与位移，不参与测量；控制区用 AnimatedVisibility 只在两端各测一次。
     val expansion by animateFloatAsState(

@@ -297,9 +297,20 @@ internal class AgentLocalTools(
             }
             when (effectiveVerdict) {
                 PolicyVerdict.Allow -> Unit
-                is PolicyVerdict.Deny -> return@runCatching textResult(
-                    errorResult(effectiveVerdict.code, effectiveVerdict.message),
-                )
+                is PolicyVerdict.Deny -> {
+                    if (effectiveVerdict.code == "HARD_RED_LINE") {
+                        io.github.mangi.eta.agent.overlay.OverlayNoticeStore.show(
+                            io.github.mangi.eta.agent.overlay.OverlayNoticeKind.REDLINE,
+                            io.github.mangi.eta.core.AppStrings.get(
+                                io.github.mangi.eta.R.string.overlay_notice_title_redline, "越权操作待确认",
+                            ),
+                            effectiveVerdict.message,
+                        )
+                    }
+                    return@runCatching textResult(
+                        errorResult(effectiveVerdict.code, effectiveVerdict.message),
+                    )
+                }
                 is PolicyVerdict.AskUser -> {
                     val assessment = effectiveVerdict.assessment
                     val request = ApprovalRequest(
@@ -307,6 +318,7 @@ internal class AgentLocalTools(
                         argumentsSummary = PolicyEngine.summarizeArguments(toolCall.name, toolCall.argumentsJson),
                         risk = assessment.risk,
                         reason = assessment.reason,
+                        hardRedLine = assessment.redLine != null,
                     )
                     // 工具执行线程在这里等用户点头；超时或拒绝都按未执行处理。
                     when (runBlocking { PendingApprovalStore.await(request) }) {
