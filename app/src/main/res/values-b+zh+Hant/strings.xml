@@ -1755,4 +1755,7 @@
   <string name="magpie_err_background_start_not_allowed">目前處於背景，系統限制無法自動啟動本機 Magpie 閘道，請返回 Eta 後重試。</string>
   <string name="magpie_err_max_tasks_reached">背景守護任務數量已達上限，無法自動啟動本機 Magpie 閘道，請先停止部分背景任務。</string>
   <string name="magpie_err_auto_start_failed">自動啟動本機 Magpie 閘道失敗，請於 Linux 工具環境 → Magpie 中檢視狀態與日誌。</string>
+  <string name="prompt_preset_imported">已匯入「%1$s」，在列表裡點開即可套用</string>
+  <string name="prompt_studio_state_preset_title">已套用：%1$s</string>
+  <string name="prompt_preset_applied_badge">已套用</string>
 </resources>

@@ -56,6 +56,18 @@ internal object PromptPresetRepository {
         builtins(context).firstOrNull { it.name == name }
             ?: imported().firstOrNull { it.name == name }
 
+    /** 当前配置与某份预设内容完全一致时返回该预设，用于界面显示「已应用：xxx」。 */
+    fun matchApplied(context: Context, profile: PromptCustomization): PromptPreset? {
+        if (!profile.enabled || !profile.hasContent) return null
+        return (builtins(context) + imported()).firstOrNull { preset ->
+            preset.mode == profile.mode &&
+                preset.baseSystemPrompt == profile.baseSystemPrompt &&
+                preset.personaName == profile.personaName &&
+                preset.personaStyle == profile.personaStyle &&
+                preset.appendInstructions == profile.appendInstructions
+        }
+    }
+
     fun removeImported(name: String): List<PromptPreset> {
         val next = imported().filterNot { it.name == name }
         persist(next)

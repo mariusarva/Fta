@@ -137,6 +137,8 @@
     <string name="prompt_preset_import">导入预设包…</string>
     <string name="prompt_preset_import_hint">支持 zip（内含 preset.json）或裸 JSON，单包上限 256 KB</string>
     <string name="prompt_preset_imported_empty">还没有导入过预设</string>
+    <string name="prompt_preset_imported">已导入「%1$s」，在列表里点开即可应用</string>
+    <string name="prompt_preset_applied_badge">已应用</string>
     <string name="prompt_preset_new">新建预设…</string>
     <string name="prompt_preset_new_summary">以当前配置为模板，提示词与工具集都能改</string>
     <string name="prompt_preset_reset">恢复系统默认</string>
@@ -301,6 +303,7 @@
     <string name="prompt_studio_state_active">生效中</string>
     <string name="prompt_studio_state_content">共 %1$d 字 · system %2$d · 人格 %3$d · 追加 %4$d</string>
     <string name="prompt_studio_state_custom_title">自定义生效中</string>
+    <string name="prompt_studio_state_preset_title">已应用：%1$s</string>
     <string name="prompt_studio_state_default_title">系统默认</string>
     <string name="prompt_studio_state_disabled">未启用</string>
     <string name="prompt_studio_state_group">当前状态</string>
