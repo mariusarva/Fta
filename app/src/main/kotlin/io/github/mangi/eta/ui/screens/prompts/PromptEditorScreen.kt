@@ -113,7 +113,7 @@ internal fun PromptEditorScreen(
     val conflicts = remember(settled, draftPolicy) {
         PromptConflictAnalyzer.analyze(draft, roleplayActive = false, toolPolicy = draftPolicy)
     }
-    val blocking = PromptConflictAnalyzer.hasError(conflicts)
+    val blocking = enabled && PromptConflictAnalyzer.hasError(conflicts)
 
     // 改前/改后对比：按需展开才计算，避免每敲一个字就重组 8 条 system。
     var showEditDiff by remember { mutableStateOf(false) }

@@ -19,6 +19,7 @@ import io.github.mangi.eta.agent.prompt.AgentToolPolicyStore
 import io.github.mangi.eta.agent.prompt.PromptConflictAnalyzer
 import io.github.mangi.eta.agent.prompt.PromptConflictLevel
 import io.github.mangi.eta.agent.prompt.PromptCustomizationStore
+import io.github.mangi.eta.agent.prompt.PromptPresetRepository
 import io.github.mangi.eta.agent.prompt.ToolPolicyMode
 import io.github.mangi.eta.ui.components.EtaArrowPreference
 import io.github.mangi.eta.ui.components.EtaExpandPreference
@@ -57,6 +58,9 @@ internal fun PromptStudioScreen(
     val context = LocalContext.current
     // 概览只读：每次组合都重新读一次，从编辑页返回时状态立即是新的。
     val profile = PromptCustomizationStore.load()
+    val appliedPreset = remember(profile.revision, profile.enabled) {
+        PromptPresetRepository.matchApplied(context, profile)
+    }
     val policy = AgentToolPolicyStore.load()
     val conflicts = remember(profile.revision, profile.enabled, policy.version) {
         PromptConflictAnalyzer.analyze(profile, roleplayActive = false, toolPolicy = policy)
@@ -77,10 +81,10 @@ internal fun PromptStudioScreen(
         item(key = "state") {
             EtaPreferenceGroup(modifier = Modifier.padding(horizontal = 16.dp)) {
                 EtaArrowPreference(
-                    title = if (profile.hasContent) {
-                        stringResource(R.string.prompt_studio_state_custom_title)
-                    } else {
-                        stringResource(R.string.prompt_studio_state_default_title)
+                    title = when {
+                        appliedPreset != null -> stringResource(R.string.prompt_studio_state_preset_title, appliedPreset.name)
+                        profile.hasContent -> stringResource(R.string.prompt_studio_state_custom_title)
+                        else -> stringResource(R.string.prompt_studio_state_default_title)
                     },
                     summary = customizationContentText(profile),
                     startAction = {

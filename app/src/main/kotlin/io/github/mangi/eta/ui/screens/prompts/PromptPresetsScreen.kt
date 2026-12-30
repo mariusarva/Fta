@@ -63,6 +63,14 @@ internal fun PromptPresetsScreen(
     var pendingExport by remember { mutableStateOf<PromptPreset?>(null) }
     var policy by remember { mutableStateOf(AgentToolPolicyStore.load()) }
 
+    fun isApplied(preset: PromptPreset): Boolean =
+        profile.enabled && profile.hasContent &&
+            preset.mode == profile.mode &&
+            preset.baseSystemPrompt == profile.baseSystemPrompt &&
+            preset.personaName == profile.personaName &&
+            preset.personaStyle == profile.personaStyle &&
+            preset.appendInstructions == profile.appendInstructions
+
     fun persist(next: PromptCustomization, message: String) {
         if (PromptCustomizationStore.save(next)) {
             profile = next
@@ -100,14 +108,8 @@ internal fun PromptPresetsScreen(
         when (val result = PromptPresetCodec.read(context, uri)) {
             is PromptPresetCodec.Result.Ok -> {
                 val preset = result.value
-                val next = PromptPresetRepository.applyPreset(profile, preset)
-                if (PromptCustomizationStore.save(next)) {
-                    profile = next
-                    imported = PromptPresetRepository.addImported(preset)
-                    toast(context, context.getString(R.string.prompt_preset_applied, preset.name, next.version))
-                } else {
-                    toast(context, context.getString(R.string.prompt_studio_save_failed))
-                }
+                imported = PromptPresetRepository.addImported(preset)
+                toast(context, context.getString(R.string.prompt_preset_imported, preset.name))
             }
             is PromptPresetCodec.Result.Failure -> toast(context, result.reason)
         }
@@ -197,6 +199,7 @@ internal fun PromptPresetsScreen(
                     PresetRow(
                         preset = preset,
                         expanded = expanded == preset.name,
+                        applied = isApplied(preset),
                         onToggle = { expanded = if (expanded == preset.name) null else preset.name },
                         onApply = { applyPreset(preset) },
                         onExport = { export(preset) },
@@ -225,6 +228,7 @@ internal fun PromptPresetsScreen(
                     PresetRow(
                         preset = preset,
                         expanded = expanded == preset.name,
+                        applied = isApplied(preset),
                         onToggle = { expanded = if (expanded == preset.name) null else preset.name },
                         onApply = { applyPreset(preset) },
                         onExport = { export(preset) },
@@ -250,6 +254,7 @@ private fun PresetRow(
     onExport: () -> Unit,
     onDelete: (() -> Unit)?,
     onEdit: () -> Unit,
+    applied: Boolean = false,
 ) {
     EtaExpandPreference(
 expanded = expanded,
@@ -268,6 +273,10 @@ expanded = expanded,
                     stringResource(R.string.prompt_preset_tools_count, preset.allowedTools.size)
                 },
             )
+            if (applied) {
+                append(" · ")
+                append(stringResource(R.string.prompt_preset_applied_badge))
+            }
         },
         startAction = {
             EtaPreferenceIcon(
