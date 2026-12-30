@@ -42,12 +42,16 @@ import top.yukonga.miuix.kmp.icon.symbol.Favorites
 import top.yukonga.miuix.kmp.icon.symbol.FavoritesFill
 import top.yukonga.miuix.kmp.icon.symbol.Import
 
-/** 角色卡竖版比例与原版角色卡图一致（2:3），裁剪时保留人物上半身。 */
+/** 详情页竖版主视觉比例（2:3），裁剪时保留人物上半身；角色库网格不再使用。 */
 internal const val CharacterPortraitAspect = 2f / 3f
+
+/** 角色库网格卡片：正方形，配合 20dp 圆角。 */
+internal const val CharacterCardAspect = 1f
+
 internal val CharacterPortraitCorner = 20.dp
 
 /**
- * 角色库卡片：整张图铺满，底部渐暗承载名字与标签，避免图文分栏显得像设置项。
+ * 角色库卡片：正方形圆角卡片，整张图铺满，底部渐暗承载名字与标签，避免图文分栏显得像设置项。
  * 收藏星标悬浮在右上角，点击不进入详情。
  */
 @Composable
@@ -60,7 +64,7 @@ internal fun CharacterPortraitCard(
     val card = profile.card
     BoxWithConstraints(
         modifier = modifier
-            .aspectRatio(CharacterPortraitAspect)
+            .aspectRatio(CharacterCardAspect)
             .squircleClip(CharacterPortraitCorner)
             .background(MiuixTheme.colorScheme.surfaceContainerHigh)
             .clickable(onClick = onClick),
@@ -163,7 +167,7 @@ internal fun CharacterAddTile(
     val colors = MiuixTheme.colorScheme
     Column(
         modifier = modifier
-            .aspectRatio(CharacterPortraitAspect)
+            .aspectRatio(CharacterCardAspect)
             .squircleClip(CharacterPortraitCorner)
             .background(colors.surfaceContainer)
             .squircleBorder(0.5.dp, colors.outline.copy(alpha = 0.5f), CharacterPortraitCorner),
