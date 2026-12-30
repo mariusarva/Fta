@@ -329,7 +329,6 @@ internal fun ToolExecSettingsPage(
         }
         item(key = "tool_exec_runtime_profile") { LocalToolProfileQuickCard() }
         item(key = "tool_exec_runtime_guard") { GuardSettingsQuickCard() }
-        item(key = "tool_exec_runtime_approval") { ApprovalModeQuickCard() }
         item(key = "tool_exec_group_device_title") {
             SmallTitle(stringResource(R.string.tool_exec_group_device))
         }
@@ -337,6 +336,11 @@ internal fun ToolExecSettingsPage(
             SettingsGroupCard {
                 AppInspectEntryPreference(
                     onOpenSettings = { onNavigate(AppRoute.AppInspectSettings) },
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.tool_exec_entry_magpie),
+                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.MindMap)) },
+                    onClick = { onNavigate(AppRoute.Magpie) },
                 )
                 SwitchPref(
                     context = context,

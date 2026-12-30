@@ -337,6 +337,21 @@ private fun SettingsPageContent(
                             startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Book)) },
                             onClick = { onNavigate(AppRoute.KnowledgeMemory) },
                         )
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_row_proactive_assistant),
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Notifications)) },
+                            onClick = { onNavigate(AppRoute.ProactiveAssistant) },
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.route_scheduled_tasks),
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Schedule)) },
+                            onClick = { onNavigate(AppRoute.ScheduledTasks) },
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.conversation_dock_characters),
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Contacts)) },
+                            onClick = { onNavigate(AppRoute.Characters) },
+                        )
                     }
                 }
             }
