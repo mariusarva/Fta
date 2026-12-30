@@ -30,7 +30,10 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 应用运行时透视（app_inspect）的快捷开关：启用、标准/高级档位、高级风险确认。 */
 @Composable
-internal fun AppInspectQuickCard(modifier: Modifier = Modifier) {
+internal fun AppInspectQuickCard(
+    modifier: Modifier = Modifier,
+    onOpenSettings: () -> Unit = {},
+) {
     val prefs = Prefs.localAgentPreferences()
     var config by remember(prefs) {
         mutableStateOf(AppInspectConfig.fromPreferences(prefs))
@@ -66,6 +69,9 @@ internal fun AppInspectQuickCard(modifier: Modifier = Modifier) {
                 } else {
                     persist(config.copy(tier = AppInspectTier.ADVANCED, advancedRiskAccepted = true))
                 }
+            }
+            QuickRow(label = "打开应用透视设置（档位说明 / 豁免包名 / ART 自校准 / 环境自检）") {
+                onOpenSettings()
             }
         }
     }

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_inspect_settings_title">应用运行时透视</string>
+  <string name="app_inspect_settings_row_summary">需 Root，零注入只读目标应用内存与原生 View 树，加速列表提取与反无障碍页面观察</string>
+  <string name="app_inspect_settings_row_summary_advanced">[高级档] %1$s</string>
+  <string name="app_inspect_group_general">功能与运行环境</string>
+  <string name="app_inspect_enable_title">启用应用运行时透视</string>
+  <string name="app_inspect_enable_summary">在设备具备 Root 权限时，向模型公开只读 app_inspect 工具</string>
+  <string name="app_inspect_root_required_toast">应用运行时透视需要 Root 权限</string>
+  <string name="app_inspect_root_missing_notice">未检测到 Root 授权。受 Linux UID 与 SELinux 隔离限制，非 Root 设备无法跨进程读取目标应用内存或视图树。</string>
+  <string name="app_inspect_android13_notice">当前为 Android 13：原生 ART 运行时透视引擎仅支持 Android 14 及以上系统，view_tree 将自动回落为 dumpsys 视图树。</string>
+  <string name="app_inspect_root_ready_notice">Root 授权就绪 · %1$s</string>
+  <string name="app_inspect_engine_ready">原生引擎 libeta_inspect.so 已就绪</string>
+  <string name="app_inspect_engine_missing">未检测到原生引擎 libeta_inspect.so</string>
+  <string name="app_inspect_group_tier">透视尺度</string>
+  <string name="app_inspect_tier_standard_title">默认档（标准透视 · 推荐）</string>
+  <string name="app_inspect_tier_standard_summary">支持原生 View 树透视与列表批量提取；强制开启密码脱敏、敏感鉴权字段过滤、FLAG_SECURE 拦截及金融/密码管理器黑名单。</string>
+  <string name="app_inspect_tier_advanced_title">高级档（深度运行时透视）</string>
+  <string name="app_inspect_tier_advanced_summary">解锁任意对象图下钻（inspect_object）、堆实例检索（find_instances），并支持按需放宽隐私例外。</string>
+  <string name="app_inspect_group_privacy">隐私与安全护栏</string>
+  <string name="app_inspect_redact_sensitive_title">过滤敏感鉴权字段</string>
+  <string name="app_inspect_redact_sensitive_summary_std">默认档强制开启（密码输入框内容始终强制脱敏）</string>
+  <string name="app_inspect_redact_sensitive_summary_adv">自动隐藏 token、cookie、secret 等字段；密码输入框仍始终强制脱敏</string>
+  <string name="app_inspect_allow_secure_title">允许透视 FLAG_SECURE 窗口</string>
+  <string name="app_inspect_allow_secure_summary_std">默认档已屏蔽安全隐私窗口</string>
+  <string name="app_inspect_allow_secure_summary_adv">允许读取带 FLAG_SECURE 标记的隐私窗口内容（请谨慎开启）</string>
+  <string name="app_inspect_blocked_packages_label">自定义禁止透视包名（每行一个）</string>
+  <string name="app_inspect_allowed_packages_label">高级档豁免包名（允许放行内置敏感黑名单中的应用）</string>
+  <string name="app_inspect_save_packages">保存包名规则</string>
+  <string name="app_inspect_packages_saved">包名规则已保存</string>
+  <string name="app_inspect_privacy_footer">说明：无论处于何种档位，原生引擎层都会对密码输入框（TYPE_TEXT_VARIATION_PASSWORD 等）强制输出 [REDACTED_PASSWORD]。</string>
+  <string name="app_inspect_group_calibration">本机 ART 自校准与自检</string>
+  <string name="app_inspect_calibration_cached">已缓存校准：%1$s</string>
+  <string name="app_inspect_calibration_not_run">尚未校准；首次执行透视时将自动完成本机校准</string>
+  <string name="app_inspect_calibrating">正在校准自检…</string>
+  <string name="app_inspect_run_calibration">立即执行 ART 自校准 / 自检</string>
+  <string name="app_inspect_calibration_success">自校准通过（%1$s）</string>
+  <string name="app_inspect_risk_dialog_title">确认开启高级透视档？</string>
+  <string name="app_inspect_risk_dialog_summary">解锁深度运行时透视前，请确认以下风险提示：</string>
+  <string name="app_inspect_risk_dialog_bullets">1. 可读取目标进程私有 Java 对象图与活跃内存实例，可能涉及内部运行态数据。\n2. 提取到的文本与字段会发送给你当前配置的大模型服务商。\n3. 放宽敏感字段过滤或 FLAG_SECURE 窗口拦截后，隐私与安全责任需由你自行把控。</string>
+  <string name="app_inspect_risk_dialog_confirm">已知晓风险并开启</string>
+  <string name="app_inspect_abi_ready">ABI 自检通过：arm64-v8a 可用（当前设备 ABI：%1$s）</string>
+  <string name="app_inspect_abi_missing">ABI 自检未通过：缺少 arm64-v8a（当前设备 ABI：%1$s）</string>
+</resources>

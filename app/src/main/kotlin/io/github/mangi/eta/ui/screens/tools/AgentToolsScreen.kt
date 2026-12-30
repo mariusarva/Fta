@@ -85,6 +85,7 @@ fun AgentToolsScreen(
     state: AgentToolsUiState,
     onAction: (AgentToolsAction) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenAppInspectSettings: () -> Unit = {},
 ) {
     val context = LocalContext.current
     remember(context.applicationContext) {
@@ -258,7 +259,7 @@ fun AgentToolsScreen(
                                 end = sidePadding,
                             ),
                         ) {
-                            item(key = "app-inspect") { AppInspectQuickCard() }
+                            item(key = "app-inspect") { AppInspectQuickCard(onOpenSettings = onOpenAppInspectSettings) }
                             item(key = "tool-profile") { LocalToolProfileQuickCard() }
                             item(key = "guard-settings") { GuardSettingsQuickCard() }
                             item(key = "category-filter") {
