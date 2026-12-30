@@ -7,4 +7,5 @@
   <string name="app_inspect_entry_summary_advanced">Enabled · Advanced tier</string>
   <string name="app_inspect_entry_summary_off">Disabled</string>
   <string name="tool_exec_entry_magpie">Magpie Gateway</string>
+  <string name="tool_exec_entry_runtime">Tool Profile &amp; Loop Guard</string>
 </resources>

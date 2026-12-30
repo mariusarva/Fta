@@ -327,8 +327,15 @@ internal fun ToolExecSettingsPage(
         item(key = "tool_exec_group_runtime_title") {
             SmallTitle(stringResource(R.string.tool_exec_group_runtime))
         }
-        item(key = "tool_exec_runtime_profile") { LocalToolProfileQuickCard() }
-        item(key = "tool_exec_runtime_guard") { GuardSettingsQuickCard() }
+        item(key = "tool_exec_group_runtime") {
+            SettingsGroupCard {
+                ArrowPreference(
+                    title = stringResource(R.string.tool_exec_entry_runtime),
+                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Tune)) },
+                    onClick = { onNavigate(AppRoute.ToolExecRuntime) },
+                )
+            }
+        }
         item(key = "tool_exec_group_device_title") {
             SmallTitle(stringResource(R.string.tool_exec_group_device))
         }
@@ -357,6 +364,20 @@ internal fun ToolExecSettingsPage(
                 )
             }
         }
+    }
+}
+
+/** 设置三级页：运行策略（工具档位与循环守卫）。 */
+@Composable
+internal fun ToolExecRuntimePage(
+    onBack: () -> Unit,
+) {
+    MiuixScaffoldPage(
+        title = stringResource(R.string.tool_exec_group_runtime),
+        onBack = onBack,
+    ) {
+        item(key = "tool_exec_runtime_profile") { LocalToolProfileQuickCard() }
+        item(key = "tool_exec_runtime_guard") { GuardSettingsQuickCard() }
     }
 }
 
