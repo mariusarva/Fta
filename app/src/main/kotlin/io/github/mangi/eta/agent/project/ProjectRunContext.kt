@@ -5,7 +5,7 @@ import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.terminal.ShellProcessSupervisor
 import io.github.mangi.eta.agent.terminal.TerminalEnvironment
 import io.github.mangi.eta.agent.terminal.TerminalExecutionContext
-import io.github.mangi.eta.agent.terminal.SharedFolderMounts
+import io.github.mangi.eta.agent.terminal.linux.SharedFolderMounts
 import io.github.mangi.eta.agent.terminal.androidPathOf
 import io.github.mangi.eta.agent.terminal.isLinuxPrivatePath
 import io.github.mangi.eta.agent.terminal.linuxPathOf

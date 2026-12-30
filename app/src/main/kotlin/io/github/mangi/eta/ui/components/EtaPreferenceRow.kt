@@ -31,7 +31,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
-import io.github.mangi.eta.ui.components.rememberSymbolVector
 
 @Composable
 internal fun EtaArrowPreference(

@@ -1,6 +1,6 @@
 package io.github.mangi.eta.agent.terminal
 
-import io.github.mangi.eta.agent.terminal.SharedFolderMounts
+import io.github.mangi.eta.agent.terminal.linux.SharedFolderMounts
 
 /*
  * Android 宿主路径与 Linux 路径的双向换算，是两个环境间路径对应关系的唯一来源。

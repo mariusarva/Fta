@@ -1,7 +1,7 @@
 package io.github.mangi.eta.agent.runtime
 
 import io.github.mangi.eta.agent.model.AgentContextSnapshot
-import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.model.AgentToolBatchRecovery
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock

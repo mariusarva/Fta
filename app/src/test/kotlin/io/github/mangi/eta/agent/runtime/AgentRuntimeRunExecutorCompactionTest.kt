@@ -2,7 +2,7 @@ package io.github.mangi.eta.agent.runtime
 
 import com.sun.net.httpserver.HttpServer
 import io.github.mangi.eta.agent.model.AgentConversationToolCatalog
-import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.terminal.TerminalRuntime
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.data.datastore.SettingsDataStore

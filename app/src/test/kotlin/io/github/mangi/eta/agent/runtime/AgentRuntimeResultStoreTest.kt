@@ -2,7 +2,7 @@ package io.github.mangi.eta.agent.runtime
 
 import io.github.mangi.eta.data.db.EtaDatabase
 import android.content.Context
-import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

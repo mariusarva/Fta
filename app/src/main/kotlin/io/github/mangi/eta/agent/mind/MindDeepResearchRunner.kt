@@ -2,7 +2,7 @@ package io.github.mangi.eta.agent.mind
 
 import android.content.Context
 import io.github.mangi.eta.R
-import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.runtime.AgentExternalArchivePayload
 import io.github.mangi.eta.agent.runtime.AgentRunArchiveStore
 import io.github.mangi.eta.agent.runtime.AgentRuntimeResultStore

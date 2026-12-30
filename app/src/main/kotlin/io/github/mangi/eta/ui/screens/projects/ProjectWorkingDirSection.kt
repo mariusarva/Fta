@@ -50,8 +50,8 @@ import io.github.mangi.eta.agent.terminal.TerminalRuntime
 import io.github.mangi.eta.agent.terminal.androidPathOf
 import io.github.mangi.eta.agent.terminal.isLinux
 import io.github.mangi.eta.agent.terminal.isLinuxPrivatePath
-import io.github.mangi.eta.agent.terminal.SharedFolderMount
-import io.github.mangi.eta.agent.terminal.SharedFolderMounts
+import io.github.mangi.eta.agent.terminal.linux.SharedFolderMount
+import io.github.mangi.eta.agent.terminal.linux.SharedFolderMounts
 import io.github.mangi.eta.agent.terminal.linuxPathOf
 import io.github.mangi.eta.data.repository.ProjectRepository
 import io.github.mangi.eta.ui.components.ChoiceChip

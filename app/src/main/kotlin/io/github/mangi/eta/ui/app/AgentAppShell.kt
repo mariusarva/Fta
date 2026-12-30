@@ -68,7 +68,6 @@ import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.components.miuixProgressiveTopBarBackdrop
 import io.github.mangi.eta.ui.components.rememberGlassBackdrop
 import io.github.mangi.eta.data.model.ChatBackgroundType
-import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.components.chat.shell.ChatBackgroundLayer
 import io.github.mangi.eta.ui.components.chat.shell.ChatShellMode
 import io.github.mangi.eta.ui.components.chat.shell.FlatCircleIconButton

@@ -1,7 +1,7 @@
 package io.github.mangi.eta.agent.tool
 
 import android.content.Context
-import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.model.AgentToolSchema
 import io.github.mangi.eta.agent.tasklist.TaskListItemSnapshot
 import io.github.mangi.eta.agent.tasklist.TaskListItemStatus

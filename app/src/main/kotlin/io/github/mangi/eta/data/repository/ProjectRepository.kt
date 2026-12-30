@@ -4,7 +4,7 @@ import android.content.Context
 import io.github.mangi.eta.agent.terminal.TerminalDirectoryBrowser
 import io.github.mangi.eta.agent.terminal.TerminalExecutionContext
 import io.github.mangi.eta.agent.terminal.TerminalRuntime
-import io.github.mangi.eta.agent.terminal.SharedFolderMounts
+import io.github.mangi.eta.agent.terminal.linux.SharedFolderMounts
 import io.github.mangi.eta.data.db.EtaDatabase
 import io.github.mangi.eta.data.model.Project
 import io.github.mangi.eta.data.model.ProjectWorkingDirKind

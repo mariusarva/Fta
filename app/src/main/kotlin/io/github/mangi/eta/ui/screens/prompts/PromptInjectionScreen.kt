@@ -15,7 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.prompt.PromptBlock
 import io.github.mangi.eta.agent.prompt.PromptBlockPosition
 import io.github.mangi.eta.agent.prompt.PromptInjectionConflictAnalyzer

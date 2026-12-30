@@ -8,7 +8,7 @@ import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import android.util.Base64
 import io.github.mangi.eta.agent.device.BoundedFileCopy
-import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException

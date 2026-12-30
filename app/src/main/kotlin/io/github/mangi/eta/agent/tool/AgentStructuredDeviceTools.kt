@@ -27,7 +27,7 @@ import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.DeviceToolContract
 import io.github.mangi.eta.agent.device.FlashlightController
 import io.github.mangi.eta.agent.device.RootAccess
-import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.phone.PhoneAppTools
 import io.github.mangi.eta.agent.phone.PhoneOperation
 import io.github.mangi.eta.agent.phone.PhoneOperationFailure

@@ -1,19 +1,19 @@
 package io.github.mangi.eta.agent.magpie
 
 import android.content.Context
-import io.github.mangi.eta.agent.terminal.AlpineEnvironmentPaths
+import io.github.mangi.eta.agent.terminal.linux.AlpineEnvironmentPaths
 import io.github.mangi.eta.agent.terminal.DaemonLogsResult
 import io.github.mangi.eta.agent.terminal.DaemonStartResult
 import io.github.mangi.eta.agent.terminal.DetachedTask
 import io.github.mangi.eta.agent.terminal.DetachedTaskSupervisor
-import io.github.mangi.eta.agent.terminal.InstallerShellRunner
+import io.github.mangi.eta.agent.terminal.linux.InstallerShellRunner
 import io.github.mangi.eta.agent.terminal.LinuxDistribution
-import io.github.mangi.eta.agent.terminal.LinuxEnvironmentPaths
-import io.github.mangi.eta.agent.terminal.ProotCommandBuilder
+import io.github.mangi.eta.agent.terminal.linux.LinuxEnvironmentPaths
+import io.github.mangi.eta.agent.terminal.linux.ProotCommandBuilder
 import io.github.mangi.eta.agent.terminal.TerminalEnvironment
 import io.github.mangi.eta.agent.terminal.TerminalRuntime
-import io.github.mangi.eta.agent.terminal.VerifiedArtifact
-import io.github.mangi.eta.agent.terminal.VerifiedArtifactDownloader
+import io.github.mangi.eta.agent.terminal.linux.VerifiedArtifact
+import io.github.mangi.eta.agent.terminal.linux.VerifiedArtifactDownloader
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType

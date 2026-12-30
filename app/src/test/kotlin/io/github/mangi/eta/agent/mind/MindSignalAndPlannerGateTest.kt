@@ -2,13 +2,13 @@ package io.github.mangi.eta.agent.mind
 
 import android.content.Context
 import io.github.mangi.eta.agent.model.AgentMindToolCatalog
-import io.github.mangi.eta.agent.model.AgentModelClient
-import io.github.mangi.eta.agent.model.AgentProviderClient
-import io.github.mangi.eta.agent.model.EndpointKind
-import io.github.mangi.eta.agent.model.ProviderCapabilities
-import io.github.mangi.eta.agent.model.ProviderEvent
-import io.github.mangi.eta.agent.model.ProviderRequest
-import io.github.mangi.eta.agent.model.ProviderResponse
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentProviderClient
+import io.github.mangi.eta.agent.model.provider.EndpointKind
+import io.github.mangi.eta.agent.model.provider.ProviderCapabilities
+import io.github.mangi.eta.agent.model.provider.ProviderEvent
+import io.github.mangi.eta.agent.model.provider.ProviderRequest
+import io.github.mangi.eta.agent.model.provider.ProviderResponse
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.data.db.ConversationMessageEntity

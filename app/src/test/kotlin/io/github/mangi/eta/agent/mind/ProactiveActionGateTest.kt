@@ -1,7 +1,7 @@
 package io.github.mangi.eta.agent.mind
 
 import io.github.mangi.eta.agent.model.AgentToolCatalog
-import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.tool.AgentToolCapabilities
 import io.github.mangi.eta.data.mind.PendingActionProposal
 import java.util.concurrent.atomic.AtomicInteger

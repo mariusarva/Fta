@@ -139,8 +139,6 @@ import io.github.mangi.eta.ui.model.PendingFileReferenceUi
 import io.github.mangi.eta.ui.model.PendingImageUi
 import io.github.mangi.eta.ui.model.QueuedMessageUi
 import io.github.mangi.eta.ui.model.TokenUsageUi
-import io.github.mangi.eta.ui.components.SpeechDictationButton
-import io.github.mangi.eta.ui.components.SpeechInputFeedback
 import io.github.mangi.eta.ui.components.composer.ComposerGhostArgumentHint
 import io.github.mangi.eta.ui.components.composer.ComposerTextFieldSyncEffect
 import io.github.mangi.eta.ui.components.composer.PredictionInputConnection
@@ -149,7 +147,6 @@ import io.github.mangi.eta.ui.components.composer.composerHardwareKeyHandler
 import io.github.mangi.eta.ui.components.composer.drawComposerInlineTokenPills
 import io.github.mangi.eta.ui.components.composer.rememberComposerInputTransformation
 import io.github.mangi.eta.ui.components.composer.rememberComposerOutputTransformation
-import io.github.mangi.eta.ui.components.rememberSpeechInput
 import io.github.mangi.eta.ui.model.ComposerCallbacks
 import io.github.mangi.eta.ui.model.ComposerTriggerKind
 import io.github.mangi.eta.ui.model.ComposerUiState
@@ -177,7 +174,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.draw.scale
 import top.yukonga.miuix.kmp.icon.symbol.Close1
-import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.symbol.Pause
 import top.yukonga.miuix.kmp.icon.symbol.Play
 import top.yukonga.miuix.kmp.icon.symbol.Prohibit

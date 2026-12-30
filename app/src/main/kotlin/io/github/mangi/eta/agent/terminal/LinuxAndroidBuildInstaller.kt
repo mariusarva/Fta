@@ -3,12 +3,7 @@ package io.github.mangi.eta.agent.terminal
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
-import io.github.mangi.eta.agent.terminal.LinuxDistribution
-import io.github.mangi.eta.agent.terminal.LinuxExecutionBackend
-import io.github.mangi.eta.agent.terminal.TerminalEnvironment
-import io.github.mangi.eta.agent.terminal.shellQuote
 import io.github.mangi.eta.agent.terminal.linux.LinuxLaunchDiagnostics
-import io.github.mangi.eta.agent.terminal.terminalEnvironment
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
 import java.io.File
@@ -20,6 +15,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
+import io.github.mangi.eta.agent.terminal.linux.AlpineEnvironmentPaths
+import io.github.mangi.eta.agent.terminal.linux.AndroidBusyBox
+import io.github.mangi.eta.agent.terminal.linux.InstallerShellRunner
+import io.github.mangi.eta.agent.terminal.linux.LinuxEnvironmentPaths
+import io.github.mangi.eta.agent.terminal.linux.VerifiedArtifact
+import io.github.mangi.eta.agent.terminal.linux.VerifiedArtifactDownloader
+import io.github.mangi.eta.agent.terminal.linux.linuxApkJavaInstallCommand
 
 internal enum class AndroidBuildInstallStage {
     CHECKING,

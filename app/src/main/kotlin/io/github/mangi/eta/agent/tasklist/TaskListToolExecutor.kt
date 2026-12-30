@@ -1,6 +1,6 @@
 package io.github.mangi.eta.agent.tasklist
 
-import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import org.json.JSONObject
 
 /**

@@ -1,7 +1,7 @@
 package io.github.mangi.eta.agent.model
 
 import io.github.mangi.eta.agent.mcp.McpRunSnapshot
-import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.runtime.AgentContinuationBuilder
 import io.github.mangi.eta.agent.runtime.AgentRuntimeRunExecutor
 import io.github.mangi.eta.agent.runtime.AgentRuntimeWire

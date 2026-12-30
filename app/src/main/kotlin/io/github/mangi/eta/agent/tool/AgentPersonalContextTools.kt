@@ -14,7 +14,7 @@ import android.os.PowerManager
 import android.os.Process
 import io.github.mangi.eta.agent.device.AgentNotificationHistoryService
 import io.github.mangi.eta.agent.device.DeviceLocationProvider
-import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.data.repository.NotificationHistoryRepository
 import org.json.JSONArray
 import org.json.JSONObject

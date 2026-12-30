@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.model
 
 import java.util.concurrent.CancellationException
+import io.github.mangi.eta.agent.model.provider.AgentModelFailure
 
 enum class ModelFailureKind { NETWORK, AUTHENTICATION, RATE_LIMIT, SERVER, INVALID_REQUEST, UNKNOWN }
 

@@ -1,6 +1,6 @@
 package io.github.mangi.eta.agent.prompt
 
-import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.config.Prefs
 import java.util.UUID
 import org.json.JSONArray

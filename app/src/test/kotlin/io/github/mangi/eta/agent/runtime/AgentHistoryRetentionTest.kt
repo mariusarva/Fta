@@ -12,7 +12,7 @@ import android.os.ParcelFileDescriptor
 import java.io.File
 import io.github.mangi.eta.agent.model.AgentContextSnapshot
 import io.github.mangi.eta.agent.model.AgentConversationCodec
-import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.data.db.EtaDatabase
 import io.github.mangi.eta.ui.app.AgentConversationStore
 import io.github.mangi.eta.ui.model.AgentChatUiState
