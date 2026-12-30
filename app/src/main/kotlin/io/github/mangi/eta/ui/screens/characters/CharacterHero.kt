@@ -59,7 +59,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Favorites
 import top.yukonga.miuix.kmp.icon.symbol.FavoritesFill
 import top.yukonga.miuix.kmp.icon.symbol.Ok
-import top.yukonga.miuix.kmp.icon.symbol.TakePhoto
+import top.yukonga.miuix.kmp.icon.symbol.Camera
 
 private val HeroAvatarWidth = 132.dp
 // 详情页主视觉头像与角色库一致：1:1 正方形 + 20dp 圆角
@@ -155,7 +155,7 @@ internal fun CharacterHero(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.TakePhoto),
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Camera),
                         contentDescription = stringResource(R.string.character_action_change_avatar),
                         modifier = Modifier.size(18.dp),
                         tint = colors.onSurface,

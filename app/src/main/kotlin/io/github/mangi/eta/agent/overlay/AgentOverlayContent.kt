@@ -94,7 +94,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.components.opaqueThemedSurface
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.Copy
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 
@@ -408,7 +408,7 @@ internal fun AgentResultCard(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = if (isFailed) rememberSymbolVector(MiuixIcons.Symbol.Close1) else rememberSymbolVector(MiuixIcons.Symbol.Ok),
+                            imageVector = if (isFailed) rememberSymbolVector(MiuixIcons.Symbol.Close) else rememberSymbolVector(MiuixIcons.Symbol.Ok),
                             contentDescription = null,
                             modifier = Modifier.size(13.dp),
                             tint = accent,

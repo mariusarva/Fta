@@ -60,7 +60,7 @@ import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Ai
 import top.yukonga.miuix.kmp.icon.symbol.Book
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.Copy
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.Ok
@@ -140,7 +140,7 @@ internal fun EtaDocumentEditorDialog(
                     palette = palette,
                 ) {
                     Icon(
-                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close),
                         contentDescription = null,
                         modifier = Modifier.size(19.dp),
                         tint = palette.textPrimary,

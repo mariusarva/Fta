@@ -51,7 +51,7 @@ import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.MultiSelect
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -248,7 +248,7 @@ internal fun WorkflowDecisionDialog(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close),
                         contentDescription = stringResource(R.string.plan_dialog_close),
                         modifier = Modifier.size(15.dp),
                         tint = colors.onSurfaceVariantSummary,

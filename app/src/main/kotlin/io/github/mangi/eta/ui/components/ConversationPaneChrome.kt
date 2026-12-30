@@ -87,7 +87,7 @@ import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.InputField as MiuixInputField
 import top.yukonga.miuix.kmp.basic.SearchBar as MiuixSearchBar
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.SearchBoxClear
 import top.yukonga.miuix.kmp.icon.symbol.SecurityStatus
@@ -610,7 +610,7 @@ internal fun ConversationPaneBottomDock(
                                     size = ConversationPanelMetrics.DockButtonSize,
                                 ) {
                                     Icon(
-                                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
+                                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close),
                                         contentDescription = cancelText,
                                         modifier = Modifier.size(24.dp),
                                         tint = miuixColors.onSurface,

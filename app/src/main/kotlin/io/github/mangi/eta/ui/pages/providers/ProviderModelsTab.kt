@@ -61,7 +61,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -915,8 +914,8 @@ private fun ModelListItem(
         Spacer(modifier = Modifier.width(8.dp))
         if (selectionMode) {
             Checkbox(
-                state = if (checked) ToggleableState.On else ToggleableState.Off,
-                onClick = onToggleChecked,
+                checked = checked,
+                onCheckedChange = { onToggleChecked() },
                 enabled = enabled,
             )
         } else {

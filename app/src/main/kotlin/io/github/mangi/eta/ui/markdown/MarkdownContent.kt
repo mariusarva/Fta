@@ -93,8 +93,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Copy
-import top.yukonga.miuix.kmp.icon.symbol.Error2
-import top.yukonga.miuix.kmp.icon.symbol.Feedback2
+import top.yukonga.miuix.kmp.icon.symbol.Error
+import top.yukonga.miuix.kmp.icon.symbol.Feedback
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.MemoryFunction
 import top.yukonga.miuix.kmp.icon.symbol.MultiSelect
@@ -604,8 +604,8 @@ private val MarkdownAlertKind.icon: VariableSymbol
     get() = when (this) {
         MarkdownAlertKind.Note -> MiuixIcons.Symbol.Info
         MarkdownAlertKind.Tip -> MiuixIcons.Symbol.MemoryFunction
-        MarkdownAlertKind.Important -> MiuixIcons.Symbol.Feedback2
-        MarkdownAlertKind.Warning -> MiuixIcons.Symbol.Error2
+        MarkdownAlertKind.Important -> MiuixIcons.Symbol.Feedback
+        MarkdownAlertKind.Warning -> MiuixIcons.Symbol.Error
         MarkdownAlertKind.Caution -> MiuixIcons.Symbol.Report
     }
 

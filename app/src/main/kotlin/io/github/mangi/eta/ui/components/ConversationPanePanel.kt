@@ -125,7 +125,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Copy
 import top.yukonga.miuix.kmp.icon.symbol.DigitalStatistics
 import top.yukonga.miuix.kmp.icon.symbol.Favorites
 import top.yukonga.miuix.kmp.icon.symbol.Notifications
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.Computer
 import top.yukonga.miuix.kmp.icon.symbol.ExpandList
 import top.yukonga.miuix.kmp.icon.symbol.File
@@ -661,7 +661,7 @@ private fun PaneDialog(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
+                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close),
                             contentDescription = "关闭",
                             modifier = Modifier.size(18.dp),
                             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -1247,7 +1247,7 @@ private fun ProactiveInboxRow(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
+                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close),
                     contentDescription = dismissLabel,
                     modifier = Modifier.size(14.dp),
                     tint = colors.onSurfaceVariantActions,

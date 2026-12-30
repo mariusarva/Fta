@@ -31,7 +31,7 @@ import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.Reset
 
 @Immutable
@@ -168,7 +168,7 @@ private fun SessionRow(
             onClick = onRestart,
         )
         RowIconAction(
-            icon = rememberSymbolVector(MiuixIcons.Symbol.Close1),
+            icon = rememberSymbolVector(MiuixIcons.Symbol.Close),
             contentDescription = stringResource(R.string.terminal_close_session),
             onClick = onClose,
         )

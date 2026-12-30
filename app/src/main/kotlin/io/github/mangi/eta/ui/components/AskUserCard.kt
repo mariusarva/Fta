@@ -41,7 +41,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 
 /**
@@ -422,7 +422,7 @@ internal fun AskUserCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
+                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close),
                     contentDescription = null,
                     modifier = Modifier.size(15.dp),
                     tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,

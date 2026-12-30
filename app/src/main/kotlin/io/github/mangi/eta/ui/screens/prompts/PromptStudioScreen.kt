@@ -40,7 +40,7 @@ import top.yukonga.miuix.kmp.icon.symbol.File
 import top.yukonga.miuix.kmp.icon.symbol.ListView
 import top.yukonga.miuix.kmp.icon.symbol.Recent
 import top.yukonga.miuix.kmp.icon.symbol.Security1
-import top.yukonga.miuix.kmp.icon.symbol.Security2
+import top.yukonga.miuix.kmp.icon.symbol.SecurityCheck
 import top.yukonga.miuix.kmp.icon.symbol.Store
 import top.yukonga.miuix.kmp.icon.symbol.Tune
 
@@ -179,7 +179,7 @@ expanded = showConflicts,
                     },
                     startAction = {
                         EtaPreferenceIcon(
-                            icon = rememberSymbolVector(MiuixIcons.Symbol.Security2),
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.SecurityCheck),
                             tint = if (blocking > 0) EtaPreferenceColors.Orange else EtaPreferenceColors.Green,
                         )
                     },

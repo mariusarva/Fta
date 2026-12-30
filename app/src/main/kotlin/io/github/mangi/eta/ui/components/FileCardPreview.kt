@@ -79,7 +79,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.Download
 import top.yukonga.miuix.kmp.icon.symbol.File
 import top.yukonga.miuix.kmp.icon.symbol.Share
@@ -487,7 +487,7 @@ internal fun FilePreviewDialog(source: FileAttachmentSource, dismiss: () -> Unit
                     style = MiuixTheme.textStyles.footnote1,
                 )
             }
-            FileCardPill("关闭", icon = rememberSymbolVector(MiuixIcons.Symbol.Close1)) { dismiss() }
+            FileCardPill("关闭", icon = rememberSymbolVector(MiuixIcons.Symbol.Close)) { dismiss() }
         }
     }
 }
@@ -838,7 +838,7 @@ private fun PdfNativePreview(source: FileAttachmentSource, onDismiss: () -> Unit
                     zoom = (zoom / 1.25f).coerceAtLeast(0.5f)
                 }
             }
-            FileCardPill("关闭", icon = rememberSymbolVector(MiuixIcons.Symbol.Close1), onClick = onDismiss)
+            FileCardPill("关闭", icon = rememberSymbolVector(MiuixIcons.Symbol.Close), onClick = onDismiss)
         }
     }
 }
