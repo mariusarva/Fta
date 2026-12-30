@@ -91,6 +91,7 @@ import io.github.mangi.eta.ui.KnowledgeMemoryPage
 import io.github.mangi.eta.ui.PermissionsAlivePage
 import io.github.mangi.eta.ui.SelfCheckCenterPage
 import io.github.mangi.eta.ui.SkillsSubagentsPage
+import io.github.mangi.eta.ui.ToolExecRuntimePage
 import io.github.mangi.eta.ui.ToolExecSettingsPage
 import io.github.mangi.eta.ui.UsageStoragePage
 import io.github.mangi.eta.ui.components.CharacterAvatar
@@ -1146,6 +1147,9 @@ fun AgentAppRoot(
                             onNavigate = { route -> pushRoute(route) },
                             onBack = ::popRoute,
                         )
+                    }
+                    entry<AppRoute.ToolExecRuntime>(swipeDismiss = activeSwipeDismiss) {
+                        ToolExecRuntimePage(onBack = ::popRoute)
                     }
                     entry<AppRoute.SkillsSubagents>(swipeDismiss = activeSwipeDismiss) {
                         SkillsSubagentsPage(

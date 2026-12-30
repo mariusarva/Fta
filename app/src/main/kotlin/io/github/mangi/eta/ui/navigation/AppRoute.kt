@@ -162,6 +162,10 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object ToolExecSettings : AppRoute
 
+    /** 设置三级页：运行策略（工具档位 + 循环守卫）。 */
+    @Serializable
+    data object ToolExecRuntime : AppRoute
+
     /** 设置二级页：Skills 与子代理。 */
     @Serializable
     data object SkillsSubagents : AppRoute

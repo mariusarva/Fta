@@ -7,4 +7,5 @@
   <string name="app_inspect_entry_summary_advanced">已啟用 · 高級檔</string>
   <string name="app_inspect_entry_summary_off">已關閉</string>
   <string name="tool_exec_entry_magpie">Magpie 閘道</string>
+  <string name="tool_exec_entry_runtime">工具檔位與循環守衛</string>
 </resources>
