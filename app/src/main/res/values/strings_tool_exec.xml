@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="tool_exec_group_tools">Tools &amp; Capabilities</string>
+  <string name="tool_exec_group_runtime">Runtime Policy</string>
+  <string name="tool_exec_group_device">Device &amp; Enhancements</string>
+  <string name="app_inspect_entry_summary_standard">Enabled · Standard tier</string>
+  <string name="app_inspect_entry_summary_advanced">Enabled · Advanced tier</string>
+  <string name="app_inspect_entry_summary_off">Disabled</string>
+</resources>

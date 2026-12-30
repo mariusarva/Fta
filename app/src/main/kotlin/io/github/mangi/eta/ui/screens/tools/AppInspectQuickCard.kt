@@ -12,12 +12,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.agent.inspect.AppInspectConfig
 import io.github.mangi.eta.agent.inspect.AppInspectTier
+import io.github.mangi.eta.R
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.ui.components.AgentRoundBudgetDialog
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
@@ -26,55 +27,26 @@ import io.github.mangi.eta.agent.model.LocalToolProfile
 import io.github.mangi.eta.agent.model.LocalToolProfileStore
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** 应用运行时透视（app_inspect）的快捷开关：启用、标准/高级档位、高级风险确认。 */
+/** 应用运行时透视入口：一行 ArrowPreference，summary 显示启用与当前档位。 */
 @Composable
-internal fun AppInspectQuickCard(
-    modifier: Modifier = Modifier,
+internal fun AppInspectEntryPreference(
     onOpenSettings: () -> Unit = {},
 ) {
     val prefs = Prefs.localAgentPreferences()
-    var config by remember(prefs) {
-        mutableStateOf(AppInspectConfig.fromPreferences(prefs))
+    val config = remember(prefs) { AppInspectConfig.fromPreferences(prefs) }
+    val summary = when {
+        !config.enabled -> stringResource(R.string.app_inspect_entry_summary_off)
+        config.effectiveTier == AppInspectTier.ADVANCED -> stringResource(R.string.app_inspect_entry_summary_advanced)
+        else -> stringResource(R.string.app_inspect_entry_summary_standard)
     }
-    fun persist(updated: AppInspectConfig) {
-        val target = prefs ?: return
-        if (AppInspectConfig.saveToPreferences(target, updated)) {
-            config = updated
-            runCatching { Prefs.reconcileAgentPreferences(EtaApp.serviceInstance) }
-        }
-    }
-    Card(modifier = modifier.padding(horizontal = 12.dp).padding(top = 4.dp, bottom = 8.dp)) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
-            Text(
-                text = "应用运行时透视（app_inspect）",
-                style = MiuixTheme.textStyles.body2.copy(fontSize = 14.sp),
-                color = MiuixTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = "需 Root；默认关闭。标准档只读 View 树与列表；高级档开放对象下钻与内存实例检索。",
-                style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp),
-                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
-            )
-            QuickRow(
-                label = if (config.enabled) "已启用（点击关闭）" else "已关闭（点击启用）",
-            ) { persist(config.copy(enabled = !config.enabled)) }
-            QuickRow(
-                label = "档位：" + if (config.effectiveTier == AppInspectTier.ADVANCED) "高级（已确认风险）" else "标准",
-            ) {
-                if (config.effectiveTier == AppInspectTier.ADVANCED) {
-                    persist(config.copy(tier = AppInspectTier.STANDARD))
-                } else {
-                    persist(config.copy(tier = AppInspectTier.ADVANCED, advancedRiskAccepted = true))
-                }
-            }
-            QuickRow(label = "打开应用透视设置（档位说明 / 豁免包名 / ART 自校准 / 环境自检）") {
-                onOpenSettings()
-            }
-        }
-    }
+    ArrowPreference(
+        title = stringResource(R.string.app_inspect_settings_title),
+        summary = summary,
+        onClick = onOpenSettings,
+    )
 }
 
 @Composable
