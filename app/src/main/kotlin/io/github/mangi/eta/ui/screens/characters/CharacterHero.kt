@@ -62,7 +62,8 @@ import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.icon.symbol.TakePhoto
 
 private val HeroAvatarWidth = 132.dp
-private val HeroAvatarHeight = HeroAvatarWidth / CharacterPortraitAspect
+// 详情页主视觉头像与角色库一致：1:1 正方形 + 20dp 圆角
+private val HeroAvatarHeight = HeroAvatarWidth
 
 /**
  * 角色详情主视觉：头像本身放大模糊作为氛围底色并渐隐到页面背景，前景是竖版头像与名字。
