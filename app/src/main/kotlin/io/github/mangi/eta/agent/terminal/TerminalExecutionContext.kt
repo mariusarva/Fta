@@ -66,11 +66,15 @@ internal data class TerminalExecutionContext(
                     if (linuxPackageProfileReady(rootfs, profile)) add(profile.id)
                 }
                 if (linuxApkAnalysisReady(rootfs)) add(APK_ANALYSIS_PROFILE_ID)
+                if (linuxEnvironment == TerminalEnvironment.DEBIAN && linuxAndroidBuildReady(rootfs)) {
+                    add(ANDROID_BUILD_PROFILE_ID)
+                }
             }
         }
 
     companion object {
         private const val APK_ANALYSIS_PROFILE_ID = "apk_analysis"
+        private const val ANDROID_BUILD_PROFILE_ID = "android_build"
 
         fun capture(context: Context): TerminalExecutionContext {
             val appContext = context.applicationContext
