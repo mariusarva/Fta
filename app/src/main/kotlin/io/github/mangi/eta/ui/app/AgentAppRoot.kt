@@ -174,6 +174,7 @@ import io.github.mangi.eta.ui.screens.terminal.SharedFoldersScreen
 import io.github.mangi.eta.ui.screens.terminal.TerminalEntryScreen
 import io.github.mangi.eta.ui.screens.terminal.WorkspaceScreen
 import io.github.mangi.eta.ui.screens.tools.AgentToolsScreen
+import io.github.mangi.eta.ui.screens.tools.AppInspectSettingsScreen
 import io.github.mangi.eta.ui.screens.tools.WebToolsSettingsScreen
 import io.github.mangi.eta.ui.screens.voice.SpeechOssScreen
 import io.github.mangi.eta.ui.screens.voice.SpeechRecognitionScreen
@@ -788,6 +789,7 @@ fun AgentAppRoot(
                     entry<AppRoute.Tools>(swipeDismiss = activeSwipeDismiss) {
                         AgentToolsScreen(
                             state = toolsState,
+                            onOpenAppInspectSettings = { pushRoute(AppRoute.AppInspectSettings) },
                             onAction = { action ->
                                 when (action) {
                                     AgentToolsAction.NavigateBack -> popRoute()
@@ -799,6 +801,9 @@ fun AgentAppRoot(
                                 }
                             },
                         )
+                    }
+                    entry<AppRoute.AppInspectSettings>(swipeDismiss = activeSwipeDismiss) {
+                        AppInspectSettingsScreen(onBack = ::popRoute)
                     }
                     entry<AppRoute.WebToolsSettings>(swipeDismiss = activeSwipeDismiss) {
                         WebToolsSettingsScreen(onBack = ::popRoute)
