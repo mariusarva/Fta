@@ -80,7 +80,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.symbol.Copy
-import top.yukonga.miuix.kmp.icon.symbol.Reply
+import top.yukonga.miuix.kmp.icon.symbol.ReplyAll
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.animation.core.updateTransition
@@ -396,7 +396,7 @@ private fun BlockMenu(
             )
             GlassPopupItem(
                 text = reinputText,
-                icon = rememberSymbolVector(MiuixIcons.Symbol.Reply),
+                icon = rememberSymbolVector(MiuixIcons.Symbol.ReplyAll),
                 onClick = {
                     onDismiss()
                     onReinput()

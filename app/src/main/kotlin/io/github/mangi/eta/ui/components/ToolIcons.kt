@@ -47,7 +47,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Schedule
 import top.yukonga.miuix.kmp.icon.symbol.ScreenCapture
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.SearchDevice
-import top.yukonga.miuix.kmp.icon.symbol.Security1
+import top.yukonga.miuix.kmp.icon.symbol.SecurityCheck
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.icon.symbol.SharedMembers
 import top.yukonga.miuix.kmp.icon.symbol.Store
@@ -118,7 +118,7 @@ internal fun iconForTool(toolId: String): VariableSymbol = when (toolId) {
     "read_sms_code" -> MiuixIcons.Symbol.Key
     "recent_notifications", "search_notification_history" -> MiuixIcons.Symbol.Notifications
     "get_setting", "set_setting" -> MiuixIcons.Symbol.Settings
-    "inspect_app", "app_inspect", "app_state_control" -> MiuixIcons.Symbol.Security1
+    "inspect_app", "app_inspect", "app_state_control" -> MiuixIcons.Symbol.SecurityCheck
     "get_logcat" -> MiuixIcons.Symbol.File
     "get_current_location", "search_saved_places" -> MiuixIcons.Symbol.Location
     "get_health_summary" -> MiuixIcons.Symbol.HealthyPhoneUsage

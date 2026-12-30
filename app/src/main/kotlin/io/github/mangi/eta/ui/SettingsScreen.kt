@@ -66,8 +66,9 @@ import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.icon.symbol.Profile
 import top.yukonga.miuix.kmp.icon.symbol.Schedule
 import top.yukonga.miuix.kmp.icon.symbol.Search
-import top.yukonga.miuix.kmp.icon.symbol.Security1
-import top.yukonga.miuix.kmp.icon.symbol.SystemUpdate
+import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.icon.symbol.SecurityCheck
+import top.yukonga.miuix.kmp.icon.symbol.Update
 import top.yukonga.miuix.kmp.icon.symbol.Theme
 import top.yukonga.miuix.kmp.icon.symbol.Tune
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -404,7 +405,7 @@ private fun SettingsPageContent(
                     SettingsGroupCard {
                         ArrowPreference(
                             title = stringResource(R.string.settings_sub_permissions_alive),
-                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Security1)) },
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.SecurityCheck)) },
                             onClick = { onNavigate(AppRoute.PermissionsAlive) },
                         )
                         ArrowPreference(
@@ -443,7 +444,7 @@ private fun SettingsPageContent(
                         )
                         ArrowPreference(
                             title = stringResource(R.string.settings_sub_about_update),
-                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.SystemUpdate)) },
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Update)) },
                             onClick = { onNavigate(AppRoute.AboutUpdate) },
                         )
                         if (onRunOnboarding != null) {

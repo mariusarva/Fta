@@ -86,7 +86,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.terminal.LinuxDistribution
-import io.github.mangi.eta.data.model.ApiProtocol
 import io.github.mangi.eta.data.repository.LinuxEnvironmentSettingsRepository
 import io.github.mangi.eta.ui.app.AUTOSTART_PERMISSION_ITEM_ID
 import io.github.mangi.eta.ui.components.EtaMascotLogo
@@ -156,7 +155,7 @@ internal fun OnboardingScreen(
 
     var step by rememberSaveable { mutableStateOf(OnboardingStep.MODEL) }
     var selectedPreset by rememberSaveable { mutableStateOf(OnboardingProviderPreset.DEEPSEEK) }
-    var customProtocol by rememberSaveable { mutableStateOf(ApiProtocol.OPENAI_CHAT_COMPLETIONS) }
+    var customProtocol by rememberSaveable { mutableStateOf(OnboardingCustomProtocol.OPENAI_CHAT_COMPLETIONS) }
     val apiKeyState = rememberTextFieldState()
     val customBaseUrlState = rememberTextFieldState()
     val customModelIdState = rememberTextFieldState()
@@ -558,7 +557,7 @@ private fun OnboardingTopBar(
 @Composable
 private fun ModelSetupStep(
     selectedPreset: OnboardingProviderPreset,
-    customProtocol: ApiProtocol,
+    customProtocol: OnboardingCustomProtocol,
     apiKeyState: androidx.compose.foundation.text.input.TextFieldState,
     apiKeyVisible: Boolean,
     customBaseUrlState: androidx.compose.foundation.text.input.TextFieldState,
@@ -566,7 +565,7 @@ private fun ModelSetupStep(
     errorMessage: String?,
     enabled: Boolean,
     onPresetSelected: (OnboardingProviderPreset) -> Unit,
-    onCustomProtocolSelected: (ApiProtocol) -> Unit,
+    onCustomProtocolSelected: (OnboardingCustomProtocol) -> Unit,
     onToggleVisibility: () -> Unit,
     onPasteApiKey: () -> Unit,
 ) {

@@ -100,7 +100,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.symbol.Computer
 import top.yukonga.miuix.kmp.icon.symbol.Delete
-import top.yukonga.miuix.kmp.icon.symbol.DisplayBrightness
+import top.yukonga.miuix.kmp.icon.symbol.AutoBrightness
 import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
 import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.NewMessage
@@ -573,8 +573,8 @@ private fun TopBarOverflowMenu(
         },
     )
     val themeModeIcon = when (appearance.themeMode) {
-        AppearanceThemeMode.SYSTEM -> rememberSymbolVector(MiuixIcons.Symbol.DisplayBrightness)
-        AppearanceThemeMode.LIGHT -> rememberSymbolVector(MiuixIcons.Symbol.DisplayBrightness)
+        AppearanceThemeMode.SYSTEM -> rememberSymbolVector(MiuixIcons.Symbol.AutoBrightness)
+        AppearanceThemeMode.LIGHT -> rememberSymbolVector(MiuixIcons.Symbol.AutoBrightness)
         AppearanceThemeMode.DARK -> rememberSymbolVector(MiuixIcons.Symbol.Theme)
     }
     val chatOnlyText = stringResource(R.string.action_chat_only_conversation)
@@ -721,7 +721,7 @@ private fun TopBarOverflowMenu(
                     icon = rememberSymbolVector(
                         when (appearance.themeMode) {
                             AppearanceThemeMode.SYSTEM -> MiuixIcons.Symbol.Tune
-                            AppearanceThemeMode.LIGHT -> MiuixIcons.Symbol.DisplayBrightness
+                            AppearanceThemeMode.LIGHT -> MiuixIcons.Symbol.AutoBrightness
                             AppearanceThemeMode.DARK -> MiuixIcons.Symbol.Theme
                         },
                     ),

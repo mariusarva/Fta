@@ -87,7 +87,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Ai
 import top.yukonga.miuix.kmp.icon.symbol.Book
 import top.yukonga.miuix.kmp.icon.symbol.Contacts
 import top.yukonga.miuix.kmp.icon.symbol.DigitalStatistics
-import top.yukonga.miuix.kmp.icon.symbol.DisplayBrightness
+import top.yukonga.miuix.kmp.icon.symbol.AutoBrightness
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.Favorites
 import top.yukonga.miuix.kmp.icon.symbol.File
@@ -103,11 +103,11 @@ import top.yukonga.miuix.kmp.icon.symbol.Notifications
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.icon.symbol.Profile
 import top.yukonga.miuix.kmp.icon.symbol.Schedule
-import top.yukonga.miuix.kmp.icon.symbol.Security1
+import top.yukonga.miuix.kmp.icon.symbol.SecurityCheck
 import top.yukonga.miuix.kmp.icon.symbol.SharedMembers
 import top.yukonga.miuix.kmp.icon.symbol.Store
-import top.yukonga.miuix.kmp.icon.symbol.SystemUpdate
-import top.yukonga.miuix.kmp.icon.symbol.Talkback
+import top.yukonga.miuix.kmp.icon.symbol.Update
+import top.yukonga.miuix.kmp.icon.symbol.AndroidAccessibilitySuite
 import top.yukonga.miuix.kmp.icon.symbol.Theme
 import top.yukonga.miuix.kmp.icon.symbol.Tune
 
@@ -359,7 +359,7 @@ internal fun ToolExecSettingsPage(
                 )
                 ArrowPreference(
                     title = stringResource(R.string.capability_enhancements),
-                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Security1)) },
+                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.SecurityCheck)) },
                     onClick = { onNavigate(AppRoute.SystemEnhance) },
                 )
             }
@@ -558,7 +558,7 @@ internal fun InteractionPrefsPage(
                     prefs = agentPrefs,
                     title = stringResource(R.string.settings_keep_screen_on),
                     key = Prefs.Keys.AGENT_KEEP_SCREEN_ON_ENABLED,
-                    icon = rememberSymbolVector(MiuixIcons.Symbol.DisplayBrightness),
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.AutoBrightness),
                     history = enhancementHistory,
                 )
                 GlassDropdownPreference(
@@ -724,7 +724,7 @@ internal fun PermissionsAlivePage(
                 )
                 ArrowPreference(
                     title = stringResource(R.string.ui_accessibility_enhancement_tools_8fd257),
-                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Talkback)) },
+                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.AndroidAccessibilitySuite)) },
                     endActions = {
                         val enabled = accessibilityGranted || AgentAccessibilityService.isAvailable()
                         Text(
@@ -754,7 +754,7 @@ internal fun PermissionsAlivePage(
                         onCheckedChange = onAccessibilityProtectionToggle,
                         startAction = {
                             SettingsIcon(
-                                icon = rememberSymbolVector(MiuixIcons.Symbol.Security1),
+                                icon = rememberSymbolVector(MiuixIcons.Symbol.SecurityCheck),
                                 enabled = prefs != null && !accessibilityProtectionPending,
                             )
                         },
@@ -787,7 +787,7 @@ internal fun SelfCheckCenterPage(
                 ArrowPreference(
                     title = stringResource(R.string.settings_row_diag_patrol),
                     summary = stringResource(R.string.settings_row_diag_patrol_summary),
-                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Security1)) },
+                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.SecurityCheck)) },
                     onClick = { onNavigate(AppRoute.DiagnosticsPatrol) },
                 )
             }
@@ -1025,7 +1025,7 @@ internal fun AboutUpdatePage(
                     summary = stringResource(R.string.settings_auto_update_summary),
                     checked = autoUpdateEnabled,
                     onCheckedChange = onAutoUpdateToggle,
-                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.SystemUpdate)) },
+                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Update)) },
                 )
                 ArrowPreference(
                     title = stringResource(R.string.ui_about_update_title),
@@ -1036,7 +1036,7 @@ internal fun AboutUpdatePage(
                     },
                     startAction = {
                         SettingsIcon(
-                            icon = rememberSymbolVector(MiuixIcons.Symbol.SystemUpdate),
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Update),
                             enabled = !updateController.checkingUpdate,
                         )
                     },

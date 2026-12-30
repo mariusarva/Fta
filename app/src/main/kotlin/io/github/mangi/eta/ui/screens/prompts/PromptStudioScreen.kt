@@ -38,8 +38,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Ai
 import top.yukonga.miuix.kmp.icon.symbol.Computer
 import top.yukonga.miuix.kmp.icon.symbol.File
 import top.yukonga.miuix.kmp.icon.symbol.ListView
-import top.yukonga.miuix.kmp.icon.symbol.Recent
-import top.yukonga.miuix.kmp.icon.symbol.Security1
+import top.yukonga.miuix.kmp.icon.symbol.RecentTasks
 import top.yukonga.miuix.kmp.icon.symbol.SecurityCheck
 import top.yukonga.miuix.kmp.icon.symbol.Store
 import top.yukonga.miuix.kmp.icon.symbol.Tune
@@ -102,7 +101,7 @@ internal fun PromptStudioScreen(
                         profile.history.size,
                     ),
                     startAction = {
-                        EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Recent), tint = EtaPreferenceColors.Green)
+                        EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.RecentTasks), tint = EtaPreferenceColors.Green)
                     },
                     onClick = { onNavigate(AppRoute.PromptVersions) },
                 )
@@ -151,7 +150,7 @@ internal fun PromptStudioScreen(
                     title = stringResource(R.string.prompt_integrity_title),
                     summary = stringResource(R.string.prompt_integrity_entry_summary),
                     startAction = {
-                        EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Security1), tint = EtaPreferenceColors.Yellow)
+                        EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.SecurityCheck), tint = EtaPreferenceColors.Yellow)
                     },
                     onClick = { onNavigate(AppRoute.PromptIntegrity) },
                 )

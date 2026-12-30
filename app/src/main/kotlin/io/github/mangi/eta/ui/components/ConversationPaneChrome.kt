@@ -90,7 +90,7 @@ import top.yukonga.miuix.kmp.basic.SearchBar as MiuixSearchBar
 import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.SearchBoxClear
-import top.yukonga.miuix.kmp.icon.symbol.SecurityStatus
+import top.yukonga.miuix.kmp.icon.symbol.SecurityCheck
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.icon.symbol.Folder
 import top.yukonga.miuix.kmp.icon.symbol.Location
@@ -710,7 +710,7 @@ private fun PaneDockActionButtons(
     onOpenPermissions: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    val permissionsIcon = rememberSymbolVector(MiuixIcons.Symbol.SecurityStatus)
+    val permissionsIcon = rememberSymbolVector(MiuixIcons.Symbol.SecurityCheck)
     val settingsIcon = rememberSymbolVector(MiuixIcons.Symbol.Settings)
     Row(verticalAlignment = Alignment.CenterVertically) {
         PaneDockCircleButton(
