@@ -4,7 +4,7 @@ import io.github.mangi.eta.agent.mcp.McpCatalogTools
 import io.github.mangi.eta.agent.model.AgentFileToolCatalog
 import io.github.mangi.eta.agent.model.AgentMindToolCatalog
 import io.github.mangi.eta.agent.model.AgentTerminalToolCatalog
-import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.roleplay.CharacterMemoryTools
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskToolCatalog
 import io.github.mangi.eta.agent.subagent.AgentSubagentToolCatalog

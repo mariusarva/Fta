@@ -5,7 +5,7 @@ import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.imagegen.GeneratedImageStore
 import io.github.mangi.eta.agent.magpie.MagpiePaths
 import io.github.mangi.eta.agent.magpie.MagpieUpdater
-import io.github.mangi.eta.agent.terminal.AlpineEnvironmentPaths
+import io.github.mangi.eta.agent.terminal.linux.AlpineEnvironmentPaths
 import io.github.mangi.eta.core.AgentLogFile
 import io.github.mangi.eta.core.AndroidAgentLogger
 import kotlinx.coroutines.Dispatchers

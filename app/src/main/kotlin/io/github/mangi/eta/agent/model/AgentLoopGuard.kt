@@ -4,6 +4,7 @@ import io.github.mangi.eta.agent.ask.AskOption
 import io.github.mangi.eta.config.Prefs
 import java.util.UUID
 import org.json.JSONObject
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 
 /**
  * 单次 Agent run 的循环守卫。

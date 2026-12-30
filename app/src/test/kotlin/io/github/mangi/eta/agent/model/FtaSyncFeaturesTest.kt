@@ -23,6 +23,12 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelFailure
+import io.github.mangi.eta.agent.model.provider.DataUrlImage
+import io.github.mangi.eta.agent.model.provider.gemini.VertexContentHistory
+import io.github.mangi.eta.agent.model.provider.openai.OpenAiChatCompletionsProvider
+import io.github.mangi.eta.agent.model.provider.openai.OpenAiToolSchema
 
 class FtaSyncFeaturesTest {
     private fun schema(name: String): JSONObject = JSONObject().put("type", "function").put(

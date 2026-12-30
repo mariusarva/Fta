@@ -4,7 +4,7 @@ import android.app.Application
 import android.os.Looper
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.platform.ComposeView
-import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.overlay.AgentOverlayPhase
 import io.github.mangi.eta.agent.overlay.AgentOverlayState
 import io.github.mangi.eta.agent.overlay.AgentOverlayStatus

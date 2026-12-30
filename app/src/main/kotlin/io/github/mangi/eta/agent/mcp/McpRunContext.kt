@@ -8,7 +8,7 @@ import io.github.mangi.eta.agent.media.ToolImageActivityPayload
 import io.github.mangi.eta.agent.media.ToolImageStore
 import io.github.mangi.eta.agent.media.hasSupportedImageMagic
 import io.github.mangi.eta.agent.model.AgentToolSchema
-import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.data.model.McpAuthorizationType
 import io.github.mangi.eta.data.model.McpProtocolMode

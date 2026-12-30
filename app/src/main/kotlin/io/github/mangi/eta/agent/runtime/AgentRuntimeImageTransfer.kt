@@ -11,7 +11,7 @@ import io.github.mangi.eta.agent.device.BoundedFileCopy
 import io.github.mangi.eta.agent.media.AgentImageCodec
 import io.github.mangi.eta.agent.media.MAX_SCREEN_IMAGE_BYTES
 import io.github.mangi.eta.agent.media.ModelImageBudget
-import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.AppStrings
 import java.io.ByteArrayInputStream

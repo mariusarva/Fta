@@ -11,7 +11,7 @@ import io.github.mangi.eta.agent.media.ModelImageBudget
 import io.github.mangi.eta.agent.media.RawToolImage
 import io.github.mangi.eta.agent.media.ToolImageActivityPayload
 import io.github.mangi.eta.agent.media.ToolImageStore
-import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException

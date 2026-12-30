@@ -3,7 +3,7 @@ package io.github.mangi.eta.agent.runtime
 import android.app.Application
 import android.content.Context
 import io.github.mangi.eta.agent.model.AgentContextSnapshot
-import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.data.db.EtaDatabase
 import org.junit.After
 import org.junit.Assert.*

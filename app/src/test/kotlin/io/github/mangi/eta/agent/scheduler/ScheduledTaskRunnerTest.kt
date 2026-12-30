@@ -3,7 +3,7 @@ package io.github.mangi.eta.agent.scheduler
 import android.app.AlarmManager
 import android.content.Context
 import android.os.PowerManager
-import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.runtime.AgentRuntimeClient
 import io.github.mangi.eta.agent.runtime.AgentRuntimeWire
 import io.github.mangi.eta.data.db.EtaDatabase

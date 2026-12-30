@@ -7,7 +7,7 @@ import io.github.mangi.eta.agent.mcp.server.McpServerToolBridge
 import io.github.mangi.eta.agent.mcp.server.McpServerToolPolicy
 import io.github.mangi.eta.agent.model.AgentToolCatalog
 import io.github.mangi.eta.agent.model.AgentTraceFormatter
-import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.subagent.SubagentToolGuard
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.core.AgentLogger

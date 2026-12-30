@@ -1,6 +1,6 @@
 package io.github.mangi.eta.agent.mcp.server
 
-import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.model.AgentPhoneToolCatalog
 import io.github.mangi.eta.agent.tool.AgentToolRequirements
 import org.json.JSONObject

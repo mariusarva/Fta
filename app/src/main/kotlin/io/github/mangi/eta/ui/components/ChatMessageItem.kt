@@ -112,7 +112,6 @@ import io.github.mangi.eta.ui.model.ThinkingMessageUi
 import io.github.mangi.eta.ui.model.ToolActivityMessageUi
 import io.github.mangi.eta.ui.model.ToolSummaryMessageUi
 import io.github.mangi.eta.ui.model.UserMessageUi
-import io.github.mangi.eta.ui.components.SpeechReadAloudButton
 import io.github.mangi.eta.ui.layout.rememberIsWideScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay

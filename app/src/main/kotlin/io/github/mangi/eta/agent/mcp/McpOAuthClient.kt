@@ -5,7 +5,7 @@ import io.github.mangi.eta.agent.auth.LoopbackAuthorizationReceiver
 import io.github.mangi.eta.agent.auth.OAuthHttpClient
 import io.github.mangi.eta.agent.auth.OAuthHttpResponse
 import io.github.mangi.eta.agent.auth.ProviderAuthException
-import io.github.mangi.eta.agent.model.AgentHttpClient
+import io.github.mangi.eta.agent.model.provider.AgentHttpClient
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.data.model.McpOAuthCredential
