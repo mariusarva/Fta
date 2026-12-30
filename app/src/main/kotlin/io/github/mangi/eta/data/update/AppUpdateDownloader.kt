@@ -189,7 +189,12 @@ internal object AppUpdateDownloader {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(Intent.createChooser(intent, null))
+        // Intent.createChooser 返回的是新的外层 Intent，不继承内层的 FLAG_ACTIVITY_NEW_TASK，
+        // 在 applicationContext 下必须给外层补上，否则抛 Calling startActivity() from outside of an Activity context。
+        val chooser = Intent.createChooser(intent, null).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(chooser)
     }
 
     /** 更新包的保存目录：公共 Download，便于用文件管理器找到并手动安装。 */
