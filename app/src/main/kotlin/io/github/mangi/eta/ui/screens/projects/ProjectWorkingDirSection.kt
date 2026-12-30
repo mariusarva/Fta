@@ -70,7 +70,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AddFolder
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Folder
-import top.yukonga.miuix.kmp.icon.symbol.Remove1
+import top.yukonga.miuix.kmp.icon.symbol.RemoveCircle
 
 internal enum class WorkingDirChoice {
     None,
@@ -290,7 +290,7 @@ internal fun ProjectWorkingDirSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = rememberSymbolVector(MiuixIcons.Symbol.Remove1),
+                imageVector = rememberSymbolVector(MiuixIcons.Symbol.RemoveCircle),
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
                 tint = colors.onSurfaceVariantSummary,

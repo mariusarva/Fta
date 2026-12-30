@@ -39,7 +39,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Cycle
-import top.yukonga.miuix.kmp.icon.symbol.Error1
+import top.yukonga.miuix.kmp.icon.symbol.Error
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.icon.symbol.Schedule
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
@@ -231,7 +231,7 @@ private val TaskStepState.icon: VariableSymbol
         TaskStepState.Pending -> MiuixIcons.Symbol.Schedule
         TaskStepState.Running -> MiuixIcons.Symbol.Cycle
         TaskStepState.Completed -> MiuixIcons.Symbol.Ok
-        TaskStepState.Failed -> MiuixIcons.Symbol.Error1
+        TaskStepState.Failed -> MiuixIcons.Symbol.Error
     }
 
 private val TaskStepState.labelRes: Int

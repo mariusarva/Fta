@@ -1,7 +1,6 @@
 package io.github.mangi.eta.ui.screens.onboarding
 
 import android.content.Context
-import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.agent.terminal.LinuxDistribution
 import io.github.mangi.eta.agent.terminal.LinuxExecutionBackend
 import io.github.mangi.eta.agent.terminal.linux.AlpineEnvironmentInstaller
@@ -24,7 +23,6 @@ import io.github.mangi.eta.data.model.ProviderSetting
 import io.github.mangi.eta.data.model.ProviderSourceTypes
 import io.github.mangi.eta.data.model.selectedOrFirstModel
 import io.github.mangi.eta.data.model.withApiKey
-import io.github.mangi.eta.data.model.withEnabled
 import io.github.mangi.eta.data.provider.BuiltinProviders
 import io.github.mangi.eta.data.repository.LinuxEnvironmentSettingsRepository
 import io.github.mangi.eta.data.repository.ProviderCredentialRepository
@@ -32,10 +30,11 @@ import io.github.mangi.eta.data.repository.ProviderRepository
 import io.github.mangi.eta.ui.app.AUTOSTART_PERMISSION_ITEM_ID
 import io.github.mangi.eta.ui.app.launchForegroundExecution
 import io.github.mangi.eta.ui.model.LOCAL_NETWORK_PERMISSION_ITEM_ID
-import io.github.mangi.eta.ui.model.PermissionGroupUi
 import io.github.mangi.eta.ui.model.PermissionHealthItemUi
 import io.github.mangi.eta.ui.model.PermissionStatusUi
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -56,17 +55,29 @@ internal enum class OnboardingProviderPreset(
     OPENAI(BuiltinProviders.OPENAI_ID, ProviderSourceTypes.OPENAI, "OpenAI"),
     GEMINI(BuiltinProviders.GEMINI_ID, ProviderSourceTypes.GEMINI, "Gemini"),
     ANTHROPIC(BuiltinProviders.ANTHROPIC_ID, ProviderSourceTypes.ANTHROPIC, "Anthropic"),
-    KIMI(BuiltinProviders.KIMI_ID, ProviderSourceTypes.MOONSHOT, "Kimi"),
     CUSTOM(null, ProviderSourceTypes.CUSTOM, ""),
 }
 
-internal val ONBOARDING_CUSTOM_PROTOCOLS: List<ApiProtocol> = listOf(
-    ApiProtocol.ANTHROPIC_MESSAGES,
-    ApiProtocol.OPENAI_RESPONSES,
-    ApiProtocol.OPENAI_CHAT_COMPLETIONS,
-    ApiProtocol.GEMINI_INTERACTIONS,
-    ApiProtocol.GEMINI_GENERATE_CONTENT,
+internal enum class OnboardingCustomProtocol(val displayName: String) {
+    ANTHROPIC_MESSAGES("Anthropic Messages"),
+    OPENAI_RESPONSES("OpenAI Responses"),
+    OPENAI_CHAT_COMPLETIONS("OpenAI Chat Completions"),
+    GEMINI("Gemini"),
+}
+
+internal val ONBOARDING_CUSTOM_PROTOCOLS: List<OnboardingCustomProtocol> = listOf(
+    OnboardingCustomProtocol.OPENAI_CHAT_COMPLETIONS,
+    OnboardingCustomProtocol.OPENAI_RESPONSES,
+    OnboardingCustomProtocol.ANTHROPIC_MESSAGES,
+    OnboardingCustomProtocol.GEMINI,
 )
+
+private fun ProviderSetting.withEnabled(enabled: Boolean): ProviderSetting = when (this) {
+    is OpenAiCompatibleProviderSetting -> copy(isEnabled = enabled)
+    is AnthropicProviderSetting -> copy(isEnabled = enabled)
+    is GeminiProviderSetting -> copy(isEnabled = enabled)
+    is CustomProviderSetting -> copy(isEnabled = enabled)
+}
 
 internal sealed interface OnboardingModelSaveResult {
     data object Skipped : OnboardingModelSaveResult
@@ -110,7 +121,6 @@ internal fun selectOnboardingCorePermissions(
         summary = autostartSummary,
         status = if (autostartVisited) PermissionStatusUi.Available else PermissionStatusUi.Missing,
         primaryActionLabel = null,
-        group = PermissionGroupUi.Core,
     )
     return ONBOARDING_CORE_PERMISSION_IDS.mapNotNull { id ->
         if (id == AUTOSTART_PERMISSION_ITEM_ID) autostartItem else byId[id]
@@ -172,13 +182,13 @@ internal suspend fun resolveInitialOnboardingRequired(): Boolean {
 
 internal fun buildCustomProviderSetting(
     id: String,
-    protocol: ApiProtocol,
+    protocol: OnboardingCustomProtocol,
     name: String,
     baseUrl: String,
     apiKey: String,
     models: List<Model>,
-): ProviderSetting = when {
-    protocol.isAnthropic -> AnthropicProviderSetting(
+): ProviderSetting = when (protocol) {
+    OnboardingCustomProtocol.ANTHROPIC_MESSAGES -> AnthropicProviderSetting(
         id = id,
         name = name,
         baseUrl = baseUrl,
@@ -189,7 +199,7 @@ internal fun buildCustomProviderSetting(
         models = models,
     )
 
-    protocol.isGemini -> GeminiProviderSetting(
+    OnboardingCustomProtocol.GEMINI -> GeminiProviderSetting(
         id = id,
         name = name,
         baseUrl = baseUrl,
@@ -198,10 +208,10 @@ internal fun buildCustomProviderSetting(
         isEnabled = true,
         isBuiltIn = false,
         models = models,
-        endpointMode = protocol.geminiEndpointMode,
+        endpointMode = GeminiEndpointMode.AI_STUDIO,
     )
 
-    else -> OpenAiCompatibleProviderSetting(
+    OnboardingCustomProtocol.OPENAI_RESPONSES -> OpenAiCompatibleProviderSetting(
         id = id,
         name = name,
         baseUrl = baseUrl,
@@ -210,14 +220,26 @@ internal fun buildCustomProviderSetting(
         isEnabled = true,
         isBuiltIn = false,
         models = models,
-        endpointMode = protocol.openAiEndpointMode,
+        endpointMode = OpenAiEndpointMode.RESPONSES,
+    )
+
+    OnboardingCustomProtocol.OPENAI_CHAT_COMPLETIONS -> OpenAiCompatibleProviderSetting(
+        id = id,
+        name = name,
+        baseUrl = baseUrl,
+        sourceType = ProviderSourceTypes.CUSTOM,
+        apiKey = apiKey,
+        isEnabled = true,
+        isBuiltIn = false,
+        models = models,
+        endpointMode = OpenAiEndpointMode.CHAT_COMPLETIONS,
     )
 }
 
 internal suspend fun saveOnboardingProvider(
     preset: OnboardingProviderPreset,
     apiKey: String,
-    customProtocol: ApiProtocol,
+    customProtocol: OnboardingCustomProtocol,
     customBaseUrl: String,
     customModelId: String,
     customFallbackName: String,
@@ -302,7 +324,7 @@ internal fun launchOnboardingLinuxInstall(
     distribution: LinuxDistribution,
 ) {
     val appContext = context.applicationContext
-    val scope = (appContext as? EtaApp)?.container?.applicationScope ?: return
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val backend = LinuxEnvironmentSettingsRepository.backend(appContext, distribution)
     val installBlock: suspend () -> Unit = {
         try {

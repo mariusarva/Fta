@@ -32,7 +32,7 @@ import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Backup
 import top.yukonga.miuix.kmp.icon.symbol.Delete
-import top.yukonga.miuix.kmp.icon.symbol.Recent
+import top.yukonga.miuix.kmp.icon.symbol.RecentTasks
 import top.yukonga.miuix.kmp.icon.symbol.Tune
 
 /**
@@ -110,7 +110,7 @@ expanded = expanded == record.version,
                         title = stringResource(R.string.prompt_studio_history_item, record.version, record.summary),
                         summary = stringResource(R.string.prompt_studio_history_time, formatPromptTime(record.updatedAt)),
                         startAction = {
-                            EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Recent), tint = EtaPreferenceColors.Green)
+                            EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.RecentTasks), tint = EtaPreferenceColors.Green)
                         },
                         onClick = { expanded = if (expanded == record.version) null else record.version },
                     )

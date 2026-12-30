@@ -30,7 +30,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
-import top.yukonga.miuix.kmp.icon.symbol.Security1
 import top.yukonga.miuix.kmp.icon.symbol.SecurityCheck
 
 /**
@@ -76,7 +75,7 @@ internal fun PromptIntegrityScreen(onBack: () -> Unit) {
                     startAction = {
                         EtaPreferenceIcon(
                             icon = if (current?.worst == IntegrityLevel.OK) {
-                                rememberSymbolVector(MiuixIcons.Symbol.Security1)
+                                rememberSymbolVector(MiuixIcons.Symbol.SecurityCheck)
                             } else {
                                 rememberSymbolVector(MiuixIcons.Symbol.SecurityCheck)
                             },
@@ -107,7 +106,7 @@ internal fun PromptIntegrityScreen(onBack: () -> Unit) {
                 EtaActionPreference(
                     title = stringResource(R.string.prompt_integrity_copy),
                     summary = stringResource(R.string.prompt_integrity_copy_hint),
-                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.Security1), tint = EtaPreferenceColors.Blue) },
+                    startAction = { EtaPreferenceIcon(icon = rememberSymbolVector(MiuixIcons.Symbol.SecurityCheck), tint = EtaPreferenceColors.Blue) },
                     onClick = {
                         val text = buildString {
                             val snapshot = report ?: return@EtaActionPreference

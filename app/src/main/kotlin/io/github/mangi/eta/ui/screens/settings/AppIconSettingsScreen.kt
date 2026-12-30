@@ -70,7 +70,7 @@ import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Camera1
+import top.yukonga.miuix.kmp.icon.symbol.Camera
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 
 /** 桌面图标与自定义快捷方式设置页（移植自 eta-flat）。 */
@@ -247,7 +247,7 @@ private fun AppIconSettingsScreenMiuix(
                                 )
                             } else {
                                 Icon(
-                                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Camera1),
+                                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Camera),
                                     contentDescription = null,
                                     modifier = Modifier.size(26.dp),
                                     tint = MiuixTheme.colorScheme.primary,
