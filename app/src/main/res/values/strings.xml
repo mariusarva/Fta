@@ -2132,4 +2132,12 @@
   <string name="speech_model_summary_free_tier">免费开发者档</string>
   <string name="speech_model_summary_style_control">风格控制增强</string>
   <string name="speech_model_summary_legacy">旧模型，后续停用</string>
+  <string name="magpie_status_env_required">Install the Linux environment and base tools first to run Magpie locally.</string>
+  <string name="magpie_msg_started">Local Magpie gateway started</string>
+  <string name="magpie_msg_start_exited_early">Magpie exited shortly after start. Check gateway logs for details.</string>
+  <string name="magpie_msg_start_timeout">Magpie startup timed out before the gateway port became ready. Retry later or check gateway logs.</string>
+  <string name="magpie_err_gateway_not_running">Local Magpie gateway is not running. Start it in Linux environment → Magpie.</string>
+  <string name="magpie_err_background_start_not_allowed">Cannot auto-start local Magpie gateway from the background. Return to Eta and try again.</string>
+  <string name="magpie_err_max_tasks_reached">Background daemon task limit reached. Stop an unused background task before starting local Magpie.</string>
+  <string name="magpie_err_auto_start_failed">Failed to auto-start local Magpie gateway. Check its status and logs in Linux environment → Magpie.</string>
 </resources>

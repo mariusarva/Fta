@@ -5,7 +5,7 @@ import io.github.mangi.eta.agent.auth.ProviderAuthException
 import io.github.mangi.eta.agent.auth.ProviderCredentialBinding
 import io.github.mangi.eta.agent.model.AgentHttpClient
 import io.github.mangi.eta.agent.model.AgentModelFailure
-import io.github.mangi.eta.agent.model.AuthorizedProviderHttp
+import io.github.mangi.eta.agent.model.ProviderHttp
 import io.github.mangi.eta.agent.model.ProviderRequestHeaders
 import io.github.mangi.eta.agent.model.ProviderUrls
 import io.github.mangi.eta.agent.runtime.AgentRunCancelledException
@@ -275,7 +275,7 @@ internal object RemoteModelFetcher {
         client: OkHttpClient,
         credentials: Credentials,
         maxBytes: Long = MAX_CATALOG_BYTES,
-    ): String = AuthorizedProviderHttp.execute(
+    ): String = ProviderHttp.execute(
         client = client,
         providerId = provider.id,
         authMode = provider.authMode,

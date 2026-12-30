@@ -14,6 +14,7 @@ import io.github.mangi.eta.agent.terminal.TerminalEnvironment
 import io.github.mangi.eta.agent.terminal.TerminalRuntime
 import io.github.mangi.eta.agent.terminal.VerifiedArtifact
 import io.github.mangi.eta.agent.terminal.VerifiedArtifactDownloader
+import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.data.repository.ProviderRepository
@@ -120,6 +121,7 @@ internal object MagpieProotHost {
     private val installMutex = Mutex()
     private val secureRandom = SecureRandom()
     private val artifactDownloader = VerifiedArtifactDownloader()
+    private val startCoordinator = MagpieStartCoordinator()
 
     private val feedClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
@@ -131,6 +133,27 @@ internal object MagpieProotHost {
 
     private val _snapshot = MutableStateFlow(MagpieHostSnapshot())
     val snapshot: StateFlow<MagpieHostSnapshot> = _snapshot.asStateFlow()
+
+    /**
+     * 请求命中的本机 Magpie 网关未监听时按需拉起；并发请求共享同一轮启动，
+     * 等待期间响应 [controller] 的取消信号，避免阻塞停止操作。
+     * 已在运行时直接返回 Success（由 start() 的 refresh 判定覆盖）。
+     */
+    fun ensureStartedForRequest(controller: AgentRunController): MagpieActionResult {
+        controller.throwIfCancelled()
+        val app = MagpiePaths.contextOrNull() ?: return MagpieActionResult.Failed("HOST_UNINITIALIZED")
+        return startCoordinator.awaitStart(controller) {
+            AndroidAgentLogger.info("Magpie proot host action=auto_start outcome=requested")
+            val result = start(app)
+            when (result) {
+                MagpieActionResult.Success ->
+                    AndroidAgentLogger.info("Magpie proot host action=auto_start outcome=ready")
+                is MagpieActionResult.Failed ->
+                    AndroidAgentLogger.warn("Magpie proot host action=auto_start outcome=failed code=${result.code}")
+            }
+            result
+        }
+    }
 
     // ── 运行态
 
@@ -443,12 +466,15 @@ internal object MagpieProotHost {
                 }
                 MagpieController.GatewayReady.TIMEOUT -> Unit
             }
+            // 超时后区分两种判定：进程还在跑按 fork 既有语义视为启动成功（restart 由 watchdog 兜底）；
+            // 进程已不在则报 STARTUP_TIMEOUT，与 PROCESS_GONE 的 EXITED_EARLY 区分开，供上层文案映射。
             val stillAlive = supervisor(app).list().any { entry -> entry.task.id == task.id && entry.running }
             refresh(app)
             if (stillAlive) {
                 MagpieActionResult.Success
             } else {
-                MagpieActionResult.Failed("EXITED_EARLY")
+                AndroidAgentLogger.warn("Magpie proot host action=start outcome=startup_timeout")
+                MagpieActionResult.Failed("STARTUP_TIMEOUT")
             }
         }
     }

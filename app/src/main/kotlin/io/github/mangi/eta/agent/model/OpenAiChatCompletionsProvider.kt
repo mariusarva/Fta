@@ -85,7 +85,7 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
 
         runController.throwIfCancelled()
         onEvent(ProviderEvent.RequestStarted)
-        return AuthorizedProviderHttp.execute(
+        return ProviderHttp.execute(
             client = AgentHttpClient.modelClient(request.purpose),
             providerId = config.providerId,
             authMode = config.authMode,

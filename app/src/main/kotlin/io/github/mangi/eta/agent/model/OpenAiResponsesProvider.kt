@@ -38,7 +38,7 @@ internal object OpenAiResponsesProvider : AgentProviderClient {
         val httpRequest = buildHttpRequest(request)
         runController.throwIfCancelled()
         onEvent(ProviderEvent.RequestStarted)
-        return AuthorizedProviderHttp.execute(
+        return ProviderHttp.execute(
             client = AgentHttpClient.modelClient(request.purpose),
             providerId = config.providerId,
             authMode = config.authMode,
