@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -250,8 +249,8 @@ private fun ProviderListItem(
         startAction = { ProviderIcon(provider) },
         endActions = {
             Checkbox(
-                state = ToggleableState(isSelected),
-                onClick = if (provider.isEnabled) onSelect else null,
+                checked = isSelected,
+                onCheckedChange = if (provider.isEnabled) { { onSelect() } } else { null },
                 enabled = provider.isEnabled,
             )
         },

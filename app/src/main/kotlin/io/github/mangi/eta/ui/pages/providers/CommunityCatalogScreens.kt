@@ -55,7 +55,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.symbol.ErrorCorrection
-import top.yukonga.miuix.kmp.icon.symbol.NoNetwork1
+import top.yukonga.miuix.kmp.icon.symbol.WifiOff
 
 @Composable
 internal fun CommunityCatalogScreen(
@@ -155,7 +155,7 @@ internal fun CommunityCatalogScreen(
                     summary = stringResource(
                         if (catalog == null) R.string.catalog_i18n_empty_no_catalog_summary else R.string.catalog_i18n_empty_no_match_summary,
                     ),
-                    icon = if (catalog == null) rememberSymbolVector(MiuixIcons.Symbol.NoNetwork1) else rememberSymbolVector(MiuixIcons.Symbol.ErrorCorrection),
+                    icon = if (catalog == null) rememberSymbolVector(MiuixIcons.Symbol.WifiOff) else rememberSymbolVector(MiuixIcons.Symbol.ErrorCorrection),
                 )
             }
         } else {

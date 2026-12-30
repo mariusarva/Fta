@@ -45,7 +45,7 @@ import io.github.mangi.eta.data.repository.SpeechSettingsRepository
 import io.github.mangi.eta.ui.screens.voice.label
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import io.github.mangi.eta.ui.components.rememberSymbolVector
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 
 @Composable
 internal fun CharacterEditorScreen(
@@ -100,7 +100,7 @@ internal fun CharacterEditorScreen(
                         minHeight = 36.dp,
                     ) {
                         Icon(
-                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
+                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close),
                             contentDescription = stringResource(R.string.character_greeting_remove),
                             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )

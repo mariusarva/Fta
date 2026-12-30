@@ -72,7 +72,7 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.File
 import top.yukonga.miuix.kmp.icon.symbol.Folder
 
@@ -333,9 +333,8 @@ internal fun WorkspacePanelContent(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             top.yukonga.miuix.kmp.basic.Checkbox(
-                                state = if (checked) androidx.compose.ui.state.ToggleableState.On
-                                else androidx.compose.ui.state.ToggleableState.Off,
-                                onClick = null,
+                                checked = checked,
+                                onCheckedChange = null,
                             )
                             Text(
                                 text = path,
@@ -777,7 +776,7 @@ internal fun WorkspacePanelContent(
                         endActions = {
                             IconButton(onClick = { message = null }) {
                                 Icon(
-                                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
+                                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close),
                                     contentDescription = stringResource(R.string.action_close),
                                     modifier = Modifier.size(18.dp),
                                     tint = MiuixTheme.colorScheme.onSurfaceVariantActions,

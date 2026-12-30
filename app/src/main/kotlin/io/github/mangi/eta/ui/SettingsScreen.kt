@@ -169,8 +169,14 @@ internal fun SettingsScreen(
     context: Context,
     onNavigate: (AppRoute) -> Unit,
     onBack: () -> Unit,
+    onRunOnboarding: (() -> Unit)? = null,
 ) {
-    SettingsPageContent(context = context, onNavigate = onNavigate, onBack = onBack)
+    SettingsPageContent(
+        context = context,
+        onNavigate = onNavigate,
+        onBack = onBack,
+        onRunOnboarding = onRunOnboarding,
+    )
 }
 
 @Composable
@@ -178,6 +184,7 @@ private fun SettingsPageContent(
     context: Context,
     onNavigate: (AppRoute) -> Unit,
     onBack: () -> Unit,
+    onRunOnboarding: (() -> Unit)? = null,
 ) {
     val enhancementHistory = remember(context.applicationContext) { EnhancementSettingsHistory(context) }
     val agentPrefs = remember { Prefs.localAgentPreferences() }
@@ -439,6 +446,13 @@ private fun SettingsPageContent(
                             startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.SystemUpdate)) },
                             onClick = { onNavigate(AppRoute.AboutUpdate) },
                         )
+                        if (onRunOnboarding != null) {
+                            ArrowPreference(
+                                title = stringResource(R.string.settings_run_onboarding_title),
+                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Play)) },
+                                onClick = onRunOnboarding,
+                            )
+                        }
                     }
                 }
             }

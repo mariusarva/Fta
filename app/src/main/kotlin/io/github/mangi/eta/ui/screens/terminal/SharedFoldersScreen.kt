@@ -73,7 +73,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Folder
 
@@ -284,7 +284,7 @@ internal fun SharedFoldersScreen(
                         endActions = {
                             IconButton(onClick = { notice = null }) {
                                 Icon(
-                                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
+                                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close),
                                     contentDescription = stringResource(R.string.action_close),
                                     modifier = Modifier.size(18.dp),
                                     tint = MiuixTheme.colorScheme.onSurfaceVariantActions,

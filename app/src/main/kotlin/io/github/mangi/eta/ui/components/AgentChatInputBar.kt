@@ -173,7 +173,7 @@ import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.draw.scale
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.Pause
 import top.yukonga.miuix.kmp.icon.symbol.Play
 import top.yukonga.miuix.kmp.icon.symbol.Prohibit
@@ -794,7 +794,7 @@ internal fun AgentChatInputBar(
                                 minHeight = ChatInputControlHitSize,
                             ) {
                                 Icon(
-                                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
+                                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close),
                                     contentDescription = stringResource(R.string.ui_cancel_edit_c698df),
                                     modifier = Modifier.size(ChatInputControlGlyphSize),
                                     tint = MiuixTheme.colorScheme.onSurface,
@@ -1359,7 +1359,7 @@ private fun PendingImageStrip(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
+                            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close),
                             contentDescription = stringResource(R.string.ui_remove_image_089db3),
                             modifier = Modifier.size(11.dp),
                             tint = Color.White,

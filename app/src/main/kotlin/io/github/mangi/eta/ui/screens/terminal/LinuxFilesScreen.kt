@@ -45,7 +45,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Computer
-import top.yukonga.miuix.kmp.icon.symbol.Error2
+import top.yukonga.miuix.kmp.icon.symbol.Error
 import top.yukonga.miuix.kmp.icon.symbol.File
 import top.yukonga.miuix.kmp.icon.symbol.Folder
 
@@ -119,7 +119,7 @@ internal fun LinuxFilesScreen(
         when {
             linuxDistribution == null -> {
                 item(key = "invalid-distribution") {
-                    StateMessage(stringResource(R.string.linux_files_invalid_distribution), rememberSymbolVector(MiuixIcons.Symbol.Error2))
+                    StateMessage(stringResource(R.string.linux_files_invalid_distribution), rememberSymbolVector(MiuixIcons.Symbol.Error))
                 }
             }
             !installed -> {
@@ -162,14 +162,14 @@ internal fun LinuxFilesScreen(
                     }
                     LinuxFileExplorer.ReadResult.NotFile -> {
                         item(key = "viewer-not-file") {
-                            StateMessage(stringResource(R.string.linux_files_error_not_file), rememberSymbolVector(MiuixIcons.Symbol.Error2))
+                            StateMessage(stringResource(R.string.linux_files_error_not_file), rememberSymbolVector(MiuixIcons.Symbol.Error))
                         }
                     }
                     LinuxFileExplorer.ReadResult.Unreadable,
                     LinuxFileExplorer.ReadResult.CommandFailed,
                     LinuxFileExplorer.ReadResult.NotInstalled -> {
                         item(key = "viewer-error") {
-                            StateMessage(stringResource(R.string.linux_files_error_unreadable), rememberSymbolVector(MiuixIcons.Symbol.Error2))
+                            StateMessage(stringResource(R.string.linux_files_error_unreadable), rememberSymbolVector(MiuixIcons.Symbol.Error))
                         }
                     }
                     null -> item(key = "viewer-loading") { LoadingRow() }
@@ -200,7 +200,7 @@ internal fun LinuxFilesScreen(
                 when {
                     listError != null -> {
                         item(key = "list-error") {
-                            StateMessage(stringResource(listError ?: R.string.linux_files_error_unreadable), rememberSymbolVector(MiuixIcons.Symbol.Error2))
+                            StateMessage(stringResource(listError ?: R.string.linux_files_error_unreadable), rememberSymbolVector(MiuixIcons.Symbol.Error))
                         }
                     }
                     currentEntries == null -> {

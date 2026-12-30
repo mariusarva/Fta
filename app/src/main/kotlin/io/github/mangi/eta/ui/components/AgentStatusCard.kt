@@ -25,7 +25,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 
@@ -95,7 +95,7 @@ private fun StatusIndicator(status: RunStatusUi) {
             tint = MiuixTheme.colorScheme.primary,
         )
         RunStatusUi.Failed -> Icon(
-            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
+            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close),
             contentDescription = null,
             modifier = Modifier.size(18.dp),
             tint = MiuixTheme.colorScheme.primary,

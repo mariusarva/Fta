@@ -32,7 +32,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Messages
 import top.yukonga.miuix.kmp.icon.symbol.Mic
 import top.yukonga.miuix.kmp.icon.symbol.MoreConnections
 import top.yukonga.miuix.kmp.icon.symbol.MultiSelect
-import top.yukonga.miuix.kmp.icon.symbol.Music1
+import top.yukonga.miuix.kmp.icon.symbol.Music
 import top.yukonga.miuix.kmp.icon.symbol.MyDevice
 import top.yukonga.miuix.kmp.icon.symbol.Notes
 import top.yukonga.miuix.kmp.icon.symbol.Notifications
@@ -129,7 +129,7 @@ internal fun iconForTool(toolId: String): VariableSymbol = when (toolId) {
     "search_messages" -> MiuixIcons.Symbol.Messages
     "search_media", "search_qq_chat_images", "search_wechat_chat_images" ->
         MiuixIcons.Symbol.Image
-    "search_audio" -> MiuixIcons.Symbol.Music1
+    "search_audio" -> MiuixIcons.Symbol.Music
     "search_recordings", "search_coloros_recordings", "search_recording_summaries" ->
         MiuixIcons.Symbol.Mic
     "search_files" -> MiuixIcons.Symbol.Folder

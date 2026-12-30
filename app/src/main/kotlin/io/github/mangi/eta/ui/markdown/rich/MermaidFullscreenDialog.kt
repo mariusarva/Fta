@@ -63,7 +63,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.Copy
 import top.yukonga.miuix.kmp.icon.symbol.HtmlViewer
 import top.yukonga.miuix.kmp.icon.symbol.MindMap
@@ -145,7 +145,7 @@ internal fun MermaidFullscreenDialog(
                     palette = palette,
                 ) {
                     Icon(
-                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
+                        imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close),
                         contentDescription = null,
                         modifier = Modifier.size(19.dp),
                         tint = palette.textPrimary,

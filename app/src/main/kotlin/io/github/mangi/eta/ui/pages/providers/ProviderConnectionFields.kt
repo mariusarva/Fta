@@ -26,13 +26,13 @@ import io.github.mangi.eta.data.model.GeminiProviderSetting
 import io.github.mangi.eta.data.model.OpenAiEndpointMode
 import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.data.model.ProviderSetting
-import io.github.mangi.eta.ui.components.EtaGlassSpinnerPreference
+import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.components.MiuixSecureTextField
 import io.github.mangi.eta.ui.components.rememberDraftTextFieldState
-import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -94,13 +94,14 @@ internal fun ProviderConnectionFields(
         )
     }
     if (provider is GeminiProviderSetting) {
-        EtaGlassSpinnerPreference(
+        GlassDropdownPreference(
             title = geminiPlatformTitle,
             items = listOf(
-                DropdownItem(text = "Google AI Studio"),
-                DropdownItem(text = "Google Cloud Vertex AI"),
+                "Google AI Studio",
+                "Google Cloud Vertex AI",
             ),
             selectedIndex = if (isGeminiVertex) 1 else 0,
+            backdrop = currentGlassOverlayBackdrop(),
             enabled = enabled,
             summary = geminiPlatformSummary,
             onSelectedIndexChange = { index ->
@@ -113,10 +114,11 @@ internal fun ProviderConnectionFields(
         )
     }
     if (accountMode != null) {
-        EtaGlassSpinnerPreference(
+        GlassDropdownPreference(
             title = authMethodTitle,
-            items = listOf(DropdownItem(text = "API Key"), DropdownItem(text = accountLoginLabel)),
+            items = listOf("API Key", accountLoginLabel),
             selectedIndex = if (oauth) 1 else 0,
+            backdrop = currentGlassOverlayBackdrop(),
             enabled = enabled,
             onSelectedIndexChange = { index ->
                 onDraftChange(draft.withAuthMode(if (index == 0) ProviderAuthModes.API_KEY else accountMode, provider))
@@ -190,10 +192,11 @@ internal fun ProviderConnectionFields(
             }
         }
         if (provider !is AnthropicProviderSetting && provider !is GeminiProviderSetting) {
-            EtaGlassSpinnerPreference(
+            GlassDropdownPreference(
                 title = stringResource(R.string.ui_endpoint_mode_3c8546),
-                items = listOf(DropdownItem(text = "Chat Completions API"), DropdownItem(text = "Responses API")),
+                items = listOf("Chat Completions API", "Responses API"),
                 selectedIndex = if (draft.endpointMode == OpenAiEndpointMode.RESPONSES) 1 else 0,
+                backdrop = currentGlassOverlayBackdrop(),
                 enabled = enabled,
                 summary = endpointModeSummary,
                 onSelectedIndexChange = { index ->

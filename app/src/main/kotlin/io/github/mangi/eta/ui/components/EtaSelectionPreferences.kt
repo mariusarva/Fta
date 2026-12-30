@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.RadioButton
@@ -77,8 +76,8 @@ internal fun EtaCheckboxPreference(
 ) {
     val checkbox: @Composable () -> Unit = {
         Checkbox(
-            state = if (checked) ToggleableState.On else ToggleableState.Off,
-            onClick = null, enabled = enabled, modifier = Modifier.clearAndSetSemantics {},
+            checked = checked,
+            onCheckedChange = null, enabled = enabled, modifier = Modifier.clearAndSetSemantics {},
         )
     }
     val leading: (@Composable () -> Unit)? = if (checkboxLocation == CheckboxLocation.Start) {

@@ -107,7 +107,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Folder
 import top.yukonga.miuix.kmp.icon.symbol.Image
 import top.yukonga.miuix.kmp.icon.symbol.Link
 import top.yukonga.miuix.kmp.icon.symbol.Widget
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 
 internal val ChatInputPopupMargin = 8.dp
 internal val ChatInputActionSize = 40.dp
@@ -552,7 +552,7 @@ private fun PendingFileReferenceChip(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
+                imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close),
                 contentDescription = stringResource(R.string.ui_remove_file_reference_04bbfc),
                 modifier = Modifier.size(15.dp),
                 tint = MiuixTheme.colorScheme.onSurfaceVariantActions,

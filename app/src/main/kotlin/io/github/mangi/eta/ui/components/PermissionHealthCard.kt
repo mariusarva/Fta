@@ -23,8 +23,8 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Close1
-import top.yukonga.miuix.kmp.icon.symbol.Error2
+import top.yukonga.miuix.kmp.icon.symbol.Close
+import top.yukonga.miuix.kmp.icon.symbol.Error
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 
 @Composable
@@ -105,14 +105,14 @@ private fun PermissionStatusIcon(status: PermissionStatusUi) {
             tint = tint,
         )
         PermissionStatusUi.Warning -> Icon(
-            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Error2),
+            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Error),
             contentDescription = null,
             modifier = Modifier.size(16.dp),
             tint = tint,
         )
         PermissionStatusUi.Missing,
         PermissionStatusUi.Disabled -> Icon(
-            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
+            imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close),
             contentDescription = null,
             modifier = Modifier.size(16.dp),
             tint = tint,

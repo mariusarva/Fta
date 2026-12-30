@@ -45,7 +45,7 @@ import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Error2
+import top.yukonga.miuix.kmp.icon.symbol.Error
 import top.yukonga.miuix.kmp.icon.symbol.ExpandList
 
 @Composable
@@ -423,7 +423,7 @@ private fun WebToolsNote(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun WebToolsLoadingState(failure: String?) {
     if (failure != null) {
-        ListEmptyState(title = failure, icon = rememberSymbolVector(MiuixIcons.Symbol.Error2))
+        ListEmptyState(title = failure, icon = rememberSymbolVector(MiuixIcons.Symbol.Error))
     } else {
         Box(
             modifier = Modifier

@@ -31,7 +31,7 @@ import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.icon.symbol.Security1
-import top.yukonga.miuix.kmp.icon.symbol.Security2
+import top.yukonga.miuix.kmp.icon.symbol.SecurityCheck
 
 /**
  * 提示词完整性自检（只读）。
@@ -78,7 +78,7 @@ internal fun PromptIntegrityScreen(onBack: () -> Unit) {
                             icon = if (current?.worst == IntegrityLevel.OK) {
                                 rememberSymbolVector(MiuixIcons.Symbol.Security1)
                             } else {
-                                rememberSymbolVector(MiuixIcons.Symbol.Security2)
+                                rememberSymbolVector(MiuixIcons.Symbol.SecurityCheck)
                             },
                             tint = when (current?.worst) {
                                 IntegrityLevel.CRITICAL -> EtaPreferenceColors.Orange

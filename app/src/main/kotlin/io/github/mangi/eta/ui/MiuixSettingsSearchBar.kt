@@ -31,7 +31,7 @@ import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.Search
 
 /**
@@ -103,7 +103,7 @@ internal fun MiuixSettingsSearchBar(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close1),
+                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Close),
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                     tint = colors.onSurfaceVariantSummary,

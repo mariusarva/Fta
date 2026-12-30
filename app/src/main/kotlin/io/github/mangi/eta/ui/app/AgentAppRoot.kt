@@ -11,6 +11,10 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -73,6 +77,7 @@ import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.runtime.AgentRuntimeWire
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.core.AndroidAgentLogger
+import io.github.mangi.eta.data.datastore.SettingsDataStore
 import io.github.mangi.eta.core.CrashReportStore
 import io.github.mangi.eta.core.CrashReportSummary
 import io.github.mangi.eta.data.repository.EtaModuleBackup
@@ -203,12 +208,15 @@ import top.yukonga.miuix.kmp.icon.symbol.Contacts
 import top.yukonga.miuix.kmp.icon.symbol.Messages
 import io.github.mangi.eta.ui.screens.mcp.McpServerCallsScreen
 import io.github.mangi.eta.ui.screens.mcp.McpServerHostScreen
+import io.github.mangi.eta.ui.screens.onboarding.OnboardingScreen
+import io.github.mangi.eta.ui.screens.onboarding.launchOnboardingLinuxInstall
 
 /**
  * Agent App 根组件：持有本地导航栈，并把 Screen actions 交给 [AgentAppState]。
  */
 @Composable
 fun AgentAppRoot(
+    initialShowOnboarding: Boolean = false,
     assistantConversationKey: String? = null,
     requestedConversationId: String? = null,
     onRequestedConversationOpened: () -> Unit = {},
@@ -250,6 +258,7 @@ fun AgentAppRoot(
     }
     val navigator = remember(backStack) { AgentNavigator(backStack) }
     var navigationResetKey by rememberSaveable { mutableIntStateOf(0) }
+    var showOnboarding by rememberSaveable { mutableStateOf(initialShowOnboarding) }
     val appViewModel = viewModel<AgentAppViewModel>(factory = AgentAppViewModel.Factory)
     val agentState = appViewModel.state
     // 崩溃自救：上次异常退出留下的未读报告，进 App 后提示一次（复制 / 分享 / 知道了）。
@@ -278,6 +287,17 @@ fun AgentAppRoot(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
         permissionHealth.refreshPermissionHealth()
+    }
+    val dispatchPermissionAction: (String, Boolean, () -> Unit) -> Unit = { permissionId, preferRuntimePrompt, onRoot ->
+        handlePermissionItemAction(
+            itemId = permissionId,
+            context = context,
+            preferRuntimeNotificationPrompt = preferRuntimePrompt,
+            onRequestLocalNetwork = requestLocalNetworkPermission,
+            onRequestRuntimePermissions = { permissions, _ -> locationPermissionLauncher.launch(permissions) },
+            onRefreshPermissions = permissionHealth::refreshPermissionHealth,
+            onRequestRoot = onRoot,
+        )
     }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -400,6 +420,7 @@ fun AgentAppRoot(
 
     LaunchedEffect(assistantConversationKey) {
         val conversationKey = assistantConversationKey ?: return@LaunchedEffect
+        showOnboarding = false
         val opened = agentState.openAssistantConversation(conversationKey)
         if (opened) {
             conversationPaneOpen = false
@@ -411,6 +432,7 @@ fun AgentAppRoot(
 
     LaunchedEffect(sharedContent) {
         val request = sharedContent ?: return@LaunchedEffect
+        showOnboarding = false
         focusManager.clearFocus()
         conversationPaneOpen = false
         if (backStack.lastOrNull() != AppRoute.Home) {
@@ -1131,7 +1153,11 @@ fun AgentAppRoot(
                         SettingsScreen(
                             context = context,
                             onNavigate = { route -> pushRoute(route) },
-                            onBack = ::popRoute
+                            onBack = ::popRoute,
+                            onRunOnboarding = {
+                                navigator.popToHome()
+                                showOnboarding = true
+                            },
                         )
                     }
                     entry<AppRoute.AiAssistSettings>(swipeDismiss = activeSwipeDismiss) {
@@ -1398,6 +1424,42 @@ fun AgentAppRoot(
                         )
                     }
             }
+        }
+        AnimatedVisibility(
+            visible = showOnboarding,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(240)),
+        ) {
+            OnboardingScreen(
+                permissionItems = permissionHealth.permissionHealthState.items,
+                onRefreshPermissions = permissionHealth::refreshPermissionHealth,
+                onRequestPermission = { permissionId ->
+                    dispatchPermissionAction(permissionId, true) { RootAccess.request(context) }
+                },
+                onOpenAppSettings = { openAppDetailsSettings(context) },
+                onComplete = { installDistribution ->
+                    uiScope.launch {
+                        SettingsDataStore.setOnboardingCompleted(true)
+                    }
+                    if (installDistribution != null) {
+                        launchOnboardingLinuxInstall(context, installDistribution)
+                        val distName = resources.getString(
+                            when (installDistribution) {
+                                io.github.mangi.eta.agent.terminal.LinuxDistribution.ALPINE ->
+                                    R.string.linux_distribution_alpine
+                                io.github.mangi.eta.agent.terminal.LinuxDistribution.DEBIAN ->
+                                    R.string.linux_distribution_debian
+                            },
+                        )
+                        Toast.makeText(
+                            context,
+                            resources.getString(R.string.onboarding_toast_linux_started, distName),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                    showOnboarding = false
+                },
+            )
         }
     }
     }

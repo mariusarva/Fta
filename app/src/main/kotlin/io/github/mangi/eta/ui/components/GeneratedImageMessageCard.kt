@@ -75,7 +75,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Ai
 import top.yukonga.miuix.kmp.icon.symbol.AiWriting
 import top.yukonga.miuix.kmp.icon.symbol.Download
-import top.yukonga.miuix.kmp.icon.symbol.Error2
+import top.yukonga.miuix.kmp.icon.symbol.Error
 import top.yukonga.miuix.kmp.icon.symbol.ExpandLess
 import top.yukonga.miuix.kmp.icon.symbol.ExpandList
 import top.yukonga.miuix.kmp.icon.symbol.Image
@@ -663,7 +663,7 @@ private fun GeneratedImageStatusNotice(
         verticalAlignment = Alignment.Top,
     ) {
         Icon(
-            imageVector = if (isError) rememberSymbolVector(MiuixIcons.Symbol.Error2) else rememberSymbolVector(MiuixIcons.Symbol.Ai),
+            imageVector = if (isError) rememberSymbolVector(MiuixIcons.Symbol.Error) else rememberSymbolVector(MiuixIcons.Symbol.Ai),
             contentDescription = null,
             tint = tint,
             modifier = Modifier

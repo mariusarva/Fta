@@ -39,7 +39,7 @@ import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Error2
+import top.yukonga.miuix.kmp.icon.symbol.Error
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
@@ -121,7 +121,7 @@ private fun SpeechAccountVoiceSheetContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    ListEmptyState(title = error, icon = rememberSymbolVector(MiuixIcons.Symbol.Error2))
+                    ListEmptyState(title = error, icon = rememberSymbolVector(MiuixIcons.Symbol.Error))
                     TextButton(
                         text = stringResource(R.string.speech_account_voices_retry),
                         colors = ButtonDefaults.textButtonColorsPrimary(),
