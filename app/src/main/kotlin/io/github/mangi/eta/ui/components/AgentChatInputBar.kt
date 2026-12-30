@@ -853,23 +853,6 @@ internal fun AgentChatInputBar(
                             }
                         }
 
-                        IconButton(
-                            onClick = { onExpandedChange(!expanded) },
-                            minWidth = 34.dp,
-                            minHeight = 34.dp,
-                        ) {
-                            Icon(
-                                imageVector = ImageVector.vectorResource(
-                                    if (expanded) R.drawable.ic_minimize else R.drawable.ic_expand,
-                                ),
-                                contentDescription = stringResource(
-                                    if (expanded) R.string.chat_minimize_input else R.string.chat_expand_input,
-                                ),
-                                modifier = Modifier.size(20.dp),
-                                tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.68f),
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(2.dp))
 
                         // 右组：暂停 / 麦克风 / 停止或发送，四颗键等间距连成一串
                         if (micVisible) {
