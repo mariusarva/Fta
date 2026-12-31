@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -246,6 +247,7 @@ private fun PaneBrandHeader(modifier: Modifier = Modifier) {
             painter = painterResource(R.drawable.ic_launcher_monochrome_feiniu),
             contentDescription = null,
             contentScale = ContentScale.Fit,
+            colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
             modifier = Modifier.size(ConversationPanelMetrics.BrandForegroundSize),
         )
         Spacer(Modifier.width(10.dp))
