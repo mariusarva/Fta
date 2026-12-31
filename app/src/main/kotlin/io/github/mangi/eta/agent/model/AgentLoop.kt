@@ -339,7 +339,7 @@ internal class AgentLoop(
                             complete = { choice, _ ->
                         modelRetry.complete(
                             initialRound = round,
-                            request = ProviderRequest(choice.first, requestMessages, roundTools, sessionId, purpose, pendingToolResultImages),
+                            request = ProviderRequest(choice.first, AgentMessageCodecCompat.fromJsonArray(requestMessages), AgentToolDefinition.fromJsonArray(roundTools), sessionId, purpose, pendingToolResultImages),
                             provider = choice.second,
                             controller = runController,
                             onEvent = { event ->
@@ -469,7 +469,7 @@ internal class AgentLoop(
             val providerResponse = completedRound.response
 
             runController.throwIfCancelled()
-            val assistantMessage = providerResponse.assistantMessage
+            val assistantMessage = AgentMessageCodecCompat.toJsonObject(providerResponse.assistantMessage)
             val toolCalls = AgentConversationCodec.parseToolCalls(assistantMessage)
             if (!purpose.allowsTools && toolCalls.isNotEmpty()) {
                 throw AgentModelFailure(
@@ -866,7 +866,7 @@ internal class AgentLoop(
      */
     private fun rejectContentFilter(response: ProviderResponse) {
         if (response.stopReason != AssistantStopReason.CONTENT_FILTER) return
-        val explanation = response.assistantMessage.optJSONObject("stop_details")
+        val explanation = AgentMessageCodecCompat.toJsonObject(response.assistantMessage).optJSONObject("stop_details")
             ?.let { details -> details.optString("explanation").takeUnless { details.isNull("explanation") } }
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
@@ -889,7 +889,7 @@ internal class AgentLoop(
     }
 
     private fun validateChatResponse(response: ProviderResponse) {
-        val message = response.assistantMessage
+        val message = AgentMessageCodecCompat.toJsonObject(response.assistantMessage)
         if (AgentConversationCodec.parseToolCalls(message).isNotEmpty()) return
         val content = message.optString("content").trim()
         if (content.isNotBlank() && content != "null") return

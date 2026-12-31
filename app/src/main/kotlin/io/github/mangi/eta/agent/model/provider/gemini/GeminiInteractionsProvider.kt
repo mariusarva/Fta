@@ -16,6 +16,8 @@ import io.github.mangi.eta.agent.model.provider.ProviderRequest
 import io.github.mangi.eta.agent.model.provider.ProviderRequestHeaders
 import io.github.mangi.eta.agent.model.provider.ProviderResponse
 import io.github.mangi.eta.agent.model.provider.ProviderUrls
+import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
+import io.github.mangi.eta.agent.model.toOpenAiJsonArray
 
 internal object GeminiInteractionsProvider : AgentProviderClient {
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
@@ -37,6 +39,8 @@ internal object GeminiInteractionsProvider : AgentProviderClient {
         onEvent: (ProviderEvent) -> Unit,
     ): ProviderResponse {
         val config = request.effectiveConfig
+        val messagesJson = AgentMessageCodecCompat.toJsonArray(request.messages)
+        val toolsJson = request.effectiveTools.toOpenAiJsonArray()
         val headers = Headers.Builder()
             .apply {
                 if (config.apiKey.isNotBlank()) add("x-goog-api-key", config.apiKey)
@@ -46,7 +50,7 @@ internal object GeminiInteractionsProvider : AgentProviderClient {
             }.build()
         val httpRequest = Request.Builder().url(ProviderUrls.geminiInteractionsUrl(config.baseUrl))
             .headers(headers)
-            .post(GeminiInteractionsRequest.build(config, request.messages, request.effectiveTools, request.purpose)
+            .post(GeminiInteractionsRequest.build(config, messagesJson, toolsJson, request.purpose)
                 .toString().toRequestBody(jsonMediaType))
             .build()
         runController.throwIfCancelled()
@@ -62,12 +66,12 @@ internal object GeminiInteractionsProvider : AgentProviderClient {
             if (!response.isSuccessful) throw AgentModelFailure.http(
                 response.code, response.peekBody(16_384).string(), includeParameterDetails = true,
             )
-            val previousAssistant = (request.messages.length() - 1 downTo 0).firstNotNullOfOrNull {
-                request.messages.optJSONObject(it)?.takeIf { message -> message.optString("role") == "assistant" }
+            val previousAssistant = (messagesJson.length() - 1 downTo 0).firstNotNullOfOrNull {
+                messagesJson.optJSONObject(it)?.takeIf { message -> message.optString("role") == "assistant" }
             }
             val assistant = GeminiInteractionsStream(onEvent).read(response.body.byteStream(), runController)
             onEvent(ProviderEvent.Completed(assistant.optString("finish_reason")))
-            ProviderResponse(assistant)
+            ProviderResponse(assistantMessage = AgentMessageCodecCompat.assistantFromJsonObject(assistant))
         }
     }
 }

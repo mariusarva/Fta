@@ -1,11 +1,11 @@
 package io.github.mangi.eta.agent.model.provider
 
+import io.github.mangi.eta.agent.model.AgentMessage
+import io.github.mangi.eta.agent.model.AgentToolDefinition
 import io.github.mangi.eta.agent.model.format.CitationSource
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.agent.runtime.AgentTokenUsage
 import io.github.mangi.eta.data.provider.ProviderConnectionProfile
-import org.json.JSONArray
-import org.json.JSONObject
 
 internal interface AgentProviderClient {
     val id: String
@@ -33,6 +33,7 @@ internal enum class EndpointKind {
     RESPONSES,
     ANTHROPIC_MESSAGES,
     GEMINI_INTERACTIONS,
+    GEMINI_GENERATE_CONTENT,
     VERTEX_GENERATE_CONTENT,
 }
 
@@ -44,8 +45,8 @@ internal enum class ProviderRequestPurpose {
 
 internal data class ProviderRequest(
     val config: AgentModelClient.ModelConfig,
-    val messages: JSONArray,
-    val tools: JSONArray,
+    val messages: List<AgentMessage>,
+    val tools: List<AgentToolDefinition> = emptyList(),
     val sessionId: String = java.util.UUID.randomUUID().toString(),
     val purpose: ProviderRequestPurpose = ProviderRequestPurpose.CHAT,
     val toolResultImages: Map<String, List<AgentModelClient.ModelImage>> = emptyMap(),
@@ -64,15 +65,15 @@ internal data class ProviderRequest(
             connected.copy(hostedWebSearchEnabled = false, extraBodyJson = "", customBody = emptyList())
         } else connected
     }
-    val effectiveTools: JSONArray get() =
-        if (purpose.allowsTools || purpose == ProviderRequestPurpose.COMPACTION) tools else JSONArray()
+    val effectiveTools: List<AgentToolDefinition> get() =
+        if (purpose.allowsTools || purpose == ProviderRequestPurpose.COMPACTION) tools else emptyList()
 }
 
 internal data class ProviderResponse(
-    val assistantMessage: JSONObject
+    val assistantMessage: AgentMessage.Assistant
 ) {
     val stopReason: AssistantStopReason
-        get() = AssistantStopReason.fromWireValue(assistantMessage.optString("finish_reason"))
+        get() = assistantMessage.stopReason
 }
 
 internal enum class AssistantStopReason {

@@ -30,7 +30,9 @@ import io.github.mangi.eta.agent.model.provider.ProviderResponse
 import io.github.mangi.eta.agent.model.provider.ProviderUrls
 import io.github.mangi.eta.agent.model.provider.RequestBodyMerge
 import io.github.mangi.eta.agent.model.provider.readProviderSse
+import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
 import io.github.mangi.eta.agent.model.ChatToolCallHistory
+import io.github.mangi.eta.agent.model.toOpenAiJsonArray
 
 internal object OpenAiChatCompletionsProvider : AgentProviderClient {
     private const val MAX_ERROR_CHARS = 600
@@ -59,6 +61,8 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
         onEvent: (ProviderEvent) -> Unit
     ): ProviderResponse {
         val config = request.effectiveConfig
+        val messagesJson = AgentMessageCodecCompat.toJsonArray(request.messages)
+        val toolsJson = request.effectiveTools.toOpenAiJsonArray()
         require(config.openAiEndpointMode == OpenAiEndpointMode.CHAT_COMPLETIONS) {
             AppStrings.get(R.string.provider_err_not_chat_completions_api, "当前 Provider 未配置为 Chat Completions API")
         }
@@ -78,7 +82,7 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
             }
             .build()
 
-        val requestJson = buildRequestJson(config, request.messages, request.effectiveTools, request.purpose).apply {
+        val requestJson = buildRequestJson(config, messagesJson, toolsJson, request.purpose).apply {
             if (request.purpose == ProviderRequestPurpose.COMPACTION) {
                 if (optJSONArray("tools")?.length()?.let { it > 0 } == true) {
                     put("tool_choice", "none")
@@ -91,7 +95,7 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
                 remove("tool_choice")
             }
         }
-        val existingToolCallIds = ChatToolCallHistory.referencedIds(request.messages) +
+        val existingToolCallIds = ChatToolCallHistory.referencedIds(messagesJson) +
             requestJson.optJSONArray("messages")?.let(ChatToolCallHistory::referencedIds).orEmpty()
         val requestBody = requestJson.toString().toRequestBody(JSON_MEDIA_TYPE)
 
@@ -118,7 +122,7 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
                 response.body.byteStream(), runController, existingToolCallIds, onEvent,
             )
             onEvent(ProviderEvent.Completed(assistantMessage.optString("finish_reason").ifBlank { null }))
-            ProviderResponse(assistantMessage)
+            ProviderResponse(assistantMessage = AgentMessageCodecCompat.assistantFromJsonObject(assistantMessage))
         }
     }
 

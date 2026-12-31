@@ -35,7 +35,7 @@ internal suspend fun AgentProviderClient.completeToolFreeText(
             }
             return@async null
         }
-        val message = response.assistantMessage
+        val message = AgentMessageCodecCompat.toJsonObject(response.assistantMessage)
         if (request.purpose == ProviderRequestPurpose.INPUT_PREDICTION &&
             (message.optString("refusal").isNotBlank() ||
                 message.optString("refusal_explanation").isNotBlank() ||

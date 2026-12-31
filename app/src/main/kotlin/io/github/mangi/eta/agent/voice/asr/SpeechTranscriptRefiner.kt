@@ -2,6 +2,7 @@ package io.github.mangi.eta.agent.voice.asr
 
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.model.AgentConversationCodec
+import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.model.provider.AgentProviderClient
 import io.github.mangi.eta.agent.model.provider.AssistantBlockKind
@@ -52,7 +53,7 @@ internal class SpeechTranscriptRefiner(
         // Provider 调用阻塞在 HTTP 上，不响应协程取消；等待方被取消或超时时由这里取消底层调用。
         val work = async(Dispatchers.IO) {
             val response = providerFor(config).complete(
-                ProviderRequest(config = config, messages = messages, tools = JSONArray(), purpose = ProviderRequestPurpose.TRANSCRIPT_REFINE),
+                ProviderRequest(config = config, messages = AgentMessageCodecCompat.fromJsonArray(messages), tools = emptyList(), purpose = ProviderRequestPurpose.TRANSCRIPT_REFINE),
                 controller,
             ) { event ->
                 if (event is ProviderEvent.HostedToolStarted ||
@@ -69,7 +70,7 @@ internal class SpeechTranscriptRefiner(
                     AppStrings.get(R.string.voice_i18n_refiner_incomplete_response, "纠错模型未完整返回"),
                 )
             }
-            response.assistantMessage.optString("content").trim()
+            AgentMessageCodecCompat.toJsonObject(response.assistantMessage).optString("content").trim()
         }
         try {
             work.await()

@@ -28,6 +28,8 @@ import io.github.mangi.eta.agent.model.provider.ProviderResponse
 import io.github.mangi.eta.agent.model.provider.ProviderUrls
 import io.github.mangi.eta.agent.model.provider.readProviderSse
 import io.github.mangi.eta.agent.model.ResponsesEphemeralState
+import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
+import io.github.mangi.eta.agent.model.toOpenAiJsonArray
 
 internal object OpenAiResponsesProvider : AgentProviderClient {
     private const val MAX_ERROR_CHARS = 600
@@ -71,7 +73,7 @@ internal object OpenAiResponsesProvider : AgentProviderClient {
                 onEvent = onEvent,
             )
             onEvent(ProviderEvent.Completed(assistant.optString("finish_reason").ifBlank { null }))
-            ProviderResponse(assistant)
+            ProviderResponse(assistantMessage = AgentMessageCodecCompat.assistantFromJsonObject(assistant))
         }
     }
 
@@ -80,7 +82,12 @@ internal object OpenAiResponsesProvider : AgentProviderClient {
         require(config.openAiEndpointMode == OpenAiEndpointMode.RESPONSES) {
             AppStrings.get(R.string.provider_err_not_responses_api, "当前 Provider 未配置为 Responses API")
         }
-        val body = buildRequestJson(config, request.messages, request.effectiveTools, request.purpose)
+        val body = buildRequestJson(
+            config,
+            AgentMessageCodecCompat.toJsonArray(request.messages),
+            request.effectiveTools.toOpenAiJsonArray(),
+            request.purpose,
+        )
             .toString()
             .toRequestBody(JSON_MEDIA_TYPE)
         val headers = okhttp3.Headers.Builder()

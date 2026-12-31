@@ -3,6 +3,7 @@ package io.github.mangi.eta.agent.mind
 import android.content.Context
 import android.os.PowerManager
 import io.github.mangi.eta.agent.model.AgentConversationCodec
+import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.model.provider.AgentProviderClient
 import io.github.mangi.eta.agent.model.provider.AssistantBlockKind
@@ -392,8 +393,8 @@ internal object MindOrientPlanner {
             val response = provider.complete(
                 ProviderRequest(
                     config = config,
-                    messages = messages,
-                    tools = JSONArray(),
+                    messages = AgentMessageCodecCompat.fromJsonArray(messages),
+                    tools = emptyList(),
                     purpose = ProviderRequestPurpose.TITLE_GENERATION,
                 ),
                 controller,
@@ -413,7 +414,7 @@ internal object MindOrientPlanner {
                     else -> Unit
                 }
             }
-            response.assistantMessage.optString("content")
+            AgentMessageCodecCompat.toJsonObject(response.assistantMessage).optString("content")
         }
         try {
             work.await()

@@ -109,8 +109,8 @@ internal class AgentContextSummarizer(
             initialRound = 1,
             request = ProviderRequest(
                 config = config,
-                messages = messages,
-                tools = tools,
+                messages = AgentMessageCodecCompat.fromJsonArray(messages),
+                tools = AgentToolDefinition.fromJsonArray(tools),
                 sessionId = sessionId,
                 purpose = ProviderRequestPurpose.COMPACTION,
             ),
@@ -138,7 +138,8 @@ internal class AgentContextSummarizer(
         val response = completed.response
         controller.throwIfCancelled()
         val elapsedMs = ((System.nanoTime() / 1_000_000L) - startedAtMs).coerceAtLeast(0L)
-        if (AgentConversationCodec.parseToolCalls(response.assistantMessage).isNotEmpty() ||
+        val assistantMessage = AgentMessageCodecCompat.toJsonObject(response.assistantMessage)
+        if (AgentConversationCodec.parseToolCalls(assistantMessage).isNotEmpty() ||
             response.stopReason == AssistantStopReason.TOOL_USE
         ) {
             throw toolAttemptFailure()
@@ -150,7 +151,7 @@ internal class AgentContextSummarizer(
             AssistantStopReason.TOOL_USE -> throw toolAttemptFailure()
             AssistantStopReason.UNKNOWN -> throw invalidSummary()
         }
-        val summary = response.assistantMessage.optString("content").trim()
+        val summary = assistantMessage.optString("content").trim()
         if (summary.isBlank() || summary == "null") {
             throw emptySummaryFailure()
         }

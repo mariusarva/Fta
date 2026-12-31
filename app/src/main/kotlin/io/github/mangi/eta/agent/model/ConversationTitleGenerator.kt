@@ -41,8 +41,8 @@ internal class ConversationTitleGenerator(
         val raw = providerFor(config).completeToolFreeText(
             ProviderRequest(
                 config = config,
-                messages = messages,
-                tools = JSONArray(),
+                messages = AgentMessageCodecCompat.fromJsonArray(messages),
+                tools = emptyList(),
                 purpose = ProviderRequestPurpose.TITLE_GENERATION,
             ),
             timeoutMs,

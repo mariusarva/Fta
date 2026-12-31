@@ -16,6 +16,8 @@ import io.github.mangi.eta.agent.model.provider.ProviderRequest
 import io.github.mangi.eta.agent.model.provider.ProviderRequestHeaders
 import io.github.mangi.eta.agent.model.provider.ProviderResponse
 import io.github.mangi.eta.agent.model.provider.ProviderUrls
+import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
+import io.github.mangi.eta.agent.model.toOpenAiJsonArray
 
 internal object VertexGenerateContentProvider : AgentProviderClient {
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
@@ -37,6 +39,8 @@ internal object VertexGenerateContentProvider : AgentProviderClient {
         onEvent: (ProviderEvent) -> Unit,
     ): ProviderResponse {
         val config = request.effectiveConfig
+        val messagesJson = AgentMessageCodecCompat.toJsonArray(request.messages)
+        val toolsJson = request.effectiveTools.toOpenAiJsonArray()
         val headers = Headers.Builder()
             .apply {
                 if (config.apiKey.isNotBlank()) add("x-goog-api-key", config.apiKey)
@@ -51,7 +55,7 @@ internal object VertexGenerateContentProvider : AgentProviderClient {
             location = config.vertexLocation,
         )
         val payload = VertexGenerateContentRequest.build(
-            config, request.messages, request.effectiveTools, request.purpose, request.toolResultImages,
+            config, messagesJson, toolsJson, request.purpose, request.toolResultImages,
         ).toString()
         val httpRequest = Request.Builder()
             .url(url)
@@ -74,7 +78,7 @@ internal object VertexGenerateContentProvider : AgentProviderClient {
             }
             val assistant = VertexGenerateContentStream(onEvent).read(response.body.byteStream(), runController)
             onEvent(ProviderEvent.Completed(assistant.optString("finish_reason")))
-            ProviderResponse(assistant)
+            ProviderResponse(assistantMessage = AgentMessageCodecCompat.assistantFromJsonObject(assistant))
         }
     }
 }

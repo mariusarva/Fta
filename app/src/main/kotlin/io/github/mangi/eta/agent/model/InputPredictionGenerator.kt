@@ -59,8 +59,8 @@ internal class InputPredictionGenerator(
         val raw = providerFor(requestConfig).completeToolFreeText(
             ProviderRequest(
                 config = requestConfig,
-                messages = messages,
-                tools = JSONArray(),
+                messages = AgentMessageCodecCompat.fromJsonArray(messages),
+                tools = emptyList(),
                 purpose = ProviderRequestPurpose.INPUT_PREDICTION,
             ),
             timeoutMs = 15_000L,

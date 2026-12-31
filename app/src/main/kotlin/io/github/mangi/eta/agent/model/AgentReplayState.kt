@@ -2,8 +2,6 @@ package io.github.mangi.eta.agent.model
 
 import io.github.mangi.eta.agent.model.provider.EndpointKind
 
-// 注：上游 GeminiGenerateContent 变体依赖 EndpointKind.GEMINI_GENERATE_CONTENT（fork 尚未接入该端点），
-// 阶段 A 先省略该变体，待阶段 B 移植 GeminiGenerateContent provider 时随 EndpointKind 一并补齐。
 internal data class ProviderReplayOrigin(
     val endpoint: EndpointKind,
     val sourceType: String = "",
@@ -69,6 +67,16 @@ internal sealed interface ProviderReplayState {
     ) : ProviderReplayState {
         override val locksSignedToolChain: Boolean
             get() = hasFunctionCall
+    }
+
+    data class GeminiGenerateContent(
+        val partsJson: List<String>,
+        val hasFunctionCall: Boolean,
+        val hasSignedFunctionCall: Boolean = false,
+        override val origin: ProviderReplayOrigin = ProviderReplayOrigin(EndpointKind.GEMINI_GENERATE_CONTENT),
+    ) : ProviderReplayState {
+        override val locksSignedToolChain: Boolean
+            get() = hasFunctionCall && hasSignedFunctionCall
     }
 
     data class VertexGenerateContent(

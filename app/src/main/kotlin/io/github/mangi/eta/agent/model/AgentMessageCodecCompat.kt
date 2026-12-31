@@ -25,19 +25,38 @@ internal object AgentMessageCodecCompat {
         }
     }
 
-    fun fromJsonObject(message: JSONObject): AgentMessage? =
-        when (message.optString("role").trim().lowercase()) {
+    private val legacyJson = java.util.WeakHashMap<AgentMessage, JSONObject>()
+
+    fun fromJsonObject(message: JSONObject): AgentMessage? {
+        val parsed = when (message.optString("role").trim().lowercase()) {
             "system", "developer" -> parseSystem(message)
             "user" -> parseUser(message)
             "assistant" -> parseAssistant(message)
             "tool", "function" -> parseToolResult(message)
             else -> null
         }
+        if (parsed != null) {
+            synchronized(legacyJson) { legacyJson[parsed] = JSONObject(message.toString()) }
+        }
+        return parsed
+    }
+
+    fun assistantFromJsonObject(message: JSONObject): AgentMessage.Assistant {
+        val parsed = fromJsonObject(message)
+        if (parsed is AgentMessage.Assistant) return parsed
+        throw IllegalArgumentException(
+            "期望 assistant 消息，实际 role=${message.optString("role")}",
+        )
+    }
 
     fun toJsonArray(messages: List<AgentMessage>): JSONArray =
         JSONArray().also { array -> messages.forEach { array.put(toJsonObject(it)) } }
 
-    fun toJsonObject(message: AgentMessage): JSONObject = when (message) {
+    fun toJsonObject(message: AgentMessage): JSONObject {
+        synchronized(legacyJson) {
+            legacyJson[message]?.let { return JSONObject(it.toString()) }
+        }
+        return when (message) {
         is AgentMessage.System -> JSONObject()
             .put("role", "system")
             .put("content", message.content)
@@ -84,6 +103,7 @@ internal object AgentMessageCodecCompat {
                 if (message.messageId.isNotBlank()) target.put(KEY_MESSAGE_ID, message.messageId)
                 if (message.toolName.isNotBlank()) target.put(KEY_TOOL_NAME, message.toolName)
             }
+        }
     }
 
     fun fromConversationMessage(message: AgentModelClient.ConversationMessage): AgentMessage? =

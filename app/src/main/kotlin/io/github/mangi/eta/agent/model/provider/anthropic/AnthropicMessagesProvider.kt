@@ -28,6 +28,8 @@ import io.github.mangi.eta.agent.model.provider.ProviderUrls
 import io.github.mangi.eta.agent.model.provider.RequestBodyMerge
 import io.github.mangi.eta.agent.model.provider.readProviderSse
 import io.github.mangi.eta.agent.model.AgentConversationCodec
+import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
+import io.github.mangi.eta.agent.model.toOpenAiJsonArray
 import io.github.mangi.eta.agent.model.providerMessageText
 
 internal object AnthropicMessagesProvider : AgentProviderClient {
@@ -60,6 +62,8 @@ internal object AnthropicMessagesProvider : AgentProviderClient {
         onEvent: (ProviderEvent) -> Unit
     ): ProviderResponse {
         val config = request.effectiveConfig
+        val messagesJson = AgentMessageCodecCompat.toJsonArray(request.messages)
+        val toolsJson = request.effectiveTools.toOpenAiJsonArray()
         val headers = okhttp3.Headers.Builder()
             .add("Content-Type", "application/json; charset=utf-8")
             .add("Accept", "text/event-stream")
@@ -75,7 +79,7 @@ internal object AnthropicMessagesProvider : AgentProviderClient {
             .url(ProviderUrls.anthropicMessagesUrl(config.baseUrl))
             .headers(headers)
             .post(
-                buildRequestJson(config, request.messages, request.effectiveTools, request.purpose)
+                buildRequestJson(config, messagesJson, toolsJson, request.purpose)
                     .toString()
                     .toRequestBody(JSON_MEDIA_TYPE)
             )
@@ -97,7 +101,7 @@ internal object AnthropicMessagesProvider : AgentProviderClient {
             }
             val assistant = readStreamingAssistantMessage(response.body.byteStream(), runController, onEvent)
             onEvent(ProviderEvent.Completed(assistant.optString("finish_reason").ifBlank { null }))
-            ProviderResponse(assistant)
+            ProviderResponse(assistantMessage = AgentMessageCodecCompat.assistantFromJsonObject(assistant))
         }
     }
 

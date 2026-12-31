@@ -107,8 +107,9 @@ internal object AgentRequestSnapshot {
         var systemChars = 0
         var toolsChars = 0
 
-        for (index in 0 until request.messages.length()) {
-            val message = request.messages.optJSONObject(index) ?: continue
+        val messagesJson = AgentMessageCodecCompat.toJsonArray(request.messages)
+        for (index in 0 until messagesJson.length()) {
+            val message = messagesJson.optJSONObject(index) ?: continue
             val role = message.optString("role")
             val content = message.optString("content")
             if (role == "system") {
@@ -124,7 +125,7 @@ internal object AgentRequestSnapshot {
             }
         }
 
-        val effectiveTools = request.effectiveTools
+        val effectiveTools = request.effectiveTools.toOpenAiJsonArray()
         for (index in 0 until effectiveTools.length()) {
             val function = effectiveTools.optJSONObject(index)?.optJSONObject("function") ?: continue
             val description = function.optString("description")
