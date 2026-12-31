@@ -2,7 +2,7 @@
 # 触发：仅 OpenAPI（api_trigger）；必须传 FORK_VERSION=<fork 序号>，缺了直接失败（不再默认 0）。
 # 签名材料放在私密仓库 fta-fork/signing 的 envs.yml，通过 imports 注入，不进公开仓库；
 # 任一签名字段为空都在「构建 Release APK」开头 fail-fast，构建后再 apksigner verify 产物。
-rebase:
+feiniu-rebrand:
   api_trigger:
     - name: fta-release
       docker:
