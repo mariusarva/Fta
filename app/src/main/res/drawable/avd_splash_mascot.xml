@@ -3,10 +3,10 @@
     android:drawable="@drawable/ic_splash_mascot">
 
     <target
-        android:name="left_eye_blink"
-        android:animation="@animator/splash_left_eye_blink" />
+        android:name="left_horn"
+        android:animation="@animator/splash_left_horn_swing" />
 
     <target
-        android:name="right_eye_blink"
-        android:animation="@animator/splash_right_eye_blink" />
+        android:name="right_horn"
+        android:animation="@animator/splash_right_horn_swing" />
 </animated-vector>

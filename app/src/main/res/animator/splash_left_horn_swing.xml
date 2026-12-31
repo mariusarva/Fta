@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:ordering="sequentially">
+    <objectAnimator android:propertyName="rotation" android:valueFrom="0" android:valueTo="-10" android:duration="140" android:interpolator="@android:interpolator/fast_out_slow_in" android:valueType="floatType" />
+    <objectAnimator android:propertyName="rotation" android:valueFrom="-10" android:valueTo="8" android:duration="160" android:interpolator="@android:interpolator/fast_out_slow_in" android:valueType="floatType" />
+    <objectAnimator android:propertyName="rotation" android:valueFrom="8" android:valueTo="-5" android:duration="140" android:interpolator="@android:interpolator/fast_out_slow_in" android:valueType="floatType" />
+    <objectAnimator android:propertyName="rotation" android:valueFrom="-5" android:valueTo="2" android:duration="100" android:interpolator="@android:interpolator/fast_out_slow_in" android:valueType="floatType" />
+    <objectAnimator android:propertyName="rotation" android:valueFrom="2" android:valueTo="0" android:duration="60" android:interpolator="@android:interpolator/fast_out_slow_in" android:valueType="floatType" />
+</set>
