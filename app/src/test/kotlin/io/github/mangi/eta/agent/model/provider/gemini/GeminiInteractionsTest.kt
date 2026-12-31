@@ -32,6 +32,7 @@ import io.github.mangi.eta.agent.model.provider.ProviderEvent
 import io.github.mangi.eta.agent.model.provider.ProviderRequest
 import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
 import io.github.mangi.eta.agent.model.AgentConversationCodec
+import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
 import io.github.mangi.eta.agent.model.GeminiEphemeralState
 
 class GeminiInteractionsTest {
@@ -414,10 +415,10 @@ class GeminiInteractionsTest {
                 ProviderRequest(config().copy(baseUrl = base,
                     customHeaders = listOf(CustomHeader("x-goog-api-key", "wrong-fixture"),
                         CustomHeader("Accept", "application/json"), CustomHeader("Content-Type", "text/plain"))),
-                    JSONArray().put(AgentConversationCodec.userTextMessage("问题")), JSONArray()),
+                    AgentMessageCodecCompat.fromJsonArray(JSONArray().put(AgentConversationCodec.userTextMessage("问题"))), emptyList()),
                 AgentRunController(),
             )
-            assertEquals("完成", result.assistantMessage.getString("content"))
+            assertEquals("完成", AgentMessageCodecCompat.toJsonObject(result.assistantMessage).getString("content"))
         }
         assertEquals("test-key", apiKey.get())
         assertEquals(null, authorization.get())
@@ -431,7 +432,7 @@ class GeminiInteractionsTest {
     fun httpErrorReportsClassificationWithoutResponseBody() {
         withServer(401, """{"error":{"status":"UNAUTHENTICATED","message":"private-error-fixture"}}""") { base ->
             try {
-                GeminiInteractionsProvider.complete(ProviderRequest(config().copy(baseUrl = base), JSONArray(), JSONArray()), AgentRunController())
+                GeminiInteractionsProvider.complete(ProviderRequest(config().copy(baseUrl = base), emptyList(), emptyList()), AgentRunController())
                 fail("认证失败必须报告")
             } catch (failure: AgentModelFailure) {
                 assertEquals("PROVIDER_AUTH_FAILED", failure.code)

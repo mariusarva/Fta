@@ -77,8 +77,10 @@ class AgentCompactionProviderTest {
                 val tools = AgentToolCatalog.build(terminalTools = false, browserTools = false)
                 val request = ProviderRequest(
                     config = config,
-                    messages = JSONArray().put(AgentConversationCodec.userTextMessage("总结以下历史")),
-                    tools = tools,
+                    messages = AgentMessageCodecCompat.fromJsonArray(
+                        JSONArray().put(AgentConversationCodec.userTextMessage("总结以下历史")),
+                    ),
+                    tools = AgentToolDefinition.fromJsonArray(tools),
                     purpose = ProviderRequestPurpose.COMPACTION,
                 )
                 assertThrows(AgentModelFailure::class.java) {
@@ -141,7 +143,10 @@ class AgentCompactionProviderTest {
                     model = "fixture", systemPrompt = "",
                 )
                 assertThrows(AgentModelFailure::class.java) {
-                    AnthropicMessagesProvider.complete(ProviderRequest(config, context.projectMessages(source), JSONArray()), AgentRunController())
+                    AnthropicMessagesProvider.complete(
+                        ProviderRequest(config, AgentMessageCodecCompat.fromJsonArray(context.projectMessages(source)), emptyList()),
+                        AgentRunController(),
+                    )
                 }
                 val body = captured.get()
                 assertFalse(body.toString().contains("_eta_message_id"))
@@ -176,8 +181,9 @@ class AgentCompactionProviderTest {
                     customBody = listOf(CustomBody("messages", JsonPrimitive("BAD_MESSAGES"))),
                 )
                 val request = ProviderRequest(config,
-                    JSONArray().put(AgentConversationCodec.userTextMessage("总结以下历史")),
-                    AgentToolCatalog.build(terminalTools = false, browserTools = false), purpose = purpose)
+                    AgentMessageCodecCompat.fromJsonArray(JSONArray().put(AgentConversationCodec.userTextMessage("总结以下历史"))),
+                    AgentToolDefinition.fromJsonArray(AgentToolCatalog.build(terminalTools = false, browserTools = false)),
+                    purpose = purpose)
                 assertThrows(AgentModelFailure::class.java) {
                     provider.complete(request, AgentRunController())
                 }

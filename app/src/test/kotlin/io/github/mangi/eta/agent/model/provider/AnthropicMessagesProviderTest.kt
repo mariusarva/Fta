@@ -22,6 +22,8 @@ import org.junit.Test
 import io.github.mangi.eta.agent.model.provider.anthropic.AnthropicEphemeralState
 import io.github.mangi.eta.agent.model.provider.anthropic.AnthropicMessagesProvider
 import io.github.mangi.eta.agent.model.AgentConversationCodec
+import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
+import io.github.mangi.eta.agent.model.AgentToolDefinition
 import io.github.mangi.eta.agent.model.AgentToolSchema
 import io.github.mangi.eta.agent.model.AgentWebToolCatalog
 
@@ -81,7 +83,7 @@ class AnthropicMessagesProviderTest {
         lateinit var assistant: JSONObject
         withAnthropicServer(firstResponse) { baseUrl ->
             assistant = AnthropicMessagesProvider.complete(providerRequest(baseUrl), AgentRunController())
-                .assistantMessage
+                .let { AgentMessageCodecCompat.toJsonObject(it.assistantMessage) }
         }
         val calls = AgentConversationCodec.parseToolCalls(assistant)
         val assistantHistory = AgentConversationCodec.assistantHistoryMessage(assistant, calls)
@@ -102,7 +104,7 @@ class AnthropicMessagesProviderTest {
         val requestBody = AtomicReference<String>()
         withAnthropicServer(secondResponse, onRequest = requestBody::set) { baseUrl ->
             AnthropicMessagesProvider.complete(
-                providerRequest(baseUrl).copy(messages = messages),
+                providerRequest(baseUrl).copy(messages = AgentMessageCodecCompat.fromJsonArray(messages)),
                 AgentRunController(),
             )
         }
@@ -142,7 +144,7 @@ class AnthropicMessagesProviderTest {
         val original = tools.toString()
         val requestBody = AtomicReference<String>()
         withAnthropicServer(event("message_stop", JSONObject()), onRequest = requestBody::set) { baseUrl ->
-            AnthropicMessagesProvider.complete(providerRequest(baseUrl).copy(tools = tools), AgentRunController())
+            AnthropicMessagesProvider.complete(providerRequest(baseUrl).copy(tools = AgentToolDefinition.fromJsonArray(tools)), AgentRunController())
         }
 
         val sent = JSONObject(requestBody.get()).getJSONArray("tools")
@@ -176,7 +178,7 @@ class AnthropicMessagesProviderTest {
             .put(AgentConversationCodec.userTextMessage("用户补充"))
         val requestBody = AtomicReference<String>()
         withAnthropicServer(event("message_stop", JSONObject()), onRequest = requestBody::set) { baseUrl ->
-            AnthropicMessagesProvider.complete(providerRequest(baseUrl).copy(messages = messages), AgentRunController())
+            AnthropicMessagesProvider.complete(providerRequest(baseUrl).copy(messages = AgentMessageCodecCompat.fromJsonArray(messages)), AgentRunController())
         }
 
         val sent = JSONObject(requestBody.get()).getJSONArray("messages")
@@ -239,7 +241,7 @@ class AnthropicMessagesProviderTest {
         val requestBody = AtomicReference<String>()
         withAnthropicServer(event("message_stop", JSONObject()), onRequest = requestBody::set) { baseUrl ->
             AnthropicMessagesProvider.complete(
-                providerRequest(baseUrl).copy(messages = messages, purpose = ProviderRequestPurpose.COMPACTION),
+                providerRequest(baseUrl).copy(messages = AgentMessageCodecCompat.fromJsonArray(messages), purpose = ProviderRequestPurpose.COMPACTION),
                 AgentRunController(),
             )
         }
@@ -257,7 +259,7 @@ class AnthropicMessagesProviderTest {
         withAnthropicServer(body) { baseUrl ->
             val response = AnthropicMessagesProvider.complete(providerRequest(baseUrl), AgentRunController())
             assertEquals(AssistantStopReason.CONTENT_FILTER, response.stopReason)
-            assertEquals("说明", response.assistantMessage.getJSONObject("stop_details").getString("explanation"))
+            assertEquals("说明", AgentMessageCodecCompat.toJsonObject(response.assistantMessage).getJSONObject("stop_details").getString("explanation"))
         }
     }
 
@@ -288,7 +290,7 @@ class AnthropicMessagesProviderTest {
         val requestBody = AtomicReference<String>()
         withAnthropicServer(event("message_stop", JSONObject()), onRequest = requestBody::set) { baseUrl ->
             AnthropicMessagesProvider.complete(
-                providerRequest(baseUrl).copy(messages = messages),
+                providerRequest(baseUrl).copy(messages = AgentMessageCodecCompat.fromJsonArray(messages)),
                 AgentRunController(),
             )
         }
@@ -331,7 +333,7 @@ class AnthropicMessagesProviderTest {
         val requestBody = AtomicReference<String>()
         withAnthropicServer(event("message_stop", JSONObject()), onRequest = requestBody::set) { baseUrl ->
             AnthropicMessagesProvider.complete(
-                providerRequest(baseUrl).copy(messages = messages, tools = tools),
+                providerRequest(baseUrl).copy(messages = AgentMessageCodecCompat.fromJsonArray(messages), tools = AgentToolDefinition.fromJsonArray(tools)),
                 AgentRunController(),
             )
         }
@@ -374,7 +376,7 @@ class AnthropicMessagesProviderTest {
         val requestBody = AtomicReference<String>()
         withAnthropicServer(event("message_stop", JSONObject()), onRequest = requestBody::set) { baseUrl ->
             AnthropicMessagesProvider.complete(
-                providerRequest(baseUrl).copy(messages = messages),
+                providerRequest(baseUrl).copy(messages = AgentMessageCodecCompat.fromJsonArray(messages)),
                 AgentRunController(),
             )
         }
@@ -420,7 +422,7 @@ class AnthropicMessagesProviderTest {
         val requestBody = AtomicReference<String>()
         withAnthropicServer(event("message_stop", JSONObject()), onRequest = requestBody::set) { baseUrl ->
             AnthropicMessagesProvider.complete(
-                providerRequest(baseUrl).copy(messages = messages),
+                providerRequest(baseUrl).copy(messages = AgentMessageCodecCompat.fromJsonArray(messages)),
                 AgentRunController(),
             )
         }
@@ -487,12 +489,12 @@ class AnthropicMessagesProviderTest {
 
             assertTrue(serverObservedCompletion.await(5, TimeUnit.SECONDS))
             assertTrue(completedBeforeClose.get())
-            assertEquals("开始分析，需要工具。继续分析。", response.assistantMessage.getString("reasoning_content"))
-            assertEquals("最终答案", response.assistantMessage.getString("content"))
+            assertEquals("开始分析，需要工具。继续分析。", AgentMessageCodecCompat.toJsonObject(response.assistantMessage).getString("reasoning_content"))
+            assertEquals("最终答案", AgentMessageCodecCompat.toJsonObject(response.assistantMessage).getString("content"))
             val ends = events.filterIsInstance<ProviderEvent.BlockEnd>()
             assertEquals(listOf(0, 1, 2, 3), ends.map { it.index })
             assertEquals(listOf("开始分析，需要工具。", "{}", "继续分析。", "最终答案"), ends.map { it.content })
-            assertEquals("tool_1", response.assistantMessage.getJSONArray("tool_calls").getJSONObject(0).getString("id"))
+            assertEquals("tool_1", AgentMessageCodecCompat.toJsonObject(response.assistantMessage).getJSONArray("tool_calls").getJSONObject(0).getString("id"))
             assertEquals(listOf("开始分析，", "需要工具。", "继续分析。"), events.filterIsInstance<ProviderEvent.BlockDelta>()
                 .filter { it.kind == AssistantBlockKind.THINKING }.map { it.delta })
         }
@@ -513,8 +515,8 @@ class AnthropicMessagesProviderTest {
         withAnthropicServer(body) { baseUrl ->
             val events = mutableListOf<ProviderEvent>()
             val response = AnthropicMessagesProvider.complete(providerRequest(baseUrl), AgentRunController(), events::add)
-            assertEquals("", response.assistantMessage.getString("reasoning_content"))
-            assertEquals("答案", response.assistantMessage.getString("content"))
+            assertEquals("", AgentMessageCodecCompat.toJsonObject(response.assistantMessage).getString("reasoning_content"))
+            assertEquals("答案", AgentMessageCodecCompat.toJsonObject(response.assistantMessage).getString("content"))
             assertTrue(events.filterIsInstance<ProviderEvent.BlockDelta>().none { it.kind == AssistantBlockKind.THINKING })
         }
     }
@@ -621,25 +623,27 @@ class AnthropicMessagesProviderTest {
                         model = "claude-sonnet-5",
                         systemPrompt = "system"
                     ),
-                    messages = JSONArray().put(JSONObject().put("role", "user").put("content", "hi")),
-                    tools = JSONArray().put(
-                        JSONObject()
-                            .put("type", "function")
-                            .put(
-                                "function",
-                                JSONObject()
-                                    .put("name", "observe_screen")
-                                    .put("description", "observe")
-                                    .put("parameters", JSONObject().put("type", "object"))
-                            )
+                    messages = AgentMessageCodecCompat.fromJsonArray(JSONArray().put(JSONObject().put("role", "user").put("content", "hi"))),
+                    tools = AgentToolDefinition.fromJsonArray(
+                        JSONArray().put(
+                            JSONObject()
+                                .put("type", "function")
+                                .put(
+                                    "function",
+                                    JSONObject()
+                                        .put("name", "observe_screen")
+                                        .put("description", "observe")
+                                        .put("parameters", JSONObject().put("type", "object"))
+                                )
+                        )
                     )
                 ),
                 runController = AgentRunController(),
                 onEvent = events::add
             )
 
-            assertEquals("Hello", response.assistantMessage.getString("content"))
-            val toolCall = response.assistantMessage.getJSONArray("tool_calls").getJSONObject(0)
+            assertEquals("Hello", AgentMessageCodecCompat.toJsonObject(response.assistantMessage).getString("content"))
+            val toolCall = AgentMessageCodecCompat.toJsonObject(response.assistantMessage).getJSONArray("tool_calls").getJSONObject(0)
             assertEquals("toolu_1", toolCall.getString("id"))
             assertEquals("observe_screen", toolCall.getJSONObject("function").getString("name"))
             assertEquals(
@@ -695,8 +699,8 @@ class AnthropicMessagesProviderTest {
                         thinkingEnabled = true,
                         reasoningEffort = io.github.mangi.eta.data.model.ReasoningEffort.MEDIUM,
                     ),
-                    messages = JSONArray().put(JSONObject().put("role", "user").put("content", "hi")),
-                    tools = JSONArray(),
+                    messages = AgentMessageCodecCompat.fromJsonArray(JSONArray().put(JSONObject().put("role", "user").put("content", "hi"))),
+                    tools = emptyList(),
                 ),
                 runController = AgentRunController(),
             )
@@ -721,7 +725,7 @@ class AnthropicMessagesProviderTest {
                         .put("_eta_compaction_prompt", true),
                 )
             AnthropicMessagesProvider.complete(
-                base.copy(messages = messages, purpose = ProviderRequestPurpose.COMPACTION),
+                base.copy(messages = AgentMessageCodecCompat.fromJsonArray(messages), purpose = ProviderRequestPurpose.COMPACTION),
                 AgentRunController(),
             )
         }
@@ -744,8 +748,8 @@ class AnthropicMessagesProviderTest {
             model = "test-model",
             systemPrompt = "",
         ),
-        messages = JSONArray().put(JSONObject().put("role", "user").put("content", "测试推理")),
-        tools = JSONArray(),
+        messages = AgentMessageCodecCompat.fromJsonArray(JSONArray().put(JSONObject().put("role", "user").put("content", "测试推理"))),
+        tools = emptyList(),
     )
 
     private fun blockStart(index: Int, content: JSONObject) =

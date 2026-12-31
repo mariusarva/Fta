@@ -58,7 +58,7 @@ class AgentContextRecoveryTest {
                         summaries++
                         response("此前任务已完成。")
                     } else {
-                        assertTrue(request.messages.toString().contains("长".repeat(100)))
+                        assertTrue(AgentMessageCodecCompat.toJsonArray(request.messages).toString().contains("长".repeat(100)))
                         emit(ProviderEvent.Usage(AgentTokenUsage(inputTokens = input, outputTokens = 800_000)))
                         response("完成")
                     }
@@ -250,8 +250,8 @@ class AgentContextRecoveryTest {
         var captured: String? = null
         var toolCount = -1
         val session = AgentContextSession(config, messages(), 1, "operation", provider { request, _ ->
-            captured = request.messages.toString()
-            toolCount = request.tools.length()
+            captured = AgentMessageCodecCompat.toJsonArray(request.messages).toString()
+            toolCount = request.tools.size
             response("交接摘要")
         }, AgentRunController(), { emptySet() }, {}, {})
         session.compact(force = true)
@@ -278,7 +278,9 @@ class AgentContextRecoveryTest {
     }
 
     private fun response(text: String, stop: String = "stop") = ProviderResponse(
-        JSONObject().put("role", "assistant").put("content", text).put("finish_reason", stop),
+        AgentMessageCodecCompat.assistantFromJsonObject(
+            JSONObject().put("role", "assistant").put("content", text).put("finish_reason", stop),
+        ),
     )
 
     private fun provider(block: (ProviderRequest, (ProviderEvent) -> Unit) -> ProviderResponse) = object : AgentProviderClient {

@@ -67,12 +67,14 @@ class SkillInstallModelToolGateTest {
             runController: AgentRunController,
             onEvent: (ProviderEvent) -> Unit,
         ): ProviderResponse {
-            toolNames = request.tools.toolNames()
+            toolNames = request.tools.toOpenAiJsonArray().toolNames()
             return ProviderResponse(
-                JSONObject()
-                    .put("role", "assistant")
-                    .put("content", "完成")
-                    .put("finish_reason", "stop"),
+                AgentMessageCodecCompat.assistantFromJsonObject(
+                    JSONObject()
+                        .put("role", "assistant")
+                        .put("content", "完成")
+                        .put("finish_reason", "stop"),
+                ),
             )
         }
 

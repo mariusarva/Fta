@@ -43,7 +43,7 @@ class InputPredictionGeneratorTest {
                 onEvent: (ProviderEvent) -> Unit,
             ): ProviderResponse {
                 requests += request
-                return ProviderResponse(reply)
+                return ProviderResponse(AgentMessageCodecCompat.assistantFromJsonObject(reply))
             }
         }
     }
@@ -89,7 +89,7 @@ class InputPredictionGeneratorTest {
             "user" to "先别改代码",
             "assistant" to "可能是缓存问题",
             "user" to prompt,
-        ), request.messages.toPairs())
+        ), AgentMessageCodecCompat.toJsonArray(request.messages).toPairs())
     }
 
     @Test
@@ -113,11 +113,11 @@ class InputPredictionGeneratorTest {
             "user" to prompt,
         )
         predict(4_096, "user-next")
-        assertEquals(latest, requests.single().messages.toPairs())
+        assertEquals(latest, AgentMessageCodecCompat.toJsonArray(requests.single().messages).toPairs())
         predict(16_384, "user-run-supplement-1")
         assertEquals(
             listOf("user" to log, "assistant" to "定位到缓存问题") + latest,
-            requests.last().messages.toPairs(),
+            AgentMessageCodecCompat.toJsonArray(requests.last().messages).toPairs(),
         )
     }
 
@@ -127,7 +127,7 @@ class InputPredictionGeneratorTest {
         generator.generate(config, listOf(summary), "完整回复", emptyMap())
         assertEquals(listOf(
             "assistant" to "完整回复", "user" to prompt,
-        ), requests.single().messages.toPairs())
+        ), AgentMessageCodecCompat.toJsonArray(requests.single().messages).toPairs())
     }
 
     @Test

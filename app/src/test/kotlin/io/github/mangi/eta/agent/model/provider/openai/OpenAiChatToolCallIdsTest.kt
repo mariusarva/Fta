@@ -17,6 +17,7 @@ import io.github.mangi.eta.agent.model.provider.AssistantBlockKind
 import io.github.mangi.eta.agent.model.provider.ProviderEvent
 import io.github.mangi.eta.agent.model.provider.ProviderRequest
 import io.github.mangi.eta.agent.model.AgentConversationCodec
+import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
 
 class OpenAiChatToolCallIdsTest {
     @Test
@@ -62,10 +63,10 @@ class OpenAiChatToolCallIdsTest {
         withProvider({ body }) { request ->
             val (first, firstEvents) = complete(request)
             val firstCalls = AgentConversationCodec.parseToolCalls(first)
-            val history = JSONArray(request.messages.toString())
+            val history = AgentMessageCodecCompat.toJsonArray(request.messages)
                 .put(AgentConversationCodec.assistantHistoryMessage(first, firstCalls))
                 .put(AgentConversationCodec.toolResultMessage(firstCalls.single(), AgentModelClient.ToolResult("完成")))
-            val (second, secondEvents) = complete(request.copy(messages = history))
+            val (second, secondEvents) = complete(request.copy(messages = AgentMessageCodecCompat.fromJsonArray(history)))
             val secondId = AgentConversationCodec.parseToolCalls(second).single().id
 
             assertNotEquals(firstCalls.single().id, secondId)
@@ -88,9 +89,9 @@ class OpenAiChatToolCallIdsTest {
             .put(delta(0, "call_unique", "zeroth", "{}"))
         val body = sse(calls, finish = true) + DONE
         withProvider({ body }) { request ->
-            val history = request.messages
+            val history = AgentMessageCodecCompat.toJsonArray(request.messages)
             appendBatch(history, "call_history")
-            val (message, events) = complete(request)
+            val (message, events) = complete(request.copy(messages = AgentMessageCodecCompat.fromJsonArray(history)))
             val parsed = AgentConversationCodec.parseToolCalls(message)
 
             assertEquals(listOf("zeroth", "second", "fourth", "seventh"), parsed.map { it.name })
@@ -114,15 +115,16 @@ class OpenAiChatToolCallIdsTest {
                 .put(delta(0, originalId, "original_collision", "{}"))
                 .put(delta(1, repairedId, "repaired_collision", "{}")), finish = true) + DONE
         }) { request ->
-            appendBatch(request.messages, "call_old")
-            appendBatch(request.messages, "call_old")
-            val before = request.messages.toString()
-            val (message, events) = complete(request)
+            val history = AgentMessageCodecCompat.toJsonArray(request.messages)
+            appendBatch(history, "call_old")
+            appendBatch(history, "call_old")
+            val before = history.toString()
+            val (message, events) = complete(request.copy(messages = AgentMessageCodecCompat.fromJsonArray(history)))
 
             assertEquals(2, sentIds.get().size)
             val newIds = AgentConversationCodec.parseToolCalls(message).map { it.id }
             assertTrue(newIds.none { it in sentIds.get() })
-            assertEquals(before, request.messages.toString())
+            assertEquals(before, history.toString())
             assertConsistentIds(message, events)
         }
     }
@@ -131,10 +133,12 @@ class OpenAiChatToolCallIdsTest {
     fun reservesOriginalHistoryIdsWhenCustomMessagesReplaceTheWireHistory() {
         val body = sse(delta(0, "call_original", "fixture_tool", "{}"), finish = true) + DONE
         withProvider({ body }) { request ->
-            appendBatch(request.messages, "call_original")
+            val history = AgentMessageCodecCompat.toJsonArray(request.messages)
+            appendBatch(history, "call_original")
             val replacement = JSONObject().put("messages", JSONArray()
                 .put(JSONObject().put("role", "user").put("content", "替代请求")))
             val (message, events) = complete(request.copy(
+                messages = AgentMessageCodecCompat.fromJsonArray(history),
                 config = request.config.copy(extraBodyJson = replacement.toString()),
             ))
             assertNotEquals("call_original", AgentConversationCodec.parseToolCalls(message).single().id)
@@ -145,7 +149,7 @@ class OpenAiChatToolCallIdsTest {
     private fun complete(request: ProviderRequest): Pair<JSONObject, List<ProviderEvent>> {
         val events = mutableListOf<ProviderEvent>()
         val response = OpenAiChatCompletionsProvider.complete(request, AgentRunController(), events::add)
-        return response.assistantMessage to events
+        return AgentMessageCodecCompat.toJsonObject(response.assistantMessage) to events
     }
 
     private fun assertConsistentIds(message: JSONObject, events: List<ProviderEvent>) {
@@ -201,8 +205,8 @@ class OpenAiChatToolCallIdsTest {
                     baseUrl = "http://127.0.0.1:${server.address.port}",
                     apiKey = "", model = "fixture-model", systemPrompt = "",
                 ),
-                messages = JSONArray().put(JSONObject().put("role", "user").put("content", "测试")),
-                tools = JSONArray(),
+                messages = AgentMessageCodecCompat.fromJsonArray(JSONArray().put(JSONObject().put("role", "user").put("content", "测试"))),
+                tools = emptyList(),
             ))
         } finally {
             server.stop(0)

@@ -7,6 +7,7 @@ import io.github.mangi.eta.agent.model.provider.AgentProviderClient
 import io.github.mangi.eta.agent.model.provider.EndpointKind
 import io.github.mangi.eta.agent.model.provider.ProviderCapabilities
 import io.github.mangi.eta.agent.model.provider.ProviderEvent
+import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
 import io.github.mangi.eta.agent.model.provider.ProviderRequest
 import io.github.mangi.eta.agent.model.provider.ProviderResponse
 import io.github.mangi.eta.agent.runtime.AgentRunController
@@ -541,7 +542,9 @@ class MindSignalAndPlannerGateTest {
                         runController: AgentRunController,
                         onEvent: (ProviderEvent) -> Unit,
                     ): ProviderResponse = ProviderResponse(
-                        JSONObject().put("role", "assistant").put("content", "not-a-json-object"),
+                        AgentMessageCodecCompat.assistantFromJsonObject(
+                            JSONObject().put("role", "assistant").put("content", "not-a-json-object"),
+                        ),
                     )
                 }
             },
@@ -564,12 +567,14 @@ class MindSignalAndPlannerGateTest {
                         runController: AgentRunController,
                         onEvent: (ProviderEvent) -> Unit,
                     ): ProviderResponse = ProviderResponse(
-                        JSONObject()
-                            .put("role", "assistant")
-                            .put(
-                                "content",
-                                """{"auto_resolved_dispatch_ids":[],"focus_updates":[],"memory_proposals":[],"research_tasks":[]}""",
-                            ),
+                        AgentMessageCodecCompat.assistantFromJsonObject(
+                            JSONObject()
+                                .put("role", "assistant")
+                                .put(
+                                    "content",
+                                    """{"auto_resolved_dispatch_ids":[],"focus_updates":[],"memory_proposals":[],"research_tasks":[]}""",
+                                ),
+                        ),
                     )
                 }
             },

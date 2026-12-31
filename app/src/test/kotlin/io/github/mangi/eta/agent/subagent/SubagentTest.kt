@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.subagent
 
 import io.github.mangi.eta.agent.model.AgentLoop
+import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.model.provider.AgentProviderClient
 import io.github.mangi.eta.agent.model.AgentToolCatalog
@@ -182,18 +183,22 @@ class SubagentTest {
                                 ),
                         )
                     return ProviderResponse(
-                        assistantMessage = JSONObject()
-                            .put("role", "assistant")
-                            .put("content", "")
-                            .put("finish_reason", "tool_calls")
-                            .put("tool_calls", toolCalls),
+                        assistantMessage = AgentMessageCodecCompat.assistantFromJsonObject(
+                            JSONObject()
+                                .put("role", "assistant")
+                                .put("content", "")
+                                .put("finish_reason", "tool_calls")
+                                .put("tool_calls", toolCalls),
+                        ),
                     )
                 }
                 return ProviderResponse(
-                    assistantMessage = JSONObject()
-                        .put("role", "assistant")
-                        .put("content", "汇总完成")
-                        .put("finish_reason", "stop"),
+                    assistantMessage = AgentMessageCodecCompat.assistantFromJsonObject(
+                        JSONObject()
+                            .put("role", "assistant")
+                            .put("content", "汇总完成")
+                            .put("finish_reason", "stop"),
+                    ),
                 )
             }
         }

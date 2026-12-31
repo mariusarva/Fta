@@ -23,6 +23,8 @@ import io.github.mangi.eta.agent.model.provider.ProviderRequest
 import io.github.mangi.eta.agent.model.provider.ProviderResponse
 import io.github.mangi.eta.agent.model.AgentContextCompactor
 import io.github.mangi.eta.agent.model.AgentConversationCodec
+import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
+import io.github.mangi.eta.agent.model.toOpenAiJsonArray
 import io.github.mangi.eta.agent.model.GeminiEphemeralState
 import io.github.mangi.eta.agent.model.SignedToolContext
 
@@ -70,8 +72,11 @@ class GeminiRuntimeIntegrationTest {
         val executed = mutableListOf<String>()
         var round = 0
         val provider = provider { request, _ ->
-            requests += GeminiInteractionsRequest.build(request.effectiveConfig, request.messages,
-                request.effectiveTools).getJSONArray("input")
+            requests += GeminiInteractionsRequest.build(
+                request.effectiveConfig,
+                AgentMessageCodecCompat.toJsonArray(request.messages),
+                request.effectiveTools.toOpenAiJsonArray(),
+            ).getJSONArray("input")
             if (round++ == 0) {
                 signedCall()
             } else {
@@ -124,14 +129,15 @@ class GeminiRuntimeIntegrationTest {
                 val expected = model == "gemini-3.8-flash"
                 AgentModelClient.complete(configured, "查询", AgentModelClient.ToolExecutor { error("不应执行") },
                     provider = provider { request, _ ->
-                        val names = (0 until request.tools.length()).map {
-                            request.tools.getJSONObject(it).getJSONObject("function").getString("name")
+                        val toolsJson = request.tools.toOpenAiJsonArray()
+                        val names = (0 until toolsJson.length()).map {
+                            toolsJson.getJSONObject(it).getJSONObject("function").getString("name")
                         }
                         assertEquals(!expected, "web_search" in names)
                         assertTrue("fetch_url" in names)
                         assertTrue("browser_use" in names)
-                        assertEquals(expected, request.messages.toString().contains("托管的 google_search"))
-                        JSONObject().put("content", "完成").put("finish_reason", "stop")
+                        assertEquals(expected, AgentMessageCodecCompat.toJsonArray(request.messages).toString().contains("托管的 google_search"))
+                        JSONObject().put("role", "assistant").put("content", "完成").put("finish_reason", "stop")
                     })
             }
         }
@@ -153,6 +159,6 @@ class GeminiRuntimeIntegrationTest {
             override val id = "fixture"
             override val capabilities = GeminiInteractionsProvider.capabilities
             override fun complete(request: ProviderRequest, runController: AgentRunController,
-                onEvent: (ProviderEvent) -> Unit) = ProviderResponse(block(request, onEvent))
+                onEvent: (ProviderEvent) -> Unit) = ProviderResponse(AgentMessageCodecCompat.assistantFromJsonObject(block(request, onEvent)))
         }
 }

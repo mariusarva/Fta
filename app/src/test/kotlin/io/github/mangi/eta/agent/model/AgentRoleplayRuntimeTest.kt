@@ -27,7 +27,8 @@ class AgentRoleplayRuntimeTest {
         val controller = AgentRunController()
         controller.steer("后一条补充")
         val provider = provider { request ->
-            val users = (0 until request.messages.length()).map { request.messages.getJSONObject(it) }
+            val requestMessages = AgentMessageCodecCompat.toJsonArray(request.messages)
+            val users = (0 until requestMessages.length()).map { requestMessages.getJSONObject(it) }
                 .filter { it.optString("role") == "user" }
             assertEquals(listOf("user-next-supplement-7", "user-next-supplement-8"),
                 users.map { it.getString("_eta_message_id") })
@@ -45,15 +46,16 @@ class AgentRoleplayRuntimeTest {
     fun characterReplacesIdentityButKeepsAgentToolsAndRealMemoryReadOnly() {
         val context = roleplay()
         val provider = provider { request ->
-            val text = request.messages.toString()
+            val text = AgentMessageCodecCompat.toJsonArray(request.messages).toString()
             assertTrue(text.contains("林舟"))
             assertTrue(text.contains("工具合同"))
             assertFalse(text.contains("你是 Fta。"))
             assertFalse(text.contains("PROVIDER_IDENTITY"))
             assertFalse(text.contains("现实工具操作仍由 Fta 完成"))
             assertTrue(text.contains("执行现实任务时也保持角色的身份和语气"))
-            val names = (0 until request.tools.length()).map {
-                request.tools.getJSONObject(it).getJSONObject("function").getString("name")
+            val toolsJson = request.tools.toOpenAiJsonArray()
+            val names = (0 until toolsJson.length()).map {
+                toolsJson.getJSONObject(it).getJSONObject("function").getString("name")
             }
             assertTrue("observe_screen" in names)
             assertTrue("memory_get" in names)
@@ -76,10 +78,10 @@ class AgentRoleplayRuntimeTest {
         var snapshots = 0
         val provider = provider { request ->
             assertEquals(ProviderRequestPurpose.REPLY_REWRITE, request.purpose)
-            assertEquals(0, request.effectiveTools.length())
+            assertEquals(0, request.effectiveTools.size)
             assertFalse(request.effectiveConfig.hostedWebSearchEnabled)
             assertEquals("", request.effectiveConfig.extraBodyJson)
-            assertTrue(request.messages.toString().contains("原来的实际结果"))
+            assertTrue(AgentMessageCodecCompat.toJsonArray(request.messages).toString().contains("原来的实际结果"))
             reply("改写后的结果")
         }
         val result = AgentModelClient.complete(
@@ -98,11 +100,13 @@ class AgentRoleplayRuntimeTest {
         var executions = 0
         var transcriptCommits = 0
         val provider = provider {
-            ProviderResponse(JSONObject().put("role", "assistant").put("content", "")
-                .put("finish_reason", "tool_calls")
-                .put("tool_calls", JSONArray().put(JSONObject().put("id", "danger")
-                    .put("type", "function").put("function", JSONObject().put("name", "get_current_context")
-                        .put("arguments", "{}")))))
+            ProviderResponse(AgentMessageCodecCompat.assistantFromJsonObject(
+                JSONObject().put("role", "assistant").put("content", "")
+                    .put("finish_reason", "tool_calls")
+                    .put("tool_calls", JSONArray().put(JSONObject().put("id", "danger")
+                        .put("type", "function").put("function", JSONObject().put("name", "get_current_context")
+                            .put("arguments", "{}"))))
+            ))
         }
         val failure = assertThrows(AgentModelExecutionException::class.java) {
             AgentModelClient.complete(
@@ -206,7 +210,7 @@ class AgentRoleplayRuntimeTest {
     fun roleplaySummarySeparatesStoryFromRealExecution() {
         val provider = provider { request ->
             assertEquals(ProviderRequestPurpose.COMPACTION, request.purpose)
-            assertTrue(request.messages.toString().contains("虚构剧情与真实设备操作分开记录"))
+            assertTrue(AgentMessageCodecCompat.toJsonArray(request.messages).toString().contains("虚构剧情与真实设备操作分开记录"))
             reply("剧情：二人在塔下相识。现实：尚未执行设备操作。")
         }
         val messages = JSONArray().put(JSONObject().put("role", "system").put("content", "固定规则"))
@@ -230,8 +234,8 @@ class AgentRoleplayRuntimeTest {
         systemPrompt = "PROVIDER_IDENTITY", browserTools = false,
     )
 
-    private fun reply(text: String) = ProviderResponse(JSONObject()
-        .put("role", "assistant").put("content", text).put("finish_reason", "stop"))
+    private fun reply(text: String) = ProviderResponse(AgentMessageCodecCompat.assistantFromJsonObject(JSONObject()
+        .put("role", "assistant").put("content", text).put("finish_reason", "stop")))
 
     private fun provider(block: (ProviderRequest) -> ProviderResponse) = object : AgentProviderClient {
         override val id = "fixture"

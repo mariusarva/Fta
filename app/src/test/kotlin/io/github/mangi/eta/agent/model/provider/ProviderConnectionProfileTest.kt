@@ -20,7 +20,7 @@ class ProviderConnectionProfileTest {
             openAiEndpointMode = OpenAiEndpointMode.CHAT_COMPLETIONS,
             authMode = ProviderAuthModes.OPENAI_CHATGPT,
         )
-        val effective = ProviderRequest(original, JSONArray(), JSONArray()).effectiveConfig
+        val effective = ProviderRequest(original, emptyList(), emptyList()).effectiveConfig
         assertEquals("https://chatgpt.com/backend-api/codex", effective.baseUrl)
         assertEquals(OpenAiEndpointMode.RESPONSES, effective.openAiEndpointMode)
         assertEquals("", effective.apiKey)
@@ -31,7 +31,7 @@ class ProviderConnectionProfileTest {
     @Test
     fun ApiKeyProjectionKeepsCustomEndpointAndCredentials() {
         val original = config().copy(baseUrl = "https://custom-gateway.example/v1", apiKey = "api-fixture")
-        assertEquals(original, ProviderRequest(original, JSONArray(), JSONArray()).effectiveConfig)
+        assertEquals(original, ProviderRequest(original, emptyList(), emptyList()).effectiveConfig)
     }
 
     @Test
@@ -40,7 +40,7 @@ class ProviderConnectionProfileTest {
             authMode = ProviderAuthModes.XAI_GROK,
             openAiEndpointMode = OpenAiEndpointMode.CHAT_COMPLETIONS,
         )
-        val effective = ProviderRequest(original, JSONArray(), JSONArray()).effectiveConfig
+        val effective = ProviderRequest(original, emptyList(), emptyList()).effectiveConfig
         assertEquals(OpenAiEndpointMode.RESPONSES, effective.openAiEndpointMode)
         assertEquals("https://cli-chat-proxy.grok.com/v1", effective.baseUrl)
         assertEquals(OpenAiResponsesProvider, ProviderClientFactory.getClient(original))

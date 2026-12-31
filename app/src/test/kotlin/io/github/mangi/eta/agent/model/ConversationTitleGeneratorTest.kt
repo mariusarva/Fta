@@ -55,10 +55,12 @@ class ConversationTitleGeneratorTest {
     )
 
     private fun textReply(text: String, finish: String = "stop") = ProviderResponse(
-        JSONObject()
-            .put("role", "assistant")
-            .put("content", text)
-            .put("finish_reason", finish),
+        AgentMessageCodecCompat.assistantFromJsonObject(
+            JSONObject()
+                .put("role", "assistant")
+                .put("content", text)
+                .put("finish_reason", finish),
+        ),
     )
 
     @Test
@@ -83,12 +85,12 @@ class ConversationTitleGeneratorTest {
         assertEquals("崩溃日志原因分析", title)
         val request = requests.single()
         assertEquals(ProviderRequestPurpose.TITLE_GENERATION, request.purpose)
-        assertEquals(0, request.effectiveTools.length())
+        assertEquals(0, request.effectiveTools.size)
         assertEquals(
             ConversationTitleGenerator.SYSTEM_PROMPT,
-            request.messages.getJSONObject(0).getString("content"),
+            AgentMessageCodecCompat.toJsonArray(request.messages).getJSONObject(0).getString("content"),
         )
-        val userPayload = request.messages.getJSONObject(1).getString("content")
+        val userPayload = AgentMessageCodecCompat.toJsonArray(request.messages).getJSONObject(1).getString("content")
         assertTrue(userPayload.contains("帮我分析这个崩溃日志的原因"))
         assertTrue(!userPayload.contains("/sdcard/Download/crash.txt"))
     }
@@ -123,7 +125,7 @@ class ConversationTitleGeneratorTest {
         val title = generator { _, _ -> textReply("植物品种识别") }
             .generate(userPrompt = "", assistantReply = "这张照片里的植物是龟背竹。")
         assertEquals("植物品种识别", title)
-        val userPayload = requests.single().messages.getJSONObject(1).getString("content")
+        val userPayload = AgentMessageCodecCompat.toJsonArray(requests.single().messages).getJSONObject(1).getString("content")
         assertTrue(userPayload.contains("[Sent image attachment]"))
         assertTrue(userPayload.contains("龟背竹"))
     }

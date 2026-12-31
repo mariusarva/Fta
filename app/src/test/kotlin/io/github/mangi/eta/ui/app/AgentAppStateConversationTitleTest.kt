@@ -1,6 +1,7 @@
 package io.github.mangi.eta.ui.app
 
 import android.content.Context
+import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
 import io.github.mangi.eta.agent.model.ConversationTitleGenerator
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.model.provider.AgentProviderClient
@@ -436,10 +437,12 @@ class AgentAppStateConversationTitleTest {
                         calls.incrementAndGet()
                         val title = nextTitle()
                         return ProviderResponse(
-                            JSONObject()
-                                .put("role", "assistant")
-                                .put("content", title.orEmpty())
-                                .put("finish_reason", if (title == null) "length" else "stop"),
+                            AgentMessageCodecCompat.assistantFromJsonObject(
+                                JSONObject()
+                                    .put("role", "assistant")
+                                    .put("content", title.orEmpty())
+                                    .put("finish_reason", if (title == null) "length" else "stop"),
+                            ),
                         )
                     }
                 }

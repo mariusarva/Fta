@@ -22,9 +22,13 @@ class AssistantScreenContextProjectionTest {
             override val capabilities = ProviderCapabilities(EndpointKind.CHAT_COMPLETIONS, true, true, true, true, false, false)
             override fun complete(request: ProviderRequest, runController: AgentRunController, onEvent: (ProviderEvent) -> Unit): ProviderResponse {
                 received = true
-                assertTrue(request.messages.toString().contains("PRIVATE_SCREEN_TEXT"))
-                assertFalse(request.messages.toString().contains("_eta_assistant_screen_context"))
-                return ProviderResponse(JSONObject().put("role", "assistant").put("content", "这是测试页面").put("finish_reason", "stop"))
+                assertTrue(AgentMessageCodecCompat.toJsonArray(request.messages).toString().contains("PRIVATE_SCREEN_TEXT"))
+                assertFalse(AgentMessageCodecCompat.toJsonArray(request.messages).toString().contains("_eta_assistant_screen_context"))
+                return ProviderResponse(
+                    AgentMessageCodecCompat.assistantFromJsonObject(
+                        JSONObject().put("role", "assistant").put("content", "这是测试页面").put("finish_reason", "stop"),
+                    ),
+                )
             }
         }
         val result = AgentModelClient.complete(

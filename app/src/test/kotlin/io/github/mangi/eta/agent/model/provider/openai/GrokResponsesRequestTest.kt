@@ -21,6 +21,8 @@ import io.github.mangi.eta.agent.model.provider.ProviderClientFactory
 import io.github.mangi.eta.agent.model.provider.ProviderRequest
 import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
 import io.github.mangi.eta.agent.model.AgentConversationCodec
+import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
+import io.github.mangi.eta.agent.model.AgentToolDefinition
 import io.github.mangi.eta.agent.model.AgentToolCatalog
 import io.github.mangi.eta.agent.model.ResponsesEphemeralState
 
@@ -37,7 +39,7 @@ class GrokResponsesRequestTest {
             customBody = listOf(CustomBody("model", JsonPrimitive("custom-fixture"))),
         )
         val http = OpenAiResponsesProvider.buildHttpRequest(
-            ProviderRequest(original, userMessages(), JSONArray()),
+            ProviderRequest(original, AgentMessageCodecCompat.fromJsonArray(userMessages()), emptyList()),
         )
         val body = http.jsonBody()
 
@@ -74,7 +76,7 @@ class GrokResponsesRequestTest {
 
         for (hostedSearch in listOf(false, true)) {
             val body = OpenAiResponsesProvider.buildHttpRequest(
-                ProviderRequest(config().copy(hostedWebSearchEnabled = hostedSearch), userMessages(), catalog),
+                ProviderRequest(config().copy(hostedWebSearchEnabled = hostedSearch), AgentMessageCodecCompat.fromJsonArray(userMessages()), AgentToolDefinition.fromJsonArray(catalog)),
             ).jsonBody()
             val tools = body.getJSONArray("tools").objects()
             val projectedFunctions = tools.filter { it.getString("type") == "function" }
@@ -113,7 +115,7 @@ class GrokResponsesRequestTest {
         )
         for (purpose in ProviderRequestPurpose.entries.filter { it != ProviderRequestPurpose.CHAT }) {
             val body = OpenAiResponsesProvider.buildHttpRequest(
-                ProviderRequest(configured, userMessages(), fullToolCatalog(), purpose = purpose),
+                ProviderRequest(configured, AgentMessageCodecCompat.fromJsonArray(userMessages()), AgentToolDefinition.fromJsonArray(fullToolCatalog()), purpose = purpose),
             ).jsonBody()
 
             if (purpose == ProviderRequestPurpose.COMPACTION) {
@@ -150,7 +152,7 @@ class GrokResponsesRequestTest {
         )
         val messages = userMessages().put(history).put(result)
         val input = OpenAiResponsesProvider.buildHttpRequest(
-            ProviderRequest(config(), messages, fullToolCatalog()),
+            ProviderRequest(config(), AgentMessageCodecCompat.fromJsonArray(messages), AgentToolDefinition.fromJsonArray(fullToolCatalog())),
         ).jsonBody().getJSONArray("input")
 
         assertEquals(
@@ -187,7 +189,7 @@ class GrokResponsesRequestTest {
                 apiKey = "api-key-fixture",
                 extraBodyJson = """{"temperature":0.2,"max_output_tokens":128}""",
             )
-            val http = OpenAiResponsesProvider.buildHttpRequest(ProviderRequest(apiConfig, userMessages(), JSONArray()))
+            val http = OpenAiResponsesProvider.buildHttpRequest(ProviderRequest(apiConfig, AgentMessageCodecCompat.fromJsonArray(userMessages()), emptyList()))
             val body = http.jsonBody()
 
             assertEquals("$baseUrl/responses", http.url.toString())
@@ -207,7 +209,7 @@ class GrokResponsesRequestTest {
         val original = catalog.toString()
         fun request(mode: String) = OpenAiResponsesProvider.buildHttpRequest(ProviderRequest(
             config().copy(authMode = mode, openAiEndpointMode = OpenAiEndpointMode.RESPONSES),
-            userMessages(), catalog,
+            AgentMessageCodecCompat.fromJsonArray(userMessages()), AgentToolDefinition.fromJsonArray(catalog),
         )).jsonBody().getJSONArray("tools")
         val modes = listOf(ProviderAuthModes.API_KEY, ProviderAuthModes.OPENAI_CHATGPT, ProviderAuthModes.XAI_GROK)
         val projectedByMode = modes.associateWith(::request)

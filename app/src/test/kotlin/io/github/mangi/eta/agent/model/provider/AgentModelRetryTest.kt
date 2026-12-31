@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.model.provider
 
+import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
 import io.github.mangi.eta.agent.runtime.AgentRunCancelledException
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import org.json.JSONArray
@@ -137,7 +138,7 @@ class AgentModelRetryTest {
         initialRound = 1,
         request = ProviderRequest(
             AgentModelClient.ModelConfig(baseUrl = "https://example.invalid", apiKey = "test-key", model = "test-model", systemPrompt = ""),
-            JSONArray(), JSONArray(),
+            emptyList(), emptyList(),
         ),
         provider = provider,
         controller = controller,
@@ -146,7 +147,11 @@ class AgentModelRetryTest {
         discardAttemptReasoning = {},
     )
 
-    private fun response() = ProviderResponse(JSONObject().put("content", "完成").put("finish_reason", "stop"))
+    private fun response() = ProviderResponse(
+        AgentMessageCodecCompat.assistantFromJsonObject(
+            JSONObject().put("role", "assistant").put("content", "完成").put("finish_reason", "stop"),
+        ),
+    )
 
     private fun provider(action: (ProviderRequest, (ProviderEvent) -> Unit) -> ProviderResponse) =
         object : AgentProviderClient {

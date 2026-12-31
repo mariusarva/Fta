@@ -2,6 +2,7 @@ package io.github.mangi.eta.ui.app
 
 import android.content.Context
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
+import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
 import io.github.mangi.eta.agent.model.InputPredictionGenerator
 import io.github.mangi.eta.agent.model.provider.AgentProviderClient
 import io.github.mangi.eta.agent.model.provider.openai.OpenAiChatCompletionsProvider
@@ -96,7 +97,7 @@ class AgentAppStateConversationLoadingTest {
                     onEvent: (ProviderEvent) -> Unit,
                 ): ProviderResponse {
                     val call = calls.incrementAndGet()
-                    val messages = request.messages
+                    val messages = AgentMessageCodecCompat.toJsonArray(request.messages)
                     val userTexts = (0 until messages.length()).mapNotNull { index ->
                         val item = messages.optJSONObject(index) ?: return@mapNotNull null
                         item.optString("content").takeIf { item.optString("role") == "user" }
@@ -109,10 +110,12 @@ class AgentAppStateConversationLoadingTest {
                         check(cancelled.await(10, TimeUnit.SECONDS))
                     }
                     return ProviderResponse(
-                        JSONObject()
-                            .put("role", "assistant")
-                            .put("content", """{"suggestion":"预测$call"}""")
-                            .put("finish_reason", "stop")
+                        AgentMessageCodecCompat.assistantFromJsonObject(
+                            JSONObject()
+                                .put("role", "assistant")
+                                .put("content", """{"suggestion":"预测$call"}""")
+                                .put("finish_reason", "stop"),
+                        ),
                     )
                 }
             }

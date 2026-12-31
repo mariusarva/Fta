@@ -15,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.model.provider.AssistantBlockKind
 import io.github.mangi.eta.agent.model.provider.ProviderEvent
@@ -53,9 +54,9 @@ class OpenAiChatCompletionsProviderTest {
                 }
             }
 
-            assertEquals("先分析，再回答。", response.assistantMessage.getString("reasoning_content"))
+            assertEquals("先分析，再回答。", AgentMessageCodecCompat.toJsonObject(response.assistantMessage).getString("reasoning_content"))
             assertTrue(endedBeforeTail.get())
-            assertEquals("最终答案", response.assistantMessage.getString("content"))
+            assertEquals("最终答案", AgentMessageCodecCompat.toJsonObject(response.assistantMessage).getString("content"))
             assertEquals(listOf("先分析，", "再回答。"), events.filterIsInstance<ProviderEvent.BlockDelta>()
                 .filter { it.kind == AssistantBlockKind.THINKING }.map { it.delta })
             assertEquals(listOf(AssistantBlockKind.THINKING, AssistantBlockKind.TEXT),
@@ -84,7 +85,7 @@ class OpenAiChatCompletionsProviderTest {
             val events = mutableListOf<ProviderEvent>()
             val response = OpenAiChatCompletionsProvider.complete(providerRequest(baseUrl), AgentRunController(), events::add)
 
-            assertEquals("第一段第二段第三段摘要", response.assistantMessage.getString("reasoning_content"))
+            assertEquals("第一段第二段第三段摘要", AgentMessageCodecCompat.toJsonObject(response.assistantMessage).getString("reasoning_content"))
             assertEquals(listOf("第一段", "第二段", "第三段摘要"), events.filterIsInstance<ProviderEvent.BlockDelta>()
                 .filter { it.kind == AssistantBlockKind.THINKING }.map { it.delta })
             assertEquals("第一段第二段第三段摘要", events.filterIsInstance<ProviderEvent.BlockEnd>()
@@ -100,8 +101,8 @@ class OpenAiChatCompletionsProviderTest {
             payload.lines().joinToString("\r\n") { "data: $it" } + "\r\n\r\ndata: [DONE]\r\n\r\n"
         withSseServer(body) { baseUrl ->
             val response = OpenAiChatCompletionsProvider.complete(providerRequest(baseUrl), AgentRunController())
-            assertEquals("分析\n继续", response.assistantMessage.getString("reasoning_content"))
-            assertEquals("答案", response.assistantMessage.getString("content"))
+            assertEquals("分析\n继续", AgentMessageCodecCompat.toJsonObject(response.assistantMessage).getString("reasoning_content"))
+            assertEquals("答案", AgentMessageCodecCompat.toJsonObject(response.assistantMessage).getString("content"))
         }
     }
 
@@ -121,7 +122,7 @@ class OpenAiChatCompletionsProviderTest {
                 onEvent = events::add
             )
 
-            assertEquals("Hello", response.assistantMessage.getString("content"))
+            assertEquals("Hello", AgentMessageCodecCompat.toJsonObject(response.assistantMessage).getString("content"))
             assertEquals(
                 "Hello",
                 events.filterIsInstance<ProviderEvent.BlockDelta>()
@@ -196,7 +197,7 @@ class OpenAiChatCompletionsProviderTest {
                 onEvent = events::add
             )
 
-            assertEquals("完成", response.assistantMessage.getString("content"))
+            assertEquals("完成", AgentMessageCodecCompat.toJsonObject(response.assistantMessage).getString("content"))
             assertEquals(
                 12,
                 events.filterIsInstance<ProviderEvent.Usage>().single().usage.contextTokens
@@ -333,13 +334,13 @@ class OpenAiChatCompletionsProviderTest {
                 onEvent = events::add
             )
 
-            val toolCall = response.assistantMessage
+            val toolCall = AgentMessageCodecCompat.toJsonObject(response.assistantMessage)
                 .getJSONArray("tool_calls")
                 .getJSONObject(0)
             assertEquals("call_1", toolCall.getString("id"))
             assertEquals("terminal", toolCall.getJSONObject("function").getString("name"))
             assertEquals("{\"a\":1}", toolCall.getJSONObject("function").getString("arguments"))
-            assertEquals("需要调用工具。", response.assistantMessage.getString("reasoning_content"))
+            assertEquals("需要调用工具。", AgentMessageCodecCompat.toJsonObject(response.assistantMessage).getString("reasoning_content"))
             assertEquals(
                 "需要调用工具。",
                 events.filterIsInstance<ProviderEvent.BlockDelta>()
@@ -388,8 +389,8 @@ class OpenAiChatCompletionsProviderTest {
                 onEvent = events::add
             )
 
-            assertEquals("结果", response.assistantMessage.getString("content"))
-            assertEquals("先分析", response.assistantMessage.getString("reasoning_content"))
+            assertEquals("结果", AgentMessageCodecCompat.toJsonObject(response.assistantMessage).getString("content"))
+            assertEquals("先分析", AgentMessageCodecCompat.toJsonObject(response.assistantMessage).getString("reasoning_content"))
             val parsedUsage = events.filterIsInstance<ProviderEvent.Usage>().single().usage
             assertEquals(18, parsedUsage.contextTokens)
             assertEquals(10, parsedUsage.inputTokens)
@@ -515,8 +516,8 @@ class OpenAiChatCompletionsProviderTest {
                     terminalTools = true
                 )
             ),
-            messages = JSONArray().put(JSONObject().put("role", "user").put("content", "hi")),
-            tools = JSONArray()
+            messages = AgentMessageCodecCompat.fromJsonArray(JSONArray().put(JSONObject().put("role", "user").put("content", "hi"))),
+            tools = emptyList()
         )
 
     private fun sseChunk(delta: JSONObject?, finishReason: String? = null): String {

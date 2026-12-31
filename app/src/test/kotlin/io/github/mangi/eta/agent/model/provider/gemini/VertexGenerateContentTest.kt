@@ -36,6 +36,8 @@ import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
 import io.github.mangi.eta.agent.model.provider.ProviderResponse
 import io.github.mangi.eta.agent.model.provider.ProviderUrls
 import io.github.mangi.eta.agent.model.AgentConversationCodec
+import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
+import io.github.mangi.eta.agent.model.toOpenAiJsonArray
 import io.github.mangi.eta.agent.model.GeminiEphemeralState
 import io.github.mangi.eta.agent.model.SignedToolContext
 
@@ -304,18 +306,23 @@ class VertexGenerateContentTest {
                 runController: AgentRunController,
                 onEvent: (ProviderEvent) -> Unit,
             ): ProviderResponse {
-                assertTrue((0 until request.tools.length()).any { index ->
-                    request.tools.getJSONObject(index).getJSONObject("function").optString("name") == "web_search"
+                val toolsJson = request.tools.toOpenAiJsonArray()
+                assertTrue((0 until toolsJson.length()).any { index ->
+                    toolsJson.getJSONObject(index).getJSONObject("function").optString("name") == "web_search"
                 })
                 sent += VertexGenerateContentRequest.build(
-                    request.effectiveConfig, request.messages, request.effectiveTools, request.purpose, request.toolResultImages,
+                    request.effectiveConfig,
+                    AgentMessageCodecCompat.toJsonArray(request.messages),
+                    request.effectiveTools.toOpenAiJsonArray(),
+                    request.purpose,
+                    request.toolResultImages,
                 ).getJSONArray("contents")
                 val chunk = when (sent.size) {
                     1 -> """{"candidates":[{"content":{"parts":[{"functionCall":{"id":"a","name":"capture_a"},"thoughtSignature":"sig1"},{"functionCall":{"id":"b","name":"capture_b"}}]},"finishReason":"STOP"}]}"""
                     2 -> """{"candidates":[{"content":{"parts":[{"functionCall":{"id":"a","name":"capture_b"},"thoughtSignature":"sig2"}]},"finishReason":"STOP"}]}"""
                     else -> """{"candidates":[{"content":{"parts":[{"text":"已完成"}]},"finishReason":"STOP"}]}"""
                 }
-                return ProviderResponse(VertexGenerateContentStream(onEvent).read(sseChunk(chunk).byteInputStream(), runController))
+                return ProviderResponse(AgentMessageCodecCompat.assistantFromJsonObject(VertexGenerateContentStream(onEvent).read(sseChunk(chunk).byteInputStream(), runController)))
             }
         }
         val tools = JSONArray()
@@ -413,8 +420,8 @@ class VertexGenerateContentTest {
         try {
             val request = ProviderRequest(
                 config().copy(baseUrl = "http://127.0.0.1:${server.address.port}/v1beta1", vertexProject = ""),
-                JSONArray().put(AgentConversationCodec.userTextMessage("你好")),
-                JSONArray(),
+                AgentMessageCodecCompat.fromJsonArray(JSONArray().put(AgentConversationCodec.userTextMessage("你好"))),
+                emptyList(),
             )
             for (httpStatus in listOf(404, 307)) {
                 nextStatus.set(httpStatus)
@@ -425,7 +432,7 @@ class VertexGenerateContentTest {
             }
             nextStatus.set(200)
             val response = VertexGenerateContentProvider.complete(request, AgentRunController()) {}
-            assertEquals("已完成", response.assistantMessage.getString("content"))
+            assertEquals("已完成", AgentMessageCodecCompat.toJsonObject(response.assistantMessage).getString("content"))
             assertEquals(List(3) { "/v1beta1/publishers/google/models/gemini-4-hydrogen:streamGenerateContent?alt=sse" }, requestedPaths)
         } finally {
             server.stop(0)

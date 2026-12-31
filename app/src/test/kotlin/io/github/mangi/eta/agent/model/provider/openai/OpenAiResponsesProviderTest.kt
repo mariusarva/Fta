@@ -29,6 +29,7 @@ import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.model.provider.AssistantBlockKind
 import io.github.mangi.eta.agent.model.provider.ProviderEvent
 import io.github.mangi.eta.agent.model.provider.ProviderRequest
+import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
 import io.github.mangi.eta.agent.model.AgentWebToolCatalog
 import io.github.mangi.eta.agent.model.ResponsesEphemeralState
 
@@ -105,8 +106,8 @@ class OpenAiResponsesProviderTest {
             val result = OpenAiResponsesProvider.complete(
                 ProviderRequest(
                     config(baseUrl),
-                    JSONArray().put(JSONObject().put("role", "user").put("content", "测试推理")),
-                    JSONArray(),
+                    AgentMessageCodecCompat.fromJsonArray(JSONArray().put(JSONObject().put("role", "user").put("content", "测试推理"))),
+                    emptyList(),
                 ),
                 AgentRunController(),
             ) { event ->
@@ -128,11 +129,11 @@ class OpenAiResponsesProviderTest {
                 .filter { it.kind == AssistantBlockKind.THINKING }.single()
             assertEquals(reasoningText, end.content)
             assertFalse(end.replaceContent)
-            assertEquals(reasoningText, result.assistantMessage.getString("reasoning_content"))
-            assertEquals("答案", result.assistantMessage.getString("content"))
+            assertEquals(reasoningText, AgentMessageCodecCompat.toJsonObject(result.assistantMessage).getString("reasoning_content"))
+            assertEquals("答案", AgentMessageCodecCompat.toJsonObject(result.assistantMessage).getString("content"))
             assertEquals(
                 nativeItem.toString(),
-                ResponsesEphemeralState.outputItems(result.assistantMessage)?.getJSONObject(0)?.toString(),
+                ResponsesEphemeralState.outputItems(AgentMessageCodecCompat.toJsonObject(result.assistantMessage))?.getJSONObject(0)?.toString(),
             )
         }
     }
@@ -171,14 +172,14 @@ class OpenAiResponsesProviderTest {
             val result = OpenAiResponsesProvider.complete(
                 ProviderRequest(
                     config(baseUrl),
-                    JSONArray().put(JSONObject().put("role", "user").put("content", "测试推理")),
-                    JSONArray(),
+                    AgentMessageCodecCompat.fromJsonArray(JSONArray().put(JSONObject().put("role", "user").put("content", "测试推理"))),
+                    emptyList(),
                 ),
                 AgentRunController(),
                 events::add,
             )
 
-            assertEquals("第一段\n第二段补全", result.assistantMessage.getString("reasoning_content"))
+            assertEquals("第一段\n第二段补全", AgentMessageCodecCompat.toJsonObject(result.assistantMessage).getString("reasoning_content"))
             val corrections = events.filterIsInstance<ProviderEvent.BlockEnd>().filter { it.replaceContent }
             assertEquals(1, corrections.size)
             assertEquals(0, corrections.single().index)
@@ -367,18 +368,18 @@ class OpenAiResponsesProviderTest {
             val result = OpenAiResponsesProvider.complete(
                 request = ProviderRequest(
                     config = config(baseUrl),
-                    messages = JSONArray().put(JSONObject().put("role", "user").put("content", "你好")),
-                    tools = JSONArray(),
+                    messages = AgentMessageCodecCompat.fromJsonArray(JSONArray().put(JSONObject().put("role", "user").put("content", "你好"))),
+                    tools = emptyList(),
                 ),
                 runController = AgentRunController(),
                 onEvent = events::add,
             )
 
             assertTrue(requestBody.get().contains("\"store\":false"))
-            assertEquals("完整摘要", result.assistantMessage.getString("reasoning_content"))
-            assertTrue(result.assistantMessage.getString("content").contains("[[1]]"))
-            assertEquals("call_1", result.assistantMessage.getJSONArray("tool_calls").getJSONObject(0).getString("id"))
-            assertNotNull(ResponsesEphemeralState.outputItems(result.assistantMessage))
+            assertEquals("完整摘要", AgentMessageCodecCompat.toJsonObject(result.assistantMessage).getString("reasoning_content"))
+            assertTrue(AgentMessageCodecCompat.toJsonObject(result.assistantMessage).getString("content").contains("[[1]]"))
+            assertEquals("call_1", AgentMessageCodecCompat.toJsonObject(result.assistantMessage).getJSONArray("tool_calls").getJSONObject(0).getString("id"))
+            assertNotNull(ResponsesEphemeralState.outputItems(AgentMessageCodecCompat.toJsonObject(result.assistantMessage)))
             assertEquals(1, events.filterIsInstance<ProviderEvent.HostedToolStarted>().size)
             assertEquals(1, events.filterIsInstance<ProviderEvent.HostedToolFinished>().size)
             val usage = events.filterIsInstance<ProviderEvent.Usage>().single().usage
@@ -410,16 +411,16 @@ class OpenAiResponsesProviderTest {
             val result = OpenAiResponsesProvider.complete(
                 ProviderRequest(
                     config(baseUrl),
-                    JSONArray().put(JSONObject().put("role", "user").put("content", "你好")),
-                    JSONArray(),
+                    AgentMessageCodecCompat.fromJsonArray(JSONArray().put(JSONObject().put("role", "user").put("content", "你好"))),
+                    emptyList(),
                 ),
                 AgentRunController(),
             )
 
-            assertEquals("你好世界", result.assistantMessage.getString("content"))
-            assertEquals("简要分析", result.assistantMessage.getString("reasoning_content"))
-            assertEquals("stop", result.assistantMessage.getString("finish_reason"))
-            assertNull(ResponsesEphemeralState.outputItems(result.assistantMessage))
+            assertEquals("你好世界", AgentMessageCodecCompat.toJsonObject(result.assistantMessage).getString("content"))
+            assertEquals("简要分析", AgentMessageCodecCompat.toJsonObject(result.assistantMessage).getString("reasoning_content"))
+            assertEquals("stop", AgentMessageCodecCompat.toJsonObject(result.assistantMessage).getString("finish_reason"))
+            assertNull(ResponsesEphemeralState.outputItems(AgentMessageCodecCompat.toJsonObject(result.assistantMessage)))
         }
     }
 
@@ -478,14 +479,14 @@ class OpenAiResponsesProviderTest {
             val result = OpenAiResponsesProvider.complete(
                 ProviderRequest(
                     config(baseUrl),
-                    JSONArray().put(JSONObject().put("role", "user").put("content", "搜索")),
-                    JSONArray(),
+                    AgentMessageCodecCompat.fromJsonArray(JSONArray().put(JSONObject().put("role", "user").put("content", "搜索"))),
+                    emptyList(),
                 ),
                 AgentRunController(),
                 events::add,
             )
 
-            assertEquals("我先查一下。这是最终答案。", result.assistantMessage.getString("content"))
+            assertEquals("我先查一下。这是最终答案。", AgentMessageCodecCompat.toJsonObject(result.assistantMessage).getString("content"))
             assertEquals(
                 listOf(
                     "start:THINKING:0",
@@ -547,18 +548,18 @@ class OpenAiResponsesProviderTest {
             val result = OpenAiResponsesProvider.complete(
                 ProviderRequest(
                     config(baseUrl),
-                    JSONArray().put(JSONObject().put("role", "user").put("content", "读取设备")),
-                    JSONArray(),
+                    AgentMessageCodecCompat.fromJsonArray(JSONArray().put(JSONObject().put("role", "user").put("content", "读取设备"))),
+                    emptyList(),
                 ),
                 AgentRunController(),
             )
 
-            val call = result.assistantMessage.getJSONArray("tool_calls").getJSONObject(0)
+            val call = AgentMessageCodecCompat.toJsonObject(result.assistantMessage).getJSONArray("tool_calls").getJSONObject(0)
             assertEquals("call_1", call.getString("id"))
             assertEquals("device_info", call.getJSONObject("function").getString("name"))
             assertEquals("{\"detail\":true}", call.getJSONObject("function").getString("arguments"))
-            assertEquals("tool_calls", result.assistantMessage.getString("finish_reason"))
-            assertNull(ResponsesEphemeralState.outputItems(result.assistantMessage))
+            assertEquals("tool_calls", AgentMessageCodecCompat.toJsonObject(result.assistantMessage).getString("finish_reason"))
+            assertNull(ResponsesEphemeralState.outputItems(AgentMessageCodecCompat.toJsonObject(result.assistantMessage)))
         }
     }
 
@@ -569,8 +570,8 @@ class OpenAiResponsesProviderTest {
                 OpenAiResponsesProvider.complete(
                     ProviderRequest(
                         config(baseUrl),
-                        JSONArray().put(JSONObject().put("role", "user").put("content", "hi")),
-                        JSONArray(),
+                        AgentMessageCodecCompat.fromJsonArray(JSONArray().put(JSONObject().put("role", "user").put("content", "hi"))),
+                        emptyList(),
                     ),
                     AgentRunController(),
                 )
