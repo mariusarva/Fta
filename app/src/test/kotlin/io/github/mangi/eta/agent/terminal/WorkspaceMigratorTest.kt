@@ -34,6 +34,31 @@ class WorkspaceMigratorTest {
     }
 
     @Test
+    fun classifyDeleteResultGoneIsSuccess() {
+        assertEquals(null, WorkspaceMigrator.classifyDeleteResult("/data/local/tmp/old", "@GONE\n"))
+    }
+
+    @Test
+    fun classifyDeleteResultEmptyRemainderIsSuccessMarker() {
+        assertEquals(
+            "EMPTY_REMAINDER:/data/local/tmp/old",
+            WorkspaceMigrator.classifyDeleteResult("/data/local/tmp/old", "rm: cannot remove\n@EMPTY\n"),
+        )
+    }
+
+    @Test
+    fun classifyDeleteResultStillIsFailure() {
+        assertEquals(
+            "Permission denied\n@STILL",
+            WorkspaceMigrator.classifyDeleteResult("/data/local/tmp/old", "Permission denied\n@STILL\n"),
+        )
+        assertEquals(
+            "DELETE_FAILED",
+            WorkspaceMigrator.classifyDeleteResult("/data/local/tmp/old", "   "),
+        )
+    }
+
+    @Test
     fun launchCommandEscapesSingleQuoteInScriptPath() {
         val cmd = WorkspaceMigrator.migrationScriptLaunchCommand("/tmp/a'b/run.sh")
 

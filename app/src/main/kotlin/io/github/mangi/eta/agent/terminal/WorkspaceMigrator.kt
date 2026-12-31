@@ -233,7 +233,14 @@ internal object WorkspaceMigrator {
         return Result(movedFiles = copiedFiles, movedBytes = copiedBytes)
     }
 
-    /** 删除旧目录：Root 已授权时走 `su -c rm -rf`（旧目录是 root 属主，App 删不掉）。返回 null 成功。 */
+    /**
+     * 删除旧目录：Root 已授权时走 `su -c rm -rf`（旧目录是 root 属主，App 删不掉）。
+     *
+     * 返回三态：
+     * - null：目录已完全删除
+     * - "EMPTY_REMAINDER:<target>"：内容已清空，仅剩空目录壳（父目录权限限制无法 rmdir），按成功处理
+     * - 其他：真失败原因
+     */
     suspend fun deleteTree(context: Context, path: String): String? = withContext(Dispatchers.IO) {
         val target = runCatching { File(path).canonicalPath }.getOrNull() ?: return@withContext "INVALID_PATH"
         val current = runCatching { WorkspaceRoot.resolve(context).canonicalPath }.getOrNull()
@@ -242,8 +249,28 @@ internal object WorkspaceMigrator {
             return@withContext "拒绝删除系统目录"
         }
         if (!RootAccess.isGranted) return@withContext "需要 Root 授权才能删除旧目录"
-        val (code, out) = runRoot("rm -rf ${shq(target)} 2>&1; test -e ${shq(target)} && echo STILL || echo GONE", 120_000)
-        if (code == 0 && out.contains("GONE")) null else (out.trim().take(160).ifBlank { "DELETE_FAILED" })
+        val q = shq(target)
+        // 无 $() 命令替换：避免 su 环境里的子 shell 阻塞；清空内容与判定分两步走。
+        val script = """
+            rm -rf $q 2>&1
+            if [ -e $q ]; then
+              find $q -mindepth 1 -delete 2>&1
+              rmdir $q 2>&1
+            fi
+            if [ ! -e $q ]; then echo @GONE
+            elif [ -d $q ]; then
+              if find $q -mindepth 1 -print -quit 2>/dev/null | grep -q .; then echo @STILL; else echo @EMPTY; fi
+            else echo @STILL; fi
+        """.trimIndent()
+        val (_, out) = runRoot(script, 120_000)
+        classifyDeleteResult(target, out)
+    }
+
+    /** 解析删除脚本输出：@GONE → null，@EMPTY → EMPTY_REMAINDER:<target>，其余按失败原因返回。 */
+    internal fun classifyDeleteResult(target: String, out: String): String? = when {
+        out.contains("@GONE") -> null
+        out.contains("@EMPTY") -> "EMPTY_REMAINDER:$target"
+        else -> out.trim().take(160).ifBlank { "DELETE_FAILED" }
     }
 
     // ── 无 Root：Java 通道 ────────────────────────────────────────────────

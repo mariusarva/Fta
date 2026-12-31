@@ -76,6 +76,7 @@
     <string name="capability_workspace_root_delete_old_confirm_delete">Delete</string>
     <string name="capability_workspace_root_delete_old_done">Old directory removed: %1$s</string>
     <string name="capability_workspace_root_delete_old_failed">Failed to delete old directory: %1$s</string>
+    <string name="capability_workspace_root_delete_old_emptied">Old directory contents cleared; the empty directory could not be removed due to parent directory permissions and does not affect the new workspace</string>
     <string name="capability_workspace_root_migrate_scan">Scanning old directory… %1$d files found</string>
     <string name="capability_workspace_root_migrate_skip_title">Choose directories to skip</string>
     <string name="capability_workspace_root_migrate_skip_summary">These directories are large and rebuildable, skipping them is recommended. Uncheck to migrate them too.</string>

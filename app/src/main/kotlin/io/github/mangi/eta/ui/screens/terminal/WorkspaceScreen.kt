@@ -548,15 +548,21 @@ internal fun WorkspacePanelContent(
                                     }
                                     val removed = io.github.mangi.eta.agent.terminal.WorkspaceMigrator
                                         .deleteTree(context, oldDir)
-                                    if (removed == null) {
+                                    if (removed == null || removed.startsWith("EMPTY_REMAINDER:")) {
                                         migratedOldRoot = null
                                         io.github.mangi.eta.config.Prefs.localAgentPreferences()?.edit()
                                             ?.remove(io.github.mangi.eta.config.Prefs.Keys.AGENT_WORKSPACE_OLD_ROOT)
                                             ?.apply()
                                         message = WorkspaceMessage(
-                                            resources.getString(
-                                                R.string.capability_workspace_root_delete_old_done, oldDir,
-                                            ),
+                                            if (removed == null) {
+                                                resources.getString(
+                                                    R.string.capability_workspace_root_delete_old_done, oldDir,
+                                                )
+                                            } else {
+                                                resources.getString(
+                                                    R.string.capability_workspace_root_delete_old_emptied,
+                                                )
+                                            },
                                             isError = false,
                                         )
                                     } else {
