@@ -23,7 +23,7 @@ import io.github.mangi.eta.R
 import kotlinx.coroutines.delay
 
 /**
- * 启动期全屏动态 WebP 覆盖层：播放 res/raw/splash_feiniu.webp（约 1800ms，无限循环），
+ * 启动期全屏动态 WebP 覆盖层：播放 res/raw/splash_feiniu.webp（竖屏全屏合成动态 WebP，540×1176，36 帧 20fps，约 1800ms，无限循环），
  * 到时淡出 220ms 后回调 onFinished。解码失败直接回调，不阻塞启动流程。
  */
 @Composable
@@ -79,7 +79,7 @@ internal fun StartupWebpSplash(onFinished: () -> Unit) {
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 ImageView(ctx).apply {
-                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    scaleType = ImageView.ScaleType.CENTER_CROP
                     setBackgroundColor(android.graphics.Color.BLACK)
                     setImageDrawable(decoded)
                 }
