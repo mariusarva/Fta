@@ -30,6 +30,7 @@ class AlpineEnvironmentInstallerTest {
         assertEquals(
             listOf(
                 "https://mirrors.aliyun.com/alpine/v3.24/releases/aarch64/alpine-minirootfs-3.24.1-aarch64.tar.gz",
+                "https://mirrors.ustc.edu.cn/alpine/v3.24/releases/aarch64/alpine-minirootfs-3.24.1-aarch64.tar.gz",
             ),
             artifact.preferredUrls,
         )
@@ -80,13 +81,14 @@ class AlpineEnvironmentInstallerTest {
         assertEquals(
             listOf(
                 "https://mirrors.aliyun.com/alpine",
+                "https://mirrors.ustc.edu.cn/alpine",
                 "https://dl-cdn.alpinelinux.org/alpine",
             ),
             AlpineEnvironmentInstaller.APK_MIRROR_BASE_URLS,
         )
         val script = AlpineEnvironmentInstaller.apkMirrorScript()
-        assertTrue(script.indexOf("mirrors.aliyun.com") < script.indexOf("dl-cdn.alpinelinux.org"))
-        assertFalse(script.contains("mirrors.ustc.edu.cn"))
+        assertTrue(script.indexOf("mirrors.aliyun.com") < script.indexOf("mirrors.ustc.edu.cn"))
+        assertTrue(script.indexOf("mirrors.ustc.edu.cn") < script.indexOf("dl-cdn.alpinelinux.org"))
         assertFalse(script.contains("mirrors.tuna.tsinghua.edu.cn"))
         assertTrue(script.contains("apk add --no-cache --timeout 30"))
         assertTrue(script.contains("apk update --timeout 30"))

@@ -26,8 +26,10 @@ class DebianEnvironmentInstallerTest {
         assertEquals("13", artifact.version)
         assertEquals("debian-trixie-aarch64-pd-v4.29.0.tar.xz", artifact.fileName)
         assertTrue(artifact.url.contains("termux/proot-distro/releases/download/v4.29.0"))
-        assertEquals(1, artifact.preferredUrls.size)
-        assertTrue(artifact.preferredUrls.single().startsWith("https://gh-proxy.com/"))
+        assertEquals(3, artifact.preferredUrls.size)
+        assertTrue(artifact.preferredUrls.first().startsWith("https://gh-proxy.com/"))
+        assertTrue(artifact.preferredUrls.any { it.startsWith("https://ghfast.top/") })
+        assertTrue(artifact.preferredUrls.any { it.startsWith("https://ghproxy.net/") })
         assertTrue(artifact.preferredUrls.all { it.contains(artifact.fileName) })
         assertEquals(64, artifact.sha256.length)
         assertEquals(35_409_704L, artifact.sizeBytes)
@@ -62,11 +64,16 @@ class DebianEnvironmentInstallerTest {
 
     @Test
     fun aptMirrorsKeepDomesticCandidatesBeforeOfficialFallback() {
-        assertEquals(listOf("tuna", "official"), DebianEnvironmentInstaller.APT_MIRRORS.map { it.id })
+        assertEquals(listOf("ustc", "tuna", "official"), DebianEnvironmentInstaller.APT_MIRRORS.map { it.id })
         assertTrue(DebianEnvironmentInstaller.APT_MIRRORS.dropLast(1).all { it.archiveBaseUrl.startsWith("https://mirrors.") })
+        assertTrue(DebianEnvironmentInstaller.APT_MIRRORS.dropLast(1).all { it.securityBaseUrl.startsWith("https://mirrors.") })
+        assertEquals(
+            "https://mirrors.ustc.edu.cn/debian-security",
+            DebianEnvironmentInstaller.APT_MIRRORS.first().securityBaseUrl,
+        )
         assertEquals(
             "https://security.debian.org/debian-security",
-            DebianEnvironmentInstaller.APT_MIRRORS.first().securityBaseUrl,
+            DebianEnvironmentInstaller.APT_MIRRORS.last().securityBaseUrl,
         )
         val script = DebianEnvironmentInstaller.aptMirrorScript()
         assertTrue(script.contains("apt-get -o Acquire::Retries=2"))
@@ -75,7 +82,10 @@ class DebianEnvironmentInstallerTest {
         assertTrue(script.contains("-o Acquire::ForceIPv4=true"))
         assertTrue(DebianEnvironmentInstaller.APT_NETWORK_CONFIG.contains("Acquire::http::Timeout \"30\";"))
         assertTrue(DebianEnvironmentInstaller.APT_NETWORK_CONFIG.contains("Acquire::ForceIPv4 \"true\";"))
-        assertFalse(script.contains("mirrors.ustc.edu.cn"))
+        assertTrue(script.contains("mirrors.ustc.edu.cn"))
+        assertTrue(script.contains("mirrors.tuna.tsinghua.edu.cn"))
+        assertTrue(script.indexOf("mirrors.ustc.edu.cn") < script.indexOf("mirrors.tuna.tsinghua.edu.cn"))
+        assertTrue(script.indexOf("mirrors.tuna.tsinghua.edu.cn") < script.indexOf("security.debian.org"))
         assertFalse(script.contains("mirrors.aliyun.com"))
     }
 

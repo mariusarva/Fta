@@ -369,12 +369,17 @@ internal class DebianEnvironmentInstaller(
             "xz-utils", "zip", "zstd", "fd-find",
         )
 
-        /** 真机链路只保留一个国内镜像和官方源，避免慢镜像串行拖长安装。 */
+        /** 优先国内双镜像（主仓库与安全更新均国内），官方源仅作兜底。 */
         internal val APT_MIRRORS = listOf(
+            DebianAptMirror(
+                id = "ustc",
+                archiveBaseUrl = "https://mirrors.ustc.edu.cn/debian",
+                securityBaseUrl = "https://mirrors.ustc.edu.cn/debian-security",
+            ),
             DebianAptMirror(
                 id = "tuna",
                 archiveBaseUrl = "https://mirrors.tuna.tsinghua.edu.cn/debian",
-                securityBaseUrl = "https://security.debian.org/debian-security",
+                securityBaseUrl = "https://mirrors.tuna.tsinghua.edu.cn/debian-security",
             ),
             DebianAptMirror(
                 id = "official",
@@ -489,6 +494,8 @@ internal class DebianEnvironmentInstaller(
 
         private val GITHUB_PROXY_PREFIXES = listOf(
             "https://gh-proxy.com/",
+            "https://ghfast.top/",
+            "https://ghproxy.net/",
         )
     }
 }

@@ -407,9 +407,10 @@ internal class AlpineEnvironmentInstaller(
             "zstd",
         )
 
-        /** 真机链路只保留一个国内镜像，避免可访问但过慢的源阻塞后续尝试。 */
+        /** 国内双镜像（阿里云/中科大）优先，官方源兜底。 */
         internal val APK_MIRROR_BASE_URLS = listOf(
             "https://mirrors.aliyun.com/alpine",
+            "https://mirrors.ustc.edu.cn/alpine",
             "https://dl-cdn.alpinelinux.org/alpine",
         )
 
@@ -444,6 +445,8 @@ internal class AlpineEnvironmentInstaller(
                         preferredUrls = listOf(
                             "https://mirrors.aliyun.com/alpine/v3.24/releases/aarch64/" +
                                 "alpine-minirootfs-$ALPINE_VERSION-aarch64.tar.gz",
+                            "https://mirrors.ustc.edu.cn/alpine/v3.24/releases/aarch64/" +
+                                "alpine-minirootfs-$ALPINE_VERSION-aarch64.tar.gz",
                         ),
                     )
                     "x86_64" -> VerifiedArtifact(
@@ -456,6 +459,8 @@ internal class AlpineEnvironmentInstaller(
                         sizeBytes = 3_698_422L,
                         preferredUrls = listOf(
                             "https://mirrors.aliyun.com/alpine/v3.24/releases/x86_64/" +
+                                "alpine-minirootfs-$ALPINE_VERSION-x86_64.tar.gz",
+                            "https://mirrors.ustc.edu.cn/alpine/v3.24/releases/x86_64/" +
                                 "alpine-minirootfs-$ALPINE_VERSION-x86_64.tar.gz",
                         ),
                     )
