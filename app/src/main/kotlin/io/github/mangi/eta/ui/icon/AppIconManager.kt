@@ -10,7 +10,7 @@ import androidx.core.content.ContextCompat
 import io.github.mangi.eta.R
 
 /**
- * 桌面图标切换：8 个 activity-alias 各带 LAUNCHER，靠
+ * 桌面图标切换：9 个 activity-alias 各带 LAUNCHER，靠
  * setComponentEnabledSetting 启用目标 alias 并禁用其余。
  * alias 在 AndroidManifest 里用相对名（前导点，按 applicationId 展开）；
  * Kotlin 侧必须手拼全限定名（componentOf），ComponentName 不会自动展开。
@@ -33,13 +33,12 @@ internal object AppIconManager {
     fun currentNotificationSmallIcon(context: Context): Icon = squareNotificationSmallIcon(context)
 
     /**
-     * 方形通知小图标（1.6.11 定格）：**固定为液态玻璃（liquid_glass）**，不再跟随
-     * 桌面图标预设切换，也不读 currentActiveId。
+     * 方形通知小图标：**固定为飞牛 A 方案**，不再跟随桌面图标预设切换，也不读 currentActiveId。
      *
-     * 为什么显式 bg+fg 绘制：`mipmap/ic_launcher_liquid_glass` 是 AdaptiveIconDrawable，
+     * 为什么显式 bg+fg 绘制：`mipmap/ic_launcher_feiniu` 是 AdaptiveIconDrawable，
      * 直接 `drawable.draw(canvas)` 会落成白板（1.6.10 运行中卡片就是这么白掉的）。
-     * 这里直接取底层两层 drawable，自己按 144×144 叠画：浅蓝渐变底
-     * (`ic_launcher_bg_liquid_glass`) + 蓝色圆眼前景 (`ic_launcher_fg_liquid_glass`)，
+     * 这里直接取底层两层 drawable，自己按 144×144 叠画：深墨蓝底
+     * (`ic_launcher_bg_feiniu`) + 白牛角与琥珀竖线前景 (`ic_launcher_fg_feiniu`)，
      * 失败时回落 mipmap 资源，保证卡片绝不会是白板。
      */
     fun squareNotificationSmallIcon(context: Context): Icon {
@@ -47,21 +46,21 @@ internal object AppIconManager {
             val size = 144
             val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
-            val bg = ContextCompat.getDrawable(context, R.drawable.ic_launcher_bg_liquid_glass)
+            val bg = ContextCompat.getDrawable(context, R.drawable.ic_launcher_bg_feiniu)
             if (bg != null) {
                 bg.setBounds(0, 0, size, size)
                 bg.draw(canvas)
             } else {
-                canvas.drawColor(0xFFEAF3FF.toInt())
+                canvas.drawColor(0xFF0F172A.toInt())
             }
-            val fg = ContextCompat.getDrawable(context, R.drawable.ic_launcher_fg_liquid_glass)
+            val fg = ContextCompat.getDrawable(context, R.drawable.ic_launcher_fg_feiniu)
             if (fg != null) {
                 fg.setBounds(0, 0, size, size)
                 fg.draw(canvas)
             }
             Icon.createWithBitmap(bmp)
         }.getOrNull()
-        return bitmap ?: Icon.createWithResource(context, R.mipmap.ic_launcher_liquid_glass)
+        return bitmap ?: Icon.createWithResource(context, R.mipmap.ic_launcher_feiniu)
     }
 
     /**
@@ -111,6 +110,28 @@ internal object AppIconManager {
             }
             true
         }.getOrDefault(false)
+    }
+
+    /**
+     * 启动归一化：新增默认飞牛 alias 后，若包内不存在任何显式 ENABLED 的 alias
+     * （例如从旧版升级上来，仅隐式默认旧 alias），直接启用飞牛；
+     * 否则保持用户已选 alias，只把其余 alias 统一禁用，避免双桌面图标。
+     */
+    fun normalizeOnStartup(context: Context) {
+        val hasExplicitEnabled = AppIconCatalog.presets.any { preset ->
+            runCatching {
+                context.packageManager.getComponentEnabledSetting(
+                    componentOf(context.packageName, preset.aliasClassName),
+                )
+            }.getOrDefault(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT) ==
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        }
+        val target = if (hasExplicitEnabled) {
+            currentActiveId(context, AppIconCatalog.DEFAULT_ID)
+        } else {
+            AppIconCatalog.DEFAULT_ID
+        }
+        applyIcon(context, target)
     }
 
     /**

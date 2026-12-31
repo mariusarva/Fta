@@ -22,6 +22,7 @@ import io.github.mangi.eta.data.repository.LinuxEnvironmentSettingsRepository
 import io.github.mangi.eta.data.repository.ProviderRepository
 import io.github.mangi.eta.data.repository.ScheduledTaskRepository
 import io.github.mangi.eta.ui.app.PredictiveBackController
+import io.github.mangi.eta.ui.icon.AppIconManager
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
 import java.util.concurrent.CopyOnWriteArraySet
@@ -70,6 +71,7 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
         RootAccess.initialize(this)
         applicationScope.launch { TerminalRuntime.backgroundJobs(this@EtaApp).resume() }
         SettingsDataStore.init(this)
+        AppIconManager.normalizeOnStartup(this)
         io.github.mangi.eta.agent.magpie.MagpiePaths.attach(this)
         // prefs 被清过（卸载重装/清数据）时，按已知位置把网关目录找回来
         applicationScope.launch {

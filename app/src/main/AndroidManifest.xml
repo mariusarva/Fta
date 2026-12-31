@@ -100,11 +100,25 @@
             </intent-filter>
         </activity>
 
-        <!-- 桌面多图标：8 个 activity-alias 各自带 LAUNCHER，切换时靠
+        <!-- 桌面多图标：9 个 activity-alias 各自带 LAUNCHER，切换时靠
              setComponentEnabledSetting 启用目标 alias 并禁用其余（见 AppIconManager）。 -->
         <activity-alias
-            android:name=".ui.LauncherIconDefault"
+            android:name=".ui.LauncherIconFeiniu"
             android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_feiniu"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_feiniu"
+            android:targetActivity=".ui.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".ui.LauncherIconDefault"
+            android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
             android:label="@string/app_name"

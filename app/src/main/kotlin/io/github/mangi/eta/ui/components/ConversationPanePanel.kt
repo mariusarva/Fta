@@ -1,6 +1,7 @@
 package io.github.mangi.eta.ui.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -59,11 +60,13 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -1708,12 +1711,23 @@ private fun EmptyConversations(isSearching: Boolean) {
             contentAlignment = Alignment.Center,
         ) {
             val secondaryTextColor = primaryTextColor.copy(alpha = primaryTextColor.alpha * 0.78f)
-            Icon(
-                imageVector = if (isSearching) ConversationPaneIcons.Search else ConversationPaneIcons.BrandEta,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = secondaryTextColor,
-            )
+            if (isSearching) {
+                Icon(
+                    imageVector = ConversationPaneIcons.Search,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = secondaryTextColor,
+                )
+            } else {
+                Image(
+                    painter = painterResource(R.mipmap.ic_launcher_feiniu),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(CircleShape),
+                )
+            }
         }
         Spacer(Modifier.height(12.dp))
         Text(

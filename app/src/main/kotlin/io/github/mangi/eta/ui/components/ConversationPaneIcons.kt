@@ -16,29 +16,6 @@ import androidx.compose.ui.unit.dp
 internal object ConversationPaneIcons {
     private const val STROKE = 1.75f
 
-    /**
-     * Fta（η）专属品牌几何标识：左上起笔带轻盈弧挑，拱肩顺滑延展为修长右笔。
-     * 配合实色圆形印章作为反白核心图形，避免与通用星芒图标撞脸。
-     */
-    val BrandEta: ImageVector by lazy {
-        vector24("PaneBrandEta") {
-            path(
-                stroke = SolidColor(Color.Black),
-                strokeLineWidth = 2.3f,
-                strokeLineCap = StrokeCap.Round,
-                strokeLineJoin = StrokeJoin.Round,
-            ) {
-                moveTo(6.1f, 7.6f)
-                quadTo(7.4f, 5.8f, 8.0f, 7.4f)
-                lineTo(8.0f, 15.6f)
-                moveTo(8.0f, 10.4f)
-                curveTo(8.4f, 6.7f, 11.3f, 5.6f, 13.8f, 6.4f)
-                curveTo(15.7f, 7.0f, 16.4f, 8.6f, 16.4f, 11.2f)
-                lineTo(16.4f, 18.5f)
-            }
-        }
-    }
-
     val Model: ImageVector by lazy {
         vector24("PaneModel") {
             path(

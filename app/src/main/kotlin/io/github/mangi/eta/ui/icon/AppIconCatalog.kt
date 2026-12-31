@@ -18,7 +18,7 @@ internal data class AppIconPreset(
 )
 
 internal object AppIconCatalog {
-    const val DEFAULT_ID = "default"
+    const val DEFAULT_ID = "feiniu"
 
     // namespace 是 io.github.mangi.eta（build.gradle.kts），manifest 的相对类名
     // 按 namespace 展开，而不是按 applicationId（io.github.spfn.eta）。
@@ -26,6 +26,7 @@ internal object AppIconCatalog {
     private const val ALIAS_PREFIX = "io.github.mangi.eta.ui."
 
     val presets: List<AppIconPreset> = listOf(
+        AppIconPreset("feiniu", "${ALIAS_PREFIX}LauncherIconFeiniu", R.string.app_icon_feiniu, R.mipmap.ic_launcher_feiniu),
         AppIconPreset("default", "${ALIAS_PREFIX}LauncherIconDefault", R.string.app_icon_default, R.mipmap.ic_launcher),
         AppIconPreset("obsidian", "${ALIAS_PREFIX}LauncherIconObsidian", R.string.app_icon_obsidian, R.mipmap.ic_launcher_obsidian),
         AppIconPreset("liquid_glass", "${ALIAS_PREFIX}LauncherIconLiquidGlass", R.string.app_icon_liquid_glass, R.mipmap.ic_launcher_liquid_glass),

@@ -188,6 +188,8 @@
   <string name="settings_auto_update_title">自動偵測更新</string>
   <string name="settings_auto_update_summary">啟動時檢查新版本（CNB 通道，不限次數）</string>
   <string name="app_icon_settings_title">應用圖示與捷徑</string>
+  <string name="app_icon_entry_summary">9 款內建桌面圖示，或從相簿選圖建立獨立捷徑</string>
+  <string name="app_icon_feiniu">飛牛</string>
   <string name="token_usage_title">Token 與效能監控</string>
   <string name="settings_github_account">GitHub 帳號</string>
   <string name="settings_prompt_studio">提示詞與工具邊界</string>

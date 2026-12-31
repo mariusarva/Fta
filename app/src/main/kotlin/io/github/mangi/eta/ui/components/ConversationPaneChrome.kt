@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -47,10 +48,12 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -231,35 +234,18 @@ internal fun ConversationPaneTopBar(
 
 @Composable
 private fun PaneBrandHeader(modifier: Modifier = Modifier) {
-    val dark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
-    val accent = MiuixTheme.colorScheme.primary
-    val badgeBrush = remember(accent, dark) {
-        Brush.linearGradient(
-            colors = listOf(
-                accent,
-                lerp(accent, if (dark) Color.White else Color.Black, 0.12f),
-            ),
-        )
-    }
-
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
+        Image(
+            painter = painterResource(R.mipmap.ic_launcher_feiniu),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
             modifier = Modifier
                 .size(ConversationPanelMetrics.BrandBadgeSize)
-                .clip(CircleShape)
-                .background(badgeBrush, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = ConversationPaneIcons.BrandEta,
-                contentDescription = null,
-                modifier = Modifier.size(ConversationPanelMetrics.BrandIconSize),
-                tint = Color.White,
-            )
-        }
+                .clip(CircleShape),
+        )
         Spacer(Modifier.width(10.dp))
         Text(
             text = stringResource(R.string.app_name),

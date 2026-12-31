@@ -615,7 +615,7 @@ internal object SettingsDataStore {
             swipeDismissEnabled = this[APPEARANCE_SWIPE_DISMISS_ENABLED] ?: true,
             predictiveBackEnabled = this[APPEARANCE_PREDICTIVE_BACK_ENABLED] ?: true,
             showMessageTimestamp = this[APPEARANCE_SHOW_MESSAGE_TIMESTAMP] ?: true,
-            appIconId = this[APPEARANCE_APP_ICON_ID] ?: "default",
+            appIconId = this[APPEARANCE_APP_ICON_ID] ?: "feiniu",
             emptyStateSuggestionMode = EmptyStateSuggestionMode.fromPersistedValue(
                 this[APPEARANCE_EMPTY_STATE_SUGGESTION_MODE],
             ),

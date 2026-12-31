@@ -76,8 +76,8 @@ data class AppearanceSettings(
     val predictiveBackEnabled: Boolean = true,
     /** 消息气泡底部显示发送时间（今天只显 HH:mm，本年显月日，跨年显完整日期）。 */
     val showMessageTimestamp: Boolean = true,
-    /** 桌面图标 id：见 AppIconCatalog，默认经典白。 */
-    val appIconId: String = "default",
+    /** 桌面图标 id：见 AppIconCatalog，默认飞牛。 */
+    val appIconId: String = "feiniu",
     /** 聊天空状态建议：智能推荐、自定义快捷词或完全隐藏。 */
     val emptyStateSuggestionMode: EmptyStateSuggestionMode = EmptyStateSuggestionMode.SMART,
     /** 自定义快捷词，最多 6 条。 */
