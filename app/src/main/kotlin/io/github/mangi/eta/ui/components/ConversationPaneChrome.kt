@@ -40,7 +40,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
@@ -112,7 +111,8 @@ internal object ConversationPanelMetrics {
     val BrandBadgeSize = 34.dp
     val BrandIconSize = 18.dp
     /** 侧栏品牌前景绘制尺寸：ic_launcher_monochrome_feiniu 的 108 viewport 自带约 50% 安全留白，
-     *  52dp 绘制使牛角实体（52×0.48≈25dp）与「飞牛」title3 文字视觉等高；无圆底，不再受 34dp 圆半径约束。 */
+     *  52dp 绘制使牛角实体（52×0.48≈25dp）与「飞牛」title3 文字视觉等高；无圆底、无 tint，
+     *  直接使用 vector 自身 #FFFFFF 白色。浅色主题下白牛角对比度低，按用户要求固定白色。 */
     val BrandForegroundSize = 52.dp
     val NewChatIconSize = 19.dp
 
@@ -246,7 +246,6 @@ private fun PaneBrandHeader(modifier: Modifier = Modifier) {
             painter = painterResource(R.drawable.ic_launcher_monochrome_feiniu),
             contentDescription = null,
             contentScale = ContentScale.Fit,
-            colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
             modifier = Modifier.size(ConversationPanelMetrics.BrandForegroundSize),
         )
         Spacer(Modifier.width(10.dp))
