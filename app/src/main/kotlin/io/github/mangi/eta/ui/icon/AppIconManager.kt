@@ -39,7 +39,7 @@ internal object AppIconManager {
      * 直接 `drawable.draw(canvas)` 会落成白板（1.6.10 运行中卡片就是这么白掉的）。
      * 这里直接取底层两层 drawable，自己按 144×144 叠画：深墨蓝底
      * (`ic_launcher_bg_feiniu`) + 白牛角与琥珀竖线前景 (`ic_launcher_fg_feiniu`)，
-     * 失败时回落 mipmap 资源，保证卡片绝不会是白板。
+     * 失败时回落纯 vector (`ic_launcher_monochrome_feiniu`)，避免通知路径传入 adaptive-icon。
      */
     fun squareNotificationSmallIcon(context: Context): Icon {
         val bitmap = runCatching {
@@ -60,7 +60,7 @@ internal object AppIconManager {
             }
             Icon.createWithBitmap(bmp)
         }.getOrNull()
-        return bitmap ?: Icon.createWithResource(context, R.mipmap.ic_launcher_feiniu)
+        return bitmap ?: Icon.createWithResource(context, R.drawable.ic_launcher_monochrome_feiniu)
     }
 
     /**

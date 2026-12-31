@@ -1719,14 +1719,20 @@ private fun EmptyConversations(isSearching: Boolean) {
                     tint = secondaryTextColor,
                 )
             } else {
-                Image(
-                    painter = painterResource(R.mipmap.ic_launcher_feiniu),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
+                Box(
                     modifier = Modifier
                         .size(20.dp)
-                        .clip(CircleShape),
-                )
+                        .clip(CircleShape)
+                        .background(Color(0xFF0F172A)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_launcher_fg_feiniu),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
             }
         }
         Spacer(Modifier.height(12.dp))

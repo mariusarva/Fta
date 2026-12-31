@@ -3,6 +3,7 @@ package io.github.mangi.eta.ui.icon
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.drawable.AdaptiveIconDrawable
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
@@ -46,7 +47,20 @@ internal object AppIconCatalog {
             val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
             drawable.setBounds(0, 0, sizePx, sizePx)
-            drawable.draw(canvas)
+            if (drawable is AdaptiveIconDrawable) {
+                // adaptive-icon 直接 draw 会落成白板；显式拆 bg+fg 两层叠画，
+                // 覆盖飞牛在内的 9 套 mipmap 预设，保证设置页预览稳定。
+                drawable.background?.let { bg ->
+                    bg.setBounds(0, 0, sizePx, sizePx)
+                    bg.draw(canvas)
+                }
+                drawable.foreground?.let { fg ->
+                    fg.setBounds(0, 0, sizePx, sizePx)
+                    fg.draw(canvas)
+                }
+            } else {
+                drawable.draw(canvas)
+            }
             bitmap
         }.getOrNull()
 }

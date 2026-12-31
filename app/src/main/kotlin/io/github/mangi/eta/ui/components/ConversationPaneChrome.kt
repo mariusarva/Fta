@@ -238,14 +238,20 @@ private fun PaneBrandHeader(modifier: Modifier = Modifier) {
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(
-            painter = painterResource(R.mipmap.ic_launcher_feiniu),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
+        Box(
             modifier = Modifier
                 .size(ConversationPanelMetrics.BrandBadgeSize)
-                .clip(CircleShape),
-        )
+                .clip(CircleShape)
+                .background(Color(0xFF0F172A)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_fg_feiniu),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(ConversationPanelMetrics.BrandIconSize),
+            )
+        }
         Spacer(Modifier.width(10.dp))
         Text(
             text = stringResource(R.string.app_name),
