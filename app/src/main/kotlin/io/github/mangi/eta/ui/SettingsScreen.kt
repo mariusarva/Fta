@@ -68,10 +68,9 @@ import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.icon.symbol.Profile
 import top.yukonga.miuix.kmp.icon.symbol.Schedule
 import top.yukonga.miuix.kmp.icon.symbol.Search
-import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.icon.symbol.Theme
 import top.yukonga.miuix.kmp.icon.symbol.SecurityCheck
 import top.yukonga.miuix.kmp.icon.symbol.Update
-import top.yukonga.miuix.kmp.icon.symbol.Theme
 import top.yukonga.miuix.kmp.icon.symbol.Tune
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -172,13 +171,11 @@ internal fun SettingsScreen(
     context: Context,
     onNavigate: (AppRoute) -> Unit,
     onBack: () -> Unit,
-    onRunOnboarding: (() -> Unit)? = null,
 ) {
     SettingsPageContent(
         context = context,
         onNavigate = onNavigate,
         onBack = onBack,
-        onRunOnboarding = onRunOnboarding,
     )
 }
 
@@ -187,7 +184,6 @@ private fun SettingsPageContent(
     context: Context,
     onNavigate: (AppRoute) -> Unit,
     onBack: () -> Unit,
-    onRunOnboarding: (() -> Unit)? = null,
 ) {
     val enhancementHistory = remember(context.applicationContext) { EnhancementSettingsHistory(context) }
     val agentPrefs = remember { Prefs.localAgentPreferences() }
@@ -452,13 +448,6 @@ private fun SettingsPageContent(
                             startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Update)) },
                             onClick = { onNavigate(AppRoute.AboutUpdate) },
                         )
-                        if (onRunOnboarding != null) {
-                            ArrowPreference(
-                                title = stringResource(R.string.settings_run_onboarding_title),
-                                startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Play)) },
-                                onClick = onRunOnboarding,
-                            )
-                        }
                     }
                 }
             }
