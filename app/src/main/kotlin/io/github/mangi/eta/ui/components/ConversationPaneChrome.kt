@@ -111,9 +111,9 @@ internal object ConversationPanelMetrics {
     val BrandBadgeSize = 34.dp
     val BrandIconSize = 18.dp
     /** 侧栏品牌前景绘制尺寸：ic_launcher_monochrome_feiniu 的 108 viewport 自带约 50% 安全留白，
-     *  52dp 绘制使牛角实体（52×0.48≈25dp）与「飞牛」title3 文字视觉等高；无圆底、无 tint，
-     *  直接使用 vector 自身 #FFFFFF 白色。浅色主题下白牛角对比度低，按用户要求固定白色。 */
-    val BrandForegroundSize = 52.dp
+     *  40dp 绘制使牛角实体（40×0.48≈19dp）与「飞牛」title3 文字视觉等高；无圆底、无 tint，
+     *  直接使用 vector 自身 #FFFFFF 纯白牛角。浅色主题下白牛角对比度低，按用户要求固定白色。 */
+    val BrandForegroundSize = 40.dp
     val NewChatIconSize = 19.dp
 
     val WorkbenchCornerRadius = 22.dp

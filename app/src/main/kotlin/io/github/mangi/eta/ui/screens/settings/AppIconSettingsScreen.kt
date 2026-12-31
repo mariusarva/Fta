@@ -3,9 +3,6 @@ package io.github.mangi.eta.ui.screens.settings
 import io.github.mangi.eta.agent.runtime.AgentExecutionService
 import android.graphics.Bitmap
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,19 +12,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,21 +48,16 @@ import io.github.mangi.eta.ui.components.MiuixScaffoldPage
 import io.github.mangi.eta.ui.icon.AppIconCatalog
 import io.github.mangi.eta.ui.icon.AppIconManager
 import io.github.mangi.eta.ui.icon.AppIconPreset
-import io.github.mangi.eta.ui.icon.CustomShortcutHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Camera
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 
 /** 桌面图标与自定义快捷方式设置页（移植自 eta-flat）。 */
@@ -92,46 +79,7 @@ private fun AppIconSettingsScreenMiuix(
     var activeIconId by remember(appearance.appIconId) {
         mutableStateOf(AppIconManager.currentActiveId(context, appearance.appIconId))
     }
-    var customBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    val shortcutNameState = remember { TextFieldState(context.getString(R.string.app_name)) }
     val listState = rememberLazyListState()
-    // 键盘弹起时列表视口被压缩（MiuixScaffoldPage 内已 imePadding），
-    // 这里再把列表滚到末尾，保证底部的「APP 名字」输入框一定露在键盘上方。
-    val imeVisible = WindowInsets.isImeVisible
-    LaunchedEffect(imeVisible) {
-        if (imeVisible) {
-            val last = listState.layoutInfo.totalItemsCount - 1
-            if (last >= 0) listState.animateScrollToItem(last)
-        }
-    }
-
-    val handleSelectedUri: (android.net.Uri?) -> Unit = { uri ->
-        if (uri != null) {
-            scope.launch {
-                val bmp = withContext(Dispatchers.IO) {
-                    CustomShortcutHelper.loadSquareShortcutBitmap(context, uri)
-                }
-                if (bmp != null) {
-                    customBitmap = bmp
-                } else {
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.app_icon_custom_load_failed),
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }
-            }
-        }
-    }
-
-    val photoPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia(),
-    ) { uri -> handleSelectedUri(uri) }
-
-    val fallbackPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri -> handleSelectedUri(uri) }
-
     fun switchIcon(iconId: String) {
         if (iconId == activeIconId) return
         val ok = AppIconManager.applyIcon(context, iconId)
@@ -201,130 +149,6 @@ private fun AppIconSettingsScreenMiuix(
             }
         }
 
-        item(key = "icon_custom_shortcut") {
-            SmallTitle(text = stringResource(R.string.app_icon_custom_section))
-            Card(
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 16.dp),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        val previewShape = RoundedCornerShape(18.dp)
-                        Box(
-                            modifier = Modifier
-                                .size(64.dp)
-                                .clip(previewShape)
-                                .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f))
-                                .border(0.8.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f), previewShape)
-                                .clickable {
-                                    runCatching {
-                                        photoPicker.launch(
-                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                                        )
-                                    }.onFailure {
-                                        fallbackPicker.launch(arrayOf("image/*"))
-                                    }
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            val bmp = customBitmap
-                            if (bmp != null) {
-                                Image(
-                                    bitmap = bmp.asImageBitmap(),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.matchParentSize(),
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = rememberSymbolVector(MiuixIcons.Symbol.Camera),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(26.dp),
-                                    tint = MiuixTheme.colorScheme.primary,
-                                )
-                            }
-                        }
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.app_icon_custom_pick_title),
-                                style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
-                                color = MiuixTheme.colorScheme.onSurface,
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = stringResource(R.string.app_icon_custom_pick_summary),
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        TextButton(
-                            text = stringResource(R.string.app_icon_pick_from_gallery),
-                            onClick = {
-                                runCatching {
-                                    photoPicker.launch(
-                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                                    )
-                                }.onFailure {
-                                    fallbackPicker.launch(arrayOf("image/*"))
-                                }
-                            },
-                        )
-                        TextButton(
-                            text = stringResource(R.string.app_icon_pick_fallback),
-                            onClick = { fallbackPicker.launch(arrayOf("image/*")) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-
-                    GlassTextField(
-                        state = shortcutNameState,
-                        lineLimits = TextFieldLineLimits.SingleLine,
-                        label = stringResource(R.string.app_icon_custom_name_hint),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    TextButton(
-                        text = stringResource(R.string.app_icon_custom_pin_action),
-                        enabled = customBitmap != null,
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
-                        onClick = {
-                            val bmp = customBitmap ?: return@TextButton
-                            val ok = CustomShortcutHelper.pinCustomShortcut(
-                                context = context,
-                                label = shortcutNameState.text.toString(),
-                                iconBitmap = bmp,
-                            )
-                            Toast.makeText(
-                                context,
-                                context.getString(
-                                    if (ok) R.string.app_icon_custom_pin_sent
-                                    else R.string.app_icon_custom_pin_unsupported,
-                                ),
-                                Toast.LENGTH_LONG,
-                            ).show()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        }
     }
 }
 
