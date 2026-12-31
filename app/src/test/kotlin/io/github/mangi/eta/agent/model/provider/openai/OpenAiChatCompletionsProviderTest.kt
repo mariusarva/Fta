@@ -266,12 +266,14 @@ class OpenAiChatCompletionsProviderTest {
 
         withSseServer(body, onRequest = requestBody::set) { baseUrl ->
             val request = providerRequest(baseUrl).copy(
-                messages = JSONArray()
-                    .put(JSONObject().put("role", "system").put("content", "基础约束"))
-                    .put(JSONObject().put("role", "user").put("content", "旧问题"))
-                    .put(JSONObject().put("role", "system").put("content", "动态上下文"))
-                    .put(JSONObject().put("role", "assistant").put("content", "旧回答"))
-                    .put(JSONObject().put("role", "user").put("content", "当前问题")),
+                messages = AgentMessageCodecCompat.fromJsonArray(
+                    JSONArray()
+                        .put(JSONObject().put("role", "system").put("content", "基础约束"))
+                        .put(JSONObject().put("role", "user").put("content", "旧问题"))
+                        .put(JSONObject().put("role", "system").put("content", "动态上下文"))
+                        .put(JSONObject().put("role", "assistant").put("content", "旧回答"))
+                        .put(JSONObject().put("role", "user").put("content", "当前问题")),
+                ),
             )
 
             OpenAiChatCompletionsProvider.complete(request, AgentRunController())

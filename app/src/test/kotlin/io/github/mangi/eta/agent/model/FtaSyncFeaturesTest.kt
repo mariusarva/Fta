@@ -210,10 +210,28 @@ class FtaSyncFeaturesTest {
     }
 
     @Test
-    fun systemAsrProviderIsSelectable() {
-        assertTrue(AsrProvider.SYSTEM in AsrProvider.selectable)
-        assertEquals(AsrProvider.SYSTEM, AsrProvider.SYSTEM.canonical)
-        assertEquals(AsrProvider.LOCAL, AsrProvider.SHERPA_NCNN.canonical)
+    fun asrProviderEnumMatchesSpeechDefaults() {
+        // 旧 SYSTEM / LOCAL / SHERPA_NCNN 枚举与 selectable/canonical 语义已随离线识别移除；
+        // 现枚举为官方语音模块的 QWEN_REALTIME…FISH，默认 QWEN_REALTIME。
+        assertEquals(
+            listOf(
+                AsrProvider.QWEN_REALTIME,
+                AsrProvider.QWEN_FLASH,
+                AsrProvider.QWEN_FILE,
+                AsrProvider.DOUBAO,
+                AsrProvider.MIMO,
+                AsrProvider.DEEPSEEK,
+                AsrProvider.OPENAI_COMPATIBLE,
+                AsrProvider.FISH,
+            ),
+            AsrProvider.entries,
+        )
+        assertEquals(
+            AsrProvider.QWEN_REALTIME,
+            io.github.mangi.eta.data.model.SpeechSettings().asr,
+        )
+        assertEquals(AsrProvider.QWEN_REALTIME, AsrProvider.entries.first())
+        assertEquals(AsrProvider.FISH, AsrProvider.entries.last())
     }
 
     @Test

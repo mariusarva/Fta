@@ -485,8 +485,11 @@ class MindStudioAndProactiveUiTest {
                     val paneController = rememberConversationPaneState(initialOpen = true)
                     ConversationSidePaneScaffold(
                         state = paneState,
+                        visible = true,
                         paneState = paneController,
                         backHandlerEnabled = true,
+                        onOpen = {},
+                        onDismiss = {},
                         onSearchChange = { query -> paneState = paneState.copy(searchQuery = query) },
                         onNewConversation = {},
                         onConversationSelected = {},
@@ -496,8 +499,11 @@ class MindStudioAndProactiveUiTest {
                         onConversationDelete = {},
                         onOpenSettings = {},
                         onOpenModelProviders = {},
+                        onOpenPromptStudio = {},
+                        onOpenSkills = {},
                         onOpenScheduledTasks = {},
                         onOpenPermissions = {},
+                        onOpenCharacters = {},
                     ) {
                         Box(Modifier.fillMaxSize())
                     }

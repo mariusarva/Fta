@@ -50,7 +50,7 @@ class AppRouteSerializationTest {
             AppRoute.ToolExecSettings,
             AppRoute.SkillsSubagents,
             AppRoute.KnowledgeMemory,
-            AppRoute.AppearanceIcons,
+            AppRoute.ToolExecRuntime,
             AppRoute.InteractionPrefs,
             AppRoute.PermissionsAlive,
             AppRoute.SelfCheckCenter,

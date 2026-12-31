@@ -4,6 +4,8 @@ import io.github.mangi.eta.agent.tool.AgentTaskItem
 import io.github.mangi.eta.agent.tool.AgentTaskStatus
 import io.github.mangi.eta.agent.tool.TaskListPolicy
 import io.github.mangi.eta.agent.tool.TaskListWriteResult
+import io.github.mangi.eta.agent.tool.toTaskItem
+import io.github.mangi.eta.agent.tool.toWorkflowStep
 import io.github.mangi.eta.agent.workflow.WorkflowStore
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
