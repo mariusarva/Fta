@@ -35,39 +35,30 @@ internal object AppIconManager {
     /**
      * 方形通知小图标：**固定为飞牛 A 方案**，不再跟随桌面图标预设切换，也不读 currentActiveId。
      *
-     * 为什么显式 bg+fg 绘制：`mipmap/ic_launcher_feiniu` 是 AdaptiveIconDrawable，
-     * 直接 `drawable.draw(canvas)` 会落成白板（1.6.10 运行中卡片就是这么白掉的）。
-     * 这里直接取底层两层 drawable，自己按 144×144 叠画：深墨蓝底
-     * (`ic_launcher_bg_feiniu`) + 白牛角与琥珀竖线前景 (`ic_launcher_fg_feiniu`)，
-     * 失败时回落纯 vector (`ic_launcher_monochrome_feiniu`)，避免通知路径传入 adaptive-icon。
+     * 为什么用透明底白牛角位图：HyperOS 对通知 smallIcon 按 alpha 单色化，若位图带不透明
+     * 深墨蓝底（v1.9.17 的 bg+fg 叠画），整块会被渲染成纯白方块。这里把透明底的
+     * `ic_notification`（三条 #FFFFFF 1.0x 牛角，108 viewport）画到 144×144 ARGB_8888 位图，
+     * 透明区域 alpha 保持 0，单色化后只留白色牛角轮廓；失败回落同款 vector 资源
+     * `ic_notification`，不向通知传入 adaptive-icon。
      */
     fun squareNotificationSmallIcon(context: Context): Icon {
         val bitmap = runCatching {
             val size = 144
             val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
-            val bg = ContextCompat.getDrawable(context, R.drawable.ic_launcher_bg_feiniu)
-            if (bg != null) {
-                bg.setBounds(0, 0, size, size)
-                bg.draw(canvas)
-            } else {
-                canvas.drawColor(0xFF0F172A.toInt())
-            }
-            val fg = ContextCompat.getDrawable(context, R.drawable.ic_launcher_fg_feiniu)
-            if (fg != null) {
-                fg.setBounds(0, 0, size, size)
-                fg.draw(canvas)
-            }
+            val fg = ContextCompat.getDrawable(context, R.drawable.ic_notification)
+                ?: error("ic_notification drawable missing")
+            fg.setBounds(0, 0, size, size)
+            fg.draw(canvas)
             Icon.createWithBitmap(bmp)
         }.getOrNull()
-        return bitmap ?: Icon.createWithResource(context, R.drawable.ic_launcher_monochrome_feiniu)
+        return bitmap ?: Icon.createWithResource(context, R.drawable.ic_notification)
     }
 
     /**
      * 思考中 / 运行中 (AgentExecutionService status != null) 与 MCP 四处专用通知小图标。
-     * 统一复用 [squareNotificationSmallIcon] 的飞牛 A 方案 144×144 位图
-     * （深墨蓝底 `ic_launcher_bg_feiniu` + 白牛角与琥珀竖线前景 `ic_launcher_fg_feiniu`），
-     * fallback 为纯 vector `ic_launcher_monochrome_feiniu`，不向通知传入 adaptive-icon。
+     * 直接复用 [squareNotificationSmallIcon]：透明底白色牛角 144×144 位图（`ic_notification` 1.0x），
+     * 避免系统单色化把不透明底渲染成白方块；fallback 为 `ic_notification`。
      */
     fun circularNotificationSmallIcon(context: Context): Icon = squareNotificationSmallIcon(context)
 

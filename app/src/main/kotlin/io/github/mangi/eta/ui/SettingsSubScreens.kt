@@ -89,7 +89,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Contacts
 import top.yukonga.miuix.kmp.icon.symbol.DigitalStatistics
 import top.yukonga.miuix.kmp.icon.symbol.AutoBrightness
 import top.yukonga.miuix.kmp.icon.symbol.Edit
-import top.yukonga.miuix.kmp.icon.symbol.Favorites
 import top.yukonga.miuix.kmp.icon.symbol.File
 import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
 import top.yukonga.miuix.kmp.icon.symbol.HtmlViewer
@@ -496,11 +495,6 @@ internal fun AppearanceIconsPage(
                     title = stringResource(R.string.appearance_title),
                     startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Theme)) },
                     onClick = { onNavigate(AppRoute.AppearanceSettings) },
-                )
-                ArrowPreference(
-                    title = stringResource(R.string.app_icon_settings_title),
-                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Favorites)) },
-                    onClick = { onNavigate(AppRoute.AppIconSettings) },
                 )
                 LanguagePreference(
                     startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn)) },

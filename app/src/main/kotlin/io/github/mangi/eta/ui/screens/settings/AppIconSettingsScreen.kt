@@ -105,7 +105,7 @@ private fun AppIconSettingsScreenMiuix(
     }
 
     MiuixScaffoldPage(
-        title = stringResource(R.string.app_icon_settings_title),
+        title = "应用图标与快捷方式",
         onBack = onBack,
         listState = listState,
     ) {

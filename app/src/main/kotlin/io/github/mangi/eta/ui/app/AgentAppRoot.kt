@@ -85,7 +85,6 @@ import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.ui.AppearanceSettingsScreen
 import io.github.mangi.eta.ui.screens.settings.TokenPerformanceMonitorScreen
 import io.github.mangi.eta.ui.screens.settings.TokenUsageScreen
-import io.github.mangi.eta.ui.screens.settings.AppIconSettingsScreen
 import io.github.mangi.eta.ui.IncomingShareRequest
 import io.github.mangi.eta.ui.SettingsScreen
 import io.github.mangi.eta.ui.AboutUpdatePage
@@ -1255,9 +1254,6 @@ fun AgentAppRoot(
                     }
                     entry<AppRoute.TokenPerformanceMonitor>(swipeDismiss = activeSwipeDismiss) {
                         TokenPerformanceMonitorScreen(onBack = ::popRoute)
-                    }
-                    entry<AppRoute.AppIconSettings>(swipeDismiss = activeSwipeDismiss) {
-                        AppIconSettingsScreen(onBack = ::popRoute)
                     }
                     entry<AppRoute.DataBackup>(swipeDismiss = activeSwipeDismiss) {
                         DataBackupScreen(

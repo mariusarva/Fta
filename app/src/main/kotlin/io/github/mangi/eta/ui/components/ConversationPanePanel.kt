@@ -126,7 +126,6 @@ import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Clear
 import top.yukonga.miuix.kmp.icon.symbol.Copy
 import top.yukonga.miuix.kmp.icon.symbol.DigitalStatistics
-import top.yukonga.miuix.kmp.icon.symbol.Favorites
 import top.yukonga.miuix.kmp.icon.symbol.Notifications
 import top.yukonga.miuix.kmp.icon.symbol.Close
 import top.yukonga.miuix.kmp.icon.symbol.Computer
@@ -817,7 +816,6 @@ private fun PaneWorkbenchSection(
         add(WorkbenchEntry(id = "proactive", icon = rememberSymbolVector(MiuixIcons.Symbol.Notifications), title = "主动助手") { onOpenSettingsRoute(AppRoute.ProactiveAssistant) })
         add(WorkbenchEntry(id = "connectors", icon = rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn), title = stringResource(R.string.connector_center_title)) { onOpenSettingsRoute(AppRoute.ConnectorCenter) })
         add(WorkbenchEntry(id = "token_usage", icon = rememberSymbolVector(MiuixIcons.Symbol.DigitalStatistics), title = stringResource(R.string.token_usage_title)) { onOpenSettingsRoute(AppRoute.TokenUsage) })
-        add(WorkbenchEntry(id = "app_icon", icon = rememberSymbolVector(MiuixIcons.Symbol.Favorites), title = stringResource(R.string.app_icon_settings_title)) { onOpenSettingsRoute(AppRoute.AppIconSettings) })
         add(WorkbenchEntry(id = "storage", icon = rememberSymbolVector(MiuixIcons.Symbol.File), title = "空间管理") { onOpenSettingsRoute(AppRoute.StorageUsage) })
         // 设置页 1.8.47 十个二级页入口
         add(WorkbenchEntry(id = "ai_assist", icon = rememberSymbolVector(MiuixIcons.Symbol.Ai), title = stringResource(R.string.settings_sub_ai_assist)) { onOpenSettingsRoute(AppRoute.AiAssistSettings) })
