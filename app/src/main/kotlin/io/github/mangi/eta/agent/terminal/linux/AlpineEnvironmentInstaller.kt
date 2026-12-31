@@ -235,7 +235,10 @@ internal class AlpineEnvironmentInstaller(
         }
         val parent = rootfs.parentFile ?: return false
         val temporaryRootfs = File(parent, "rootfs.installing")
-        val markerBody = "version=${artifact.version}\\nsha256=${artifact.sha256}\\n"
+        val markerArgs = listOf(
+            "version=${artifact.version}",
+            "sha256=${artifact.sha256}",
+        ).joinToString(" ") { shellQuote(it) }
         val command = """
             ${AndroidBusyBox.discoveryScript()}
             [ -n "${'$'}eta_busybox" ] || exit 127
@@ -272,7 +275,7 @@ internal class AlpineEnvironmentInstaller(
             printf '%s\n' '#!/bin/sh' > "${'$'}eta_temporary/usr/local/bin/eta-apk"
             printf %s ${shellQuote(apkMirrorScriptBody())} >> "${'$'}eta_temporary/usr/local/bin/eta-apk"
             "${'$'}eta_busybox" chmod 0755 "${'$'}eta_temporary/usr/local/bin/eta-apk"
-            printf ${shellQuote(markerBody)} > "${'$'}eta_temporary/${AlpineEnvironmentPaths.READY_MARKER}"
+            printf '%s\n' ${markerArgs} > "${'$'}eta_temporary/${AlpineEnvironmentPaths.READY_MARKER}"
             "${'$'}eta_busybox" chmod 0644 "${'$'}eta_temporary/${AlpineEnvironmentPaths.READY_MARKER}"
             "${'$'}eta_busybox" rm -rf "${'$'}eta_rootfs"
             "${'$'}eta_busybox" mv "${'$'}eta_temporary" "${'$'}eta_rootfs" || exit 69
@@ -282,11 +285,12 @@ internal class AlpineEnvironmentInstaller(
             timeoutSeconds = 120,
             environment = TerminalEnvironment.ANDROID,
         )
+        val ready = result.exitCode == 0 && AlpineEnvironmentPaths.rootfsReady(rootfs.absolutePath)
         AndroidAgentLogger.info(
-            "Alpine environment action=extract outcome=${if (result.exitCode == 0) "succeeded" else "failed"} " +
+            "Alpine environment action=extract outcome=${if (ready) "succeeded" else "failed"} " +
                 "exitCode=${result.exitCode} outputChars=${result.output.length}",
         )
-        return result.exitCode == 0
+        return ready
     }
 
     private suspend fun installCommonTools(rootfs: File): InstallerCommandResult {

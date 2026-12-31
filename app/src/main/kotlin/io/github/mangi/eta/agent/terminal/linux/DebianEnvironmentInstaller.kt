@@ -207,7 +207,14 @@ internal class DebianEnvironmentInstaller(
         }
         val parent = rootfs.parentFile ?: return false
         val temporaryRootfs = File(parent, "rootfs.installing")
-        val markerBody = "version=${artifact.version}\\ndistribution=debian\\nsha256=${artifact.sha256}\\n"
+        val markerArgs = listOf(
+            "version=${artifact.version}",
+            "distribution=debian",
+            "sha256=${artifact.sha256}",
+        ).joinToString(" ") { shellQuote(it) }
+        val aptNetworkConfigArgs = APT_NETWORK_CONFIG.lineSequence()
+            .filter { it.isNotBlank() }
+            .joinToString(" ") { shellQuote(it) }
         val command = """
             ${AndroidBusyBox.discoveryScript()}
             [ -n "${'$'}eta_busybox" ] || exit 127
@@ -238,24 +245,25 @@ internal class DebianEnvironmentInstaller(
             nameserver 1.1.1.1
             ETA_RESOLV_EOF
             "${'$'}eta_busybox" mkdir -p "${'$'}eta_temporary/etc/apt/apt.conf.d" "${'$'}eta_temporary/usr/local/bin"
-            printf '%s\n' ${shellQuote(APT_NETWORK_CONFIG)} > "${'$'}eta_temporary/etc/apt/apt.conf.d/99eta-network" || exit 67
+            printf '%s\n' ${aptNetworkConfigArgs} > "${'$'}eta_temporary/etc/apt/apt.conf.d/99eta-network" || exit 67
             printf '%s\n' \
               ${shellQuote("deb ${APT_MIRRORS.first().archiveBaseUrl} trixie main")} \
               ${shellQuote("deb ${APT_MIRRORS.first().archiveBaseUrl} trixie-updates main")} \
               ${shellQuote("deb ${APT_MIRRORS.first().securityBaseUrl} trixie-security main")} > "${'$'}eta_temporary/etc/apt/sources.list"
             printf '%s\n' ${aptMirrorScriptLines()} > "${'$'}eta_temporary/usr/local/bin/eta-apt" || exit 67
             "${'$'}eta_busybox" chmod 0755 "${'$'}eta_temporary/usr/local/bin/eta-apt"
-            printf ${shellQuote(markerBody)} > "${'$'}eta_temporary/${LinuxEnvironmentPaths.READY_MARKER}"
+            printf '%s\n' ${markerArgs} > "${'$'}eta_temporary/${LinuxEnvironmentPaths.READY_MARKER}"
             "${'$'}eta_busybox" chmod 0644 "${'$'}eta_temporary/${LinuxEnvironmentPaths.READY_MARKER}"
             "${'$'}eta_busybox" rm -rf "${'$'}eta_rootfs"
             "${'$'}eta_busybox" mv "${'$'}eta_temporary" "${'$'}eta_rootfs" || exit 69
         """.trimIndent()
         val result = InstallerShellRunner.run(command, 180, TerminalEnvironment.ANDROID)
+        val ready = result.exitCode == 0 && baseRootfsReady(rootfs)
         AndroidAgentLogger.info(
-            "Debian environment action=extract outcome=${if (result.exitCode == 0) "succeeded" else "failed"} " +
+            "Debian environment action=extract outcome=${if (ready) "succeeded" else "failed"} " +
                 "exitCode=${result.exitCode} outputChars=${result.output.length}",
         )
-        return result.exitCode == 0
+        return ready
     }
 
     private suspend fun installCommonTools(rootfs: File): InstallerCommandResult {
