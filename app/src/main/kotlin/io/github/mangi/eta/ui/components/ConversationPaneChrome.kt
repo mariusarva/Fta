@@ -112,8 +112,8 @@ internal object ConversationPanelMetrics {
     val BrandBadgeSize = 34.dp
     val BrandIconSize = 18.dp
     /** 侧栏品牌前景绘制尺寸：ic_launcher_monochrome_feiniu 的 108 viewport 自带约 50% 安全留白，
-     *  46dp 绘制使牛角实体（46×0.48≈22dp）约占 34dp 圆底 65%，距中心 11dp < 17dp 圆半径不被裁切。 */
-    val BrandForegroundSize = 46.dp
+     *  52dp 绘制使牛角实体（52×0.48≈25dp）与「飞牛」title3 文字视觉等高；无圆底，不再受 34dp 圆半径约束。 */
+    val BrandForegroundSize = 52.dp
     val NewChatIconSize = 19.dp
 
     val WorkbenchCornerRadius = 22.dp
@@ -242,22 +242,13 @@ private fun PaneBrandHeader(modifier: Modifier = Modifier) {
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val background = opaqueThemedSurface(MiuixTheme.colorScheme.surfaceContainerHigh)
-        Box(
-            modifier = Modifier
-                .size(ConversationPanelMetrics.BrandBadgeSize)
-                .clip(CircleShape)
-                .background(background),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painter = painterResource(R.drawable.ic_launcher_monochrome_feiniu),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
-                modifier = Modifier.size(ConversationPanelMetrics.BrandForegroundSize),
-            )
-        }
+        Image(
+            painter = painterResource(R.drawable.ic_launcher_monochrome_feiniu),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
+            modifier = Modifier.size(ConversationPanelMetrics.BrandForegroundSize),
+        )
         Spacer(Modifier.width(10.dp))
         Text(
             text = stringResource(R.string.app_name),
