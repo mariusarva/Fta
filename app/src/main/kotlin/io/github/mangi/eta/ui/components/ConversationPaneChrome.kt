@@ -110,10 +110,10 @@ internal object ConversationPanelMetrics {
     val DockIconSize = 20.dp
     val BrandBadgeSize = 34.dp
     val BrandIconSize = 18.dp
-    /** 侧栏品牌前景绘制尺寸：ic_launcher_monochrome_feiniu 的 108 viewport 自带约 50% 安全留白，
-     *  40dp 绘制使牛角实体（40×0.48≈19dp）与「飞牛」title3 文字视觉等高；无圆底、无 tint，
-     *  直接使用 vector 自身 #FFFFFF 纯白牛角。浅色主题下白牛角对比度低，按用户要求固定白色。 */
-    val BrandForegroundSize = 40.dp
+    /** 侧栏品牌前景绘制尺寸：1.0x monochrome vector 108 viewport 中牛角实体约占 42.6%（y 29..75），
+     *  44dp 绘制牛角实体 ≈18.7dp，与「飞牛」title3 文字视觉等高；无圆底、无 tint 纯白牛角。
+     *  浅色主题下白牛角对比度低，按用户要求固定白色。 */
+    val BrandForegroundSize = 44.dp
     val NewChatIconSize = 19.dp
 
     val WorkbenchCornerRadius = 22.dp
