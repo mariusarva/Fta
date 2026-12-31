@@ -89,6 +89,24 @@ internal object AppIconManager {
         }.getOrDefault(false)
     }
 
+    /** 桌面图标一次性迁移标记：旧版显式启用旧 alias 的状态跨升级保留，
+     *  不做一次性覆盖时 normalizeOnStartup 会把它当「用户选择」继续保留旧图标。 */
+    private const val MIGRATION_PREFS = "fta_app_icon_migration"
+    private const val KEY_FEINIU_MIGRATED = "feiniu_migrated_v1"
+
+    /**
+     * v2.0.3：老用户启动时一次性强制切到飞牛图标。
+     * applyIcon 成功后写标记，之后启动走 [normalizeOnStartup] 不再覆盖用户状态；
+     * 失败不置位，下次启动重试。
+     */
+    fun migrateToFeiniuOnce(context: Context) {
+        val prefs = context.getSharedPreferences(MIGRATION_PREFS, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_FEINIU_MIGRATED, false)) return
+        if (applyIcon(context, AppIconCatalog.DEFAULT_ID)) {
+            prefs.edit().putBoolean(KEY_FEINIU_MIGRATED, true).apply()
+        }
+    }
+
     /**
      * 启动归一化：新增默认飞牛 alias 后，若包内不存在任何显式 ENABLED 的 alias
      * （例如从旧版升级上来，仅隐式默认旧 alias），直接启用飞牛；

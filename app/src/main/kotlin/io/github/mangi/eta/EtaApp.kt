@@ -71,6 +71,7 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
         RootAccess.initialize(this)
         applicationScope.launch { TerminalRuntime.backgroundJobs(this@EtaApp).resume() }
         SettingsDataStore.init(this)
+        AppIconManager.migrateToFeiniuOnce(this)
         AppIconManager.normalizeOnStartup(this)
         io.github.mangi.eta.agent.magpie.MagpiePaths.attach(this)
         // prefs 被清过（卸载重装/清数据）时，按已知位置把网关目录找回来
