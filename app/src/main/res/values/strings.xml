@@ -2133,6 +2133,6 @@
   <string name="speech_model_summary_free_tier">免费开发者档</string>
   <string name="speech_model_summary_style_control">风格控制增强</string>
   <string name="speech_model_summary_legacy">旧模型，后续停用</string>
-  <string name="magpie_err_gateway_not_running">Local Magpie gateway is not running. Start it in Linux environment → Magpie.</string>
+  <string name="magpie_err_gateway_not_running">The local Magpie gateway is not running. Start it from the sidebar → Magpie.</string>
   <string name="provider_i18n_api_protocol">API Protocol</string>
 </resources>
