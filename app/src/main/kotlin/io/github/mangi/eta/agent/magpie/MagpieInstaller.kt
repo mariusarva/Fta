@@ -161,6 +161,9 @@ internal object MagpieInstaller {
     /** service.sh 看门狗自愈补丁的幂等标记。 */
     private const val BUN_WATCHDOG_MARK = "Fta Bun 看门狗自愈"
 
+    /** magpie.service 里 /proc/<pid>/cmdline 读取加超时的幂等标记。 */
+    private const val TR_TIMEOUT_MARK = "Fta tr 超时"
+
     /** App 模式固定用独立端口，避免和 KSU 模块的 3425/3430 抢端口（真机验证可并存）。 */
     const val APP_API_PORT = 3445
     const val APP_WEB_PORT = 3440
@@ -587,6 +590,7 @@ internal object MagpieInstaller {
     private fun patchScripts(root: File) {
         patchSelfcheckBun(root)
         patchServiceBun(root)
+        patchServiceTrTimeout(root)
         patchServiceWatchdogBun(root)
         patchBinUpdateState(root)
     }
@@ -754,18 +758,86 @@ internal object MagpieInstaller {
         return out
     }
 
+    /**
+     * magpie.service 里 `/proc/<pid>/cmdline` 的 tr 没超时：被查 PID 恰好消失时
+     * toybox tr 读 /proc 会死循环空转、吃满一个核。v2.6.4 有两种写法：
+     *   - `tr '\0' '\n' < "/proc/<pid>/cmdline" 2>/dev/null | head -n 1` → `_cmdline "<pid>"`
+     *   - `tr '\0' ' ' < "/proc/<pid>/cmdline" 2>/dev/null` → `_cmdline_all "<pid>"`
+     * 两轮替换都换成带 `timeout 2` 的 helper，幂等标记 [TR_TIMEOUT_MARK]。
+     */
+    private fun patchServiceTrTimeout(root: File) {
+        val file = File(root, "scripts/magpie.service")
+        val text = runCatching { file.readText() }.getOrNull() ?: return
+        if (TR_TIMEOUT_MARK in text) return
+        val out = patchServiceScriptTrTimeout(text)
+        if (out != text) runCatching { file.writeText(out) }
+    }
+
+    /** 纯函数：替换 magpie.service 两种无超时 cmdline tr，并注入 `_cmdline()`/`_cmdline_all()` helper。 */
+    internal fun patchServiceScriptTrTimeout(text: String): String {
+        if (TR_TIMEOUT_MARK in text) return text
+        val reNewline = Regex(
+            """tr '\\0' '\\n' < "/proc/(${'$'}\{?[A-Za-z0-9_]+\}?)/cmdline" 2>/dev/null\s*\|\s*head\s+-n\s*1""",
+        )
+        val reSpace = Regex("""tr '\\0' ' ' < "/proc/(${'$'}\{?[A-Za-z0-9_]+\}?)/cmdline" 2>/dev/null""")
+        var hits = 0
+        var out = reNewline.replace(text) { m ->
+            hits++
+            "_cmdline \"${m.groupValues[1]}\""
+        }
+        out = reSpace.replace(out) { m ->
+            hits++
+            "_cmdline_all \"${m.groupValues[1]}\""
+        }
+        if (hits == 0) return text
+        val helper = listOf(
+            "# $TR_TIMEOUT_MARK: /proc/<pid>/cmdline 读取加 2 秒超时，避免 toybox tr 在 PID 消失后空转",
+            "_cmdline() {",
+            "  timeout 2 /system/bin/toybox tr '\\0' '\\n' < \"/proc/\$1/cmdline\" 2>/dev/null | head -n 1",
+            "}",
+            "_cmdline_all() {",
+            "  timeout 2 /system/bin/toybox tr '\\0' ' ' < \"/proc/\$1/cmdline\" 2>/dev/null",
+            "}",
+            "",
+        )
+        val lines = out.split("\n").toMutableList()
+        val fnIdx = lines.indexOfFirst { it.trimStart().startsWith("magpie_pid()") }
+        val insertAt = when {
+            fnIdx >= 0 -> fnIdx
+            lines.firstOrNull()?.startsWith("#!") == true -> 1
+            else -> 0
+        }
+        lines.addAll(insertAt, helper)
+        return lines.joinToString("\n")
+    }
+
+    /**
+     * service.sh 看门狗注入块里读 `/proc/<pid>/environ` 的 tr 也加超时；
+     * 旧版 service.sh 已含 [BUN_WATCHDOG_MARK] 时只就地升级这一行。
+     */
+    internal fun patchServiceWatchdogTrTimeout(text: String): String {
+        val oldCmd = "\$(tr '\\0' '\\n' < \"/proc/\$_mpid/environ\" 2>/dev/null"
+        val newCmd = "\$(timeout 2 /system/bin/toybox tr '\\0' '\\n' < \"/proc/\$_mpid/environ\" 2>/dev/null"
+        if (oldCmd !in text) return text
+        return text.replace(oldCmd, newCmd)
+    }
+
     /** service.sh 看门狗循环每 20 秒巡检：运行实例的 MAGPIE_BUN 没了/空了就按实例环境重建。 */
     private fun patchServiceWatchdogBun(root: File) {
         val file = File(root, "service.sh")
         val text = runCatching { file.readText() }.getOrNull() ?: return
-        if (BUN_WATCHDOG_MARK in text) return
+        if (BUN_WATCHDOG_MARK in text) {
+            val out = patchServiceWatchdogTrTimeout(text)
+            if (out != text) runCatching { file.writeText(out) }
+            return
+        }
         val anchor = "    sleep 20\n"
         if (anchor !in text) return
         val block = """    # Fta Bun 看门狗自愈: 运行中实例的 MAGPIE_BUN 指向的文件没了/空了就按实例环境重建
     if [ -f "${'$'}MP/run/magpie.pid" ]; then
       _mpid=${'$'}(cat "${'$'}MP/run/magpie.pid" 2>/dev/null)
       [ -n "${'$'}_mpid" ] && [ -d "/proc/${'$'}_mpid" ] && {
-        _mb=${'$'}(tr '\0' '\n' < "/proc/${'$'}_mpid/environ" 2>/dev/null | sed -n 's/^MAGPIE_BUN=//p' | head -1)
+        _mb=${'$'}(timeout 2 /system/bin/toybox tr '\0' '\n' < "/proc/${'$'}_mpid/environ" 2>/dev/null | sed -n 's/^MAGPIE_BUN=//p' | head -1)
         if [ -n "${'$'}_mb" ] && { [ ! -x "${'$'}_mb" ] || [ ! -s "${'$'}_mb" ]; }; then
           _sb=""
           for _c in "${'$'}MP/bun/magpie-bun" "${'$'}MP/bun/magpie-bun.pristine" "${'$'}MP/data/.config/magpie/runtimes/bun"/*/magpie-bun "${'$'}MP/data/.cache/magpie/bun"/*/magpie-bun; do
@@ -784,7 +856,7 @@ internal object MagpieInstaller {
       }
     fi
 """
-        val out = text.replaceFirst(anchor, anchor + block)
+        val out = patchServiceWatchdogTrTimeout(text.replaceFirst(anchor, anchor + block))
         if (out != text) runCatching { file.writeText(out) }
     }
 

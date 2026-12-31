@@ -71,13 +71,27 @@ internal object WorkspaceMigrator {
         from: File,
         to: File,
         skipRelativePaths: Set<String> = emptySet(),
+        workDir: File = File(File(System.getProperty("java.io.tmpdir") ?: "."), "eta-migrate-list"),
         onProgress: (Progress) -> Unit = {},
     ): Result = withContext(Dispatchers.IO) {
         if (RootAccess.isGranted) {
-            copyViaRoot(from, to, skipRelativePaths, onProgress)
+            copyViaRoot(from, to, skipRelativePaths, workDir, onProgress)
         } else {
             copyTreeBlocking(from, to, skipRelativePaths, onProgress)
         }
+    }
+
+    /** 迁移临时目录：放 App 私有缓存下（root 与 App 双侧可写），不再依赖 /data/local/tmp。 */
+    internal fun migrationWorkDir(cacheDir: File): File = File(cacheDir, "eta-migrate-list")
+
+    /** 后台启动迁移脚本：显式 `su -mm -c` 包裹，保证 setsid 脱离后的脚本仍为 root 身份。 */
+    internal fun migrationScriptLaunchCommand(scriptPath: String): String {
+        val inner = "sh " + shq(scriptPath)
+        return "setsid su -mm -c " + shq(inner) + " >/dev/null 2>&1 & echo STARTED"
+    }
+
+    private fun cleanupWorkDir(listDir: String) {
+        runCatching { runRoot("rm -rf " + shq(listDir), 30_000) }
     }
 
     // ── Root 通道 ──────────────────────────────────────────────────────────
@@ -100,6 +114,7 @@ internal object WorkspaceMigrator {
         from: File,
         to: File,
         skipRelativePaths: Set<String>,
+        workDir: File,
         onProgress: (Progress) -> Unit,
     ): Result {
         val src = runCatching { from.canonicalPath }.getOrNull() ?: return Result(error = "SOURCE_INVALID")
@@ -116,18 +131,21 @@ internal object WorkspaceMigrator {
 
         // 1) 扫描：列出目录与普通文件（跳过符号链接/硬链接：FUSE 不支持创建它们）
         onProgress(Progress("scan", 0, 0L, 0, 0))
-        val listDir = "/data/local/tmp/eta-migrate-list"
+        val listDir = workDir.absolutePath
         val dirsFile = "$listDir/dirs.txt"
         val filesFile = "$listDir/files.txt"
         val (scanCode, scanOut) = runRoot(
-            "rm -rf $listDir; mkdir -p $listDir; cd ${shq(src)} && " +
-                "find . ${if (prune.isNotEmpty()) "$prune " else ""}-type d -print > $dirsFile && " +
-                "find . ${if (prune.isNotEmpty()) "$prune " else ""}-type f -print > $filesFile && " +
+            "rm -rf ${shq(listDir)}; mkdir -p ${shq(listDir)}; cd ${shq(src)} && " +
+                "find . ${if (prune.isNotEmpty()) "$prune " else ""}-type d -print > ${shq(dirsFile)} && " +
+                "find . ${if (prune.isNotEmpty()) "$prune " else ""}-type f -print > ${shq(filesFile)} && " +
                 "echo OK",
             120_000,
         )
-        if (scanCode != 0 || !scanOut.contains("OK")) return Result(error = "SCAN_FAILED:${scanOut.trim().take(120)}")
-        val (_, countOut) = runRoot("wc -l < $filesFile", 30_000)
+        if (scanCode != 0 || !scanOut.contains("OK")) {
+            cleanupWorkDir(listDir)
+            return Result(error = "SCAN_FAILED:${scanOut.trim().take(120)}")
+        }
+        val (_, countOut) = runRoot("wc -l < ${shq(filesFile)}", 30_000)
         val totalFiles = countOut.trim().toIntOrNull() ?: 0
         onProgress(Progress("copy", 0, 0L, 0, totalFiles))
 
@@ -135,27 +153,39 @@ internal object WorkspaceMigrator {
         val marker = "$listDir/marker.txt"
         val failLog = "$listDir/fail.txt"
         val doneLog = "$listDir/done.txt"
+        val doneLogQ = shq(doneLog)
+        val failLogQ = shq(failLog)
+        val markerQ = shq(marker)
+        val dirsFileQ = shq(dirsFile)
+        val filesFileQ = shq(filesFile)
         val script = """
             set +e
-            : > $doneLog
+            : > $doneLogQ
             cd ${shq(src)} || exit 1
             while IFS= read -r d; do
               mkdir -p ${shq(dst)}/"${'$'}d" 2>/dev/null
-            done < $dirsFile
+            done < $dirsFileQ
             while IFS= read -r f; do
-              if cp "${'$'}f" ${shq(dst)}/"${'$'}f" 2>>$failLog; then
-                echo x >> $doneLog
+              if cp "${'$'}f" ${shq(dst)}/"${'$'}f" 2>>$failLogQ; then
+                echo x >> $doneLogQ
               else
-                echo "${'$'}f" >> $failLog
+                echo "${'$'}f" >> $failLogQ
               fi
-            done < $filesFile
-            if [ -s $failLog ]; then echo FAIL > ${shq(marker)}; else echo OK > ${shq(marker)}; fi
+            done < $filesFileQ
+            if [ -s $failLogQ ]; then echo FAIL > $markerQ; else echo OK > $markerQ; fi
         """.trimIndent()
         val scriptPath = "$listDir/run.sh"
-        runRoot("cat > $scriptPath <<'ETAMIG'\n$script\nETAMIG\nrm -f ${shq(marker)}", 20_000)
-        runRoot("setsid sh $scriptPath >/dev/null 2>&1 & echo STARTED", 20_000)
+        val writeCode = runRoot(
+            "cat > ${shq(scriptPath)} <<'ETAMIG'\n$script\nETAMIG\nrm -f $markerQ",
+            20_000,
+        ).first
+        if (writeCode != 0) {
+            cleanupWorkDir(listDir)
+            return Result(error = "SCRIPT_WRITE_FAILED")
+        }
+        runRoot(migrationScriptLaunchCommand(scriptPath), 20_000)
 
-        val progressCmd = "wc -l < $doneLog 2>/dev/null || echo 0"
+        val progressCmd = "wc -l < $doneLogQ 2>/dev/null || echo 0"
         val bytesCmd = "du -sk " + shq(dst) + " 2>/dev/null | awk '{print $1*1024}'"
         var copiedFiles = 0
         var copiedBytes = 0L
@@ -181,22 +211,24 @@ internal object WorkspaceMigrator {
         }
         runRoot("rm -f ${shq(marker)}", 10_000)
         if (failed) {
-            val (_, failOut) = runRoot("head -5 $failLog 2>/dev/null", 10_000)
+            val (_, failOut) = runRoot("head -5 ${shq(failLog)} 2>/dev/null", 10_000)
             // 回滚：删掉已复制过去的文件（清单在 filesFile 里），再清空建出来的目录
             runRoot(
-                "while IFS= read -r f; do rm -f ${shq(dst)}/\"\$f\" 2>/dev/null; done < $filesFile; " +
+                "while IFS= read -r f; do rm -f ${shq(dst)}/\"\$f\" 2>/dev/null; done < $filesFileQ; " +
                     "find ${shq(dst)} -mindepth 1 -type d -empty -delete 2>/dev/null",
                 120_000,
             )
+            cleanupWorkDir(listDir)
             return Result(error = "COPY_FAILED:${failOut.trim().take(160)}")
         }
 
         // 3) 校验：本次成功复制数必须与源清单一致
         onProgress(Progress("verify", copiedFiles, copiedBytes, 100, totalFiles))
         if (copiedFiles != totalFiles) {
+            cleanupWorkDir(listDir)
             return Result(error = "COUNT_MISMATCH:$copiedFiles/$totalFiles")
         }
-        runRoot("rm -rf $listDir", 30_000)
+        cleanupWorkDir(listDir)
         AndroidAgentLogger.info("workspace migrated via root: files=$copiedFiles bytes=$copiedBytes")
         return Result(movedFiles = copiedFiles, movedBytes = copiedBytes)
     }
@@ -333,7 +365,11 @@ internal object WorkspaceMigrator {
         onProgress: (Progress) -> Unit = {},
     ): Result = withContext(Dispatchers.IO) {
         val current = WorkspaceRoot.resolve(context)
-        val result = copyTree(current, to, skipRelativePaths, onProgress)
+        val result = copyTree(
+            current, to, skipRelativePaths,
+            migrationWorkDir(context.cacheDir),
+            onProgress,
+        )
         if (result.ok) WorkspaceRoot.save(context, to.absolutePath)
         result
     }
