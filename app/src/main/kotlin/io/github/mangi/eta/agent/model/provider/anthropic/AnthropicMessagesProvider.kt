@@ -243,7 +243,15 @@ internal object AnthropicMessagesProvider : AgentProviderClient {
     }
 
     private fun defaultMaxTokens(model: String): Int =
-        if (model.trim().lowercase() in setOf("claude-fable-5-1", "claude-opus-5-5")) {
+        if (
+            model.trim().lowercase() in setOf(
+                "claude-fable-5-1",
+                "claude-fable-5-2",
+                "claude-opus-5-5",
+                "claude-opus-5-6",
+                "claude-sonnet-5-6",
+            )
+        ) {
             ADAPTIVE_MODEL_DEFAULT_MAX_TOKENS
         } else {
             DEFAULT_MAX_TOKENS

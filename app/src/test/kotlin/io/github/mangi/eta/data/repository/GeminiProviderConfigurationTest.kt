@@ -19,6 +19,7 @@ import io.github.mangi.eta.data.model.ProviderSourceTypes
 import io.github.mangi.eta.data.model.ProviderTypes
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.provider.BuiltinProviders
+import io.github.mangi.eta.data.provider.OfficialModelCatalog
 import io.github.mangi.eta.ui.pages.providers.ProviderConfigDraft
 import io.github.mangi.eta.ui.pages.providers.providerAccountAuthMode
 import io.github.mangi.eta.ui.pages.providers.toProvider
@@ -128,8 +129,29 @@ class GeminiProviderConfigurationTest {
         ProviderRepository.ensureBuiltInsMerged()
         val stored = requireNotNull(ProviderRepository.providerById(provider.id)).models
         assertEquals(neon, stored.first { it.modelId == "gemini-4-neon" })
-        assertEquals(setOf("gemini-4-neon", "gemini-4-hydrogen"), stored.mapTo(mutableSetOf()) { it.modelId })
-        assertEquals(6, SettingsDataStore.officialModelCatalogRevision())
+        assertEquals(
+            setOf("gemini-helium", "gemini-4-neon", "gemini-4-hydrogen"),
+            stored.mapTo(mutableSetOf()) { it.modelId },
+        )
+        assertEquals(OfficialModelCatalog.CURRENT_REVISION, SettingsDataStore.officialModelCatalogRevision())
+    }
+
+    @Test
+    fun heliumUpgradeFromRevisionSixPreservesCustomHeliumAndDoesNotRestoreDeletedPresets() = runBlocking {
+        val customHelium = Model(
+            id = "existing-helium",
+            modelId = "gemini-helium",
+            displayName = "我的 Helium",
+            contextWindowOverride = 512_000,
+        )
+        val provider = requireNotNull(BuiltinProviders.providerById(BuiltinProviders.GEMINI_ID))
+            .withModels(listOf(customHelium))
+        ProviderRepository.addProvider(provider)
+        SettingsDataStore.setOfficialModelCatalogRevision(6)
+        ProviderRepository.ensureBuiltInsMerged()
+        val stored = requireNotNull(ProviderRepository.providerById(provider.id)).models
+        assertEquals(listOf(customHelium), stored)
+        assertEquals(OfficialModelCatalog.CURRENT_REVISION, SettingsDataStore.officialModelCatalogRevision())
     }
 
     @Test
@@ -148,10 +170,12 @@ class GeminiProviderConfigurationTest {
         assertEquals(BuiltinProviders.GEMINI_ID, providers.last().id)
         assertEquals(source.id, SettingsDataStore.settings().selectedProviderId)
         assertEquals(source.models.single().id, SettingsDataStore.settings().selectedModelId)
-        assertEquals(6, providers.last().models.size)
+        assertEquals(4, providers.last().models.size)
+        assertTrue(providers.last().models.any { it.modelId == "gemini-helium" })
         assertTrue(providers.last().models.any { it.modelId == "gemini-4-neon" })
         assertTrue(providers.last().models.any { it.modelId == "gemini-4-hydrogen" })
         assertTrue(providers.last().models.any { it.modelId == "gemini-4-carbon" })
+        assertFalse(providers.last().models.any { it.modelId == "gemini-3.8-flash" })
     }
 
     @Test

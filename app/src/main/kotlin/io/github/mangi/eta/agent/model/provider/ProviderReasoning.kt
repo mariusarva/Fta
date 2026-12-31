@@ -31,7 +31,15 @@ internal object ProviderReasoning {
             ProviderSourceTypes.DEEPSEEK -> applyDeepSeek(request, effort)
             ProviderSourceTypes.MOONSHOT -> applyMoonshot(request, config, effort)
             ProviderSourceTypes.MIMO -> applyToggleOnlyProvider(request, "MiMo", effort)
-            ProviderSourceTypes.MINIMAX -> unsupportedEffort("MiniMax", effort)
+            ProviderSourceTypes.MINIMAX -> {
+                val model = config.model.trim().lowercase()
+                when {
+                    model.startsWith("minimax-m4") || model.startsWith("minimax-m3.1") ->
+                        applyNamedReasoningEffort(request, effort)
+                    "deepseek" in model -> applyToggleOnlyProvider(request, "MiniMax", effort)
+                    else -> unsupportedEffort("MiniMax", effort)
+                }
+            }
             ProviderSourceTypes.OPENROUTER -> applyOpenRouter(request, effort)
             ProviderSourceTypes.STEPFUN -> applyStepFun(request, config, effort)
             ProviderSourceTypes.OPENAI -> applyNamedReasoningEffort(request, effort)
@@ -119,7 +127,7 @@ internal object ProviderReasoning {
         val model = config.model.trim().lowercase()
         when {
             model.startsWith("qwen3.7-") -> applyQwenBudget(request, config, effort)
-            model.startsWith("qwen3.8-") -> {
+            model.startsWith("qwen3.8-") || model.startsWith("qwen4-") -> {
                 request.remove("thinking_budget")
                 applyNamedReasoningEffort(request, effort)
             }
@@ -222,6 +230,7 @@ internal object ProviderReasoning {
     ) {
         val model = config.model.trim().lowercase()
         when {
+            model.startsWith("kimi-k3.2") -> applyNamedReasoningEffort(request, effort)
             model.startsWith("kimi-k3") -> {
                 require(effort in setOf(ReasoningEffort.LOW, ReasoningEffort.HIGH, ReasoningEffort.MAX)) {
                     "Kimi K3 不支持 ${effort.displayName} thinking effort"
@@ -318,7 +327,8 @@ internal object ProviderReasoning {
                 model.startsWith("gpt-5") || model.startsWith("gpt-6") || model.startsWith("o")
             ProviderSourceTypes.ANTHROPIC -> model.startsWith("claude-")
             ProviderSourceTypes.BAILIAN ->
-                model.startsWith("qwen3.7-") ||
+                model.startsWith("qwen4-") ||
+                    model.startsWith("qwen3.7-") ||
                     model.startsWith("qwen3.8-") ||
                     model.startsWith("kimi-") ||
                     "deepseek" in model
