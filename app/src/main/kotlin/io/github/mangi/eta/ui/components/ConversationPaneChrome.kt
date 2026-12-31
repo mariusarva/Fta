@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,8 +62,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -73,7 +73,6 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.layout.rememberFloatingBottomBarInsets
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurColors
@@ -111,10 +110,13 @@ internal object ConversationPanelMetrics {
     val DockIconSize = 20.dp
     val BrandBadgeSize = 34.dp
     val BrandIconSize = 18.dp
-    /** 侧栏品牌前景绘制尺寸：1.0x monochrome vector 108 viewport 中牛角实体约占 42.6%（y 29..75），
-     *  44dp 绘制牛角实体 ≈18.7dp，与「飞牛」title3 文字视觉等高；无圆底、无 tint 纯白牛角。
-     *  浅色主题下白牛角对比度低，按用户要求固定白色。 */
+    /** 侧栏品牌头只显示牛角图标、不再带「飞牛」文字。1.0x monochrome vector 108 viewport 中
+     *  牛角实体约占 42.6%（y 29..75.95），44dp 绘制牛角实体 ≈19.1dp；无圆底，
+     *  tint 取 MiuixTheme.colorScheme.onSurface（深浅主题随主题变化，非固定白色）。 */
     val BrandForegroundSize = 44.dp
+    /** 可见字形垂直居中补偿：(54 - 52.475) / 108 * 44 ≈ 0.62dp；
+     *  字形可见中心下移 0.62dp 后与 44dp 盒中心、34dp 圆按钮中心、56dp 顶栏中心重合。 */
+    val BrandGlyphYOffset = 0.62.dp
     val NewChatIconSize = 19.dp
 
     val WorkbenchCornerRadius = 22.dp
@@ -239,8 +241,15 @@ internal fun ConversationPaneTopBar(
 
 @Composable
 private fun PaneBrandHeader(modifier: Modifier = Modifier) {
+    // 容器高度与右侧三按钮一致（34dp，BrandBadgeSize）。图标盒 44dp 高于容器，
+    // 用 wrapContentHeight(unbounded = true) 让它按 44dp 完整绘制并居中，避免被 34dp 约束压小；
+    // y 偏移 0.62dp 补偿 monochrome vector 可见字形相对 viewport 中心的偏上
+    // （y 29..75.95，中心 52.475 vs viewport 54，(54 - 52.475) / 108 * 44 ≈ 0.62dp），
+    // 最终字形中心 = 顶栏 56dp 中心 = 右侧 34dp 圆按钮中心（28dp）。
     Row(
-        modifier = modifier,
+        modifier = modifier
+            .height(ConversationPanelMetrics.BrandBadgeSize)
+            .wrapContentHeight(Alignment.CenterVertically, unbounded = true),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
@@ -248,16 +257,9 @@ private fun PaneBrandHeader(modifier: Modifier = Modifier) {
             contentDescription = null,
             contentScale = ContentScale.Fit,
             colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
-            modifier = Modifier.size(ConversationPanelMetrics.BrandForegroundSize),
-        )
-        Spacer(Modifier.width(10.dp))
-        Text(
-            text = stringResource(R.string.app_name),
-            style = MiuixTheme.textStyles.title3,
-            fontWeight = FontWeight.SemiBold,
-            color = MiuixTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .size(ConversationPanelMetrics.BrandForegroundSize)
+                .offset(y = ConversationPanelMetrics.BrandGlyphYOffset),
         )
     }
 }
