@@ -155,6 +155,12 @@ internal object MagpieInstaller {
     /** Bun 选型补丁的幂等标记：脚本里出现这行就说明已经打过「试跑验证」补丁。 */
     private const val BUN_VERIFY_MARK = "Fta Bun 选型"
 
+    /** Bun 实体落位/自愈补丁的幂等标记：缓存必须是实体文件，且启动前/运行中能自愈。 */
+    private const val BUN_HEAL_MARK = "Fta Bun 实体落位"
+
+    /** service.sh 看门狗自愈补丁的幂等标记。 */
+    private const val BUN_WATCHDOG_MARK = "Fta Bun 看门狗自愈"
+
     /** App 模式固定用独立端口，避免和 KSU 模块的 3425/3430 抢端口（真机验证可并存）。 */
     const val APP_API_PORT = 3445
     const val APP_WEB_PORT = 3440
@@ -581,19 +587,20 @@ internal object MagpieInstaller {
     private fun patchScripts(root: File) {
         patchSelfcheckBun(root)
         patchServiceBun(root)
+        patchServiceWatchdogBun(root)
         patchBinUpdateState(root)
     }
 
     private fun patchSelfcheckBun(root: File) {
         val file = File(root, "scripts/magpie-selfcheck.sh")
         val text = runCatching { file.readText() }.getOrNull() ?: return
-        if (BUN_VERIFY_MARK in text) return
+        if (BUN_HEAL_MARK in text) return
         val oldCache = "export BUN_INSTALL_CACHE_DIR=\"\$MP/data/.cache/magpie/bun/install-cache\""
         val newCache = "case \"\$_bun\" in */.config/magpie/runtimes/bun/*) BUNROOT=\$(dirname \"\$(dirname \"\$_bun\")\") ;; " +
             "*) BUNROOT=\"\$MP/data/.cache/magpie/bun\" ;; esac; " +
             "export BUN_INSTALL_CACHE_DIR=\"\$BUNROOT/install-cache\""
-        var out = text
-        out = replaceBunLookup(out, "\$MP")
+        var out = replaceBunLookup(text, "\$MP")
+        if (out == text && BUN_VERIFY_MARK in text) out = replaceOldBunBlock(out, "\$MP")
         if (oldCache in out) out = out.replace(oldCache, newCache)
         if (out != text) runCatching { file.writeText(out) }
     }
@@ -616,13 +623,19 @@ internal object MagpieInstaller {
     private fun patchServiceBun(root: File) {
         val file = File(root, "scripts/magpie.service")
         val text = runCatching { file.readText() }.getOrNull() ?: return
-        if (BUN_VERIFY_MARK in text) return
-        val out = replaceBunLookup(text, "\$magpie_path")
+        if (BUN_HEAL_MARK in text) return
+        var out = replaceBunLookup(text, "\$magpie_path")
+        if (out == text && BUN_VERIFY_MARK in text) {
+            out = replaceOldBunBlock(out, "\$magpie_path")
+        }
+        if (out == text && "ln -sfn \"\$_bun\" \"\$_cache/magpie-bun\"" in out) {
+            out = replaceVerGtBunBlock(out, "\$magpie_path")
+        }
         if (out != text) runCatching { file.writeText(out) }
     }
 
     /**
-     * 把脚本里的 Bun 选型整段换成「试跑验证 + 落位 .cache」。
+     * 把脚本里的 Bun 选型整段换成「试跑验证 + 实体落位 + 启动前自愈」。
      * [pathVar] 是脚本里的模块根变量名（`$magpie_path` / `$MP`）。
      * 命中不了就原样返回 —— 上游脚本结构变了也不要写坏文件。
      */
@@ -638,7 +651,14 @@ internal object MagpieInstaller {
             else -> return text
         }
         val indent = if (hit.startsWith("  ")) "  " else ""
-        val block = "$indent# $BUN_VERIFY_MARK: 只认「--version 真出版本号」的 Bun。" +
+        var out = text.replace(hit, buildBunLookupBlock(indent, pathVar))
+        // 原来那行 export 已被整段替换掉，残留的旧行要清掉，否则会覆盖验证结果
+        out = Regex("""\n[ \t]*\[ -n "${'$'}_bun" \] && export MAGPIE_BUN="${'$'}_bun"""").replace(out, "")
+        return out
+    }
+
+    private fun buildBunLookupBlock(indent: String, pathVar: String): String {
+        return "$indent# $BUN_VERIFY_MARK: 只认「--version 真出版本号」的 Bun。" +
             "glibc 版文件同样存在, execve 却回 ENOENT（/lib/ld-linux-aarch64.so.1 不在这台机上），" +
             "光看文件在不在会选错、插件装不上。\n" +
             "${indent}_bun=\"\"\n" +
@@ -656,19 +676,116 @@ internal object MagpieInstaller {
             "${indent}    _fcv=\$(\"\$_fcache/magpie-bun\" --version 2>/dev/null | head -1 | tr -d ' \\r')\n" +
             "${indent}    case \"\$_fcv\" in\n" +
             "${indent}      [0-9]*.[0-9]*.[0-9]*) _bun=\"\$_fcache/magpie-bun\" ;;\n" +
-            "${indent}      *) ln -sfn \"\$_bun\" \"\$_fcache/magpie-bun\" 2>/dev/null || cp -f \"\$_bun\" \"\$_fcache/magpie-bun\" 2>/dev/null\n" +
-            "${indent}         _fcv=\$(\"\$_fcache/magpie-bun\" --version 2>/dev/null | head -1 | tr -d ' \\r')\n" +
-            "${indent}         case \"\$_fcv\" in [0-9]*.[0-9]*.[0-9]*) _bun=\"\$_fcache/magpie-bun\" ;; esac ;;\n" +
+            "${indent}      *)\n" +
+            "${indent}        # $BUN_HEAL_MARK: 缓存必须是可执行实体文件, 不能是指向 bun/ 的软链; 先删旧文件再写 .tmp 原子替换\n" +
+            "${indent}        rm -f \"\$_fcache/magpie-bun\" 2>/dev/null\n" +
+            "${indent}        busybox cp -f \"\$_bun\" \"\$_fcache/.magpie-bun.tmp\" 2>/dev/null || cp -f \"\$_bun\" \"\$_fcache/.magpie-bun.tmp\" 2>/dev/null\n" +
+            "${indent}        chmod 755 \"\$_fcache/.magpie-bun.tmp\" 2>/dev/null\n" +
+            "${indent}        busybox mv -f \"\$_fcache/.magpie-bun.tmp\" \"\$_fcache/magpie-bun\" 2>/dev/null || mv -f \"\$_fcache/.magpie-bun.tmp\" \"\$_fcache/magpie-bun\" 2>/dev/null\n" +
+            "${indent}        _fcv=\$(\"\$_fcache/magpie-bun\" --version 2>/dev/null | head -1 | tr -d ' \\r')\n" +
+            "${indent}        case \"\$_fcv\" in [0-9]*.[0-9]*.[0-9]*) _bun=\"\$_fcache/magpie-bun\" ;; esac ;;\n" +
             "${indent}    esac\n" +
             "${indent}  fi\n" +
             "${indent}  export MAGPIE_BUN=\"\$_bun\"\n" +
+            bunHealBlock(indent + "  ", pathVar) +
             "${indent}else\n" +
             "${indent}  unset MAGPIE_BUN\n" +
             "${indent}fi"
-        var out = text.replace(hit, block)
-        // 原来那行 export 已被整段替换掉，残留的旧行要清掉，否则会覆盖验证结果
-        out = Regex("""\n[ \t]*\[ -n "${'$'}_bun" \] && export MAGPIE_BUN="${'$'}_bun"""").replace(out, "")
+    }
+
+    /** 启动前自愈：MAGPIE_BUN 指向的文件没了/空了，就从模块自带 bun 重建实体缓存。 */
+    private fun bunHealBlock(indent: String, pathVar: String): String {
+        return "$indent# $BUN_HEAL_MARK: 启动前自愈 —— MAGPIE_BUN 指向的文件没了/空了就重建\n" +
+            "${indent}if [ -n \"\${MAGPIE_BUN:-}\" ] && { [ ! -x \"\$MAGPIE_BUN\" ] || [ ! -s \"\$MAGPIE_BUN\" ]; }; then\n" +
+            "${indent}  _hb=\"$pathVar/bun/magpie-bun\"\n" +
+            "${indent}  if [ -x \"\$_hb\" ] && [ -s \"\$_hb\" ]; then\n" +
+            "${indent}    _hv=\$(\"\$_hb\" --version 2>/dev/null | head -1 | tr -d ' \\r'); _hv=\${_hv%%+*}\n" +
+            "${indent}    case \"\$_hv\" in\n" +
+            "${indent}      [0-9]*.[0-9]*.[0-9]*)\n" +
+            "${indent}        _hc=\"$pathVar/data/.cache/magpie/bun/\$_hv\"\n" +
+            "${indent}        mkdir -p \"\$_hc\" 2>/dev/null\n" +
+            "${indent}        rm -f \"\$_hc/magpie-bun\" 2>/dev/null\n" +
+            "${indent}        busybox cp -f \"\$_hb\" \"\$_hc/.magpie-bun.tmp\" 2>/dev/null || cp -f \"\$_hb\" \"\$_hc/.magpie-bun.tmp\" 2>/dev/null\n" +
+            "${indent}        chmod 755 \"\$_hc/.magpie-bun.tmp\" 2>/dev/null\n" +
+            "${indent}        busybox mv -f \"\$_hc/.magpie-bun.tmp\" \"\$_hc/magpie-bun\" 2>/dev/null || mv -f \"\$_hc/.magpie-bun.tmp\" \"\$_hc/magpie-bun\" 2>/dev/null\n" +
+            "${indent}        [ -x \"\$_hc/magpie-bun\" ] && [ -s \"\$_hc/magpie-bun\" ] && export MAGPIE_BUN=\"\$_hc/magpie-bun\"\n" +
+            "${indent}        ;;\n" +
+            "${indent}    esac\n" +
+            "${indent}  fi\n" +
+            "${indent}fi\n"
+    }
+
+    /** 旧补丁版（带 `# Fta Bun 选型`）整段升级成实体落位 + 启动前自愈版。 */
+    private fun replaceOldBunBlock(text: String, pathVar: String): String {
+        val markIdx = text.indexOf(BUN_VERIFY_MARK)
+        if (markIdx < 0) return text
+        val prevNl = text.lastIndexOf('\n', markIdx)
+        val start = if (prevNl < 0) 0 else prevNl + 1
+        val indent = text.substring(start, markIdx).takeWhile { it == ' ' || it == '\t' }
+        var pos = text.indexOf('\n', markIdx)
+        var end = -1
+        while (pos in 0 until text.length) {
+            val lineStart = pos + 1
+            val nl = text.indexOf('\n', lineStart)
+            val lineEnd = if (nl < 0) text.length else nl
+            if (text.substring(lineStart, lineEnd) == indent + "fi") {
+                end = lineEnd
+                break
+            }
+            pos = nl
+        }
+        if (end < 0) return text
+        return text.substring(0, start) + buildBunLookupBlock(indent, pathVar) + text.substring(end)
+    }
+
+    /** 上游 v2.6.2 版（`_ver_gt` 取最大版本，`_cache` + `ln -sfn` 落位）的落位与自愈补丁。 */
+    private fun replaceVerGtBunBlock(text: String, pathVar: String): String {
+        val oldPlace = "      ln -sfn \"\$_bun\" \"\$_cache/magpie-bun\" 2>/dev/null ||\n" +
+            "        cp -f \"\$_bun\" \"\$_cache/magpie-bun\" 2>/dev/null\n"
+        if (oldPlace !in text) return text
+        val newPlace = "      # $BUN_HEAL_MARK: 缓存必须是可执行实体文件, 不能是指向 bun/ 的软链; 先删旧文件再写 .tmp 原子替换\n" +
+            "      rm -f \"\$_cache/magpie-bun\" 2>/dev/null\n" +
+            "      busybox cp -f \"\$_bun\" \"\$_cache/.magpie-bun.tmp\" 2>/dev/null || cp -f \"\$_bun\" \"\$_cache/.magpie-bun.tmp\" 2>/dev/null\n" +
+            "      chmod 755 \"\$_cache/.magpie-bun.tmp\" 2>/dev/null\n" +
+            "      busybox mv -f \"\$_cache/.magpie-bun.tmp\" \"\$_cache/magpie-bun\" 2>/dev/null || mv -f \"\$_cache/.magpie-bun.tmp\" \"\$_cache/magpie-bun\" 2>/dev/null\n"
+        var out = text.replace(oldPlace, newPlace)
+        val oldExport = "    export MAGPIE_BUN=\"\$_bun\"\n"
+        if (oldExport in out) out = out.replace(oldExport, oldExport + bunHealBlock("    ", pathVar))
         return out
+    }
+
+    /** service.sh 看门狗循环每 20 秒巡检：运行实例的 MAGPIE_BUN 没了/空了就按实例环境重建。 */
+    private fun patchServiceWatchdogBun(root: File) {
+        val file = File(root, "service.sh")
+        val text = runCatching { file.readText() }.getOrNull() ?: return
+        if (BUN_WATCHDOG_MARK in text) return
+        val anchor = "    sleep 20\n"
+        if (anchor !in text) return
+        val block = """    # Fta Bun 看门狗自愈: 运行中实例的 MAGPIE_BUN 指向的文件没了/空了就按实例环境重建
+    if [ -f "${'$'}MP/run/magpie.pid" ]; then
+      _mpid=${'$'}(cat "${'$'}MP/run/magpie.pid" 2>/dev/null)
+      [ -n "${'$'}_mpid" ] && [ -d "/proc/${'$'}_mpid" ] && {
+        _mb=${'$'}(tr '\0' '\n' < "/proc/${'$'}_mpid/environ" 2>/dev/null | sed -n 's/^MAGPIE_BUN=//p' | head -1)
+        if [ -n "${'$'}_mb" ] && { [ ! -x "${'$'}_mb" ] || [ ! -s "${'$'}_mb" ]; }; then
+          _sb=""
+          for _c in "${'$'}MP/bun/magpie-bun" "${'$'}MP/bun/magpie-bun.pristine" "${'$'}MP/data/.config/magpie/runtimes/bun"/*/magpie-bun "${'$'}MP/data/.cache/magpie/bun"/*/magpie-bun; do
+            if [ -x "${'$'}_c" ] && [ -s "${'$'}_c" ]; then _sb="${'$'}_c"; break; fi
+          done
+          if [ -n "${'$'}_sb" ]; then
+            _sv=${'$'}("${'$'}_sb" --version 2>/dev/null | head -1 | tr -d ' \r'); _sv=${'$'}{_sv%%+*}
+            _sd=${'$'}(dirname "${'$'}_mb"); mkdir -p "${'$'}_sd" 2>/dev/null
+            rm -f "${'$'}_mb" 2>/dev/null
+            busybox cp -f "${'$'}_sb" "${'$'}_sd/.magpie-bun.tmp" 2>/dev/null || cp -f "${'$'}_sb" "${'$'}_sd/.magpie-bun.tmp" 2>/dev/null
+            chmod 755 "${'$'}_sd/.magpie-bun.tmp" 2>/dev/null
+            busybox mv -f "${'$'}_sd/.magpie-bun.tmp" "${'$'}_mb" 2>/dev/null || mv -f "${'$'}_sd/.magpie-bun.tmp" "${'$'}_mb" 2>/dev/null
+            [ -s "${'$'}_mb" ] && wlog "Bun 缓存丢失/损坏, 已按实例环境自愈重建: ${'$'}_mb (版本 ${'$'}{_sv:-?})"
+          fi
+        fi
+      }
+    fi
+"""
+        val out = text.replaceFirst(anchor, anchor + block)
+        if (out != text) runCatching { file.writeText(out) }
     }
 
     private fun patchBinUpdateState(root: File) {
