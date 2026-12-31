@@ -4,7 +4,6 @@ import android.content.Context
 import io.github.mangi.eta.core.AndroidAgentLogger
 import java.io.File
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import io.github.mangi.eta.agent.terminal.LinuxDistribution
 import io.github.mangi.eta.agent.terminal.shellQuote
@@ -184,14 +183,7 @@ internal class LinuxPackageProfileInstaller(
 
     suspend fun install(
         onProgress: suspend (PackageProfileInstallProgress) -> Unit = {},
-    ): PackageProfileInstallResult {
-        installMutex.lock()
-        return try {
-            installLocked(onProgress)
-        } finally {
-            installMutex.unlock()
-        }
-    }
+    ): PackageProfileInstallResult = LinuxAptGate.withAptLock { installLocked(onProgress) }
 
     private suspend fun installLocked(
         onProgress: suspend (PackageProfileInstallProgress) -> Unit,
@@ -244,6 +236,7 @@ internal class LinuxPackageProfileInstaller(
                 AndroidAgentLogger.info(
                     "Package profile action=install_packages distribution=${distribution.wireName} profile=${profile.id} " +
                         "outcome=failed exitCode=${installResult.exitCode} outputChars=${installResult.output.length}" +
+                        " outputTail=${installResult.output.etaLogTail()}" +
                         (launchFailure?.let { " failure=$it" }.orEmpty()),
                 )
                 return@withContext PackageProfileInstallResult.Failed(
@@ -271,6 +264,7 @@ internal class LinuxPackageProfileInstaller(
             "Package profile action=activate distribution=${distribution.wireName} profile=${profile.id} " +
                 "outcome=${if (result.exitCode == 0) "succeeded" else "failed"} " +
                 "exitCode=${result.exitCode} outputChars=${result.output.length}" +
+                (if (result.exitCode != 0) " outputTail=${result.output.etaLogTail()}" else "") +
                 (launchFailure?.let { " failure=$it" }.orEmpty()),
         )
         if (result.exitCode != 0) {
@@ -283,6 +277,5 @@ internal class LinuxPackageProfileInstaller(
 
     companion object {
         private const val INSTALL_TIMEOUT_SECONDS = 600L
-        private val installMutex = Mutex()
     }
 }

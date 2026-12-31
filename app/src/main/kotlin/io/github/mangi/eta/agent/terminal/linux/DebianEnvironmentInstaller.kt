@@ -8,7 +8,6 @@ import java.io.File
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import io.github.mangi.eta.agent.terminal.LinuxDistribution
@@ -80,25 +79,11 @@ internal class DebianEnvironmentInstaller(
 
     suspend fun installBase(
         onProgress: suspend (DebianInstallProgress) -> Unit = {},
-    ): DebianInstallResult {
-        installMutex.lock()
-        return try {
-            installBaseLocked(onProgress)
-        } finally {
-            installMutex.unlock()
-        }
-    }
+    ): DebianInstallResult = LinuxAptGate.withAptLock { installBaseLocked(onProgress) }
 
     suspend fun installTools(
         onProgress: suspend (DebianInstallProgress) -> Unit = {},
-    ): DebianInstallResult {
-        installMutex.lock()
-        return try {
-            installToolsLocked(onProgress)
-        } finally {
-            installMutex.unlock()
-        }
-    }
+    ): DebianInstallResult = LinuxAptGate.withAptLock { installToolsLocked(onProgress) }
 
     private suspend fun installBaseLocked(
         onProgress: suspend (DebianInstallProgress) -> Unit,
@@ -155,6 +140,10 @@ internal class DebianEnvironmentInstaller(
         onProgress(DebianInstallProgress(DebianInstallStage.INSTALLING_TOOLS))
         val result = installCommonTools(rootfs)
         if (result.exitCode != 0) {
+            AndroidAgentLogger.info(
+                "Debian environment action=install_tools_failure exitCode=${result.exitCode} " +
+                    "outputTail=${result.output.etaLogTail()}",
+            )
             val backend = LinuxEnvironmentPaths.backendOf(rootfs.absolutePath)
             return@withContext when (val failure = classifyToolsInstallFailure(result, backend)) {
                 ToolsInstallFailure.BusyBoxUnavailable -> DebianInstallResult.BusyBoxUnavailable
@@ -163,7 +152,7 @@ internal class DebianEnvironmentInstaller(
                 is ToolsInstallFailure.StageFailure -> DebianInstallResult.Failed(
                     DebianInstallStage.INSTALLING_TOOLS,
                     failure.code,
-                    context.getString(failure.messageRes),
+                    etaFailureMessage(context.getString(failure.messageRes), result.output),
                 )
             }
         }
@@ -239,11 +228,7 @@ internal class DebianEnvironmentInstaller(
             "${'$'}eta_busybox" chmod 1777 "${'$'}eta_temporary/tmp"
             "${'$'}eta_busybox" rm -f "${'$'}eta_temporary/sdcard"
             "${'$'}eta_busybox" ln -s /storage/emulated/0 "${'$'}eta_temporary/sdcard"
-            cat > "${'$'}eta_temporary/etc/resolv.conf" <<'ETA_RESOLV_EOF'
-            nameserver 223.5.5.5
-            nameserver 119.29.29.29
-            nameserver 1.1.1.1
-            ETA_RESOLV_EOF
+            printf '%s\n' 'nameserver 223.5.5.5' 'nameserver 119.29.29.29' 'nameserver 1.1.1.1' > "${'$'}eta_temporary/etc/resolv.conf" || exit 67
             "${'$'}eta_busybox" mkdir -p "${'$'}eta_temporary/etc/apt/apt.conf.d" "${'$'}eta_temporary/usr/local/bin"
             printf '%s\n' ${aptNetworkConfigArgs} > "${'$'}eta_temporary/etc/apt/apt.conf.d/99eta-network" || exit 67
             printf '%s\n' \
@@ -275,11 +260,7 @@ internal class DebianEnvironmentInstaller(
             chmod 0755 /usr/local/bin/eta-apt || exit 70
             /usr/local/bin/eta-apt install $packages || exit ${'$'}?
             if command -v fdfind >/dev/null 2>&1; then ln -sf /usr/bin/fdfind /usr/local/bin/fd; fi
-            cat > /${COMMON_TOOLS_MARKER} <<'ETA_TOOLSET_EOF'
-            debian=$DEBIAN_VERSION
-            toolset=$TOOLSET_REVISION
-            profiles=agent
-            ETA_TOOLSET_EOF
+            printf '%s\n' "debian=$DEBIAN_VERSION" "toolset=$TOOLSET_REVISION" "profiles=agent" > /${COMMON_TOOLS_MARKER} || exit 70
             chmod 0644 /${COMMON_TOOLS_MARKER}
         """.trimIndent()
         val result = InstallerShellRunner.run(
@@ -357,7 +338,6 @@ internal class DebianEnvironmentInstaller(
         private const val PREFLIGHT_BUSYBOX_UNAVAILABLE = 41
         private const val PREFLIGHT_BUSYBOX_INCOMPLETE = 42
         private const val PREFLIGHT_ENVIRONMENT_UNAVAILABLE = 43
-        private val installMutex = Mutex()
 
         internal fun baseRootfsReady(rootfs: File): Boolean =
             LinuxEnvironmentPaths.rootfsReady(rootfs.absolutePath)
@@ -369,8 +349,13 @@ internal class DebianEnvironmentInstaller(
             "xz-utils", "zip", "zstd", "fd-find",
         )
 
-        /** 优先国内双镜像（主仓库与安全更新均国内），官方源仅作兜底。 */
+        /** 首选国内三镜像（华为云/中科大/清华，安全源均国内），官方源兜底。 */
         internal val APT_MIRRORS = listOf(
+            DebianAptMirror(
+                id = "huawei",
+                archiveBaseUrl = "https://repo.huaweicloud.com/debian",
+                securityBaseUrl = "https://repo.huaweicloud.com/debian-security",
+            ),
             DebianAptMirror(
                 id = "ustc",
                 archiveBaseUrl = "https://mirrors.ustc.edu.cn/debian",
@@ -394,7 +379,9 @@ internal class DebianEnvironmentInstaller(
                 "Acquire::https::Pipeline-Depth \"0\";\n" +
                 "Acquire::http::Timeout \"30\";\n" +
                 "Acquire::https::Timeout \"30\";\n" +
-                "Acquire::ForceIPv4 \"true\";"
+                "Acquire::ForceIPv4 \"true\";\n" +
+                "Acquire::Languages \"none\";\n" +
+                "APT::Sandbox::User \"root\";"
 
         /** 逐个尝试镜像并把成功者写回 sources.list，后续 apt 操作复用它。 */
         internal fun aptMirrorScript(): String = "#!/bin/sh\n${aptMirrorScriptBody()}"
@@ -411,11 +398,17 @@ internal class DebianEnvironmentInstaller(
                 set -u
                 export LC_ALL=C DEBIAN_FRONTEND=noninteractive
                 eta_apt() {
-                  apt-get -o Acquire::Retries=2 -o Acquire::http::Pipeline-Depth=0 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::ForceIPv4=true "${'$'}@"
+                  apt-get -o Acquire::Retries=2 -o Acquire::http::Pipeline-Depth=0 -o Acquire::https::Pipeline-Depth=0 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::ForceIPv4=true "${'$'}@"
+                }
+                eta_apt_update() {
+                  timeout --kill-after=5s 120 apt-get -o Acquire::Retries=2 -o Acquire::http::Pipeline-Depth=0 -o Acquire::https::Pipeline-Depth=0 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::ForceIPv4=true --error-on=any update
+                }
+                eta_apt_install() {
+                  timeout --kill-after=5s 600 apt-get -o Acquire::Retries=2 -o Acquire::http::Pipeline-Depth=0 -o Acquire::https::Pipeline-Depth=0 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::ForceIPv4=true install -y --no-install-recommends "${'$'}@"
                 }
                 eta_apt_write_sources() {
                   case "${'$'}1" in
-                    $mirrorCases
+                    __MIRROR_CASES__
                     *) return 64 ;;
                   esac
                   printf '%s\n' "deb ${'$'}eta_apt_archive trixie main" "deb ${'$'}eta_apt_archive trixie-updates main" "deb ${'$'}eta_apt_security trixie-security main" > /etc/apt/sources.list
@@ -432,7 +425,7 @@ internal class DebianEnvironmentInstaller(
                   eta_apt_healthy && return 0
                   # 配置可能被缺失依赖阻塞，交给 APT 修复后必须再次配置并验证。
                   if dpkg --configure -a && eta_apt_healthy; then return 0; fi
-                  eta_apt --fix-broken --no-remove install -y --no-install-recommends || return 1
+                  timeout --kill-after=5s 600 apt-get -o Acquire::Retries=2 -o Acquire::http::Pipeline-Depth=0 -o Acquire::https::Pipeline-Depth=0 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::ForceIPv4=true --fix-broken --no-remove install -y --no-install-recommends || return 1
                   dpkg --configure -a && eta_apt_healthy
                 }
                 case "${'$'}{1:-}" in
@@ -442,17 +435,17 @@ internal class DebianEnvironmentInstaller(
                 esac
                 for eta_apt_mirror in ${APT_MIRRORS.joinToString(" ") { it.id }}; do
                   eta_apt_write_sources "${'$'}eta_apt_mirror" || exit 65
-                  eta_apt --error-on=any update || continue
+                  eta_apt_update || continue
                   [ "${'$'}eta_action" != update ] || exit 0
                   eta_apt_repair || exit $APT_REPAIR_FAILED_EXIT_CODE
-                  if eta_apt install -y --no-install-recommends "${'$'}@"; then
+                  if eta_apt_install "${'$'}@"; then
                     eta_apt_healthy || exit $APT_REPAIR_FAILED_EXIT_CODE
                     exit 0
                   fi
                   eta_apt_healthy || exit $APT_REPAIR_FAILED_EXIT_CODE
                 done
                 exit 1
-            """.trimIndent()
+            """.trimIndent().replace("__MIRROR_CASES__", mirrorCases)
         }
 
         internal fun artifactForAbis(abis: List<String>): VerifiedArtifact? =

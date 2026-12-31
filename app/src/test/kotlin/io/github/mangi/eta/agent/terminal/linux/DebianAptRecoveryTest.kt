@@ -75,7 +75,7 @@ class DebianAptRecoveryTest {
         val fixture = fixture()
         fixture.flag("domestic-download-fails")
         fixture.install().assertSuccess()
-        assertEquals(3, fixture.calls.count { it.endsWith(" update") })
+        assertEquals(4, fixture.calls.count { it.endsWith(" update") })
         assertTrue(fixture.file("sources.list").readText().contains("https://deb.debian.org/debian"))
     }
 
@@ -118,7 +118,7 @@ class DebianAptRecoveryTest {
                       kill -TERM "${'$'}PPID"; exit 143
                     fi
                     if [ -e "${'$'}ETA_FIXTURE/domestic-download-fails" ]; then
-                      case "${'$'}(cat "${'$'}ETA_FIXTURE/sources.list")" in *mirrors.ustc*|*mirrors.tuna*) exit 100 ;; esac
+                      case "${'$'}(cat "${'$'}ETA_FIXTURE/sources.list")" in *repo.huaweicloud*|*mirrors.ustc*|*mirrors.tuna*) exit 100 ;; esac
                     fi
                     if [ -e "${'$'}ETA_FIXTURE/post-install-unconfigured" ]; then touch "${'$'}ETA_FIXTURE/unconfigured"; fi ;;
                   *) exit 99 ;;

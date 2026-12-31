@@ -11,7 +11,6 @@ import kotlin.concurrent.thread
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import kotlin.coroutines.coroutineContext
@@ -81,25 +80,11 @@ internal class AlpineEnvironmentInstaller(
 
     suspend fun installBase(
         onProgress: suspend (AlpineInstallProgress) -> Unit = {},
-    ): AlpineInstallResult {
-        installMutex.lock()
-        return try {
-            installBaseLocked(onProgress)
-        } finally {
-            installMutex.unlock()
-        }
-    }
+    ): AlpineInstallResult = LinuxAptGate.withAptLock { installBaseLocked(onProgress) }
 
     suspend fun installTools(
         onProgress: suspend (AlpineInstallProgress) -> Unit = {},
-    ): AlpineInstallResult {
-        installMutex.lock()
-        return try {
-            installToolsLocked(onProgress)
-        } finally {
-            installMutex.unlock()
-        }
-    }
+    ): AlpineInstallResult = LinuxAptGate.withAptLock { installToolsLocked(onProgress) }
 
     private suspend fun installBaseLocked(
         onProgress: suspend (AlpineInstallProgress) -> Unit,
@@ -166,6 +151,10 @@ internal class AlpineEnvironmentInstaller(
         onProgress(AlpineInstallProgress(AlpineInstallStage.INSTALLING_TOOLS))
         val result = installCommonTools(rootfs)
         if (result.exitCode != 0) {
+            AndroidAgentLogger.info(
+                "Alpine environment action=install_tools_failure exitCode=${result.exitCode} " +
+                    "outputTail=${result.output.etaLogTail()}",
+            )
             val backend = LinuxEnvironmentPaths.backendOf(rootfs.absolutePath)
             return@withContext when (val failure = classifyToolsInstallFailure(result, backend)) {
                 ToolsInstallFailure.BusyBoxUnavailable -> AlpineInstallResult.BusyBoxUnavailable
@@ -174,7 +163,7 @@ internal class AlpineEnvironmentInstaller(
                 is ToolsInstallFailure.StageFailure -> AlpineInstallResult.Failed(
                     AlpineInstallStage.INSTALLING_TOOLS,
                     failure.code,
-                    failure.messageRes?.let(context::getString),
+                    etaFailureMessage(failure.messageRes?.let(context::getString), result.output),
                 )
             }
         }
@@ -263,11 +252,7 @@ internal class AlpineEnvironmentInstaller(
             "${'$'}eta_busybox" chmod 1777 "${'$'}eta_temporary/tmp"
             "${'$'}eta_busybox" rm -f "${'$'}eta_temporary/sdcard"
             "${'$'}eta_busybox" ln -s /storage/emulated/0 "${'$'}eta_temporary/sdcard"
-            cat > "${'$'}eta_temporary/etc/resolv.conf" <<'ETA_RESOLV_EOF'
-            nameserver 223.5.5.5
-            nameserver 119.29.29.29
-            nameserver 1.1.1.1
-            ETA_RESOLV_EOF
+            printf '%s\n' 'nameserver 223.5.5.5' 'nameserver 119.29.29.29' 'nameserver 1.1.1.1' > "${'$'}eta_temporary/etc/resolv.conf" || exit 67
             printf '%s\n' \
               ${shellQuote("${APK_MIRROR_BASE_URLS.first()}/v3.24/main")} \
               ${shellQuote("${APK_MIRROR_BASE_URLS.first()}/v3.24/community")} > "${'$'}eta_temporary/etc/apk/repositories"
@@ -301,11 +286,7 @@ internal class AlpineEnvironmentInstaller(
             printf %s ${shellQuote(apkMirrorScriptBody())} >> /usr/local/bin/eta-apk
             chmod 0755 /usr/local/bin/eta-apk
             /usr/local/bin/eta-apk install $packages || exit 70
-            cat > /${AlpineEnvironmentPaths.COMMON_TOOLS_MARKER} <<'ETA_TOOLSET_EOF'
-            alpine=$ALPINE_VERSION
-            toolset=${AlpineEnvironmentPaths.TOOLSET_REVISION}
-            profiles=agent
-            ETA_TOOLSET_EOF
+            printf '%s\n' "alpine=$ALPINE_VERSION" "toolset=${AlpineEnvironmentPaths.TOOLSET_REVISION}" "profiles=agent" > /${AlpineEnvironmentPaths.COMMON_TOOLS_MARKER} || exit 70
             chmod 0644 /${AlpineEnvironmentPaths.COMMON_TOOLS_MARKER}
         """.trimIndent()
         val result = InstallerShellRunner.run(
@@ -372,8 +353,6 @@ internal class AlpineEnvironmentInstaller(
         private const val PREFLIGHT_BUSYBOX_UNAVAILABLE = 41
         private const val PREFLIGHT_BUSYBOX_INCOMPLETE = 42
         private const val PREFLIGHT_ENVIRONMENT_UNAVAILABLE = 43
-
-        private val installMutex = Mutex()
 
         internal val AGENT_PACKAGES = listOf(
             "bash",

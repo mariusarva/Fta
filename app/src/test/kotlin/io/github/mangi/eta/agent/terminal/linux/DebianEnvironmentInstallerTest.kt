@@ -64,11 +64,21 @@ class DebianEnvironmentInstallerTest {
 
     @Test
     fun aptMirrorsKeepDomesticCandidatesBeforeOfficialFallback() {
-        assertEquals(listOf("ustc", "tuna", "official"), DebianEnvironmentInstaller.APT_MIRRORS.map { it.id })
-        assertTrue(DebianEnvironmentInstaller.APT_MIRRORS.dropLast(1).all { it.archiveBaseUrl.startsWith("https://mirrors.") })
-        assertTrue(DebianEnvironmentInstaller.APT_MIRRORS.dropLast(1).all { it.securityBaseUrl.startsWith("https://mirrors.") })
         assertEquals(
-            "https://mirrors.ustc.edu.cn/debian-security",
+            listOf("huawei", "ustc", "tuna", "official"),
+            DebianEnvironmentInstaller.APT_MIRRORS.map { it.id },
+        )
+        val domestic = DebianEnvironmentInstaller.APT_MIRRORS.dropLast(1)
+        assertTrue(domestic.all {
+            it.archiveBaseUrl.startsWith("https://mirrors.") ||
+                it.archiveBaseUrl.startsWith("https://repo.huaweicloud.com/")
+        })
+        assertTrue(domestic.all {
+            it.securityBaseUrl.startsWith("https://mirrors.") ||
+                it.securityBaseUrl.startsWith("https://repo.huaweicloud.com/")
+        })
+        assertEquals(
+            "https://repo.huaweicloud.com/debian-security",
             DebianEnvironmentInstaller.APT_MIRRORS.first().securityBaseUrl,
         )
         assertEquals(
@@ -80,10 +90,19 @@ class DebianEnvironmentInstallerTest {
         assertTrue(script.contains("-o Acquire::http::Timeout=30"))
         assertTrue(script.contains("-o Acquire::https::Timeout=30"))
         assertTrue(script.contains("-o Acquire::ForceIPv4=true"))
+        assertTrue(script.contains("timeout --kill-after=5s 120"))
+        assertTrue(script.contains("timeout --kill-after=5s 600"))
+        assertTrue(script.contains("eta_apt_update"))
+        assertTrue(script.contains("eta_apt_install"))
+        assertFalse(script.contains("__MIRROR_CASES__"))
         assertTrue(DebianEnvironmentInstaller.APT_NETWORK_CONFIG.contains("Acquire::http::Timeout \"30\";"))
         assertTrue(DebianEnvironmentInstaller.APT_NETWORK_CONFIG.contains("Acquire::ForceIPv4 \"true\";"))
+        assertTrue(DebianEnvironmentInstaller.APT_NETWORK_CONFIG.contains("Acquire::Languages \"none\";"))
+        assertTrue(DebianEnvironmentInstaller.APT_NETWORK_CONFIG.contains("APT::Sandbox::User \"root\";"))
+        assertTrue(script.contains("repo.huaweicloud.com"))
         assertTrue(script.contains("mirrors.ustc.edu.cn"))
         assertTrue(script.contains("mirrors.tuna.tsinghua.edu.cn"))
+        assertTrue(script.indexOf("repo.huaweicloud.com") < script.indexOf("mirrors.ustc.edu.cn"))
         assertTrue(script.indexOf("mirrors.ustc.edu.cn") < script.indexOf("mirrors.tuna.tsinghua.edu.cn"))
         assertTrue(script.indexOf("mirrors.tuna.tsinghua.edu.cn") < script.indexOf("security.debian.org"))
         assertFalse(script.contains("mirrors.aliyun.com"))

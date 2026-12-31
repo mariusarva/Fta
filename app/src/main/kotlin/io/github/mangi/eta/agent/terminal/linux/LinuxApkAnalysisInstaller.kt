@@ -9,7 +9,6 @@ import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import io.github.mangi.eta.agent.terminal.LinuxDistribution
 import io.github.mangi.eta.agent.terminal.LinuxExecutionBackend
@@ -72,14 +71,7 @@ internal class LinuxApkAnalysisInstaller(
 
     suspend fun install(
         onProgress: suspend (ApkAnalysisInstallProgress) -> Unit = {},
-    ): ApkAnalysisInstallResult {
-        installMutex.lock()
-        return try {
-            installLocked(onProgress)
-        } finally {
-            installMutex.unlock()
-        }
-    }
+    ): ApkAnalysisInstallResult = LinuxAptGate.withAptLock { installLocked(onProgress) }
 
     private suspend fun installLocked(
         onProgress: suspend (ApkAnalysisInstallProgress) -> Unit,
@@ -252,6 +244,7 @@ internal class LinuxApkAnalysisInstaller(
             "APK analysis profile action=install_java " +
                 "outcome=${if (result.exitCode == 0) "succeeded" else "failed"} " +
                 "exitCode=${result.exitCode} outputChars=${result.output.length}" +
+                (if (result.exitCode != 0) " outputTail=${result.output.etaLogTail()}" else "") +
                 (launchFailure?.let { " failure=$it" }.orEmpty()),
         )
         return result.exitCode == 0
@@ -323,7 +316,8 @@ internal class LinuxApkAnalysisInstaller(
         )
         AndroidAgentLogger.info(
             "APK analysis profile action=activate " +
-                "outcome=${if (result.exitCode == 0) "succeeded" else "failed"} exitCode=${result.exitCode}",
+                "outcome=${if (result.exitCode == 0) "succeeded" else "failed"} exitCode=${result.exitCode}" +
+                (if (result.exitCode != 0) " outputTail=${result.output.etaLogTail()}" else ""),
         )
         return result.exitCode == 0
     }
@@ -337,13 +331,7 @@ internal class LinuxApkAnalysisInstaller(
             smali --version >/dev/null 2>&1 || exit 84
             baksmali --version >/dev/null 2>&1 || exit 85
             aapt2 version >/dev/null 2>&1 || exit 86
-            cat > /${AlpineEnvironmentPaths.APK_ANALYSIS_MARKER} <<'ETA_APK_ANALYSIS_EOF'
-            profile=${AlpineEnvironmentPaths.APK_ANALYSIS_REVISION}
-            jadx=$JADX_VERSION
-            apktool=$APKTOOL_VERSION
-            smali=$SMALI_VERSION
-            aapt2=$AAPT2_VERSION
-            ETA_APK_ANALYSIS_EOF
+            printf '%s\n' "profile=${AlpineEnvironmentPaths.APK_ANALYSIS_REVISION}" "jadx=$JADX_VERSION" "apktool=$APKTOOL_VERSION" "smali=$SMALI_VERSION" "aapt2=$AAPT2_VERSION" > /${AlpineEnvironmentPaths.APK_ANALYSIS_MARKER} || exit 87
             chmod 0644 /${AlpineEnvironmentPaths.APK_ANALYSIS_MARKER} || exit 87
         """.trimIndent()
         val result = InstallerShellRunner.run(
@@ -355,7 +343,8 @@ internal class LinuxApkAnalysisInstaller(
         AndroidAgentLogger.info(
             "APK analysis profile action=verify " +
                 "outcome=${if (result.exitCode == 0) "succeeded" else "failed"} " +
-                "exitCode=${result.exitCode} outputChars=${result.output.length}",
+                "exitCode=${result.exitCode} outputChars=${result.output.length}" +
+                (if (result.exitCode != 0) " outputTail=${result.output.etaLogTail()}" else ""),
         )
         return result.exitCode == 0
     }
@@ -433,8 +422,6 @@ internal class LinuxApkAnalysisInstaller(
         private const val MAX_JADX_EXTRACTED_BYTES = 128L * 1024L * 1024L
         private const val MAX_AAPT2_EXTRACTED_BYTES = 16L * 1024L * 1024L
         internal const val MIN_AVAILABLE_BYTES = 768L * 1024L * 1024L
-
-        private val installMutex = Mutex()
         private val GITHUB_PROXY_PREFIXES = listOf(
             "https://gh-proxy.com/",
         )
