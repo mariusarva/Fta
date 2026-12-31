@@ -96,7 +96,7 @@ internal object ProviderHttp {
         retryable = false,
         message = AppStrings.get(
             R.string.magpie_err_gateway_not_running,
-            "本机 Magpie 网关未运行，请在侧边栏 → Magpie 中启动。",
+            "本机 Magpie 网关未运行，请启用 Magpie。",
         ),
     )
 

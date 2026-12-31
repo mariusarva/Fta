@@ -1749,7 +1749,7 @@
   <string name="backup_unit_ui_prefs">介面偏好</string>
   <string name="backup_unit_diagnostics">診斷與日誌</string>
   <string name="backup_unit_credentials">憑證（金鑰）</string>
-  <string name="magpie_err_gateway_not_running">本機 Magpie 閘道未運行，請在側邊欄 → Magpie 中啟動。</string>
+  <string name="magpie_err_gateway_not_running">本機 Magpie 閘道未執行，請啟用 Magpie。</string>
   <string name="prompt_preset_imported">已匯入「%1$s」，在列表裡點開即可套用</string>
   <string name="prompt_studio_state_preset_title">已套用：%1$s</string>
   <string name="prompt_preset_applied_badge">已套用</string>
