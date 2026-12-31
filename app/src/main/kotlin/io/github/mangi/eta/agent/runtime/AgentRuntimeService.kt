@@ -419,7 +419,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                                 is RuntimeConfigUnavailableException ->
                                     AppStrings.get(
                                         R.string.runtime_err_no_model_configured,
-                                        "请先在 Fta 中配置可用的模型",
+                                        "请先在 飞牛 中配置可用的模型",
                                     )
                                 else -> AppStrings.get(
                                     R.string.runtime_err_prepare_failed,
@@ -540,7 +540,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                     run,
                     AppStrings.get(
                         R.string.runtime_err_fgs_start_failed,
-                        "无法启动后台执行服务，请返回 Fta 后重试",
+                        "无法启动后台执行服务，请返回 飞牛 后重试",
                     ),
                 )
                 return null

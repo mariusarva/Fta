@@ -15,7 +15,7 @@ internal object StorageUsageReport {
         history: List<StorageUsagePoint>,
     ): String = buildString {
         val now = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
-        appendLine("Fta 空间报告")
+        appendLine("飞牛 空间报告")
         appendLine("生成时间: " + now)
         val versionName = runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
@@ -25,7 +25,7 @@ internal object StorageUsageReport {
         if (snapshot == null) {
             appendLine("快照: 尚未扫描")
         } else {
-            appendLine("Fta 总占用: " + formatBytes(snapshot.totalBytes))
+            appendLine("飞牛 总占用: " + formatBytes(snapshot.totalBytes))
             appendLine("设备可用: " + formatBytes(snapshot.volumeFreeBytes))
             appendLine("设备总容量: " + formatBytes(snapshot.volumeTotalBytes))
             appendLine()

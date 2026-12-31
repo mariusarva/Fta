@@ -89,7 +89,6 @@ import io.github.mangi.eta.ui.IncomingShareRequest
 import io.github.mangi.eta.ui.SettingsScreen
 import io.github.mangi.eta.ui.AboutUpdatePage
 import io.github.mangi.eta.ui.AiAssistSettingsPage
-import io.github.mangi.eta.ui.AppearanceIconsPage
 import io.github.mangi.eta.ui.InteractionPrefsPage
 import io.github.mangi.eta.ui.KnowledgeMemoryPage
 import io.github.mangi.eta.ui.PermissionsAlivePage
@@ -1185,12 +1184,6 @@ fun AgentAppRoot(
                     entry<AppRoute.KnowledgeMemory>(swipeDismiss = activeSwipeDismiss) {
                         KnowledgeMemoryPage(
                             context = context,
-                            onNavigate = { route -> pushRoute(route) },
-                            onBack = ::popRoute,
-                        )
-                    }
-                    entry<AppRoute.AppearanceIcons>(swipeDismiss = activeSwipeDismiss) {
-                        AppearanceIconsPage(
                             onNavigate = { route -> pushRoute(route) },
                             onBack = ::popRoute,
                         )

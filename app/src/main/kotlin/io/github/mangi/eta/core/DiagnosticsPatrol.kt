@@ -158,7 +158,7 @@ internal object DiagnosticsPatrol {
                         Level.ABNORMAL, "崩溃",
                         "发现新崩溃记录（${baseline.crashCount} → ${crashes.size} 份，最近一份 $latestStamp）",
                         "最近一份：${latest?.name.orEmpty()}（$latestStamp）",
-                        "已把这份崩溃现场写进报告附录；把结论贴给 Fta 可以直接做归因。",
+                        "已把这份崩溃现场写进报告附录；把结论贴给 飞牛 可以直接做归因。",
                     )
                 } else if (crashes.isNotEmpty()) {
                     findings += Finding(
@@ -371,7 +371,7 @@ internal object DiagnosticsPatrol {
                     fatal > 0 || native > 0 -> Finding(
                         Level.ABNORMAL, "日志", "日志里抓到 FATAL / native 崩溃",
                         "FATAL $fatal 行，native $native 行",
-                        "报告里已附日志尾部，可直接贴给 Fta 定位。",
+                        "报告里已附日志尾部，可直接贴给 飞牛 定位。",
                     )
                     anr > 0 -> Finding(Level.NOTICE, "日志", "日志里有 ANR 记录", "ANR $anr 行", "留意是否固定出现在某功能上")
                     else -> Finding(Level.OK, "日志", "本次采样没有崩溃关键字", "采样 ${lines.size} 行", "无需处理")
@@ -529,7 +529,7 @@ internal object DiagnosticsPatrol {
         deltas: List<String>,
         extra: String,
     ): String = buildString {
-        appendLine("# Fta 巡检报告")
+        appendLine("# 飞牛 巡检报告")
         appendLine()
         appendLine("- 时间：${stamp(at)}")
         appendLine("- 触发：$reason")
@@ -604,7 +604,7 @@ internal object DiagnosticsPatrol {
             if (manager.getNotificationChannel(CHANNEL_ID) == null) {
                 manager.createNotificationChannel(
                     NotificationChannel(CHANNEL_ID, "自动巡检", NotificationManager.IMPORTANCE_LOW).apply {
-                        description = "Fta 自动巡检发现异常时提醒"
+                        description = "飞牛 自动巡检发现异常时提醒"
                     },
                 )
             }
@@ -618,7 +618,7 @@ internal object DiagnosticsPatrol {
             val notification = android.app.Notification.Builder(context, CHANNEL_ID)
                 .setSmallIcon(AppIconManager.currentNotificationSmallIcon(context))
                 .setColor(0xFFFFFFFF.toInt())
-                .setContentTitle("Fta 巡检：${report.level.label}")
+                .setContentTitle("飞牛 巡检：${report.level.label}")
                 .setContentText(report.oneLine())
                 .setAutoCancel(true)
                 .apply { pending?.let { setContentIntent(it) } }

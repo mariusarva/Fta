@@ -39,6 +39,7 @@ import io.github.mangi.eta.data.provider.BuiltinProviders
 import io.github.mangi.eta.data.repository.ProviderRepository
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.ui.app.EnhancementSettingsHistory
+import io.github.mangi.eta.ui.components.LanguagePreference
 import io.github.mangi.eta.ui.components.ListEmptyState
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
 import io.github.mangi.eta.ui.components.StatusSuccess
@@ -59,6 +60,7 @@ import top.yukonga.miuix.kmp.icon.symbol.DigitalStatistics
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.ExpandList
 import top.yukonga.miuix.kmp.icon.symbol.File
+import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
 import top.yukonga.miuix.kmp.icon.symbol.Layers
 import top.yukonga.miuix.kmp.icon.symbol.Mic
 import top.yukonga.miuix.kmp.icon.symbol.Notifications
@@ -377,7 +379,10 @@ private fun SettingsPageContent(
                         ArrowPreference(
                             title = stringResource(R.string.settings_sub_appearance_icons),
                             startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Theme)) },
-                            onClick = { onNavigate(AppRoute.AppearanceIcons) },
+                            onClick = { onNavigate(AppRoute.AppearanceSettings) },
+                        )
+                        LanguagePreference(
+                            startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn)) },
                         )
                         ArrowPreference(
                             title = stringResource(R.string.speech_settings_title),

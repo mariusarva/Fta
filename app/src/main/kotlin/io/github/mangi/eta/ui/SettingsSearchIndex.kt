@@ -128,13 +128,10 @@ internal object SettingsSearchIndex {
 
         // —— 界面与交互 ——
         SettingsSearchEntry(R.string.settings_sub_appearance_icons, R.string.settings_group_interface_interaction,
-            SettingsSearchRoute.Navigate(AppRoute.AppearanceIcons),
-            listOf("appearance", "icon", "外观", "图标", "主题")),
-        SettingsSearchEntry(R.string.appearance_title, R.string.settings_group_interface_interaction,
-            SettingsSearchRoute.Navigate(AppRoute.AppearanceIcons),
-            listOf("appearance", "外观", "主题", "深色", "颜色")),
+            SettingsSearchRoute.Navigate(AppRoute.AppearanceSettings),
+            listOf("appearance", "外观与主题", "图标", "主题", "深色", "颜色")),
         SettingsSearchEntry(R.string.settings_language, R.string.settings_group_interface_interaction,
-            SettingsSearchRoute.Navigate(AppRoute.AppearanceIcons),
+            SettingsSearchRoute.Navigate(AppRoute.AppearanceSettings),
             listOf("language", "语言", "locale", "语言设置")),
         SettingsSearchEntry(R.string.speech_settings_title, R.string.settings_group_interface_interaction,
             SettingsSearchRoute.Navigate(AppRoute.SpeechSettings),

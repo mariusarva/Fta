@@ -223,7 +223,7 @@ internal object VertexContentHistory {
                             val originalId = fn.optString("id").takeIf(String::isNotBlank)
                             val mappedId = requireNotNull(toolCalls?.optJSONObject(callCursor)?.optString("id")
                                 ?.takeIf(String::isNotBlank)) {
-                                AppStrings.get(R.string.provider_err_vertex_tool_call_id_missing, "Vertex AI 工具调用缺少 Fta 调用标识。")
+                                AppStrings.get(R.string.provider_err_vertex_tool_call_id_missing, "Vertex AI 工具调用缺少 飞牛 调用标识。")
                             }
                             activeBatchOrder += mappedId
                             pendingCalls[mappedId] = LiveCall(fn.getString("name"), originalId)

@@ -807,7 +807,6 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.ToolExecRuntime -> stringResource(R.string.tool_exec_group_runtime)
     is AppRoute.SkillsSubagents -> stringResource(R.string.settings_sub_skills_subagents)
     is AppRoute.KnowledgeMemory -> stringResource(R.string.settings_sub_knowledge_memory)
-    is AppRoute.AppearanceIcons -> stringResource(R.string.settings_sub_appearance_icons)
     is AppRoute.InteractionPrefs -> stringResource(R.string.settings_sub_interaction_prefs)
     is AppRoute.PermissionsAlive -> stringResource(R.string.settings_sub_permissions_alive)
     is AppRoute.SelfCheckCenter -> stringResource(R.string.settings_sub_self_check_center)

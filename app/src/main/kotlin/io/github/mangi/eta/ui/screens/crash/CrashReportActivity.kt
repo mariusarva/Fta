@@ -185,7 +185,7 @@ class CrashReportActivity : Activity() {
                 type = "text/plain"
                 putExtra(
                     Intent.EXTRA_TEXT,
-                    "\$fta-doctor 请帮我分析以下刚刚发生的 Fta 崩溃日志并给出排查建议：\n\n```\n$safeReport\n```",
+                    "\$fta-doctor 请帮我分析以下刚刚发生的 飞牛 崩溃日志并给出排查建议：\n\n```\n$safeReport\n```",
                 )
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             }

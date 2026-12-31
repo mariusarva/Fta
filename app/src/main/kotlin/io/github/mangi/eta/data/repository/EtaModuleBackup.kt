@@ -621,7 +621,7 @@ internal object EtaModuleBackup {
                 throw EtaBackupException("模块备份清单无效", failure)
             }
             if (manifest.format != FORMAT) {
-                throw EtaBackupException("不是 Fta 模块备份包（format=${manifest.format}）")
+                throw EtaBackupException("不是 飞牛 模块备份包（format=${manifest.format}）")
             }
             if (manifest.schemaVersion > SCHEMA_VERSION) {
                 throw EtaBackupException("模块备份版本过新：${manifest.schemaVersion} > $SCHEMA_VERSION")
@@ -955,7 +955,7 @@ internal object EtaModuleBackup {
                         throw EtaBackupException("模块备份清单无效", failure)
                     }
                     if (manifest.format != FORMAT) {
-                        throw EtaBackupException("不是 Fta 模块备份包（format=${manifest.format}）")
+                        throw EtaBackupException("不是 飞牛 模块备份包（format=${manifest.format}）")
                     }
                     if (manifest.schemaVersion > SCHEMA_VERSION) {
                         throw EtaBackupException("模块备份版本过新：${manifest.schemaVersion} > $SCHEMA_VERSION")

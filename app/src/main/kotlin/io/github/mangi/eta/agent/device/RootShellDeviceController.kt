@@ -440,7 +440,7 @@ internal class RootShellDeviceController(
             }
             return nodeActionJson("replace_text", result)
         }
-        return errorJson("ACCESSIBILITY_UNAVAILABLE", "replace_text 需要先启用 Fta Agent 无障碍服务")
+        return errorJson("ACCESSIBILITY_UNAVAILABLE", "replace_text 需要先启用 飞牛 Agent 无障碍服务")
     }
 
     fun clearText(
@@ -1452,7 +1452,7 @@ internal class RootShellDeviceController(
 
     private fun accessibilityUnavailable(): String = errorJson(
         "ACCESSIBILITY_UNAVAILABLE",
-        "Fta 无障碍服务未连接；请开启服务后重新观察屏幕",
+        "飞牛 无障碍服务未连接；请开启服务后重新观察屏幕",
     )
 
     private fun rootRequired(): String = errorJson("ROOT_REQUIRED", "此操作需要设备 Root 权限")

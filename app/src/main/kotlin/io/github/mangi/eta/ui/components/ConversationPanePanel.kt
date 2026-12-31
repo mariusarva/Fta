@@ -798,7 +798,7 @@ private fun PaneWorkbenchSection(
         // —— 设置页其余入口：控制台把设置项全部纳入 ——
         // 历史兼容：入口 id 沿用旧值，旧版保存在 AGENT_CONSOLE_HIDDEN_ITEMS / AGENT_CONSOLE_ORDER
         // 里的 id 依旧能匹配；设置页 1.8.47 分组重构后，旧入口按需指向新二级页或直达页。
-        add(WorkbenchEntry(id = "appearance", icon = rememberSymbolVector(MiuixIcons.Symbol.Theme), title = stringResource(R.string.settings_sub_appearance_icons)) { onOpenSettingsRoute(AppRoute.AppearanceIcons) })
+        add(WorkbenchEntry(id = "appearance", icon = rememberSymbolVector(MiuixIcons.Symbol.Theme), title = stringResource(R.string.settings_sub_appearance_icons)) { onOpenSettingsRoute(AppRoute.AppearanceSettings) })
         add(WorkbenchEntry(id = "title_settings", icon = rememberSymbolVector(MiuixIcons.Symbol.File), title = "会话标题") { onOpenSettingsRoute(AppRoute.ConversationTitleSettings) })
         add(WorkbenchEntry(id = "backup", icon = rememberSymbolVector(MiuixIcons.Symbol.Backup), title = "备份与恢复") { onOpenSettingsRoute(AppRoute.DataBackup) })
         add(WorkbenchEntry(id = "patrol", icon = rememberSymbolVector(MiuixIcons.Symbol.SecurityCheck), title = stringResource(R.string.settings_row_diag_patrol)) { onOpenSettingsRoute(AppRoute.DiagnosticsPatrol) })

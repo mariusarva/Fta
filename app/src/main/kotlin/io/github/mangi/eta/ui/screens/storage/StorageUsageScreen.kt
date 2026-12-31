@@ -91,11 +91,11 @@ internal fun StorageUsageScreen(onBack: () -> Unit) {
                         if (current == null) {
                             EtaPreference(
                                 title = "正在扫描…",
-                                summary = "统计 Fta 各模块占用与可用空间",
+                                summary = "统计 飞牛 各模块占用与可用空间",
                             )
                         } else {
                             EtaArrowPreference(
-                                title = "Fta 总占用 " + formatStorageBytes(current.totalBytes),
+                                title = "飞牛 总占用 " + formatStorageBytes(current.totalBytes),
                                 summary = "设备可用 " + formatStorageBytes(current.volumeFreeBytes) +
                                     " / 总 " + formatStorageBytes(current.volumeTotalBytes),
                                 onClick = { pageStack.add("categories") },
@@ -216,7 +216,7 @@ internal fun StorageUsageScreen(onBack: () -> Unit) {
                         EtaPreferenceGroup {
                             EtaPreference(
                                 title = "正在扫描…",
-                                summary = "统计 Fta 各模块占用与可用空间",
+                                summary = "统计 飞牛 各模块占用与可用空间",
                             )
                         }
                     } else {

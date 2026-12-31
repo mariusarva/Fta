@@ -52,7 +52,6 @@ import io.github.mangi.eta.data.update.AppUpdateChecker
 import io.github.mangi.eta.data.update.AppUpdateDownloader
 import io.github.mangi.eta.data.update.UpdateCheckRateLimitedException
 import io.github.mangi.eta.ui.app.EnhancementSettingsHistory
-import io.github.mangi.eta.ui.components.LanguagePreference
 import io.github.mangi.eta.ui.components.MiuixDialogActions
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
@@ -107,7 +106,6 @@ import top.yukonga.miuix.kmp.icon.symbol.SharedMembers
 import top.yukonga.miuix.kmp.icon.symbol.Store
 import top.yukonga.miuix.kmp.icon.symbol.Update
 import top.yukonga.miuix.kmp.icon.symbol.AndroidAccessibilitySuite
-import top.yukonga.miuix.kmp.icon.symbol.Theme
 import top.yukonga.miuix.kmp.icon.symbol.Tune
 
 /**
@@ -473,31 +471,6 @@ internal fun KnowledgeMemoryPage(
                     },
                     startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Book)) },
                     onClick = { onNavigate(AppRoute.Memory) },
-                )
-            }
-        }
-    }
-}
-
-/** 设置二级页：外观与图标。 */
-@Composable
-internal fun AppearanceIconsPage(
-    onNavigate: (AppRoute) -> Unit,
-    onBack: () -> Unit,
-) {
-    MiuixScaffoldPage(
-        title = stringResource(R.string.settings_sub_appearance_icons),
-        onBack = onBack,
-    ) {
-        item(key = "appearance_icons_group") {
-            SettingsGroupCard {
-                ArrowPreference(
-                    title = stringResource(R.string.appearance_title),
-                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Theme)) },
-                    onClick = { onNavigate(AppRoute.AppearanceSettings) },
-                )
-                LanguagePreference(
-                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.GlobalVpn)) },
                 )
             }
         }

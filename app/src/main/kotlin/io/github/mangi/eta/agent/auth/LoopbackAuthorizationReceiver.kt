@@ -35,7 +35,7 @@ internal class LoopbackAuthorizationReceiver(
                             respond(
                                 socket,
                                 "200 OK",
-                                AppStrings.get(R.string.auth_callback_success_html, "授权已返回，请回到 Fta 完成登录。"),
+                                AppStrings.get(R.string.auth_callback_success_html, "授权已返回，请回到 飞牛 完成登录。"),
                             )
                         } catch (_: java.io.IOException) {
                             // 浏览器可能在回调后立即关闭标签页，已验证的授权码仍交给 Fta 换码。

@@ -736,7 +736,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit, onOpenP
                     RuntimeSection("退出行为")
                     EtaSwitchPreference(
                         title = "退出时停止网关",
-                        summary = "Fta 从最近任务移除时立刻停网关；下次打开 Fta 时自动重新启动",
+                        summary = "飞牛 从最近任务移除时立刻停网关；下次打开 飞牛 时自动重新启动",
                         checked = exitPolicy == MagpieLifecycle.POLICY_KILL,
                         onCheckedChange = { enabled ->
                             val next = if (enabled) MagpieLifecycle.POLICY_KILL else MagpieLifecycle.POLICY_NONE
@@ -747,7 +747,7 @@ private fun MagpieScreenMiuix(onBack: () -> Unit, onOpenLog: () -> Unit, onOpenP
                     EtaPreferenceDivider()
                     EtaSwitchPreference(
                         title = "退出后自动恢复网关",
-                        summary = "每 5 分钟检查一次；Fta 进程被杀也能把网关拉起（需电池白名单）",
+                        summary = "每 5 分钟检查一次；飞牛 进程被杀也能把网关拉起（需电池白名单）",
                         checked = exitPolicy == MagpieLifecycle.POLICY_REVIVE,
                         onCheckedChange = { enabled ->
                             val next = if (enabled) MagpieLifecycle.POLICY_REVIVE else MagpieLifecycle.POLICY_NONE

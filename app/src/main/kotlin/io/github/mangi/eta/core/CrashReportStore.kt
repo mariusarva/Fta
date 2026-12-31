@@ -208,7 +208,7 @@ internal object CrashReportStore {
     fun listReports(context: Context): List<File> = listReportFiles(context.applicationContext)
 
     fun buildEnvironmentSummaryText(): String = buildString {
-        append("App: Fta ").append(BuildConfig.VERSION_NAME)
+        append("App: 飞牛 ").append(BuildConfig.VERSION_NAME)
         append(" (").append(BuildConfig.VERSION_CODE).append(")\n")
         append("Package: ").append(BuildConfig.APPLICATION_ID).append('\n')
         append("Device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
@@ -238,7 +238,7 @@ internal object CrashReportStore {
         latestCrash: String?,
         latestCrashPath: String? = null,
     ): String = buildString {
-        append("=== Fta Diagnostic Bundle ===\n")
+        append("=== Feiniu Diagnostic Bundle ===\n")
         append(envHeader)
         if (!latestCrash.isNullOrBlank()) {
             append("\n=== Latest Crash Report ===\n")
@@ -275,7 +275,7 @@ internal object CrashReportStore {
             Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "Fta Diagnostic Report")
+                putExtra(Intent.EXTRA_SUBJECT, "Feiniu Diagnostic Report")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
         }.getOrNull()
@@ -393,7 +393,7 @@ internal object CrashReportStore {
                 tapIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            val title = AppStrings.get(R.string.crash_notification_title, "Fta 刚才意外退出了")
+            val title = AppStrings.get(R.string.crash_notification_title, "飞牛 刚才意外退出了")
             val body = AppStrings.get(
                 R.string.crash_notification_body,
                 "%1\$s\n日志已保存至：%2\$s",
@@ -425,7 +425,7 @@ internal object CrashReportStore {
     }
 
     private fun buildEnvironmentHeader(context: Context, processName: String): String = buildString {
-        append("App: Fta ").append(BuildConfig.VERSION_NAME)
+        append("App: 飞牛 ").append(BuildConfig.VERSION_NAME)
             .append(" (").append(BuildConfig.VERSION_CODE).append(")\n")
         append("Package: ").append(context.packageName).append('\n')
         append("Process: ").append(processName).append('\n')

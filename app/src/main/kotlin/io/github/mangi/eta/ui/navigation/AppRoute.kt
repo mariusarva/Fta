@@ -174,10 +174,6 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object KnowledgeMemory : AppRoute
 
-    /** 设置二级页：外观与图标。 */
-    @Serializable
-    data object AppearanceIcons : AppRoute
-
     /** 设置二级页：交互偏好。 */
     @Serializable
     data object InteractionPrefs : AppRoute

@@ -677,7 +677,7 @@ internal class AgentStructuredDeviceTools(
 
     private fun listenerNotifications(packageFilter: String, limit: Int): String {
         if (!AgentNotificationHistoryService.isEnabled(context)) {
-            return error("NOTIFICATION_ACCESS_REQUIRED", "请先在权限健康页授予 Fta 通知使用权")
+            return error("NOTIFICATION_ACCESS_REQUIRED", "请先在权限健康页授予 飞牛 通知使用权")
         }
         val notifications =
             AgentNotificationHistoryService.currentNotifications()
