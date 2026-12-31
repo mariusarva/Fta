@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
@@ -108,8 +109,8 @@ internal object ConversationPanelMetrics {
     val BottomDockGap = 8.dp
     val DockButtonSize = 44.dp
     val DockIconSize = 20.dp
-    val BrandBadgeSize = 26.dp
-    val BrandIconSize = 16.dp
+    val BrandBadgeSize = 34.dp
+    val BrandIconSize = 18.dp
     val NewChatIconSize = 19.dp
 
     val WorkbenchCornerRadius = 22.dp
@@ -238,17 +239,19 @@ private fun PaneBrandHeader(modifier: Modifier = Modifier) {
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val background = opaqueThemedSurface(MiuixTheme.colorScheme.surfaceContainerHigh)
         Box(
             modifier = Modifier
                 .size(ConversationPanelMetrics.BrandBadgeSize)
                 .clip(CircleShape)
-                .background(Color(0xFF0F172A)),
+                .background(background),
             contentAlignment = Alignment.Center,
         ) {
             Image(
-                painter = painterResource(R.drawable.ic_launcher_fg_feiniu),
+                painter = painterResource(R.drawable.ic_launcher_monochrome_feiniu),
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
+                colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
                 modifier = Modifier.size(ConversationPanelMetrics.BrandIconSize),
             )
         }
