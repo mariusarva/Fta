@@ -8,12 +8,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -28,6 +31,7 @@ import io.github.mangi.eta.ui.components.rememberAutoUpdateRelease
 import io.github.mangi.eta.ui.app.AgentAppRoot
 import io.github.mangi.eta.ui.app.AgentAppTheme
 import io.github.mangi.eta.ui.app.PredictiveBackController
+import io.github.mangi.eta.ui.app.StartupWebpSplash
 import io.github.mangi.eta.ui.app.installStartupSplash
 import java.util.Collections
 import java.util.IdentityHashMap
@@ -60,6 +64,12 @@ class MainActivity : ComponentActivity() {
             val initialAppearance = AppearanceSettingsRepository.settings()
             appliedPredictiveBackEnabled = initialAppearance.predictiveBackEnabled
             setContent {
+                var showStartupSplash by remember {
+                    mutableStateOf(
+                        savedInstanceState == null &&
+                            android.animation.ValueAnimator.areAnimatorsEnabled(),
+                    )
+                }
                 val appearance by AppearanceSettingsRepository.settingsFlow()
                     .collectAsState(initial = initialAppearance)
 
@@ -77,6 +87,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                Box(modifier = Modifier.fillMaxSize()) {
                 AgentAppTheme(
                     appearance = appearance,
                     provideGlassHost = true,
@@ -132,6 +143,10 @@ class MainActivity : ComponentActivity() {
                     )
                     if (updateInfo != null && updateInfo.version != dismissedUpdateTag) {
                         AutoUpdateDialog(updateInfo) { dismissedUpdateTag = updateInfo.version }
+                    }
+                }
+                    if (showStartupSplash) {
+                        StartupWebpSplash(onFinished = { showStartupSplash = false })
                     }
                 }
             }
