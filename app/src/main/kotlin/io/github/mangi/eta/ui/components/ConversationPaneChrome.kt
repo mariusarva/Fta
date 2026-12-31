@@ -111,6 +111,9 @@ internal object ConversationPanelMetrics {
     val DockIconSize = 20.dp
     val BrandBadgeSize = 34.dp
     val BrandIconSize = 18.dp
+    /** 侧栏品牌前景绘制尺寸：ic_launcher_monochrome_feiniu 的 108 viewport 自带约 50% 安全留白，
+     *  46dp 绘制使牛角实体（46×0.48≈22dp）约占 34dp 圆底 65%，距中心 11dp < 17dp 圆半径不被裁切。 */
+    val BrandForegroundSize = 46.dp
     val NewChatIconSize = 19.dp
 
     val WorkbenchCornerRadius = 22.dp
@@ -252,7 +255,7 @@ private fun PaneBrandHeader(modifier: Modifier = Modifier) {
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
                 colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
-                modifier = Modifier.size(ConversationPanelMetrics.BrandIconSize),
+                modifier = Modifier.size(ConversationPanelMetrics.BrandForegroundSize),
             )
         }
         Spacer(Modifier.width(10.dp))

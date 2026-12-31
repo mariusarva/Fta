@@ -64,26 +64,13 @@ internal object AppIconManager {
     }
 
     /**
-     * 固定圆形白：思考中 / 运行中 (AgentExecutionService status != null) 与 MCP 四处专用。
-     * 1.6.11 恢复 1.6.9 验证正确的实现。
-     *
-     * 必须用位图：`ic_notification` 是纯白 vector，走 `Icon.createWithResource` 时
-     * HyperOS 会把通知小图标按单色重绘进自己的深色圆角容器（≈#323336），
-     * 在通知中心看起来就是一个「黑曜石」方块。改成 144×144 位图后系统按位图渲染，
-     * 保留圆形白本身，不再套深色容器。
+     * 思考中 / 运行中 (AgentExecutionService status != null) 与 MCP 四处专用通知小图标。
+     * 1.9.15 起圆形白改为飞牛 A 方案位图，彻底去除旧双眼圆形白：
+     * 直接复用 [squareNotificationSmallIcon]（144×144 深墨蓝底 + 白牛角与琥珀竖线前景），
+     * 使圆形白入口与方形飞牛入口、MCP 与「后台命令已停止」卡片完全一致；
+     * fallback 为纯 vector `ic_launcher_monochrome_feiniu`，不向通知传入 adaptive-icon。
      */
-    fun circularNotificationSmallIcon(context: Context): Icon {
-        val bitmap = runCatching {
-            val drawable = ContextCompat.getDrawable(context, R.drawable.ic_notification) ?: return@runCatching null
-            val sizePx = 144
-            val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bmp)
-            drawable.setBounds(0, 0, sizePx, sizePx)
-            drawable.draw(canvas)
-            bmp
-        }.getOrNull()
-        return if (bitmap != null) Icon.createWithBitmap(bitmap) else Icon.createWithResource(context, R.drawable.ic_notification)
-    }
+    fun circularNotificationSmallIcon(context: Context): Icon = squareNotificationSmallIcon(context)
 
     /**
      * 先启用目标 alias，再禁用其余 alias，始终附带 `DONT_KILL_APP`，
