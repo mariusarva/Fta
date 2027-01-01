@@ -152,3 +152,8 @@ internal sealed interface ProviderEvent {
         val reason: String?
     ) : ProviderEvent
 }
+
+internal enum class OpenAiChatToolCallIdFormat {
+    STANDARD,
+    ALNUM_9,
+}
