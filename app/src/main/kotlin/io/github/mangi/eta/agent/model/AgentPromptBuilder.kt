@@ -113,7 +113,7 @@ internal object AgentPromptBuilder {
             extraSystemContext,
             customization,
             sessionChatOnly,
-        ).toMutableList()
+        ).toMutableList<AgentMessage>()
         val chatOnly = sessionChatOnly ||
             LocalToolProfileStore.current(config.providerId, config.model) == LocalToolProfile.CHAT
         history.forEach { item ->
