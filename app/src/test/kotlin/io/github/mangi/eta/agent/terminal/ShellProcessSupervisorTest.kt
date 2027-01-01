@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.terminal
 
 import java.io.File
+import java.time.ZoneId
 import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -145,5 +146,14 @@ class ShellProcessSupervisorTest {
         assertTrue(mountScript.contains("local_tmp"))
         assertTrue(mountScript.contains("workspace"))
         assertTrue(mountScript.contains("ETA_LINUX_MOUNT_FAILED:"))
+    }
+
+    @Test
+    fun chrootExecScriptInjectsSystemTimezoneIntoEveryEnvBlock() {
+        val script = ShellProcessSupervisor().buildLinuxChrootExecScript("xterm-256color")
+        val tz = "TZ=${ZoneId.systemDefault().id}"
+
+        assertEquals(4, script.split(tz).size - 1)
+        assertEquals(4, script.split("env -i").size - 1)
     }
 }

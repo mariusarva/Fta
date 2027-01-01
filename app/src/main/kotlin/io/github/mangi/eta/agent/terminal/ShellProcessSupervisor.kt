@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.terminal
 
 import java.io.File
+import java.time.ZoneId
 import io.github.mangi.eta.agent.terminal.linux.LinuxLaunchDiagnostics
 import java.io.IOException
 import java.util.UUID
@@ -406,26 +407,26 @@ internal class ShellProcessSupervisor(
               if [ -x "${'$'}eta_rootfs/usr/bin/env" ]; then
                 exec "${'$'}eta_busybox" chroot "${'$'}eta_rootfs" /usr/bin/env -i \
                   HOME=/root USER=root LOGNAME=root SHELL=/bin/sh TERM=$termType NO_COLOR=1 \
-                  LANG=C.UTF-8 LC_ALL=C.UTF-8 \
+                  LANG=C.UTF-8 LC_ALL=C.UTF-8 TZ=${ZoneId.systemDefault().id} \
                   PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
                   /bin/sh -lc "${'$'}eta_payload"
               fi
               exec "${'$'}eta_busybox" chroot "${'$'}eta_rootfs" /bin/busybox env -i \
                 HOME=/root USER=root LOGNAME=root SHELL=/bin/sh TERM=$termType NO_COLOR=1 \
-                LANG=C.UTF-8 LC_ALL=C.UTF-8 \
+                LANG=C.UTF-8 LC_ALL=C.UTF-8 TZ=${ZoneId.systemDefault().id} \
                 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
                 /bin/sh -lc "${'$'}eta_payload"
             fi
             if [ -x "${'$'}eta_rootfs/usr/bin/env" ]; then
               exec "${'$'}eta_busybox" chroot "${'$'}eta_rootfs" /usr/bin/env -i \
                 HOME=/root USER=root LOGNAME=root SHELL=/bin/sh TERM=$termType \
-                LANG=C.UTF-8 LC_ALL=C.UTF-8 \
+                LANG=C.UTF-8 LC_ALL=C.UTF-8 TZ=${ZoneId.systemDefault().id} \
                 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
                 /bin/sh
             fi
             exec "${'$'}eta_busybox" chroot "${'$'}eta_rootfs" /bin/busybox env -i \
               HOME=/root USER=root LOGNAME=root SHELL=/bin/sh TERM=$termType \
-              LANG=C.UTF-8 LC_ALL=C.UTF-8 \
+              LANG=C.UTF-8 LC_ALL=C.UTF-8 TZ=${ZoneId.systemDefault().id} \
               PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
               /bin/sh
     """.trimIndent()
