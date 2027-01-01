@@ -1,4 +1,5 @@
 package io.github.mangi.eta.agent.terminal
+import io.github.mangi.eta.agent.terminal.files.TextReplacementSpan
 import io.github.mangi.eta.agent.terminal.files.FileActivityDiff
 import io.github.mangi.eta.agent.terminal.files.FileActivityPayload
 import io.github.mangi.eta.agent.terminal.files.FileToolExecutionResult

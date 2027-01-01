@@ -1,4 +1,5 @@
 package io.github.mangi.eta.agent.terminal.files
+import io.github.mangi.eta.agent.terminal.FileToolDispatcher
 
 import org.json.JSONArray
 import org.json.JSONObject

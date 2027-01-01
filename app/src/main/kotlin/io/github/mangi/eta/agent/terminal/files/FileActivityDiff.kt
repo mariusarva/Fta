@@ -1,4 +1,5 @@
 package io.github.mangi.eta.agent.terminal.files
+import io.github.mangi.eta.agent.terminal.FileTextEdit
 
 internal enum class DiffLineKind(val wire: String) {
     CONTEXT("ctx"),
