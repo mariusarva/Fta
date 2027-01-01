@@ -36,10 +36,12 @@ internal class AgentContextSession(
     private var compacted = false
     private var compactedInThisRun = false
     private var consumedSupplementCount = 0
-    private var consumedUserTurns = (systemCount until messages.length()).sumOf {
-        val message = messages.getJSONObject(it)
-        message.optInt("_eta_compacted_users") + if (message.optString("role") == "user") 1 else 0
-    }
+    private var consumedUserTurns = AgentMessageCodecCompat.fromJsonArray(messages)
+        .drop(systemCount)
+        .sumOf { message ->
+            val raw = AgentMessageCodecCompat.toJsonObject(message)
+            raw.optInt("_eta_compacted_users") + if (raw.optString("role") == "user") 1 else 0
+        }
     private var committedSnapshot: AgentContextSnapshot? = null
     /** 成功压缩后抑制字符估算，等待下一次真实 usage 再判断，避免每轮重复压缩。 */
     private var estimateSuppressed = false
@@ -304,12 +306,12 @@ internal class AgentContextSession(
     private fun estimateTokensFromMessages(): Int? {
         var cjk = 0
         var ascii = 0
-        for (index in systemCount until messages.length()) {
-            val message = messages.optJSONObject(index) ?: continue
-            if (message.optBoolean("_eta_observation")) continue
-            val text = message.optString("content") +
-                message.optString("reasoning_content") +
-                message.optString("tool_calls")
+        for (message in AgentMessageCodecCompat.fromJsonArray(messages).drop(systemCount)) {
+            val raw = AgentMessageCodecCompat.toJsonObject(message)
+            if (raw.optBoolean("_eta_observation")) continue
+            val text = raw.optString("content") +
+                raw.optString("reasoning_content") +
+                raw.optString("tool_calls")
             for (ch in text) {
                 val cp = ch.code
                 val isCjk = (cp in 0x2E80..0x9FFF) || (cp in 0xF900..0xFAFF) ||
@@ -324,9 +326,9 @@ internal class AgentContextSession(
 
     private fun durableHistory(source: JSONArray): List<AgentModelClient.ConversationMessage> {
         val durable = JSONArray()
-        for (index in systemCount until source.length()) {
-            val message = source.getJSONObject(index)
-            if (!message.optBoolean("_eta_observation")) durable.put(message)
+        for (message in AgentMessageCodecCompat.fromJsonArray(source).drop(systemCount)) {
+            val raw = AgentMessageCodecCompat.toJsonObject(message)
+            if (!raw.optBoolean("_eta_observation")) durable.put(raw)
         }
         return AgentConversationCodec.transcript(durable, 0, sensitiveIds())
     }

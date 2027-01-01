@@ -286,6 +286,63 @@ internal object AgentPromptBuilder {
         return messages
     }
 
+    /** typed 入口：与 buildInitialMessages 同参数，返回统一 AgentMessage 模型。 */
+    fun buildInitialAgentMessages(
+        config: AgentModelClient.ModelConfig,
+        prompt: String,
+        images: List<AgentModelClient.ModelImage>,
+        history: List<AgentModelClient.ConversationMessage>,
+        skillContext: SkillContext,
+        memoryContext: AgentMemoryContext = AgentMemoryContext.DISABLED,
+        rootAvailable: Boolean = false,
+        roleplayContext: RoleplayRunContext? = null,
+        executionContext: TerminalExecutionContext? = null,
+        extraSystemContext: String = "",
+        customization: PromptCustomization = PromptCustomizationStore.load(),
+        sessionChatOnly: Boolean = false,
+    ): List<AgentMessage> = AgentMessageCodecCompat.fromJsonArray(
+        buildInitialMessages(
+            config = config,
+            prompt = prompt,
+            images = images,
+            history = history,
+            skillContext = skillContext,
+            memoryContext = memoryContext,
+            rootAvailable = rootAvailable,
+            roleplayContext = roleplayContext,
+            executionContext = executionContext,
+            extraSystemContext = extraSystemContext,
+            customization = customization,
+            sessionChatOnly = sessionChatOnly,
+        ),
+    )
+
+    /** typed 入口：与 buildSystemMessages 同参数，返回系统消息模型。 */
+    fun buildSystemAgentMessages(
+        config: AgentModelClient.ModelConfig,
+        skillContext: SkillContext,
+        memoryContext: AgentMemoryContext,
+        rootAvailable: Boolean,
+        roleplayContext: RoleplayRunContext? = null,
+        executionContext: TerminalExecutionContext? = null,
+        extraSystemContext: String = "",
+        customization: PromptCustomization = PromptCustomizationStore.load(),
+        sessionChatOnly: Boolean = false,
+    ): List<AgentMessage.System> =
+        AgentMessageCodecCompat.fromJsonArray(
+            buildSystemMessages(
+                config = config,
+                skillContext = skillContext,
+                memoryContext = memoryContext,
+                rootAvailable = rootAvailable,
+                roleplayContext = roleplayContext,
+                executionContext = executionContext,
+                extraSystemContext = extraSystemContext,
+                customization = customization,
+                sessionChatOnly = sessionChatOnly,
+            ),
+        ).filterIsInstance<AgentMessage.System>()
+
     private fun customIdentityMessage(customization: PromptCustomization, base: String): JSONObject =
         if (customization.mode == PromptCustomizationMode.APPEND) {
             systemMessage(base)

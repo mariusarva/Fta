@@ -36,6 +36,7 @@ import io.github.mangi.eta.agent.model.AgentConversationCodec
 import io.github.mangi.eta.agent.model.AgentLoop
 import io.github.mangi.eta.agent.model.AgentLoopGuard
 import io.github.mangi.eta.agent.model.AgentOrchestrator
+import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
 import io.github.mangi.eta.agent.model.AgentPromptBuilder
 import io.github.mangi.eta.agent.model.AgentToolBatchRecovery
 import io.github.mangi.eta.agent.model.AgentToolCatalog
@@ -154,7 +155,7 @@ internal object AgentModelClient {
             extraSystemContext
         }
         val initialCapabilities = capabilitiesProvider()
-        val messages = AgentPromptBuilder.buildInitialMessages(
+        val messages = AgentMessageCodecCompat.toJsonArray(AgentPromptBuilder.buildInitialAgentMessages(
             config,
             prompt,
             images,
@@ -166,7 +167,7 @@ internal object AgentModelClient {
             executionContext = executionContext,
             extraSystemContext = effectiveExtraSystemContext,
             sessionChatOnly = sessionChatOnly,
-        )
+        ))
         if (rewriteReply) {
             messages.put(messages.length() - 1, AgentConversationCodec.userTextMessage(
                 "请只改写下面这条角色回复，保持已有事实与实际工具结果，以当前角色设定改善表达。" +
@@ -183,7 +184,7 @@ internal object AgentModelClient {
         if (compactOnly) messages.remove(messages.length() - 1)
         val transcript = JSONArray()
         // 旧 history 中的无效消息可能在组装时被跳过，系统边界不能由 history 条数倒推。
-        val systemCount = AgentPromptBuilder.buildSystemMessages(
+        val systemCount = AgentPromptBuilder.buildSystemAgentMessages(
             config,
             skillContext,
             memoryContext,
@@ -192,7 +193,7 @@ internal object AgentModelClient {
             executionContext,
             effectiveExtraSystemContext,
             sessionChatOnly = sessionChatOnly,
-        ).length()
+        ).size
         fun toolsFor(capabilities: AgentToolCapabilities): JSONArray {
             // 纯聊天会话：一个工具都不声明，内置目录也不构建。
             if (rewriteReply || sessionChatOnly) return JSONArray()
@@ -237,7 +238,7 @@ internal object AgentModelClient {
         fun toolsForRound(): JSONArray {
             val capabilities = capabilitiesProvider()
             if (capabilities.rootAvailable != promptRootAvailable) {
-                val systemMessages = AgentPromptBuilder.buildSystemMessages(
+                val systemMessages = AgentPromptBuilder.buildSystemAgentMessages(
                     config,
                     skillContext,
                     memoryContext,
@@ -247,8 +248,8 @@ internal object AgentModelClient {
                     effectiveExtraSystemContext,
                     sessionChatOnly = sessionChatOnly,
                 )
-                for (index in 0 until systemMessages.length()) {
-                    messages.put(index, systemMessages.getJSONObject(index))
+                for (index in systemMessages.indices) {
+                    messages.put(index, AgentMessageCodecCompat.toJsonObject(systemMessages[index]))
                 }
                 promptRootAvailable = capabilities.rootAvailable
                 publishedTools = toolsFor(capabilities)
