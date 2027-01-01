@@ -23,8 +23,9 @@ internal object AgentPromptBuilder {
             "再显式设置 include_screenshot=true；补截图时保持 include_ui_tree=true，让截图、节点与新的 observation_id 来自同一次观察，" +
             "禁止把新截图与旧节点混用；树被截断但节点语义仍有效时，优先提高 max_nodes，不要仅因截断请求截图；" +
             "点击可见控件优先用 tap_element/tap_area；坐标工具必须写明 coordinate_space：看截图定位用 normalized（0–999），坐标来自 ui_nodes 用 screen；" +
-            "同一手机的 GUI 操作阶段由 Runtime 排队独占，完成阶段后调用 release_gui 主动释放；" +
-            "成功的点击、滑动、type_text 与按键会在结果的 after 字段附带动作后的新界面，先读 after 判断是否生效，不要原样重复；" +
+            "列表中查找最值、最新或特定条件时优先用页面自带的筛选或排序控件；" +
+            "手机控制权由 Runtime 排队独占（仅在后续还要做耗时非 GUI 任务时中途调用 release_gui，直接回复结束会自动释放）；" +
+            "成功的启动、点击、滑动、type_text、按键与等待会在结果的 after 字段附带动作后的新界面，先读 after 判断是否生效，不要原样重复；" +
             "若工具返回 ACCESSIBILITY_UNAVAILABLE，说明动作未执行，不要改用坐标或 Shell 重放 GUI 动作。"
     fun buildInitialMessages(
         config: AgentModelClient.ModelConfig,
@@ -240,16 +241,17 @@ internal object AgentPromptBuilder {
                     "禁止把新截图与旧节点混用；树被截断但节点语义仍有效时，优先提高 max_nodes，不要仅因截断请求截图；" +
                     "点击可见控件优先用 element（action=tap）；只能按坐标时用 pointer（action=tap 或 tap_area），必须写明 coordinate_space：看截图定位用 normalized（0–999），坐标来自 ui_nodes 用 screen，" +
                     "调用节点工具时必须把该节点与同一次观察的 observation_id 一起传回，过期就重新观察；" +
-                    "同一手机的 GUI 操作阶段由 Runtime 排队独占，完成阶段后调用 present（action=release）主动释放，再继续不依赖屏幕的工作；" +
+                    "手机控制权由 Runtime 排队独占（仅在后续还要做耗时非 GUI 任务时中途调用 present（action=release），直接回复结束会自动释放）；" +
                     "app（action=launch）与 app（action=uri）默认使用智能画布分流（display=auto）：目标应用已在物理主屏前台时直接操作主屏，跨应用任务优先在后台虚拟屏静默执行（screen 返回 canvas=virtual）；" +
                     "app（action=launch）返回 launch_status=unconfirmed 时只说明请求已提交，先观察目标画布确认；DISPLAY_UNAVAILABLE 表示原虚拟屏已失效，需要重新启动目标应用，不能沿用旧坐标操作主屏；" +
                     "仅当用户明确要求直接把应用打开在眼前主屏时才设 display=main；在后台虚拟屏完成前置操作、到达付款确认/二维码/需用户查看或接管的页面，或遇到安全窗口需要用户本人操作时，再调用 present（action=show）将画面无缝投射到物理主屏；纯后台查询或完成后直接文字回复即可的任务不要调用 present；" +
                     "释放或用户接管后旧观察与坐标失效，继续操作前必须重新调用 screen；" +
                     "scroll 的方向表示要显示的内容方向，例如 down 显示下方内容；" +
+                    "列表中查找最值、最新或特定条件时优先用页面自带的筛选或排序控件；" +
                     "任何工具返回 ACTION_OUTCOME_UNKNOWN 或 DIRECTION_MISMATCH 时，必须先重新观察，禁止直接重放动作；" +
                     "输入文本用 input（action=text，省略 action 即 text）：指定 index 可直接写入输入框，不必先点击，但要带同一 observation_id；要搜索或发送时设 submit=true；中文、长文本直接传入，不要借助剪贴板；按键用 input（action=key，带 button）；" +
                     "用户明确要求发送消息时，直接使用通用 GUI 工具完成输入和点击发送，不让用户手动完成，也不追加二次确认；" +
-                    "成功的点击、滑动、input 与按键会在结果的 after 字段附带动作后的新界面（observation_id 与精简节点），" +
+                    "成功的启动、点击、滑动、input、按键与等待会在结果的 after 字段附带动作后的新界面（observation_id 与精简节点），" +
                     "先读 after 判断是否生效：screen_changed=false 说明动作可能没起作用，应换目标或方式，不要原样重复；" +
                     "after 足够时直接用其中的 observation_id 继续操作，不要例行调用 screen（action=observe／wait／wait_text／wait_package）；" +
                     "只有任务需要读取或汇总屏幕信息而 after 不够、需要截图、工具报告节点过期或结果不确定，" +

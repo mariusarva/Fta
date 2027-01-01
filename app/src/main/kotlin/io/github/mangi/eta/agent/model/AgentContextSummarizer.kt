@@ -26,6 +26,7 @@ internal class AgentContextSummarizer(
     mainPrefixMessages: JSONArray? = null,
     mainTools: JSONArray? = null,
     private val mainSessionId: String? = null,
+    private val mainToolResultImages: Map<String, List<AgentModelClient.ModelImage>> = emptyMap(),
     private val hasProtectedUser: Boolean = false,
     private val hasRetainedTail: Boolean = false,
     private val modelRetry: AgentModelRetry = defaultRetry(),
@@ -83,6 +84,7 @@ internal class AgentContextSummarizer(
                 messages = cachedMessages,
                 tools = toolDefinitions.orEmpty(),
                 sessionId = mainSessionId ?: java.util.UUID.randomUUID().toString(),
+                toolResultImages = mainToolResultImages,
             )
         } catch (failure: AgentModelFailure) {
             controller.throwIfCancelled()
@@ -105,6 +107,7 @@ internal class AgentContextSummarizer(
         messages: List<AgentMessage>,
         tools: List<AgentToolDefinition>,
         sessionId: String,
+        toolResultImages: Map<String, List<AgentModelClient.ModelImage>> = emptyMap(),
     ): SummaryResult {
         var latestUsage: AgentTokenUsage? = null
         var latestInputTokens: Int? = null
@@ -117,6 +120,7 @@ internal class AgentContextSummarizer(
                 tools = tools,
                 sessionId = sessionId,
                 purpose = ProviderRequestPurpose.COMPACTION,
+                toolResultImages = toolResultImages,
             ),
             provider = provider,
             controller = controller,

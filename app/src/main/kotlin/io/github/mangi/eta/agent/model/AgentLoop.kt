@@ -164,8 +164,10 @@ internal class AgentLoop(
         roleplay = roleplayContext != null,
         mainToolsProvider = { precedingTools ?: tools },
         mainSessionId = sessionId,
+        toolResultImagesProvider = { retainedToolResultImages.toMap() },
         messageProjector = { source -> roleplayContext?.projectMessages(source) ?: source },
         enableCacheReuse = true,
+        onCompacted = ::pruneOrphanedSessionState,
         onContextFoldAudit = onContextFoldAudit,
     )
     private var supplementIndex = initialSupplementIndex

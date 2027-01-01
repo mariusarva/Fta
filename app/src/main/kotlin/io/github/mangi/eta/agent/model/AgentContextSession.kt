@@ -26,8 +26,10 @@ internal class AgentContextSession(
     private val roleplay: Boolean = false,
     private val mainToolsProvider: () -> JSONArray = { JSONArray() },
     private val mainSessionId: String = operationId,
+    private val toolResultImagesProvider: () -> Map<String, List<AgentModelClient.ModelImage>> = ::emptyMap,
     private val messageProjector: ((JSONArray) -> JSONArray)? = null,
     private val enableCacheReuse: Boolean = false,
+    private val onCompacted: () -> Unit = {},
     private val summaryRetry: AgentModelRetry = AgentContextSummarizer.defaultRetry(),
     private val onContextFoldAudit: (ContextFoldAuditEvent) -> Unit = {},
 ) {
@@ -135,6 +137,7 @@ internal class AgentContextSession(
             roleplay = roleplay,
             mainTools = mainToolsProvider(),
             mainSessionId = mainSessionId,
+            mainToolResultImages = toolResultImagesProvider(),
             messageProjector = messageProjector,
             enableCacheReuse = enableCacheReuse,
             summaryRetry = summaryRetry,
@@ -160,6 +163,7 @@ internal class AgentContextSession(
             replaceMessagesAtomically(candidate)
             compactedInThisRun = true
             inputTokens = null
+            onCompacted()
             estimateSuppressed = true
             estimateSuppressedAtCount = messages.length()
             onEvent(
@@ -221,6 +225,7 @@ internal class AgentContextSession(
                     if (replaced) {
                         compactedInThisRun = true
                         inputTokens = null
+                        onCompacted()
                         estimateSuppressed = true
                         estimateSuppressedAtCount = messages.length()
                         auditFold(
