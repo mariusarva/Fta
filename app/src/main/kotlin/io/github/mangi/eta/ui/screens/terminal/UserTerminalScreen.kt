@@ -1,6 +1,18 @@
 package io.github.mangi.eta.ui.screens.terminal
 
 import android.content.ClipData
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -19,6 +31,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
@@ -37,7 +51,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInWindow
@@ -84,7 +102,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Copy
 import top.yukonga.miuix.kmp.icon.symbol.ReplyAll
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.animation.core.updateTransition
 import top.yukonga.miuix.kmp.icon.symbol.Computer
 import top.yukonga.miuix.kmp.icon.symbol.Prohibit
 import top.yukonga.miuix.kmp.icon.symbol.Send
@@ -152,14 +169,22 @@ internal fun UserTerminalScreen(
             modeTarget = if (onOpenConsole != null) TerminalModeTarget.CONSOLE else null,
             onSwitchMode = { onOpenConsole?.invoke() },
         )
-        Box(
+        val bodyMode = when {
+            showLinuxGuide -> 0
+            state.blocks.isEmpty() -> 1
+            else -> 2
+        }
+        AnimatedContent(
+            targetState = bodyMode,
+            transitionSpec = { fadeIn(tween(160)).togetherWith(fadeOut(tween(110))) },
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-        ) {
-            when {
-                showLinuxGuide -> LinuxGuide(onOpenEnvironment = onOpenEnvironment)
-                state.blocks.isEmpty() -> EmptyHint(state.failMessage)
+            label = "blockTerminalBody",
+        ) { mode ->
+            when (mode) {
+                0 -> LinuxGuide(onOpenEnvironment = onOpenEnvironment)
+                1 -> EmptyHint(state.failMessage)
                 else -> BlockList(
                     blocks = state.blocks,
                     onReinput = { input.setTextAndPlaceCursorAtEnd(it) },
@@ -223,6 +248,7 @@ private fun BlockList(
             blocks.lastOrNull()?.output?.length ?: 0,
         ),
     )
+    val fadeColor = MiuixTheme.colorScheme.surface
     val scrollButtonTransition = updateTransition(
         targetState = autoFollow.showScrollToBottom,
         label = "blockListScrollToBottom",
@@ -232,15 +258,18 @@ private fun BlockList(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .nestedScroll(autoFollow.nestedScrollConnection),
+                .nestedScroll(autoFollow.nestedScrollConnection)
+                .fadingTop(visible = { listState.canScrollBackward }, color = fadeColor),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             items(items = blocks, key = { it.id }) { block ->
-                if (block.isSystem) {
-                    SystemBlock(block)
-                } else {
-                    CommandBlock(block = block, onReinput = onReinput)
+                Box(modifier = Modifier.animateItem()) {
+                    if (block.isSystem) {
+                        SystemBlock(block)
+                    } else {
+                        CommandBlock(block = block, onReinput = onReinput)
+                    }
                 }
             }
         }
@@ -435,12 +464,35 @@ private fun InputPanel(
 ) {
     val colors = MiuixTheme.colorScheme
     val canSend = input.text.isNotBlank()
+    val stopMode = running && !canSend
+    val actionBackground by animateColorAsState(
+        targetValue = when {
+            stopMode -> colors.error.copy(alpha = 0.12f)
+            canSend -> colors.primary
+            else -> Color.Transparent
+        },
+        animationSpec = tween(150),
+        label = "terminalActionBg",
+    )
+    val actionTint by animateColorAsState(
+        targetValue = when {
+            stopMode -> colors.error
+            canSend -> colors.onPrimary
+            else -> colors.disabledOnSurface
+        },
+        animationSpec = tween(150),
+        label = "terminalActionTint",
+    )
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 10.dp),
     ) {
-        if (cwd.isNotEmpty()) {
+        AnimatedVisibility(
+            visible = cwd.isNotEmpty(),
+            enter = expandVertically(expandFrom = Alignment.Bottom, animationSpec = tween(160)) + fadeIn(tween(150)),
+            exit = shrinkVertically(shrinkTowards = Alignment.Bottom, animationSpec = tween(120)) + fadeOut(tween(100)),
+        ) {
             Text(
                 text = cwd,
                 style = MiuixTheme.textStyles.footnote2.copy(fontFamily = EtaMonospace),
@@ -465,34 +517,51 @@ private fun InputPanel(
             onKeyboardAction = { onSubmit() },
             textStyle = MiuixTheme.textStyles.body2.copy(fontFamily = EtaMonospace),
             trailingIcon = {
-                val stopMode = running && !canSend
                 IconButton(
                     onClick = if (stopMode) onStop else onSubmit,
                     enabled = stopMode || canSend,
                     minWidth = 36.dp,
                     minHeight = 36.dp,
-                    backgroundColor = when {
-                        stopMode -> colors.error.copy(alpha = 0.12f)
-                        canSend -> colors.primary
-                        else -> Color.Transparent
-                    },
+                    backgroundColor = actionBackground,
                     cornerRadius = 18.dp,
                     modifier = Modifier.padding(end = 8.dp),
                 ) {
-                    Icon(
-                        imageVector = if (stopMode) rememberSymbolVector(MiuixIcons.Symbol.Prohibit) else rememberSymbolVector(MiuixIcons.Symbol.Send),
-                        contentDescription = stringResource(
-                            if (stopMode) R.string.terminal_stop else R.string.terminal_send,
-                        ),
-                        modifier = Modifier.size(18.dp),
-                        tint = when {
-                            stopMode -> colors.error
-                            canSend -> colors.onPrimary
-                            else -> colors.onSurfaceVariantSummary.copy(alpha = 0.5f)
+                    AnimatedContent(
+                        targetState = stopMode,
+                        transitionSpec = {
+                            (fadeIn(tween(140)) + scaleIn(initialScale = 0.82f, animationSpec = tween(150)))
+                                .togetherWith(fadeOut(tween(100)) + scaleOut(targetScale = 0.82f, animationSpec = tween(100)))
                         },
-                    )
+                        label = "terminalActionIcon",
+                    ) { isStop ->
+                        Icon(
+                            imageVector = if (isStop) rememberSymbolVector(MiuixIcons.Symbol.Prohibit) else rememberSymbolVector(MiuixIcons.Symbol.Send),
+                            contentDescription = stringResource(
+                                if (isStop) R.string.terminal_stop else R.string.terminal_send,
+                            ),
+                            modifier = Modifier.size(18.dp),
+                            tint = actionTint,
+                        )
+                    }
                 }
             },
+        )
+    }
+}
+
+/** 列表顶部存在已滚出内容时叠加柔和渐隐，避免软键盘顶起列表时文字被硬裁切。 */
+private fun Modifier.fadingTop(visible: () -> Boolean, color: Color): Modifier = drawWithContent {
+    drawContent()
+    if (visible()) {
+        val fadeHeight = 16.dp.toPx()
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(color, Color.Transparent),
+                startY = 0f,
+                endY = fadeHeight,
+            ),
+            topLeft = Offset.Zero,
+            size = Size(size.width, fadeHeight),
         )
     }
 }
@@ -530,7 +599,8 @@ internal fun TerminalPlaceholder(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 40.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 40.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

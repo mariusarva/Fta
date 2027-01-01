@@ -190,8 +190,12 @@ internal fun AgentAppShell(
     // 侧栏抽屉的单一状态源：由 AppShell 持有并交给 Scaffold，避免外部布尔值与内部拖拽状态互相打架。
     val conversationPaneDrawerState = rememberConversationPaneState(initialOpen = isConversationPaneOpen)
     val pageContent: @Composable () -> Unit = {
-        // 首页顶栏高度固定，不参与折叠；未绑定顶栏的滚动行为会吞掉聊天列表的单向滑动。
-        val scrollBehavior = if (currentRoute is AppRoute.Home) null else MiuixScrollBehavior()
+        // 首页与终端顶栏高度固定，不参与折叠；未绑定折叠顶栏的滚动行为会干扰列表与终端画布滑动。
+        val scrollBehavior = if (currentRoute is AppRoute.Home || currentRoute is AppRoute.Terminal) {
+            null
+        } else {
+            MiuixScrollBehavior()
+        }
         val pageBackdrop = rememberGlassBackdrop()
         val chatBg = LocalAppearanceSettings.current.chatBackground
         val hasCustomHomeBg = currentRoute is AppRoute.Home && chatBg.type != ChatBackgroundType.NONE
