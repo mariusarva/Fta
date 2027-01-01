@@ -90,6 +90,7 @@ import io.github.mangi.eta.ui.PermissionsAlivePage
 import io.github.mangi.eta.ui.SelfCheckCenterPage
 import io.github.mangi.eta.ui.SkillsSubagentsPage
 import io.github.mangi.eta.ui.ToolExecRuntimePage
+import io.github.mangi.eta.ui.VirtualDisplayTuningPage
 import io.github.mangi.eta.ui.ToolExecSettingsPage
 import io.github.mangi.eta.ui.UsageStoragePage
 import io.github.mangi.eta.ui.components.CharacterAvatar
@@ -1148,6 +1149,9 @@ fun AgentAppRoot(
                     }
                     entry<AppRoute.ToolExecRuntime>(swipeDismiss = activeSwipeDismiss) {
                         ToolExecRuntimePage(onBack = ::popRoute)
+                    }
+                    entry<AppRoute.VirtualDisplayTuning>(swipeDismiss = activeSwipeDismiss) {
+                        VirtualDisplayTuningPage(onBack = ::popRoute)
                     }
                     entry<AppRoute.SkillsSubagents>(swipeDismiss = activeSwipeDismiss) {
                         SkillsSubagentsPage(

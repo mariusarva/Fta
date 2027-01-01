@@ -808,6 +808,7 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.AiAssistSettings -> stringResource(R.string.settings_sub_ai_assist)
     is AppRoute.ToolExecSettings -> stringResource(R.string.settings_sub_tool_exec)
     is AppRoute.ToolExecRuntime -> stringResource(R.string.tool_exec_group_runtime)
+    is AppRoute.VirtualDisplayTuning -> "虚拟屏调优"
     is AppRoute.SkillsSubagents -> stringResource(R.string.settings_sub_skills_subagents)
     is AppRoute.KnowledgeMemory -> stringResource(R.string.settings_sub_knowledge_memory)
     is AppRoute.InteractionPrefs -> stringResource(R.string.settings_sub_interaction_prefs)

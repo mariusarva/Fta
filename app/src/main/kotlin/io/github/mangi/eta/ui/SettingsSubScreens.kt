@@ -356,7 +356,7 @@ internal fun ToolExecSettingsPage(
                     icon = rememberSymbolVector(MiuixIcons.Symbol.Layers),
                     history = enhancementHistory,
                 )
-                VirtualDisplayTuningRows()
+                VirtualDisplayTuningRows(onNavigate = onNavigate)
                 ArrowPreference(
                     title = stringResource(R.string.capability_enhancements),
                     startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.SecurityCheck)) },
@@ -368,7 +368,40 @@ internal fun ToolExecSettingsPage(
 }
 
 @Composable
-private fun VirtualDisplayTuningRows() {
+private fun VirtualDisplayTuningRows(
+    onNavigate: (AppRoute) -> Unit,
+) {
+    val prefs = Prefs.localAgentPreferences()
+    val resolution = Prefs.getLocalString(
+        Prefs.Keys.AGENT_VIRTUAL_DISPLAY_RESOLUTION,
+        VirtualDisplayTuning.RESOLUTION_MAIN,
+        prefs,
+    )
+    val refresh = Prefs.getLocalString(
+        Prefs.Keys.AGENT_VIRTUAL_DISPLAY_REFRESH,
+        VirtualDisplayTuning.REFRESH_MAIN,
+        prefs,
+    )
+    val preview = Prefs.getLocalString(
+        Prefs.Keys.AGENT_VIRTUAL_DISPLAY_PREVIEW,
+        VirtualDisplayTuning.PREVIEW_BALANCED,
+        prefs,
+    )
+    ArrowPreference(
+        title = "虚拟屏调优",
+        summary = "${VirtualDisplayTuning.resolutionLabel(resolution)} · " +
+            "${VirtualDisplayTuning.refreshLabel(refresh)} · " +
+            VirtualDisplayTuning.previewLabel(preview),
+        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Tune)) },
+        onClick = { onNavigate(AppRoute.VirtualDisplayTuning) },
+    )
+}
+
+/** 设置三级页：虚拟屏调优（分辨率、刷新率与预览档位）。 */
+@Composable
+internal fun VirtualDisplayTuningPage(
+    onBack: () -> Unit,
+) {
     var tick by remember { mutableStateOf(0) }
     val prefs = Prefs.localAgentPreferences()
     val resolution = remember(tick) {
@@ -380,39 +413,51 @@ private fun VirtualDisplayTuningRows() {
     val preview = remember(tick) {
         Prefs.getLocalString(Prefs.Keys.AGENT_VIRTUAL_DISPLAY_PREVIEW, VirtualDisplayTuning.PREVIEW_BALANCED, prefs)
     }
-    ArrowPreference(
-        title = "虚拟屏分辨率：${VirtualDisplayTuning.resolutionLabel(resolution)}",
-        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Layers)) },
-        onClick = {
-            prefs?.edit()?.putString(
-                Prefs.Keys.AGENT_VIRTUAL_DISPLAY_RESOLUTION,
-                VirtualDisplayTuning.cycleResolution(resolution),
-            )?.apply()
-            tick += 1
-        },
-    )
-    ArrowPreference(
-        title = "虚拟屏刷新率：${VirtualDisplayTuning.refreshLabel(refresh)}",
-        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Layers)) },
-        onClick = {
-            prefs?.edit()?.putString(
-                Prefs.Keys.AGENT_VIRTUAL_DISPLAY_REFRESH,
-                VirtualDisplayTuning.cycleRefresh(refresh),
-            )?.apply()
-            tick += 1
-        },
-    )
-    ArrowPreference(
-        title = "虚拟屏预览档位：${VirtualDisplayTuning.previewLabel(preview)}",
-        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Layers)) },
-        onClick = {
-            prefs?.edit()?.putString(
-                Prefs.Keys.AGENT_VIRTUAL_DISPLAY_PREVIEW,
-                VirtualDisplayTuning.cyclePreview(preview),
-            )?.apply()
-            tick += 1
-        },
-    )
+    MiuixScaffoldPage(
+        title = "虚拟屏调优",
+        onBack = onBack,
+    ) {
+        item(key = "virtual_display_tuning_group") {
+            SettingsGroupCard {
+                ArrowPreference(
+                    title = "虚拟屏分辨率：${VirtualDisplayTuning.resolutionLabel(resolution)}",
+                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Layers)) },
+                    onClick = {
+                        prefs?.edit()?.putString(
+                            Prefs.Keys.AGENT_VIRTUAL_DISPLAY_RESOLUTION,
+                            VirtualDisplayTuning.cycleResolution(resolution),
+                        )?.apply()
+                        tick += 1
+                    },
+                )
+                ArrowPreference(
+                    title = "虚拟屏刷新率：${VirtualDisplayTuning.refreshLabel(refresh)}",
+                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Layers)) },
+                    onClick = {
+                        prefs?.edit()?.putString(
+                            Prefs.Keys.AGENT_VIRTUAL_DISPLAY_REFRESH,
+                            VirtualDisplayTuning.cycleRefresh(refresh),
+                        )?.apply()
+                        tick += 1
+                    },
+                )
+                ArrowPreference(
+                    title = "虚拟屏预览档位：${VirtualDisplayTuning.previewLabel(preview)}",
+                    startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Layers)) },
+                    onClick = {
+                        prefs?.edit()?.putString(
+                            Prefs.Keys.AGENT_VIRTUAL_DISPLAY_PREVIEW,
+                            VirtualDisplayTuning.cyclePreview(preview),
+                        )?.apply()
+                        tick += 1
+                    },
+                )
+            }
+        }
+        item(key = "virtual_display_tuning_hint") {
+            SmallTitle("分辨率/刷新率越小越省电，默认跟随主屏；预览档位控制虚拟屏截图清晰度。")
+        }
+    }
 }
 
 /** 设置三级页：运行策略（工具档位与循环守卫）。 */

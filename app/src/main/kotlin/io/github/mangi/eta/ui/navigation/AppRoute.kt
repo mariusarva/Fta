@@ -166,6 +166,10 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object ToolExecRuntime : AppRoute
 
+    /** 设置三级页：虚拟屏调优（分辨率、刷新率与预览档位）。 */
+    @Serializable
+    data object VirtualDisplayTuning : AppRoute
+
     /** 设置二级页：Skills 与子代理。 */
     @Serializable
     data object SkillsSubagents : AppRoute
