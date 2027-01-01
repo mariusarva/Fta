@@ -942,6 +942,7 @@ internal class RootShellDeviceController(
                         failureCodes = result.failureCodes,
                         timedOut = result.timedOut,
                         criticalWindowMissing = result.criticalWindowMissing,
+                        foregroundAppVerified = result.foregroundAppVerified,
                     )
                 }
             }
@@ -1598,6 +1599,7 @@ internal class RootShellDeviceController(
         val failureCodes: Map<Int, Int> = emptyMap(),
         val timedOut: Boolean = false,
         val criticalWindowMissing: Boolean = false,
+        val foregroundAppVerified: Boolean = true,
         val requested: Boolean = true,
         val code: String? = null,
     ) {
@@ -1629,6 +1631,9 @@ internal class RootShellDeviceController(
                 .put("failures", failures)
                 .put("timed_out", timedOut)
                 .put("critical_window_missing", criticalWindowMissing)
+                .put("foreground_app_verified", foregroundAppVerified)
+                .put("foreground_app_status", if (foregroundAppVerified) "verified" else "foreground_app_unverified")
+                .also { result -> if (!foregroundAppVerified) result.put("foreground_app_unverified", true) }
                 .also { result -> code?.let { result.put("code", it) } }
         }
 

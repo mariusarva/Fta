@@ -338,9 +338,11 @@ internal fun AgentTopBarChatHeader(
         val selectedId = select.pending?.let { it.modelId } ?: state.selectedModel?.id
         val showGroupLabels = state.providerGroups.size > 1
 
+        // called-side state bridge: keep latest show even if caller composition is recreated
+        val currentShow by rememberUpdatedState(showPopup)
         EtaTopLayer {
             GlassPopup(
-                show = showPopup,
+                show = currentShow,
                 onDismissRequest = { showPopup = false },
                 anchorBounds = headerAnchorBounds,
                 backdrop = overlayBackdrop,

@@ -896,7 +896,18 @@ internal class AgentLoop(
                 context.compact(final = true)
                 pruneOrphanedSessionState()
             }
-            onEvent(AgentEvent.RunFinished(round = round, contentChars = content.length))
+            val finalStopReason = if (providerResponse.stopReason == AssistantStopReason.OUTPUT_LIMIT) {
+                "output_limit"
+            } else {
+                providerResponse.stopReason.name.lowercase()
+            }
+            onEvent(
+                AgentEvent.RunFinished(
+                    round = round,
+                    contentChars = content.length,
+                    stopReason = finalStopReason,
+                ),
+            )
             return Result(
                 content = content,
                 reasoningContent = reasoningSnapshot(),

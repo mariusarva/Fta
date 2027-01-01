@@ -20,6 +20,7 @@ import android.view.WindowManager
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.scale
 import io.github.mangi.eta.EtaApp
+import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.agent.accessibility.AgentAccessibilityService
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.DeviceToolContract
@@ -58,6 +59,14 @@ internal object VirtualDisplayController {
 
     @Volatile
     private var highFrequencyPreview: Boolean = false
+    @Volatile
+    private var previewHeightExpanded: Int = 1080
+    @Volatile
+    private var previewHeightCollapsed: Int = 480
+    @Volatile
+    private var previewIntervalExpandedMs: Long = 30L
+    @Volatile
+    private var previewIntervalCollapsedMs: Long = 160L
 
     private var displayResources: VirtualDisplaySessionResources? = null
     private var latestFullBitmap: Bitmap? = null
@@ -113,9 +122,20 @@ internal object VirtualDisplayController {
             var listener: DisplayManager.DisplayListener? = null
             var accepted = false
             try {
-                val (width, height, densityDpi) = resolvePhysicalDisplayMetrics(appContext)
+                val previewKey = Prefs.getLocalString(
+                    Prefs.Keys.AGENT_VIRTUAL_DISPLAY_PREVIEW,
+                    VirtualDisplayTuning.PREVIEW_BALANCED,
+                )
+                previewHeightExpanded = VirtualDisplayTuning.previewTargetHeight(true, previewKey)
+                previewHeightCollapsed = VirtualDisplayTuning.previewTargetHeight(false, previewKey)
+                previewIntervalExpandedMs = VirtualDisplayTuning.previewIntervalMs(true, previewKey)
+                previewIntervalCollapsedMs = VirtualDisplayTuning.previewIntervalMs(false, previewKey)
+                val displaySpec = resolvePhysicalDisplayMetrics(appContext)
+                val width = displaySpec.width
+                val height = displaySpec.height
+                val densityDpi = displaySpec.densityDpi
                 frameWorker.start()
-                val frames = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
+                val frames = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
                 reader = frames
                 val handler = Handler(frameWorker.looper)
                 frames.setOnImageAvailableListener(::onFrameAvailable, handler)
@@ -133,6 +153,7 @@ internal object VirtualDisplayController {
                     if (EtaApp.serviceInstance == null) return null
                     inProcessDisplay = tryCreateInProcessVirtualDisplay(
                         appContext, frames.surface, width, height, densityDpi,
+                        displaySpec.requestedRefreshRateHz,
                     )
                     inProcessDisplay?.display?.displayId ?: return null
                 }
@@ -549,10 +570,11 @@ internal object VirtualDisplayController {
         rootAvailable: () -> Boolean,
         expected: VirtualDisplaySessionState.Token? = null,
     ) {
-        val resources = synchronized(lock) {
+        val releasedFrame = synchronized(lock) {
             if (expected != null && !sessionState.isCurrent(expected)) return
             sessionState.invalidate()
             highFrequencyPreview = false
+            val frame = mutableSnapshots.value.frame
             mutableSnapshots.value = VirtualDisplaySnapshot.Inactive
             if (context != null && mutedPackages.isNotEmpty()) {
                 restoreMutedPackages(context.applicationContext, rootAvailable)
@@ -564,8 +586,10 @@ internal object VirtualDisplayController {
             latestFullBitmap?.let { if (!it.isRecycled) it.recycle() }
             latestFullBitmap = null
             lastUiFrameAtElapsedMs = 0L
-            detached
+            detached to frame
         }
+        val resources = releasedFrame.first
+        runCatching { releasedFrame.second?.asAndroidBitmap()?.let { if (!it.isRecycled) it.recycle() } }
         if (resources != null) {
             thread(name = "eta-vd-cleanup", isDaemon = true) { resources.close() }
         }
@@ -580,10 +604,10 @@ internal object VirtualDisplayController {
 
         try {
             val now = SystemClock.elapsedRealtime()
-            val minIntervalMs = if (highFrequencyPreview) 30L else 160L
+            val minIntervalMs = if (highFrequencyPreview) previewIntervalExpandedMs else previewIntervalCollapsedMs
             val shouldUpdateUi = now - lastUiFrameAtElapsedMs >= minIntervalMs || latestFullBitmap == null
-
-            val bitmap = decodeImageToBitmap(image) ?: return
+            val decodeTargetHeight = if (highFrequencyPreview) previewHeightExpanded else previewHeightCollapsed
+            val bitmap = decodeImageToBitmap(image, decodeTargetHeight) ?: return
             var oldBitmap: Bitmap? = null
             synchronized(lock) {
                 if (sessionState.active == null || displayResources?.reader !== reader) {
@@ -614,10 +638,21 @@ internal object VirtualDisplayController {
         }
     }
 
-    private fun decodeImageToBitmap(image: Image): Bitmap? {
+    private fun decodeImageToBitmap(image: Image, maxTargetHeight: Int): Bitmap? {
         val width = image.width
         val height = image.height
         if (width <= 0 || height <= 0) return null
+        val decoded = decodeFullImageToBitmap(image, width, height) ?: return null
+        val (targetW, targetH) = VirtualDisplayTuning.previewTargetSize(width, height, maxTargetHeight)
+        if (targetW == decoded.width && targetH == decoded.height) return decoded
+        return runCatching {
+            val scaled = Bitmap.createScaledBitmap(decoded, targetW, targetH, true)
+            if (scaled !== decoded && !decoded.isRecycled) decoded.recycle()
+            scaled
+        }.getOrElse { decoded }
+    }
+
+    private fun decodeFullImageToBitmap(image: Image, width: Int, height: Int): Bitmap? {
 
         // 优先直接通过 HardwareBuffer 映射，避免不同 ROM Gralloc 行尾 padding 差异导致的 BufferUnderflowException
         runCatching {
@@ -663,13 +698,11 @@ internal object VirtualDisplayController {
     }
 
     private fun createUiPreviewBitmap(source: Bitmap): Bitmap {
-        val maxTargetHeight = if (highFrequencyPreview) 1080 else 480
-        if (source.height <= maxTargetHeight) {
+        val maxTargetHeight = if (highFrequencyPreview) previewHeightExpanded else previewHeightCollapsed
+        val (targetW, targetH) = VirtualDisplayTuning.previewTargetSize(source.width, source.height, maxTargetHeight)
+        if (source.width == targetW && source.height == targetH) {
             return source.copy(Bitmap.Config.ARGB_8888, false)
         }
-        val ratio = maxTargetHeight.toFloat() / source.height.toFloat()
-        val targetW = (source.width * ratio).roundToInt().coerceAtLeast(1)
-        val targetH = maxTargetHeight
         return source.scale(targetW, targetH)
     }
 
@@ -680,10 +713,11 @@ internal object VirtualDisplayController {
         width: Int,
         height: Int,
         densityDpi: Int,
+        requestedRefreshRateHz: Float? = null,
     ): VirtualDisplay? = runCatching {
         runCatching { HiddenApiBypass.addHiddenApiExemptions("Landroid/hardware/display/") }
         val dm = appContext.getSystemService(DisplayManager::class.java) ?: return@runCatching null
-        val config = VirtualDisplayConfig.Builder(
+        val builder = VirtualDisplayConfig.Builder(
             CanvasRoutingPolicy.VIRTUAL_DISPLAY_NAME,
             width,
             height,
@@ -691,7 +725,8 @@ internal object VirtualDisplayController {
         )
             .setSurface(surface)
             .setFlags(CanvasRoutingPolicy.TRUSTED_INTERACTIVE_FLAGS)
-            .build()
+        requestedRefreshRateHz?.let { hz -> runCatching { builder.setRequestedRefreshRate(hz) } }
+        val config = builder.build()
         dm.createVirtualDisplay(config)
     }.getOrNull()
 
@@ -870,11 +905,11 @@ internal object VirtualDisplayController {
         }
     }
 
-    private fun resolvePhysicalDisplayMetrics(context: Context): Triple<Int, Int, Int> {
+    private fun resolvePhysicalDisplayMetrics(context: Context): VirtualDisplayTuning.DisplaySpec {
         val dm = context.resources.displayMetrics
-        var width = dm.widthPixels.coerceAtLeast(720)
-        var height = dm.heightPixels.coerceAtLeast(1280)
-        val density = dm.densityDpi.coerceIn(160, 640)
+        var width = dm.widthPixels
+        var height = dm.heightPixels
+        val density = dm.densityDpi
         runCatching {
             val wm = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
             val point = Point()
@@ -885,6 +920,23 @@ internal object VirtualDisplayController {
                 height = point.y
             }
         }
-        return Triple(width, height, density)
+        val mainRefresh = runCatching {
+            context.getSystemService(android.hardware.display.DisplayManager::class.java)
+                ?.getDisplay(Display.DEFAULT_DISPLAY)?.refreshRate ?: 60f
+        }.getOrDefault(60f)
+        return VirtualDisplayTuning.resolve(
+            mainWidth = width,
+            mainHeight = height,
+            mainDensityDpi = density,
+            resolutionKey = Prefs.getLocalString(
+                Prefs.Keys.AGENT_VIRTUAL_DISPLAY_RESOLUTION,
+                VirtualDisplayTuning.RESOLUTION_MAIN,
+            ),
+            refreshKey = Prefs.getLocalString(
+                Prefs.Keys.AGENT_VIRTUAL_DISPLAY_REFRESH,
+                VirtualDisplayTuning.REFRESH_MAIN,
+            ),
+            mainRefreshRateHz = mainRefresh,
+        )
     }
 }

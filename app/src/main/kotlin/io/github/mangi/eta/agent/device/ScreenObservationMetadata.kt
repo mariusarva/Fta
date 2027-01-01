@@ -6,6 +6,33 @@ import java.util.Locale
 import org.json.JSONObject
 
 internal object ScreenObservationMetadata {
+    data class CaptureCompleteness(
+        val complete: Boolean,
+        val foregroundAppVerified: Boolean,
+        val foregroundAppStatus: String,
+    )
+
+    /**
+     * 纯判定：逐窗口截图只有在已成功截取所有枚举窗口且存在应用类型窗口时才可标记 complete。
+     * 缺少应用窗口时保留枚举/截取计数，但前台应用覆盖范围不可验证。
+     */
+    fun evaluateCaptureCompleteness(
+        completed: Boolean,
+        missingWindowIdsEmpty: Boolean,
+        merged: Boolean,
+        hasApplicationWindow: Boolean,
+    ): CaptureCompleteness {
+        val verified = hasApplicationWindow
+        return CaptureCompleteness(
+            complete = completed && missingWindowIdsEmpty && merged && verified,
+            foregroundAppVerified = verified,
+            foregroundAppStatus = when {
+                hasApplicationWindow -> "verified"
+                else -> "foreground_app_unverified"
+            },
+        )
+    }
+
     fun mayUseUiAutomator(
         requested: Boolean,
         accessibilityConnected: Boolean,

@@ -8,6 +8,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
+import org.junit.Assert.assertTrue
 
 class DeviceContextToolTest {
     @Test
@@ -58,4 +59,36 @@ class DeviceContextToolTest {
             assertFalse(has("latitude"))
         }
     }
+
+    @Test
+    fun convertsChinaCoordinatesToGcj02AndPassesThroughOutsideChina() {
+        val china = JSONObject(
+            DeviceContextTool.current(
+                clock = Clock.fixed(Instant.parse("2026-07-10T04:05:06Z"), ZoneId.of("Asia/Shanghai")),
+                location = DeviceLocationProvider.Result.Available(39.9087, 116.3975, 5f, 1_000L),
+            ),
+        ).getJSONObject("location")
+        assertEquals(39.9087, china.getDouble("latitude"), 1e-5)
+        assertEquals(116.3975, china.getDouble("longitude"), 1e-5)
+        val gcjLat = china.getDouble("gcj02_latitude")
+        val gcjLon = china.getDouble("gcj02_longitude")
+        assertTrue("gcj lat in Beijing range: $gcjLat", gcjLat in 39.908..39.913)
+        assertTrue("gcj lon in Beijing range: $gcjLon", gcjLon in 116.399..116.409)
+        assertTrue(china.getString("coordinate_note").contains("GCJ-02"))
+
+        val (outLat, outLon) = DeviceContextTool.wgs84ToGcj02(40.7128, -74.0060)
+        assertEquals(40.7128, outLat, 0.0)
+        assertEquals(-74.0060, outLon, 0.0)
+        val outside = JSONObject(
+            DeviceContextTool.current(
+                clock = Clock.fixed(Instant.parse("2026-07-10T04:05:06Z"), ZoneId.of("UTC")),
+                location = DeviceLocationProvider.Result.Available(40.7128, -74.0060, null, 0L),
+            ),
+        ).getJSONObject("location")
+        assertEquals(40.7128, outside.getDouble("gcj02_latitude"), 1e-5)
+        assertEquals(-74.006, outside.getDouble("gcj02_longitude"), 1e-5)
+        assertFalse(DeviceContextTool.isInChina(0.8, 100.0))
+        assertTrue(DeviceContextTool.isInChina(31.2, 121.4))
+    }
+
 }

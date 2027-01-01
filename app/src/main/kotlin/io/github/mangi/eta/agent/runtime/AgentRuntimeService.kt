@@ -53,6 +53,8 @@ import io.github.mangi.eta.agent.overlay.AgentOverlayGlow
 import io.github.mangi.eta.agent.overlay.ScreenCornerRadii
 import io.github.mangi.eta.agent.overlay.AgentOverlayCapsule
 import io.github.mangi.eta.agent.overlay.OverlayCapsuleLayoutPolicy
+import io.github.mangi.eta.agent.overlay.OverlayCapsulePosition
+import io.github.mangi.eta.agent.overlay.OverlayDockEdge
 import io.github.mangi.eta.agent.overlay.AgentOverlayClearance
 import io.github.mangi.eta.agent.overlay.AgentResultCard
 import io.github.mangi.eta.agent.overlay.AgentOverlayPhase
@@ -1395,6 +1397,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                 onStop = { requestStop(controlRunId) },
                 onSupplementModeChange = ::setCapsuleInputMode,
                 onDrag = ::dragCapsule,
+                onDragEnd = ::settleCapsulePosition,
                 onSupplement = { requestSupplement(controlRunId, it) },
                 virtualDisplay = virtualDisplayState.value,
                 onTakeOverVirtualDisplay = {
@@ -1675,6 +1678,33 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             ?.apply()
     }
 
+    /** 松手后贴边吸附并把停靠边和坐标持久化，重建/设置变更后恢复。 */
+    private fun settleCapsulePosition() {
+        val view = capsuleView?.takeIf { it.isAttachedToWindow } ?: return
+        val params = capsuleParams ?: return
+        val metrics = (overlayContext().getSystemService(Context.WINDOW_SERVICE) as? WindowManager)
+            ?.currentWindowMetrics
+        val screenW = metrics?.bounds?.width() ?: return
+        val screenH = metrics?.bounds?.height() ?: return
+        val settled = OverlayCapsuleLayoutPolicy.settleDragRelease(
+            position = OverlayCapsulePosition(params.x, params.y),
+            screenWidthPx = screenW,
+            screenHeightPx = screenH,
+            topInsetPx = statusBarHeightPx(),
+            bottomInsetPx = 0,
+            windowWidthPx = view.width.coerceAtLeast(1),
+            windowHeightPx = view.height.coerceAtLeast(1),
+        )
+        params.x = settled.xPx
+        params.y = settled.yPx
+        runCatching { windowManager?.updateViewLayout(view, params) }
+        Prefs.localAgentPreferences()?.edit()
+            ?.putInt(Prefs.Keys.AGENT_CAPSULE_X, params.x)
+            ?.putInt(Prefs.Keys.AGENT_CAPSULE_Y, params.y)
+            ?.putString(Prefs.Keys.AGENT_CAPSULE_DOCK_EDGE, OverlayCapsuleLayoutPolicy.dockEdgeWire(settled.dockEdge))
+            ?.apply()
+    }
+
     private fun capsuleLayoutParams(): WindowManager.LayoutParams =
         WindowManager.LayoutParams(
             dpToPx(if (virtualDisplayState.value.active) CAPSULE_STAGE_WINDOW_WIDTH_DP else CAPSULE_WINDOW_WIDTH_DP),
@@ -1691,6 +1721,9 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             val capsulePrefs = Prefs.localAgentPreferences()
             val savedX = capsulePrefs?.getInt(Prefs.Keys.AGENT_CAPSULE_X, -1) ?: -1
             val savedY = capsulePrefs?.getInt(Prefs.Keys.AGENT_CAPSULE_Y, -1) ?: -1
+            val savedEdge = OverlayCapsuleLayoutPolicy.dockEdgeFromWire(
+                capsulePrefs?.getString(Prefs.Keys.AGENT_CAPSULE_DOCK_EDGE, null),
+            )
             val metrics = (overlayContext().getSystemService(Context.WINDOW_SERVICE) as? WindowManager)
                 ?.currentWindowMetrics
             val screenWidth = metrics?.bounds?.width() ?: 0
@@ -1703,7 +1736,11 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                 bottomInsetPx = 0,
                 windowWidthPx = width,
             )
-            x = if (savedX >= 0) savedX else fallback.xPx
+            x = when {
+                savedEdge != OverlayDockEdge.NONE && savedX >= 0 -> savedX
+                savedX >= 0 -> savedX
+                else -> fallback.xPx
+            }
             y = if (savedY >= 0) savedY else fallback.yPx
             windowAnimations = 0
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING

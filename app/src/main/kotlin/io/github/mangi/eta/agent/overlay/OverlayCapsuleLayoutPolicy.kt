@@ -233,4 +233,47 @@ internal object OverlayCapsuleLayoutPolicy {
             }
         }
     }
+
+    /** 松手贴边吸附：距左右边缘小于触发阈值时停靠到边缘，否则保持钳位位置。 */
+    fun settleDragRelease(
+        position: OverlayCapsulePosition,
+        screenWidthPx: Int,
+        screenHeightPx: Int,
+        topInsetPx: Int,
+        bottomInsetPx: Int,
+        windowWidthPx: Int,
+        windowHeightPx: Int,
+        edgeTriggerPx: Int = (screenWidthPx * 0.08f).roundToInt().coerceAtLeast(12),
+    ): OverlayCapsulePosition {
+        val clampedY = position.yPx.coerceIn(
+            topInsetPx.coerceAtLeast(0),
+            (screenHeightPx - bottomInsetPx - windowHeightPx).coerceAtLeast(topInsetPx.coerceAtLeast(0)),
+        )
+        val maxX = (screenWidthPx - windowWidthPx).coerceAtLeast(0)
+        return when {
+            position.xPx <= edgeTriggerPx -> OverlayCapsulePosition(0, clampedY, OverlayDockEdge.LEFT)
+            position.xPx >= maxX - edgeTriggerPx -> OverlayCapsulePosition(maxX, clampedY, OverlayDockEdge.RIGHT)
+            else -> OverlayCapsulePosition(position.xPx.coerceIn(0, maxX), clampedY, OverlayDockEdge.NONE)
+        }
+    }
+
+    /** 贴边隐藏态的窗口 X：仅露出 peekWidth 宽度的可触摸把手，其余移出屏幕避免遮挡。 */
+    fun edgeHiddenX(
+        edge: OverlayDockEdge,
+        screenWidthPx: Int,
+        windowWidthPx: Int,
+        peekWidthPx: Int = 48,
+    ): Int = when (edge) {
+        OverlayDockEdge.LEFT -> -(windowWidthPx - peekWidthPx.coerceIn(0, windowWidthPx))
+        OverlayDockEdge.RIGHT -> screenWidthPx - peekWidthPx.coerceIn(0, windowWidthPx)
+        OverlayDockEdge.NONE -> 0
+    }
+
+    fun dockEdgeWire(edge: OverlayDockEdge): String = edge.name.lowercase()
+
+    fun dockEdgeFromWire(raw: String?): OverlayDockEdge = when (raw?.lowercase()) {
+        "left" -> OverlayDockEdge.LEFT
+        "right" -> OverlayDockEdge.RIGHT
+        else -> OverlayDockEdge.NONE
+    }
 }

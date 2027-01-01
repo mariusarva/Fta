@@ -2,6 +2,7 @@ package io.github.mangi.eta.agent.terminal.linux
 
 import java.io.File
 import java.nio.file.Files
+import java.time.ZoneId
 import io.github.mangi.eta.agent.terminal.TerminalRuntime
 import io.github.mangi.eta.agent.terminal.shellQuote
 
@@ -46,7 +47,7 @@ internal object ProotCommandBuilder {
             bind(it.sourcePath, "${SharedFolderMounts.LINUX_MOUNTS_ROOT}/${it.name}")
         }
         args += listOf("/usr/bin/env", "-i", "HOME=/root", "USER=root", "LOGNAME=root", "SHELL=$shell", "TERM=$effectiveTermType",
-            "LANG=C.UTF-8", "LC_ALL=C.UTF-8", "TMPDIR=/tmp", "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
+            "LANG=C.UTF-8", "LC_ALL=C.UTF-8", "TZ=${ZoneId.systemDefault().id}", "TMPDIR=/tmp", "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
         if (command != null) args += "NO_COLOR=1"
         args += shell
         if (command != null) args += listOf("-lc", command)

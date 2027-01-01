@@ -152,7 +152,8 @@ internal interface RuntimeRunDao : ChunkedTextDao {
     suspend fun insertArchivedEvents(events: List<RuntimeArchiveEventEntity>) {
         events.forEach { event ->
             insertArchivedEventRow(event.copy(eventJson = storeText(
-                "runtime_archive_runs", event.archiveRunId, "event:${event.sortIndex}", event.eventJson,
+                "runtime_archive_runs", event.archiveRunId, "event:${event.sortIndex}",
+                BoundedTextSanitizer.sanitizeJson(event.eventJson),
             )))
         }
     }
@@ -215,7 +216,11 @@ internal interface RuntimeRunDao : ChunkedTextDao {
     }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertInFlightEvent(event: RuntimeInFlightEventEntity)
+    suspend fun insertInFlightEventRaw(event: RuntimeInFlightEventEntity)
+
+    suspend fun insertInFlightEvent(event: RuntimeInFlightEventEntity) {
+        insertInFlightEventRaw(event.copy(eventJson = BoundedTextSanitizer.sanitizeJson(event.eventJson)))
+    }
 
     @Query("UPDATE runtime_inflight_runs SET updated_at = :updatedAt WHERE run_id = :runId")
     suspend fun touchInFlightRun(runId: String, updatedAt: Long)
@@ -240,7 +245,7 @@ internal interface RuntimeRunDao : ChunkedTextDao {
 
     @Transaction
     suspend fun appendInFlightEvent(event: RuntimeInFlightEventEntity, updatedAt: Long) {
-        insertInFlightEvent(event)
+        insertInFlightEventRaw(event.copy(eventJson = BoundedTextSanitizer.sanitizeJson(event.eventJson)))
         touchInFlightRun(event.runId, updatedAt)
     }
 }

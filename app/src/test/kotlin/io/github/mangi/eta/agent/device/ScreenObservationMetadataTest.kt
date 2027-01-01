@@ -87,4 +87,37 @@ class ScreenObservationMetadataTest {
 
     private fun rootStatus(value: ShellActionOutcomePolicy.Outcome): String =
         ScreenObservationMetadata.uiTreeStatus(true, null, value, 0)
+
+    @Test
+    fun `capture without application window cannot claim complete foreground app`() {
+        val unverified = ScreenObservationMetadata.evaluateCaptureCompleteness(
+            completed = true,
+            missingWindowIdsEmpty = true,
+            merged = true,
+            hasApplicationWindow = false,
+        )
+        assertFalse(unverified.complete)
+        assertFalse(unverified.foregroundAppVerified)
+        assertEquals("foreground_app_unverified", unverified.foregroundAppStatus)
+
+        val verified = ScreenObservationMetadata.evaluateCaptureCompleteness(
+            completed = true,
+            missingWindowIdsEmpty = true,
+            merged = true,
+            hasApplicationWindow = true,
+        )
+        assertTrue(verified.complete)
+        assertTrue(verified.foregroundAppVerified)
+        assertEquals("verified", verified.foregroundAppStatus)
+
+        val missing = ScreenObservationMetadata.evaluateCaptureCompleteness(
+            completed = true,
+            missingWindowIdsEmpty = false,
+            merged = true,
+            hasApplicationWindow = true,
+        )
+        assertFalse(missing.complete)
+        assertTrue(missing.foregroundAppVerified)
+    }
+
 }

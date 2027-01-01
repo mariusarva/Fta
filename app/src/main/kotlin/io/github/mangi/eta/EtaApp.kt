@@ -54,6 +54,7 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
         // 否则主进程刚崩就被自救页的初始化再拖崩一次。
         if (Application.getProcessName().endsWith(CRASH_PROCESS_SUFFIX)) {
             AppStrings.init(this)
+        io.github.mangi.eta.data.storage.InlineMediaStore.init(this)
             return
         }
         // 全量备份还原必须在 Room / DataStore 打开前落地，否则打开的是旧库。

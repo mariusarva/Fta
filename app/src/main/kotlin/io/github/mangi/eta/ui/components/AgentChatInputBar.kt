@@ -815,6 +815,7 @@ internal fun AgentChatInputBar(
                                 onAttachFilePath = onAttachFilePath,
                                 onTriggerReference = { triggerFromShortcut(ComposerTriggerKind.AT) },
                                 onTriggerCommand = { triggerFromShortcut(ComposerTriggerKind.SLASH) },
+                                conversationKey = conversationKey,
                             )
 
                             // 左组三颗键靠 34dp 命中区的 4dp 留白自然分隔（相邻间距 8dp）：
@@ -828,6 +829,7 @@ internal fun AgentChatInputBar(
                                     enabled = !isStreaming,
                                     glassBackdrop = glassBackdrop,
                                     inputContainerTopPx = inputContainerTopPx,
+                                    conversationKey = conversationKey,
                                     modifier = Modifier.padding(horizontal = 4.dp),
                                     onEffortChange = onReasoningEffortChange,
                                 )
@@ -1087,12 +1089,13 @@ private fun ThinkingEffortChip(
     glassBackdrop: Backdrop?,
     inputContainerTopPx: Float,
     onEffortChange: (ReasoningEffort) -> Unit,
+    conversationKey: String? = null,
     modifier: Modifier = Modifier,
 ) {
     var showPopup by remember { mutableStateOf(false) }
-    var chipTopPx by remember { mutableFloatStateOf(0f) }
-    var chipBottomPx by remember { mutableFloatStateOf(0f) }
-    var measuredPopupHeightPx by remember { mutableFloatStateOf(0f) }
+    var chipTopPx by remember(conversationKey) { mutableFloatStateOf(0f) }
+    var chipBottomPx by remember(conversationKey) { mutableFloatStateOf(0f) }
+    var measuredPopupHeightPx by remember(conversationKey) { mutableFloatStateOf(0f) }
     val active = effort != ReasoningEffort.OFF
     val interactive = enabled && options.size > 1
     val binaryToggleTarget = remember(options, effort) {
@@ -1206,7 +1209,14 @@ private fun ThinkingEffortChip(
                         if (binaryToggleTarget != null) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onEffortChange(binaryToggleTarget)
-                        } else showPopup = true
+                        } else {
+                            if (popupMeasurementNeedsRemeasure(measuredPopupHeightPx, show = true)) {
+                                chipTopPx = 0f
+                                chipBottomPx = 0f
+                                measuredPopupHeightPx = 0f
+                            }
+                            showPopup = true
+                        }
                     },
                 )
                 .semantics {
@@ -1218,9 +1228,11 @@ private fun ThinkingEffortChip(
         }
         if (binaryToggleTarget == null) {
             val overlayBackdrop = currentGlassOverlayBackdrop() ?: glassBackdrop
+            // called-side state bridge: keep latest show even if caller composition is recreated
+            val currentShow by rememberUpdatedState(showPopup && interactive)
             EtaTopLayer {
                 GlassTransformPopup(
-                    show = showPopup && interactive,
+                    show = currentShow,
                     onDismissRequest = { showPopup = false },
                     anchor = popupAnchor,
                     backdrop = overlayBackdrop,

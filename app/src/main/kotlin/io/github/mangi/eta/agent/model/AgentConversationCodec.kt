@@ -17,6 +17,7 @@ internal object AgentConversationCodec {
     const val IMAGE_OMITTED_TEXT = "[图片观察已在当前回合使用，未写入持久会话]"
     private const val SENSITIVE_TOOL_OMITTED_TEXT =
         "[敏感工具参数与原始结果仅供当前回合使用，未写入持久会话]"
+    internal const val REDACTED_ARGUMENTS_MARKER = "[redacted]"
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = false
@@ -278,36 +279,60 @@ internal object AgentConversationCodec {
             val message = messages.optJSONObject(index) ?: continue
             parseToolCalls(message).filter { AgentSensitiveToolPolicy.isSensitive(it.name) }
                 .forEach { redactedIds += it.id }
+            val calls = message.optJSONArray("tool_calls") ?: continue
+            for (callIndex in 0 until calls.length()) {
+                val call = calls.optJSONObject(callIndex) ?: continue
+                val args = call.optJSONObject("function")?.optString("arguments").orEmpty()
+                if (isRedactedArgumentsPlaceholder(args)) redactedIds += call.optString("id")
+            }
         }
         return buildList {
             for (index in startIndex until messages.length()) {
-                messages.optJSONObject(index)
-                    ?.let { redactSensitiveToolData(it, redactedIds) }
-                    ?.let(::fromJsonObject)
-                    ?.let(::sanitizeMessage)
-                    ?.let(::add)
+                val message = messages.optJSONObject(index) ?: continue
+                // 脱敏工具调用及其配对结果整对从模型历史中剔除，避免弱模型照抄空参数占位。
+                if (message.optString("role") == "tool" &&
+                    message.optString("tool_call_id") in redactedIds
+                ) continue
+                val filtered = stripRedactedToolCalls(message, redactedIds) ?: continue
+                fromJsonObject(filtered)
+                    .let(::sanitizeMessage)
+                    .let(::add)
             }
         }
     }
 
-    private fun redactSensitiveToolData(
-        source: JSONObject,
-        sensitiveToolCallIds: Set<String>,
-    ): JSONObject {
-        if (sensitiveToolCallIds.isEmpty()) return source
-        val copy = JSONObject(source.toString())
-        if (
-            copy.optString("role") == "tool" &&
-            copy.optString("tool_call_id") in sensitiveToolCallIds
-        ) {
-            copy.put("content", SENSITIVE_TOOL_OMITTED_TEXT)
+    private fun isRedactedArgumentsPlaceholder(arguments: String): Boolean {
+        val trimmed = arguments.trim()
+        if (trimmed == REDACTED_ARGUMENTS_MARKER) return true
+        val parsed = runCatching { JSONObject(trimmed) }.getOrNull() ?: return false
+        return parsed.length() == 1 && parsed.optBoolean("redacted", false)
+    }
+
+    private fun stripRedactedToolCalls(source: JSONObject, redactedIds: Set<String>): JSONObject? {
+        val role = source.optString("role")
+        val calls = source.optJSONArray("tool_calls")
+        if (calls == null) {
+            if (role == "tool" && source.optString("tool_call_id") in redactedIds) return null
+            return source
         }
-        val calls = copy.optJSONArray("tool_calls") ?: return copy
+        val kept = JSONArray()
         for (index in 0 until calls.length()) {
             val call = calls.optJSONObject(index) ?: continue
-            if (call.optString("id") !in sensitiveToolCallIds) continue
-            call.optJSONObject("function")
-                ?.put("arguments", JSONObject().put("redacted", true).toString())
+            if (call.optString("id") in redactedIds) continue
+            val args = call.optJSONObject("function")?.optString("arguments").orEmpty()
+            if (isRedactedArgumentsPlaceholder(args)) continue
+            kept.put(call)
+        }
+        if (kept.length() == calls.length()) return source
+        val copy = JSONObject(source.toString())
+        if (kept.length() == 0) {
+            copy.remove("tool_calls")
+            if (role == "assistant") {
+                val content = copy.optString("content").trim()
+                if (content.isBlank() || content == "null") return null
+            }
+        } else {
+            copy.put("tool_calls", kept)
         }
         return copy
     }

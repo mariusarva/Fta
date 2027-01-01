@@ -68,6 +68,11 @@ internal object Prefs {
         /** 悬浮胶囊的窗口坐标；-1 表示尚未拖动过，使用默认居中。 */
         const val AGENT_CAPSULE_X = "agent_capsule_x"
         const val AGENT_CAPSULE_Y = "agent_capsule_y"
+        const val AGENT_CAPSULE_DOCK_EDGE = "agent_capsule_dock_edge"
+        /** 虚拟屏分辨率/刷新率/预览档位设置。 */
+        const val AGENT_VIRTUAL_DISPLAY_RESOLUTION = "agent_virtual_display_resolution"
+        const val AGENT_VIRTUAL_DISPLAY_REFRESH = "agent_virtual_display_refresh"
+        const val AGENT_VIRTUAL_DISPLAY_PREVIEW = "agent_virtual_display_preview"
         /** 启动时进入新建对话（true）还是恢复上次会话（false）。旧键，保留兼容读取。 */
         const val AGENT_START_IN_NEW_CHAT = "agent_start_in_new_chat"
         /** 冷启动会话策略持久化值（new_conversation / resume_last）；缺省时回退 AGENT_START_IN_NEW_CHAT。 */

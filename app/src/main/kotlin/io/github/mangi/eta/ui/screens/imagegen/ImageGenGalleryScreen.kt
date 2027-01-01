@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -240,9 +241,11 @@ internal fun ImageGenGalleryScreen(
                 val activeMenu = menuRecord ?: retainedMenuRecord
                 val activeAnchor = menuAnchor
                 if (activeAnchor != null) {
+                    // called-side state bridge: keep latest show even if caller composition is recreated
+                    val currentShow by rememberUpdatedState(menuRecord != null)
                     TopLayer {
                         GlassDropdownPopup(
-                            show = menuRecord != null,
+                            show = currentShow,
                             onDismissRequest = { menuRecord = null },
                             anchorBounds = activeAnchor,
                             backdrop = backdrop,

@@ -2135,4 +2135,5 @@
   <string name="speech_model_summary_legacy">旧模型，后续停用</string>
   <string name="magpie_err_gateway_not_running">The local Magpie gateway is not running. Enable Magpie to continue.</string>
   <string name="provider_i18n_api_protocol">API Protocol</string>
+    <string name="system_notice_output_limit_truncated">输出达到上限，回复已截断</string>
 </resources>

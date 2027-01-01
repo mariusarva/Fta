@@ -48,4 +48,21 @@ class ProotCommandBuilderTest {
         assertEquals(127, process.waitFor())
         assertEquals("ETA_PROOT_UNAVAILABLE", process.errorStream.bufferedReader().readText().trim())
     }
+
+    @Test fun guestEnvironmentInjectsPhoneTimezone() {
+        val native = temporary.newFolder("native-tz")
+        File(native, "libproot_exec.so").apply { writeText("#!/bin/sh\nexit 0\n"); setExecutable(true) }
+        File(native, "libproot_loader.so").apply { writeText("loader"); setExecutable(true) }
+        val rootfs = File(temporary.root, "rootfs-tz").apply { mkdirs() }
+        val script = ProotCommandBuilder.payload(
+            rootfsPath = rootfs.path,
+            command = "echo tz",
+            nativeDirectory = native,
+            workspace = File(temporary.root, "ws-tz").path,
+            tempDirectory = File(temporary.root, "tmp-tz"),
+        )
+        val expected = "TZ=${java.time.ZoneId.systemDefault().id}"
+        assertTrue("missing $expected in $script", script.contains(expected))
+    }
+
 }

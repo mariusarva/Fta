@@ -1029,6 +1029,7 @@ internal object AgentRuntimeWire {
                 putString(KEY_TYPE, "run_finished")
                 putInt("round", event.round)
                 putInt("content_chars", event.contentChars)
+                event.stopReason?.let { putString("stop_reason", it) }
             }
 
             is AgentEvent.RunFailed -> {
@@ -1186,6 +1187,7 @@ internal object AgentRuntimeWire {
         "run_finished" -> AgentEvent.RunFinished(
             round = bundle.getInt("round"),
             contentChars = bundle.getInt("content_chars"),
+            stopReason = bundle.getString("stop_reason"),
         )
 
         "run_failed" -> AgentEvent.RunFailed(

@@ -34,17 +34,22 @@ internal interface ChunkedTextDao {
 
     suspend fun storeText(table: String, owner: String, field: String, text: String): String {
         deleteTextChunks(table, owner, field)
-        if (text.length <= CHUNK_CHARS && !text.startsWith(REFERENCE_PREFIX)) return text
+        val bounded = if (table == "conversation_messages") {
+            BoundedTextSanitizer.sanitizeText(text)
+        } else {
+            text
+        }
+        if (bounded.length <= CHUNK_CHARS && !bounded.startsWith(REFERENCE_PREFIX)) return bounded
         var count = 0
         var offset = 0
-        while (offset < text.length) {
+        while (offset < bounded.length) {
             // 不把 UTF-16 代理对拆到两个 SQLite TEXT 中。
-            var end = minOf(offset + CHUNK_CHARS, text.length)
-            if (end < text.length && text[end - 1].isHighSurrogate()) end--
-            insertTextChunk(AgentTextChunkEntity(table, owner, field, count++, text.substring(offset, end)))
+            var end = minOf(offset + CHUNK_CHARS, bounded.length)
+            if (end < bounded.length && bounded[end - 1].isHighSurrogate()) end--
+            insertTextChunk(AgentTextChunkEntity(table, owner, field, count++, bounded.substring(offset, end)))
             offset = end
         }
-        return "$REFERENCE_PREFIX$count:${text.length}"
+        return "$REFERENCE_PREFIX$count:${bounded.length}"
     }
 
     suspend fun restoreText(
@@ -75,7 +80,7 @@ internal interface ChunkedTextDao {
         var written = 0
         var offset = 0
         while (offset < count && written < length) {
-            val page = textChunks(table, owner, field, minOf(32, count - offset), offset)
+            val page = textChunks(table, owner, field, minOf(8, count - offset), offset)
             // 分块缺失时返回已恢复的部分，不让整次读取失败：
             // 历史数据里存在悬空引用（例如 images_json 引用分块但分块被清理掉），
             // 抛异常会让整个备份/导出直接中断，代价远大于丢掉个别字段。

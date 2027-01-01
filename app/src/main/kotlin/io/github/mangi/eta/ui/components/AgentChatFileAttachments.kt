@@ -47,6 +47,7 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -117,6 +118,14 @@ internal data class InputBarPopupLayout(
     val gap: Dp,
     val maxHeight: Dp,
 )
+
+/** 首次点击（popup 尚未测量到高度）时需要触发重测兜底。 */
+internal fun popupMeasurementNeedsRemeasure(measuredHeightPx: Float, show: Boolean): Boolean =
+    show && measuredHeightPx <= 0f
+
+/** 会话切换后旧的锚点/高度测量状态必须失效，避免重载会话首点不弹。 */
+internal fun popupMeasurementSessionChanged(previousKey: String?, newKey: String?): Boolean =
+    previousKey != newKey
 
 /**
  * 底部输入区弹窗需悬浮在整块输入容器上方，避免回退向上展开时压住按钮与输入栏本身。
@@ -204,6 +213,7 @@ internal fun AgentAttachmentPickerButton(
     onAttachFilePath: (String) -> Unit,
     onTriggerReference: (() -> Unit)? = null,
     onTriggerCommand: (() -> Unit)? = null,
+    conversationKey: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -212,9 +222,9 @@ internal fun AgentAttachmentPickerButton(
     var showPathDialog by remember { mutableStateOf(false) }
     var showPhotoPickerFallbackDialog by remember { mutableStateOf(false) }
     val pathInputState = remember { TextFieldState() }
-    var buttonTopPx by remember { mutableFloatStateOf(0f) }
-    var buttonBottomPx by remember { mutableFloatStateOf(0f) }
-    var measuredPopupHeightPx by remember { mutableFloatStateOf(0f) }
+    var buttonTopPx by remember(conversationKey) { mutableFloatStateOf(0f) }
+    var buttonBottomPx by remember(conversationKey) { mutableFloatStateOf(0f) }
+    var measuredPopupHeightPx by remember(conversationKey) { mutableFloatStateOf(0f) }
     val popupAnchor = rememberGlassPopupAnchor()
     val documentImagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments(),
@@ -305,7 +315,14 @@ internal fun AgentAttachmentPickerButton(
                     interactionSource = buttonInteractionSource,
                     indication = null,
                     role = Role.Button,
-                    onClick = { showPopup = true },
+                    onClick = {
+                        if (popupMeasurementNeedsRemeasure(measuredPopupHeightPx, show = true)) {
+                            buttonTopPx = 0f
+                            buttonBottomPx = 0f
+                            measuredPopupHeightPx = 0f
+                        }
+                        showPopup = true
+                    },
                     onLongClick = if (onTriggerCommand != null) {
                         {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -348,9 +365,11 @@ internal fun AgentAttachmentPickerButton(
         }
         val referenceIcon = rememberSymbolVector(MiuixIcons.Symbol.Link)
         val commandIcon = rememberSymbolVector(MiuixIcons.Symbol.Widget)
+        // called-side state bridge: keep latest show even if caller composition is recreated
+        val currentShow by rememberUpdatedState(showPopup)
         EtaTopLayer {
             GlassTransformPopup(
-                show = showPopup,
+                show = currentShow,
                 onDismissRequest = { showPopup = false },
                 anchor = popupAnchor,
                 backdrop = overlayBackdrop,

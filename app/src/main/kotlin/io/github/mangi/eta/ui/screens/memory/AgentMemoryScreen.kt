@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -381,9 +382,11 @@ internal fun AgentMemoryScreen(
         overlay = {
             val overlayBackdrop = currentGlassOverlayBackdrop()
 
+            // called-side state bridge: keep latest show even if caller composition is recreated
+            val currentShow by rememberUpdatedState(showMoreMenu)
             TopLayer {
                 GlassTransformPopup(
-                    show = showMoreMenu,
+                    show = currentShow,
                     onDismissRequest = { showMoreMenu = false },
                     anchor = moreAnchor,
                     backdrop = overlayBackdrop,

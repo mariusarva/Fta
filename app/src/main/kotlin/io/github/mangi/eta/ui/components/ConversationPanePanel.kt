@@ -46,6 +46,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -1607,9 +1608,11 @@ private fun ConversationHistoryRow(
         val copyIdText = stringResource(R.string.action_copy_conversation_id)
         val deleteText = stringResource(R.string.action_delete)
         val overlayBackdrop = currentGlassOverlayBackdrop() ?: miuixBackdrop
+        // called-side state bridge: keep latest show even if caller composition is recreated
+        val currentShow by rememberUpdatedState(showActionMenu)
         EtaTopLayer {
             GlassDropdownPopup(
-                show = showActionMenu,
+                show = currentShow,
                 onDismissRequest = { showActionMenu = false },
                 anchorBounds = popupAnchorBounds,
                 backdrop = overlayBackdrop,
@@ -2319,9 +2322,11 @@ private fun PaneProjectRow(
             }
         }
         if (showMenu) {
+            // called-side state bridge: keep latest show even if caller composition is recreated
+            val currentShow by rememberUpdatedState(showMenu)
             EtaTopLayer {
                 GlassDropdownPopup(
-                    show = showMenu,
+                    show = currentShow,
                     onDismissRequest = { showMenu = false },
                     // 锚定到「…」按钮本身；Rect.Zero 会让弹窗贴在屏幕左上角。
                     anchorBounds = moreButtonBounds,

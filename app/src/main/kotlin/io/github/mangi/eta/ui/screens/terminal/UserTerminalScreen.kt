@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -370,9 +371,11 @@ private fun BlockMenu(
     val copyOutputText = stringResource(R.string.terminal_copy_output)
     val reinputText = stringResource(R.string.terminal_reinput)
     val overlayBackdrop = currentGlassOverlayBackdrop()
+    // called-side state bridge: keep latest show even if caller composition is recreated
+    val currentShow by rememberUpdatedState(show)
     EtaTopLayer {
         GlassDropdownPopup(
-            show = show,
+            show = currentShow,
             onDismissRequest = onDismiss,
             anchorBounds = anchorBounds,
             backdrop = overlayBackdrop,

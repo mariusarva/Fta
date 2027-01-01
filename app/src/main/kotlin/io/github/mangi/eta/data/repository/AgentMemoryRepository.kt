@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.AtomicFile
 import io.github.mangi.eta.R
 import io.github.mangi.eta.core.AppStrings
+import io.github.mangi.eta.agent.memory.MEMORY_CORE_HEADING
 import io.github.mangi.eta.data.datastore.SettingsDataStore
 import java.io.File
 import java.io.IOException
@@ -91,8 +92,9 @@ internal class AgentMemoryStore(
         val updated = when (mutation) {
             is AgentMemoryMutation.ReplaceRange -> replaceRange(current, mutation)
             is AgentMemoryMutation.Append -> append(current, mutation.content)
-            is AgentMemoryMutation.Clear -> ""
+            is AgentMemoryMutation.Clear -> "$MEMORY_CORE_HEADING\n"
         }
+        validateStructure(updated)
         writeLocked(updated)
         AgentMemoryWriteResult.Success(snapshotOf(updated))
     }
@@ -135,6 +137,16 @@ internal class AgentMemoryStore(
         }
         val content = bytes.toString(Charsets.UTF_8)
         return snapshotOf(content, bytes)
+    }
+
+    private fun validateStructure(content: String) {
+        val hits = content.lines().count { it.trim() == MEMORY_CORE_HEADING }
+        if (hits != 1) {
+            throw AgentMemoryException(
+                code = "MEMORY_STRUCTURE_INVALID",
+                message = "记忆文件必须包含且仅包含一行「$MEMORY_CORE_HEADING」作为注入锚点（当前 $hits 处）",
+            )
+        }
     }
 
     private fun writeLocked(content: String) {

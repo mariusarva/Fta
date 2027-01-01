@@ -216,13 +216,24 @@ internal fun validateSpeechSettings(
 
 internal fun speechBaseUrl(value: String): String {
     val url = value.trim().toHttpUrlOrNull()
-    if (url == null || !url.isHttps || url.username.isNotEmpty() || url.password.isNotEmpty() ||
+    val allowedScheme = url != null && (url.isHttps || isLocalOrPrivateSpeechHost(url.host))
+    if (url == null || !allowedScheme || url.username.isNotEmpty() || url.password.isNotEmpty() ||
         url.query != null || url.fragment != null
     ) throw SpeechFailure(
         SpeechErrorCode.CONFIGURATION,
-        AppStrings.get(R.string.voice_i18n_config_base_url_invalid, "服务地址须为不含认证信息和查询参数的 HTTPS 地址"),
+        AppStrings.get(R.string.voice_i18n_config_base_url_invalid, "服务地址须为 HTTPS，本机与局域网地址除外；且不得包含认证信息和查询参数"),
     )
     return url.toString().trimEnd('/')
+}
+
+/** 与 ImageGenSettingsRepository 的私网判定对齐：回环、站点本地、链路本地与 .local 主机允许 HTTP。 */
+internal fun isLocalOrPrivateSpeechHost(host: String): Boolean {
+    val normalized = host.lowercase()
+    if (normalized == "localhost" || normalized == "127.0.0.1" || normalized == "::1" ||
+        normalized.endsWith(".local")
+    ) return true
+    val address = runCatching { java.net.InetAddress.getByName(normalized) }.getOrNull() ?: return false
+    return address.isLoopbackAddress || address.isSiteLocalAddress || address.isLinkLocalAddress
 }
 
 private const val MAX_STYLE_LENGTH = 500

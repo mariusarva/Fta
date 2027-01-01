@@ -142,6 +142,7 @@ internal fun AgentOverlayCapsule(
     onSupplementModeChange: (Boolean) -> Unit,
     /** 拖动胶囊：把位移交给窗口层更新位置。 */
     onDrag: (Float, Float) -> Unit = { _, _ -> },
+    onDragEnd: () -> Unit = {},
     onSupplement: (String) -> Unit,
     virtualDisplay: VirtualDisplaySnapshot = VirtualDisplaySnapshot.Inactive,
     onTakeOverVirtualDisplay: () -> Unit = {},
@@ -254,8 +255,11 @@ internal fun AgentOverlayCapsule(
                     )
                     .clip(capsuleShape)
                     .background(capsuleBg, capsuleShape)
-                    .pointerInput(onDrag) {
-                        detectDragGestures { change, dragAmount ->
+                    .pointerInput(onDrag, onDragEnd) {
+                        detectDragGestures(
+                            onDragEnd = { onDragEnd() },
+                            onDragCancel = { onDragEnd() },
+                        ) { change, dragAmount ->
                             change.consume()
                             onDrag(dragAmount.x, dragAmount.y)
                         }

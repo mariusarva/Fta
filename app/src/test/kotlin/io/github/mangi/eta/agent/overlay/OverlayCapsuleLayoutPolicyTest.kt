@@ -135,4 +135,48 @@ class OverlayCapsuleLayoutPolicyTest {
         assertEquals(900, landscape.xPx)
         assertEquals(OverlayDockEdge.NONE, landscape.dockEdge)
     }
+
+    @Test
+    fun dragReleaseSnapsToEdgeAndHiddenPeekOnlyLeavesHandleTouchable() {
+        val left = OverlayCapsuleLayoutPolicy.settleDragRelease(
+            position = OverlayCapsulePosition(20, 500),
+            screenWidthPx = 1080,
+            screenHeightPx = 2400,
+            topInsetPx = 100,
+            bottomInsetPx = 0,
+            windowWidthPx = 600,
+            windowHeightPx = 160,
+        )
+        assertEquals(OverlayDockEdge.LEFT, left.dockEdge)
+        assertEquals(0, left.xPx)
+
+        val right = OverlayCapsuleLayoutPolicy.settleDragRelease(
+            position = OverlayCapsulePosition(470, 500),
+            screenWidthPx = 1080,
+            screenHeightPx = 2400,
+            topInsetPx = 100,
+            bottomInsetPx = 0,
+            windowWidthPx = 600,
+            windowHeightPx = 160,
+        )
+        assertEquals(OverlayDockEdge.RIGHT, right.dockEdge)
+        assertEquals(480, right.xPx)
+
+        val center = OverlayCapsuleLayoutPolicy.settleDragRelease(
+            position = OverlayCapsulePosition(240, 500),
+            screenWidthPx = 1080,
+            screenHeightPx = 2400,
+            topInsetPx = 100,
+            bottomInsetPx = 0,
+            windowWidthPx = 600,
+            windowHeightPx = 160,
+        )
+        assertEquals(OverlayDockEdge.NONE, center.dockEdge)
+
+        assertEquals(-552, OverlayCapsuleLayoutPolicy.edgeHiddenX(OverlayDockEdge.LEFT, 1080, 600, 48))
+        assertEquals(1032, OverlayCapsuleLayoutPolicy.edgeHiddenX(OverlayDockEdge.RIGHT, 1080, 600, 48))
+        assertEquals(0, OverlayCapsuleLayoutPolicy.edgeHiddenX(OverlayDockEdge.NONE, 1080, 600, 48))
+        assertEquals(OverlayDockEdge.RIGHT, OverlayCapsuleLayoutPolicy.dockEdgeFromWire(OverlayCapsuleLayoutPolicy.dockEdgeWire(OverlayDockEdge.RIGHT)))
+    }
+
 }

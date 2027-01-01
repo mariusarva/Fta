@@ -88,7 +88,19 @@ internal class AgentRunMessageProjector(
         is AgentEvent.AssistantReceived -> if (event.reasoningContent.isBlank()) messages else {
             ensureCompletedThinking(runId, event.round, event.reasoningContent, messages)
         }
-        is AgentEvent.RunFinished -> finalizeText(runId, finalizeThinking(runId, messages))
+        is AgentEvent.RunFinished -> {
+            val finalized = finalizeText(runId, finalizeThinking(runId, messages))
+            if (event.stopReason == "output_limit") {
+                val id = "assistant-$runId-output-limit"
+                finalized.filterNot { it.id == id } + SystemNoticeMessageUi(
+                    id = id,
+                    code = SystemNoticeCode.OutputLimitTruncated,
+                    detail = "输出达到上限，回复已截断，请降低思考强度或分段重试",
+                )
+            } else {
+                finalized
+            }
+        }
         is AgentEvent.UserSupplementReceived,
         is AgentEvent.RunStarted,
         is AgentEvent.ProviderRequestStarted,
@@ -146,7 +158,7 @@ internal class AgentRunMessageProjector(
                 is ThinkingMessageUi -> message.id.startsWith("$runId-thinking-")
                 is ToolActivityMessageUi -> message.id.startsWith("$runId-tool-")
                 is SystemNoticeMessageUi ->
-                    isAssistantMessageForRun(message.id, runId) || message.id == "interrupted-$runId"
+                    isAssistantMessageForRun(message.id, runId) || message.id == "interrupted-$runId" || message.id == "assistant-$runId-output-limit"
                 is UserMessageUi -> message.id in replaySupplementIds
                 else -> false
             }

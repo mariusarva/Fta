@@ -1,5 +1,7 @@
 package io.github.mangi.eta.ui
 
+import io.github.mangi.eta.agent.virtualdisplay.VirtualDisplayTuning
+
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -354,6 +356,7 @@ internal fun ToolExecSettingsPage(
                     icon = rememberSymbolVector(MiuixIcons.Symbol.Layers),
                     history = enhancementHistory,
                 )
+                VirtualDisplayTuningRows()
                 ArrowPreference(
                     title = stringResource(R.string.capability_enhancements),
                     startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.SecurityCheck)) },
@@ -362,6 +365,54 @@ internal fun ToolExecSettingsPage(
             }
         }
     }
+}
+
+@Composable
+private fun VirtualDisplayTuningRows() {
+    var tick by remember { mutableStateOf(0) }
+    val prefs = Prefs.localAgentPreferences()
+    val resolution = remember(tick) {
+        Prefs.getLocalString(Prefs.Keys.AGENT_VIRTUAL_DISPLAY_RESOLUTION, VirtualDisplayTuning.RESOLUTION_MAIN, prefs)
+    }
+    val refresh = remember(tick) {
+        Prefs.getLocalString(Prefs.Keys.AGENT_VIRTUAL_DISPLAY_REFRESH, VirtualDisplayTuning.REFRESH_MAIN, prefs)
+    }
+    val preview = remember(tick) {
+        Prefs.getLocalString(Prefs.Keys.AGENT_VIRTUAL_DISPLAY_PREVIEW, VirtualDisplayTuning.PREVIEW_BALANCED, prefs)
+    }
+    ArrowPreference(
+        title = "虚拟屏分辨率：${VirtualDisplayTuning.resolutionLabel(resolution)}",
+        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Layers)) },
+        onClick = {
+            prefs?.edit()?.putString(
+                Prefs.Keys.AGENT_VIRTUAL_DISPLAY_RESOLUTION,
+                VirtualDisplayTuning.cycleResolution(resolution),
+            )?.apply()
+            tick += 1
+        },
+    )
+    ArrowPreference(
+        title = "虚拟屏刷新率：${VirtualDisplayTuning.refreshLabel(refresh)}",
+        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Layers)) },
+        onClick = {
+            prefs?.edit()?.putString(
+                Prefs.Keys.AGENT_VIRTUAL_DISPLAY_REFRESH,
+                VirtualDisplayTuning.cycleRefresh(refresh),
+            )?.apply()
+            tick += 1
+        },
+    )
+    ArrowPreference(
+        title = "虚拟屏预览档位：${VirtualDisplayTuning.previewLabel(preview)}",
+        startAction = { SettingsIcon(rememberSymbolVector(MiuixIcons.Symbol.Layers)) },
+        onClick = {
+            prefs?.edit()?.putString(
+                Prefs.Keys.AGENT_VIRTUAL_DISPLAY_PREVIEW,
+                VirtualDisplayTuning.cyclePreview(preview),
+            )?.apply()
+            tick += 1
+        },
+    )
 }
 
 /** 设置三级页：运行策略（工具档位与循环守卫）。 */

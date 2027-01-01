@@ -257,10 +257,13 @@ internal sealed interface AgentEvent {
 
     data class RunFinished(
         val round: Int,
-        val contentChars: Int
+        val contentChars: Int,
+        /** 终止原因（如 output_limit）；null 表示正常完成或旧 Runtime 未提供。 */
+        val stopReason: String? = null,
     ) : AgentEvent {
         override fun toLogLine(): String =
-            "run_finished round=$round, content_chars=$contentChars"
+            "run_finished round=$round, content_chars=$contentChars" +
+                (stopReason?.takeIf { it.isNotBlank() }?.let { ", stop_reason=${it.toSafeLogToken()}" } ?: "")
     }
 
     data class RunFailed(

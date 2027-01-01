@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -443,9 +444,11 @@ private fun TokenRow(
             }
         },
     )
+    // called-side state bridge: keep latest show even if caller composition is recreated
+    val currentShow by rememberUpdatedState(showMenu)
     TopLayer {
         GlassTransformPopup(
-            show = showMenu,
+            show = currentShow,
             onDismissRequest = { showMenu = false },
             anchor = moreAnchor,
             backdrop = overlayBackdrop,

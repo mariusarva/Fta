@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -329,9 +330,11 @@ private fun BrowserOverflowMenu(items: List<DropdownItem>) {
             ),
             iconModifier = Modifier.glassPopupAnchorContent(moreAnchor),
         )
+        // called-side state bridge: keep latest show even if caller composition is recreated
+        val currentShow by rememberUpdatedState(expanded)
         TopLayer {
             GlassTransformPopup(
-                show = expanded,
+                show = currentShow,
                 onDismissRequest = { expanded = false },
                 anchor = moreAnchor,
                 backdrop = overlayBackdrop,

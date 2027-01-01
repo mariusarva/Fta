@@ -36,10 +36,16 @@ internal class EtaTopLayerState {
 
 @Stable
 internal class EtaTopLayerEntry {
-    var content by mutableStateOf<@Composable BoxScope.() -> Unit>({})
+    /** 内容 lambda 以快照状态承载，宿主组合读取时自动订阅；调用侧重建后仍能读取最新状态。 */
+    val contentState = mutableStateOf<@Composable BoxScope.() -> Unit>({})
+    var content: @Composable BoxScope.() -> Unit
+        get() = contentState.value
+        set(value) { contentState.value = value }
 }
 
 /**
+ * 约束：content 以快照状态由宿主读取，可变状态（如 show）请用 rememberUpdatedState 包一层再在 lambda 中读取，
+ * 避免调用侧组合销毁重建后捕获旧值导致弹层永久停在关闭态。
  * 将 [content] 提升到最近的 [EtaTopLayerHost] 渲染；在独立测试等无顶层宿主的环境中回退为原地全尺寸容器。
  */
 @Composable
@@ -50,7 +56,11 @@ internal fun EtaTopLayer(content: @Composable BoxScope.() -> Unit) {
         return
     }
     val entry = remember { EtaTopLayerEntry() }
-    SideEffect { entry.content = content }
+    // 调用侧组合可能被销毁重建：以状态承载最新 content，宿主读取状态而非一次写入的普通快照。
+    val latestContent = rememberUpdatedState(content)
+    SideEffect {
+        entry.content = { latestContent.value(this) }
+    }
     DisposableEffect(layer, entry) {
         layer.entries += entry
         onDispose { layer.entries -= entry }
@@ -89,7 +99,10 @@ internal fun EtaTopLayerHost(
                 },
             ) {
                 state.entries.forEach { entry ->
-                    key(entry) { entry.content(this) }
+                    key(entry) {
+                        val content = entry.contentState.value
+                        content(this)
+                    }
                 }
             }
         }

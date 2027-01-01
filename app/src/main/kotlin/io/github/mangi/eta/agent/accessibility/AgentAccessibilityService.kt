@@ -1321,8 +1321,10 @@ class AgentAccessibilityService : AccessibilityService() {
             allWindows.forEach { window -> runCatching { window.recycle() } }
             return ScreenshotCaptureResult.unavailable().also { signalWindowsSubmitted() }
         }
-        val topApplicationWindowId = captureWindows
+        val applicationWindows = captureWindows
             .filter { window -> window.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+        val hasApplicationWindow = applicationWindows.isNotEmpty()
+        val topApplicationWindowId = applicationWindows
             .maxByOrNull(ScreenshotWindow::layer)
             ?.id
             ?: captureWindows.maxByOrNull(ScreenshotWindow::layer)?.id
@@ -1403,13 +1405,19 @@ class AgentAccessibilityService : AccessibilityService() {
             mergeScreenshots(captured, captureWindows, screenW, screenH)
         }
         val failureCodes = synchronized(lock) { failures.toMap() }
-        val complete = completed && missingIds.isEmpty() && merged != null
+        val completeness = io.github.mangi.eta.agent.device.ScreenObservationMetadata.evaluateCaptureCompleteness(
+            completed = completed,
+            missingWindowIdsEmpty = missingIds.isEmpty(),
+            merged = merged != null,
+            hasApplicationWindow = hasApplicationWindow,
+        )
+        val complete = completeness.complete
         AndroidAgentLogger.debug {
             "Agent accessibility action=capture_screenshot outcome=merged " +
                 "allWindows=${allWindows.size} validWindows=${captureWindows.size} " +
                 "excludedPackages=${excludedPackages.size} " +
                 "completed=$completed screenshots=${captured.size} " +
-                "complete=$complete criticalMissing=$criticalWindowMissing " +
+                "complete=$complete foregroundApp=${completeness.foregroundAppStatus} criticalMissing=$criticalWindowMissing " +
                 "screen=${screenW}x${screenH} merged=${merged?.width}x${merged?.height} " +
                 "elapsed_ms=${SystemClock.elapsedRealtime() - startedAt}"
         }
@@ -1426,6 +1434,7 @@ class AgentAccessibilityService : AccessibilityService() {
             failureCodes = failureCodes,
             timedOut = !completed,
             criticalWindowMissing = criticalWindowMissing,
+            foregroundAppVerified = completeness.foregroundAppVerified,
         )
     }
 
@@ -2276,6 +2285,7 @@ class AgentAccessibilityService : AccessibilityService() {
         val failureCodes: Map<Int, Int>,
         val timedOut: Boolean,
         val criticalWindowMissing: Boolean,
+        val foregroundAppVerified: Boolean = true,
     ) {
         val partial: Boolean get() = bitmap != null && !complete
 

@@ -126,4 +126,17 @@ class SpeechProtocolTest {
         }
         assertEquals(SpeechErrorCode.AUDIO, error.code)
     }
+
+    @Test fun speechBaseUrlAllowsLocalHttpAndRejectsPublicHttpAndCredentials() {
+        assertEquals("http://127.0.0.1:3425/v1", speechBaseUrl("http://127.0.0.1:3425/v1/"))
+        assertEquals("http://localhost:8080/v1", speechBaseUrl("http://localhost:8080/v1"))
+        assertEquals("http://192.168.1.20:9000", speechBaseUrl("http://192.168.1.20:9000"))
+        assertEquals("http://10.0.0.2:9000", speechBaseUrl("http://10.0.0.2:9000"))
+        assertEquals("https://api.example.com/v1", speechBaseUrl("https://api.example.com/v1"))
+        assertThrows(SpeechFailure::class.java) { speechBaseUrl("http://api.example.com/v1") }
+        assertThrows(SpeechFailure::class.java) { speechBaseUrl("https://user:pass@api.example.com/v1") }
+        assertThrows(SpeechFailure::class.java) { speechBaseUrl("https://api.example.com/v1?x=1") }
+        assertThrows(SpeechFailure::class.java) { speechBaseUrl("https://api.example.com/v1#frag") }
+    }
+
 }

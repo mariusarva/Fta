@@ -848,4 +848,29 @@ class AgentRunMessageProjectorTest {
         assertEquals(completed, (finishedValid.last() as ToolActivityMessageUi).command)
         assertSame(finishedValid, projector.applyEvent(runId, progressEvent, finishedValid))
     }
+
+    @Test
+    fun outputLimitRunFinishedKeepsContentAndAppendsVisibleNotice() {
+        val projector = AgentRunMessageProjector { 1_000L }
+        val streaming = projector.appendTextDelta("run-limit", 1, 0, "半截正文", emptyList())
+        val finished = projector.applyEvent(
+            "run-limit",
+            AgentEvent.RunFinished(round = 1, contentChars = 4, stopReason = "output_limit"),
+            streaming,
+        )
+        val assistant = finished.filterIsInstance<AgentMessageUi>().single()
+        assertEquals("半截正文", assistant.content)
+        val notice = finished.filterIsInstance<SystemNoticeMessageUi>().single()
+        assertEquals(SystemNoticeCode.OutputLimitTruncated, notice.code)
+        assertEquals("assistant-run-limit-output-limit", notice.id)
+        assertTrue(notice.detail.orEmpty().contains("输出达到上限"))
+        assertTrue(notice.detail.orEmpty().contains("降低思考强度"))
+        // normal completion adds no notice
+        val streaming2 = projector.appendTextDelta("run-normal", 1, 0, "完整", emptyList())
+        val normal = projector.applyEvent("run-normal", AgentEvent.RunFinished(1, 2), streaming2)
+        assertTrue(normal.none { it is SystemNoticeMessageUi })
+        // replay clears output-limit notice
+        assertTrue(projector.resetForReplay("run-limit", finished).isEmpty())
+    }
+
 }
