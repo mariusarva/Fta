@@ -91,6 +91,69 @@ internal object AgentConversationCodec {
         )
     }
 
+    fun toAgentMessage(message: AgentModelClient.ConversationMessage): AgentMessage? =
+        AgentMessageCodecCompat.fromJsonObject(toJsonObject(message))
+
+    fun toConversationMessage(message: AgentMessage): AgentModelClient.ConversationMessage =
+        when (message) {
+            is AgentMessage.System -> AgentModelClient.ConversationMessage(
+                role = "system", content = message.content, messageId = message.messageId,
+            )
+            is AgentMessage.User -> {
+                if (!message.usesStructuredWireContent) {
+                    AgentModelClient.ConversationMessage(
+                        role = "user", content = message.plainText(), messageId = message.messageId,
+                    )
+                } else {
+                    val contentArray = JSONArray()
+                    var omittedImage = false
+                    message.parts.forEach { part ->
+                        when (part) {
+                            is AgentUserContentPart.Text -> contentArray.put(
+                                JSONObject().put("type", "text").put("text", part.text),
+                            )
+                            is AgentUserContentPart.Image -> omittedImage = true
+                        }
+                    }
+                    if (omittedImage) contentArray.put(JSONObject().put("type", "text").put("text", IMAGE_OMITTED_TEXT))
+                    AgentModelClient.ConversationMessage(
+                        role = "user", content = "", contentJson = contentArray.toString(), messageId = message.messageId,
+                    )
+                }
+            }
+            is AgentMessage.Assistant -> {
+                val calls = message.toolCalls
+                val toolCallsJson = if (calls.isEmpty()) "" else JSONArray().also { array ->
+                    calls.forEach { call -> array.put(call.toHistoryJson()) }
+                }.toString()
+                val summary = message.summaryMeta
+                AgentModelClient.ConversationMessage(
+                    role = "assistant",
+                    content = message.textContent,
+                    reasoningContent = message.reasoningContent,
+                    toolCallsJson = sanitizeToolCallsJson(toolCallsJson),
+                    contextSummary = summary != null,
+                    compactedUserTurns = summary?.compactedUserTurns ?: 0,
+                    summaryThroughUserTurn = summary?.summaryThroughUserTurn ?: 0,
+                    compactionArchiveId = summary?.archiveId.orEmpty(),
+                    messageId = message.messageId,
+                )
+            }
+            is AgentMessage.ToolResult -> AgentModelClient.ConversationMessage(
+                role = "tool", content = message.content, toolCallId = message.toolCallId, messageId = message.messageId,
+            )
+        }
+
+    fun durableMessage(message: AgentMessage): AgentModelClient.ConversationMessage =
+        sanitizeMessage(toConversationMessage(message))
+
+    fun transcript(messages: List<AgentMessage>, startIndex: Int = 0): List<AgentModelClient.ConversationMessage> {
+        if (startIndex >= messages.size) return emptyList()
+        return buildList {
+            for (index in startIndex until messages.size) add(durableMessage(messages[index]))
+        }
+    }
+
     fun userTextMessage(text: String): JSONObject =
         JSONObject()
             .put("role", "user")
