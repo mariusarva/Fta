@@ -3,6 +3,7 @@ package io.github.mangi.eta.agent.accessibility
 import android.graphics.Rect
 import android.os.Build
 import android.view.accessibility.AccessibilityNodeInfo
+import io.github.mangi.eta.agent.accessibility.AccessibilityScrollHeuristics.hasScrollCapability
 
 internal data class NodeTraversalState(
     val maxVisitedNodes: Int,
@@ -348,25 +349,4 @@ internal fun AccessibilityNodeInfo.incrementalTextValidationError(): AgentAccess
         )
     }
     return null
-}
-
-private val SCROLL_ACTION_IDS = setOf(
-    AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_UP.id,
-    AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_DOWN.id,
-    AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_LEFT.id,
-    AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_RIGHT.id,
-    AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD.id,
-    AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD.id,
-    AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_UP.id,
-    AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_DOWN.id,
-    AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_LEFT.id,
-    AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_RIGHT.id,
-    AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_IN_DIRECTION.id,
-)
-
-/** 与 AgentAccessibilityService 内联版保持同一判定：isScrollable 或声明了任一滚动动作。 */
-private fun AccessibilityNodeInfo.hasScrollCapability(): Boolean {
-    if (isScrollable) return true
-    val actions = actionList.mapTo(hashSetOf()) { action -> action.id }
-    return SCROLL_ACTION_IDS.any(actions::contains)
 }
