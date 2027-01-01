@@ -415,7 +415,10 @@ internal class AgentLocalTools(
                     "search" -> textResult(searchApps(args))
                     "uri" -> {
                         publishedObservation.set(PublishedObservation())
-                        textResult(openUri(args))
+                        afterTransition(
+                            raw = openUri(args),
+                            generation = guiGeneration,
+                        )
                     }
                     "panel" -> {
                         publishedObservation.set(PublishedObservation())
@@ -424,7 +427,11 @@ internal class AgentLocalTools(
                     }
                     else -> {
                         publishedObservation.set(PublishedObservation())
-                        textResult(launchApp(args))
+                        afterTransition(
+                            raw = launchApp(args),
+                            generation = guiGeneration,
+                            requireWindowObserved = true,
+                        )
                     }
                 }
                 "present" -> when (args.optString("action", "show")) {
@@ -444,8 +451,9 @@ internal class AgentLocalTools(
                         settledAction("press_key") {
                             deviceController.pressKey(args.optString("button"), currentActiveDisplayId())
                         },
+                        guiGeneration,
                     )
-                    else -> afterAction(settledAction("input_text") { typeText(args, "input") })
+                    else -> afterAction(settledAction("input_text") { typeText(args, "input") }, guiGeneration)
                 }
                 "clipboard" -> if (args.optString("action", "get") == "set") {
                     textResult(setClipboard(args))
@@ -454,9 +462,9 @@ internal class AgentLocalTools(
                 }
                 // 减工具第一批：三个聚合入口，内部转调原实现（旧名保留在上面，供历史回放）
                 "screen" -> when (args.optString("action", "observe")) {
-                    "wait_text" -> textResult(waitForText(args))
-                    "wait_package" -> textResult(waitForPackage(args))
-                    "wait" -> textResult(deviceController.waitMs(args.optInt("duration_ms", 1_000)))
+                    "wait_text" -> afterAction(waitForText(args), guiGeneration)
+                    "wait_package" -> afterAction(waitForPackage(args), guiGeneration)
+                    "wait" -> afterAction(deviceController.waitMs(args.optInt("duration_ms", 1_000)), guiGeneration)
                     else -> observeScreen(args, guiGeneration)
                 }
                 "pointer" -> afterAction(
@@ -469,6 +477,7 @@ internal class AgentLocalTools(
                             else -> tap(args)
                         }
                     },
+                    guiGeneration,
                 )
                 "element" -> afterAction(
                     settledAction(elementSettleTool(args.optString("action", "tap"))) {
@@ -478,35 +487,38 @@ internal class AgentLocalTools(
                             else -> tapElement(args)
                         }
                     },
+                    guiGeneration,
                 )
-                "tap" -> afterAction(settledAction("tap") { tap(args) })
-                "tap_area" -> afterAction(settledAction("tap") { tapArea(args) })
-                "tap_element" -> afterAction(settledAction("tap") { tapElement(args) })
-                "long_press" -> afterAction(settledAction("long_press") { longPress(args) })
-                "long_press_element" -> afterAction(settledAction("long_press") { longPressElement(args) })
-                "swipe" -> afterAction(settledAction("swipe") { swipe(args) })
+                "tap" -> afterAction(settledAction("tap") { tap(args) }, guiGeneration)
+                "tap_area" -> afterAction(settledAction("tap") { tapArea(args) }, guiGeneration)
+                "tap_element" -> afterAction(settledAction("tap") { tapElement(args) }, guiGeneration)
+                "long_press" -> afterAction(settledAction("long_press") { longPress(args) }, guiGeneration)
+                "long_press_element" -> afterAction(settledAction("long_press") { longPressElement(args) }, guiGeneration)
+                "swipe" -> afterAction(settledAction("swipe") { swipe(args) }, guiGeneration)
                 "scroll" -> afterAction(
                     settledAction("swipe") {
                         deviceController.scroll(args.optString("direction"), args.optString("amount"), currentActiveDisplayId())
                     },
+                    guiGeneration,
                 )
-                "scroll_element" -> afterAction(settledAction("swipe") { scrollElement(args) })
-                "type_text" -> afterAction(settledAction("input_text") { typeText(args) })
+                "scroll_element" -> afterAction(settledAction("swipe") { scrollElement(args) }, guiGeneration)
+                "type_text" -> afterAction(settledAction("input_text") { typeText(args) }, guiGeneration)
                 // 旧会话或旧入口仍可能请求这些工具名；保留执行路径，但不再出现在模型目录里。
-                "input_text" -> afterAction(settledAction("input_text") { inputText(args) })
-                "replace_text" -> afterAction(settledAction("replace_text") { replaceText(args) })
-                "clear_text" -> afterAction(settledAction("replace_text") { clearText(args) })
+                "input_text" -> afterAction(settledAction("input_text") { inputText(args) }, guiGeneration)
+                "replace_text" -> afterAction(settledAction("replace_text") { replaceText(args) }, guiGeneration)
+                "clear_text" -> afterAction(settledAction("replace_text") { clearText(args) }, guiGeneration)
                 "set_clipboard" -> textResult(setClipboard(args))
                 "get_clipboard" -> textResult(getClipboard())
-                "paste_text" -> afterAction(settledAction("input_text") { pasteText(args) })
+                "paste_text" -> afterAction(settledAction("input_text") { pasteText(args) }, guiGeneration)
                 "press_key" -> afterAction(
                     settledAction("press_key") {
                         deviceController.pressKey(args.optString("button"), currentActiveDisplayId())
                     },
+                    guiGeneration,
                 )
-                "wait" -> textResult(deviceController.waitMs(args.optInt("duration_ms", 1_000)))
-                "wait_for_text" -> textResult(waitForText(args))
-                "wait_for_package" -> textResult(waitForPackage(args))
+                "wait" -> afterAction(deviceController.waitMs(args.optInt("duration_ms", 1_000)), guiGeneration)
+                "wait_for_text" -> afterAction(waitForText(args), guiGeneration)
+                "wait_for_package" -> afterAction(waitForPackage(args), guiGeneration)
                 "open_system_panel" -> {
                     publishedObservation.set(PublishedObservation())
                     activeDisplayId = Display.DEFAULT_DISPLAY
@@ -816,7 +828,7 @@ internal class AgentLocalTools(
         else -> "tap"
     }
 
-    private fun afterAction(raw: String): AgentModelClient.ToolResult {
+    private fun afterAction(raw: String, generation: Long? = null): AgentModelClient.ToolResult {
         checkCancellation()
         val result = runCatching { JSONObject(raw) }.getOrNull()
         if (result == null || !result.optBoolean("ok")) return textResult(raw)
@@ -829,6 +841,7 @@ internal class AgentLocalTools(
                     includeUiTree = true,
                     maxNodes = AFTER_ACTION_OPTIONS.maxNodes,
                     displayId = displayId,
+                    allowAutoScreenshotFallback = true,
                 )
         }.getOrElse { throwable ->
             publishedObservation.set(PublishedObservation())
@@ -848,12 +861,44 @@ internal class AgentLocalTools(
             )
         }
         // 新快照取代动作前的快照：旧 index 在界面变化后本就不可靠，继续保留只会让模型误用。
+        // generation 同步到当前 GUI 独占代次，使 launch_app / wait 及空树自动兜底截图也可直接续用操作。
         publishObservation(
-            if (after.elementObservation == null) PublishedObservation()
-            else publishedObservation.get().copy(elements = after.elementObservation, coordinateSpace = after.coordinateSpace),
+            if (after.elementObservation == null && after.coordinateSpace == null) {
+                PublishedObservation()
+            } else {
+                val previous = publishedObservation.get()
+                previous.copy(
+                    elements = after.elementObservation,
+                    coordinateSpace = after.coordinateSpace,
+                    generation = generation ?: previous.generation,
+                )
+            },
         )
         result.put("after", AgentAfterActionSummary.build(before, after))
-        return textResult(result.toString())
+        return AgentModelClient.ToolResult(
+            content = result.toString(),
+            images = listOfNotNull(after.image),
+        )
+    }
+
+    /**
+     * 用于 launch_app / open_uri 等不强制要求无障碍的页面跳转工具：
+     * 仅在目标已可观察且具备无障碍（或外部观察源）时附带首屏节点，避免在无无障碍环境下污染返回结果。
+     */
+    private fun afterTransition(
+        raw: String,
+        generation: Long? = null,
+        requireWindowObserved: Boolean = false,
+    ): AgentModelClient.ToolResult {
+        val result = runCatching { JSONObject(raw) }.getOrNull() ?: return AgentModelClient.ToolResult(raw)
+        if (!result.optBoolean("ok")) return AgentModelClient.ToolResult(raw)
+        if (requireWindowObserved && result.optString("launch_status") != "window_observed") {
+            return AgentModelClient.ToolResult(raw)
+        }
+        if (screenObservationProvider == null && AgentAccessibilityService.current() == null) {
+            return AgentModelClient.ToolResult(raw)
+        }
+        return afterAction(raw, generation)
     }
 
     private fun tap(args: JSONObject): String {
@@ -1009,21 +1054,35 @@ internal class AgentLocalTools(
         if (resolved != args.requiredText("text")) args.put("text", resolved)
         val text = args.requiredText("text")
         val mode = args.optString("mode", "replace").trim().lowercase(Locale.ROOT).ifBlank { "replace" }
+        val submit = args.optBoolean("submit")
+        // submit=true 时随后立即按回车，跳过写入后的完整 settle，只留极短缓冲给 TextWatcher 响应，把收敛留到提交后统一完成。
+        val settleAfterWrite = !submit
         val written = when (mode) {
-            "replace" -> replaceText(args)
+            "replace" -> replaceText(args, settleAfter = settleAfterWrite)
             "append" -> {
                 if (text.isEmpty()) return errorResult("INVALID_ARGUMENT", "append 模式的 text 不能为空")
                 if (args.optNullableInt("index") != null) {
                     return errorResult("INVALID_ARGUMENT", "append 只作用于当前输入焦点；要写入指定输入框请用 mode=replace")
                 }
                 // 长文本走选区插入加粘贴回退，比逐字键入更稳定。
-                if (text.length > TYPE_TEXT_INCREMENTAL_CHARS) pasteText(args) else deviceController.inputText(text, displayId)
+                if (text.length > TYPE_TEXT_INCREMENTAL_CHARS) {
+                    deviceController.pasteText(text, displayId, settleAfter = settleAfterWrite)
+                } else {
+                    deviceController.inputText(text, displayId, settleAfter = settleAfterWrite)
+                }
             }
             else -> return errorResult("INVALID_ARGUMENT", "mode 只能是 replace 或 append")
         }
         val json = runCatching { JSONObject(written) }.getOrNull() ?: return written
         json.put("tool", toolName).put("mode", mode)
-        if (!json.optBoolean("ok") || !args.optBoolean("submit")) return json.toString()
+        if (!json.optBoolean("ok") || !submit) return json.toString()
+        try {
+            Thread.sleep(SUBMIT_AFTER_TEXT_DELAY_MS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw AgentRunCancelledException()
+        }
+        checkCancellation()
         val submitted = runCatching { JSONObject(deviceController.pressKey("ENTER", displayId)) }.getOrNull()
         json.put("submitted", submitted?.optBoolean("ok") == true)
         if (submitted?.optBoolean("ok") != true) {
@@ -1050,7 +1109,7 @@ internal class AgentLocalTools(
         }
     }
 
-    private fun replaceText(args: JSONObject): String {
+    private fun replaceText(args: JSONObject, settleAfter: Boolean = true): String {
         val index = args.optNullableInt("index")
         val observation = if (index != null) {
             requireElementObservation(args) ?: return observationError(args)
@@ -1062,6 +1121,7 @@ internal class AgentLocalTools(
             index = index,
             observation = observation,
             displayId = currentActiveDisplayId(),
+            settleAfter = settleAfter,
         )
     }
 
@@ -1277,6 +1337,12 @@ internal class AgentLocalTools(
             },
             checkCancellation = ::checkCancellation,
         )
+        if (verification.confirmed) {
+            AgentAccessibilityService.awaitUiSettle(
+                AgentAccessibilityService.currentUiActivitySequence(),
+                "launch_app",
+            )
+        }
         logger.info(
             "Agent local tool action=launch_app outcome=${verification.launchStatus} " +
                 "canvas=$finalCanvas reason=$canvasReason display=$finalDisplayId " +
@@ -1393,6 +1459,10 @@ internal class AgentLocalTools(
             launchPlan.reason
         }
         logger.info("Agent local tool action=open_uri outcome=started canvas=$finalCanvas reason=$canvasReason")
+        AgentAccessibilityService.awaitUiSettle(
+            AgentAccessibilityService.currentUiActivitySequence(),
+            "open_uri",
+        )
         return JSONObject()
             .put("ok", true)
             .put("tool", "open_uri")
@@ -2258,8 +2328,11 @@ internal class AgentLocalTools(
 private val AFTER_ACTION_OPTIONS = AgentScreenObservationContract.Options(
     includeScreenshot = false,
     includeUiTree = true,
-    maxNodes = 30,
+    maxNodes = AgentScreenObservationContract.DEFAULT_MAX_NODES,
 )
+
+/** submit=true 在文本校验通过后留给目标 App TextWatcher 的极短缓冲。 */
+private const val SUBMIT_AFTER_TEXT_DELAY_MS = 50L
 
 /** append 超过该长度改走粘贴路径；逐字键入的增量重建对长文本既慢又容易被输入法打断。 */
 private const val TYPE_TEXT_INCREMENTAL_CHARS = 200

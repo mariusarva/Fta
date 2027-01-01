@@ -195,6 +195,9 @@ internal class RootShellDeviceController(
         }
         val observedPkg = focus.optString("package")
         val excludedPackages = screenshotExcludedPackages()
+        val hasSemanticText = nodes.any {
+            it.text.isNotBlank() || it.desc.isNotBlank() || it.hint.isNotBlank()
+        }
         val autoScreenshotFallback = ScreenObservationMetadata.shouldAutoAttachScreenshot(
             includeScreenshotRequested = includeScreenshot,
             includeUiTree = includeUiTree,
@@ -202,9 +205,17 @@ internal class RootShellDeviceController(
             supportsImageInput = supportsImageInput(),
             isExcludedPackage = observedPkg.isNotBlank() && observedPkg in excludedPackages,
             allowAutoFallback = allowAutoScreenshotFallback,
+            hasSemanticText = hasSemanticText,
         )
         val capture = if (includeScreenshot || autoScreenshotFallback) captureScreenshot(displayId) else ScreenCapture.notRequested()
         val image = capture.image
+        val baseTreeNote = ScreenObservationMetadata.uiTreeNote(uiTreeStatus, image != null)
+        val finalTreeNote = if (autoScreenshotFallback && image != null) {
+            val reason = if (nodes.isEmpty()) "节点树无有效元素" else "节点树缺少可见文字语义"
+            "$baseTreeNote；$reason，已自动附带当前截图兜底，请结合截图与 normalized（0–999）坐标操作"
+        } else {
+            baseTreeNote
+        }
         val coordinateSpace = if (image?.width != null && image.height != null) {
             CoordinateSpace(
                 screenWidth = display.first,
@@ -279,7 +290,7 @@ internal class RootShellDeviceController(
             .put("window_id", elementObservation?.windowId ?: JSONObject.NULL)
             .put("node_limit", elementObservation?.maxNodes ?: 0)
             .put("ui_tree_status", uiTreeStatus)
-            .put("ui_tree_note", ScreenObservationMetadata.uiTreeNote(uiTreeStatus, image != null))
+            .put("ui_tree_note", finalTreeNote)
             .put("ui_tree_truncated", elementObservation?.truncated ?: false)
             .put("ui_nodes", nodes.toJsonArray())
             .put(
@@ -403,7 +414,11 @@ internal class RootShellDeviceController(
         )
     }
 
-    fun inputText(text: String, displayId: Int = Display.DEFAULT_DISPLAY): String {
+    fun inputText(
+        text: String,
+        displayId: Int = Display.DEFAULT_DISPLAY,
+        settleAfter: Boolean = true,
+    ): String {
         if (text.isEmpty()) return errorJson("INVALID_ARGUMENT", "text 不能为空")
         if (text.length > MAX_INPUT_TEXT_CHARS) {
             return errorJson("TEXT_TOO_LONG", "input_text 最多支持 $MAX_INPUT_TEXT_CHARS 个字符")
@@ -411,7 +426,7 @@ internal class RootShellDeviceController(
         AgentAccessibilityService.current()?.let { service ->
             val result = service.inputTextFocused(text, displayId = displayId)
             if (result.ok) {
-                waitForUiSettle("input_text")
+                if (settleAfter) waitForUiSettle("input_text")
                 return nodeActionJson("input_text", result)
             }
             return nodeActionJson("input_text", result)
@@ -427,6 +442,7 @@ internal class RootShellDeviceController(
         index: Int?,
         observation: ElementObservation?,
         displayId: Int = Display.DEFAULT_DISPLAY,
+        settleAfter: Boolean = true,
     ): String {
         if (text.length > MAX_REPLACE_TEXT_CHARS) {
             return errorJson("TEXT_TOO_LONG", "replace_text 最多支持 $MAX_REPLACE_TEXT_CHARS 个字符")
@@ -435,7 +451,7 @@ internal class RootShellDeviceController(
             val snapshot = observation?.accessibilitySnapshot
             val result = service.setTextNode(snapshot, index, text, displayId = displayId)
             if (result.ok) {
-                waitForUiSettle("replace_text")
+                if (settleAfter) waitForUiSettle("replace_text")
                 return nodeActionJson("replace_text", result)
             }
             return nodeActionJson("replace_text", result)
@@ -672,7 +688,6 @@ internal class RootShellDeviceController(
                     .put("tool", "wait_for_text")
                     .put("attempts", attempts)
                     .put("matched_node", matchedNode)
-                    .put("note", "等待查询不会发布元素快照；如需节点动作，请重新调用 observe_screen")
                     .toString()
             }
             Thread.sleep(350)
@@ -790,6 +805,7 @@ internal class RootShellDeviceController(
     fun pasteText(
         text: String,
         displayId: Int = Display.DEFAULT_DISPLAY,
+        settleAfter: Boolean = true,
     ): String {
         if (text.length > MAX_CLIPBOARD_TEXT_CHARS) {
             return errorJson("TEXT_TOO_LONG", "paste_text 最多支持 $MAX_CLIPBOARD_TEXT_CHARS 个字符")
@@ -797,7 +813,7 @@ internal class RootShellDeviceController(
         AgentAccessibilityService.current()?.let { service ->
             val result = service.pasteText(text, displayId = displayId)
             if (result.ok) {
-                waitForUiSettle("input_text")
+                if (settleAfter) waitForUiSettle("input_text")
                 return nodeActionJson("paste_text", result)
             }
             return nodeActionJson("paste_text", result)
