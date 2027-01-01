@@ -16,6 +16,7 @@ import io.github.mangi.eta.agent.model.provider.ProviderRequest
 import io.github.mangi.eta.agent.model.provider.ProviderRequestHeaders
 import io.github.mangi.eta.agent.model.provider.ProviderResponse
 import io.github.mangi.eta.agent.model.provider.ProviderUrls
+import io.github.mangi.eta.agent.model.AgentMessageTransforms
 import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
 import io.github.mangi.eta.agent.model.toOpenAiJsonArray
 
@@ -39,7 +40,13 @@ internal object VertexGenerateContentProvider : AgentProviderClient {
         onEvent: (ProviderEvent) -> Unit,
     ): ProviderResponse {
         val config = request.effectiveConfig
-        val messagesJson = AgentMessageCodecCompat.toJsonArray(request.messages)
+        val preparedMessages = AgentMessageTransforms.prepareForProvider(
+            messages = request.messages,
+            targetEndpoint = EndpointKind.VERTEX_GENERATE_CONTENT,
+            supportsImages = true,
+            toolResultImages = request.toolResultImages,
+        )
+        val messagesJson = AgentMessageCodecCompat.toJsonArray(preparedMessages)
         val toolsJson = request.effectiveTools.toOpenAiJsonArray()
         val headers = Headers.Builder()
             .apply {

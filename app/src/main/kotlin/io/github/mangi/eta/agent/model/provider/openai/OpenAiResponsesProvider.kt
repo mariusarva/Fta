@@ -28,6 +28,7 @@ import io.github.mangi.eta.agent.model.provider.ProviderResponse
 import io.github.mangi.eta.agent.model.provider.ProviderUrls
 import io.github.mangi.eta.agent.model.provider.readProviderSse
 import io.github.mangi.eta.agent.model.ResponsesEphemeralState
+import io.github.mangi.eta.agent.model.AgentMessageTransforms
 import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
 import io.github.mangi.eta.agent.model.toOpenAiJsonArray
 
@@ -82,9 +83,15 @@ internal object OpenAiResponsesProvider : AgentProviderClient {
         require(config.openAiEndpointMode == OpenAiEndpointMode.RESPONSES) {
             AppStrings.get(R.string.provider_err_not_responses_api, "当前 Provider 未配置为 Responses API")
         }
+        val preparedMessages = AgentMessageTransforms.prepareForProvider(
+            messages = request.messages,
+            targetEndpoint = EndpointKind.RESPONSES,
+            supportsImages = true,
+            toolResultImages = request.toolResultImages,
+        )
         val body = buildRequestJson(
             config,
-            AgentMessageCodecCompat.toJsonArray(request.messages),
+            AgentMessageCodecCompat.toJsonArray(preparedMessages),
             request.effectiveTools.toOpenAiJsonArray(),
             request.purpose,
         )

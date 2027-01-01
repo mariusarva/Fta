@@ -19,6 +19,7 @@ import io.github.mangi.eta.agent.model.provider.AgentModelFailure
 import io.github.mangi.eta.agent.model.provider.AgentProviderClient
 import io.github.mangi.eta.agent.model.provider.AssistantBlockKind
 import io.github.mangi.eta.agent.model.provider.EndpointKind
+import io.github.mangi.eta.agent.model.provider.OpenAiChatToolCallIdFormat
 import io.github.mangi.eta.agent.model.provider.ProviderCapabilities
 import io.github.mangi.eta.agent.model.provider.ProviderEvent
 import io.github.mangi.eta.agent.model.provider.ProviderHttp
@@ -31,6 +32,8 @@ import io.github.mangi.eta.agent.model.provider.ProviderUrls
 import io.github.mangi.eta.agent.model.provider.RequestBodyMerge
 import io.github.mangi.eta.agent.model.provider.readProviderSse
 import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
+import io.github.mangi.eta.agent.model.AgentMessageTransforms
+import io.github.mangi.eta.agent.model.ProviderReplayOrigin
 import io.github.mangi.eta.agent.model.ChatToolCallHistory
 import io.github.mangi.eta.agent.model.toOpenAiJsonArray
 
@@ -61,7 +64,24 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
         onEvent: (ProviderEvent) -> Unit
     ): ProviderResponse {
         val config = request.effectiveConfig
-        val messagesJson = AgentMessageCodecCompat.toJsonArray(request.messages)
+        val sourceType = ProviderSourceRegistry.resolve(
+            providerId = config.providerId,
+            sourceType = config.providerSourceType,
+            baseUrl = config.baseUrl,
+            providerType = config.providerType,
+        )
+        val preparedMessages = AgentMessageTransforms.prepareForProvider(
+            messages = request.messages,
+            targetOrigin = ProviderReplayOrigin.of(EndpointKind.CHAT_COMPLETIONS),
+            supportsImages = true,
+            toolResultImages = request.toolResultImages,
+            chatToolCallIdFormat = if (sourceType == ProviderSourceTypes.MISTRAL) {
+                OpenAiChatToolCallIdFormat.ALNUM_9
+            } else {
+                OpenAiChatToolCallIdFormat.STANDARD
+            },
+        )
+        val messagesJson = AgentMessageCodecCompat.toJsonArray(preparedMessages)
         val toolsJson = request.effectiveTools.toOpenAiJsonArray()
         require(config.openAiEndpointMode == OpenAiEndpointMode.CHAT_COMPLETIONS) {
             AppStrings.get(R.string.provider_err_not_chat_completions_api, "当前 Provider 未配置为 Chat Completions API")
