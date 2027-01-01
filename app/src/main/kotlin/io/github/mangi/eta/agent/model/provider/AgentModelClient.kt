@@ -34,10 +34,12 @@ import org.json.JSONObject
 import io.github.mangi.eta.agent.model.AgentContextSnapshot
 import io.github.mangi.eta.agent.model.AgentConversationCodec
 import io.github.mangi.eta.agent.model.AgentLoop
+import io.github.mangi.eta.agent.model.AgentMessage
 import io.github.mangi.eta.agent.model.AgentLoopGuard
 import io.github.mangi.eta.agent.model.AgentOrchestrator
 import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
 import io.github.mangi.eta.agent.model.AgentPromptBuilder
+import io.github.mangi.eta.agent.model.AgentSessionContextCache
 import io.github.mangi.eta.agent.model.AgentToolBatchRecovery
 import io.github.mangi.eta.agent.model.AgentToolCatalog
 import io.github.mangi.eta.agent.model.AgentTraceFormatter
@@ -129,6 +131,7 @@ internal object AgentModelClient {
         initialSupplementIndex: Int = 0,
         roleplayContext: RoleplayRunContext? = null,
         rewriteReply: Boolean = false,
+        sessionCache: AgentSessionContextCache? = null,
         assistantScreenContext: String = "",
         extraSystemContext: String = "",
         /** 会话级纯聊天：不声明任何工具、不注入工具说明、跳过历史 tool_calls。 */
@@ -168,6 +171,40 @@ internal object AgentModelClient {
             extraSystemContext = effectiveExtraSystemContext,
             sessionChatOnly = sessionChatOnly,
         ))
+        val replayOrigin = AgentSessionContextCache.replayOriginOf(provider.capabilities.endpoint, config)
+        var initialToolResultImages: Map<String, List<ModelImage>> = emptyMap()
+        if (sessionCache != null && !rewriteReply) {
+            val typedBeforeRestore = AgentMessageCodecCompat.fromJsonArray(messages)
+            val restoredHistory = sessionCache.restoreHistory(sessionId, typedBeforeRestore, replayOrigin)
+            initialToolResultImages = restoredHistory.toolResultImages
+            if (restoredHistory.messages.size == typedBeforeRestore.size) {
+                for (index in typedBeforeRestore.indices) {
+                    val original = typedBeforeRestore[index]
+                    val restored = restoredHistory.messages[index]
+                    if (restored === original) continue
+                    if (restored is AgentMessage.User) {
+                        val restoredJson = AgentMessageCodecCompat.toJsonObject(restored)
+                        messages.put(index, restoredJson)
+                    }
+                }
+            }
+            val assistantSidecars = sessionCache.restoreAssistantSidecars(
+                sessionId = sessionId,
+                messages = restoredHistory.messages,
+                targetOrigin = replayOrigin,
+            )
+            if (assistantSidecars.isNotEmpty()) {
+                for (index in 0 until messages.length()) {
+                    val json = messages.optJSONObject(index) ?: continue
+                    val messageId = json.optString("_eta_message_id")
+                    if (messageId.isNotBlank()) {
+                        assistantSidecars[messageId]?.let { sidecar ->
+                            AgentSessionContextCache.applySidecar(json, sidecar)
+                        }
+                    }
+                }
+            }
+        }
         if (rewriteReply) {
             messages.put(messages.length() - 1, AgentConversationCodec.userTextMessage(
                 "请只改写下面这条角色回复，保持已有事实与实际工具结果，以当前角色设定改善表达。" +
@@ -175,8 +212,15 @@ internal object AgentModelClient {
                     "<reply_to_rewrite>\n$prompt\n</reply_to_rewrite>",
             ))
         } else if (!compactOnly) {
-            messages.getJSONObject(messages.length() - 1).put("_eta_message_id", initialUserMessageId)
-            AssistantScreenContextProjection.attach(messages.getJSONObject(messages.length() - 1), assistantScreenContext)
+            val initialUserJson = messages.getJSONObject(messages.length() - 1)
+            initialUserJson.put("_eta_message_id", initialUserMessageId)
+            AssistantScreenContextProjection.attach(initialUserJson, assistantScreenContext)
+            if (sessionCache != null) {
+                AgentMessageCodecCompat.fromJsonArray(JSONArray().put(initialUserJson))
+                    .filterIsInstance<AgentMessage.User>()
+                    .firstOrNull()
+                    ?.let { initialUser -> sessionCache.recordUserMessage(sessionId, initialUser) }
+            }
         }
         if (!compactOnly && config.providerType == ProviderTypes.GEMINI) {
             GeminiEphemeralState.markRunStart(messages.getJSONObject(messages.length() - 1))
@@ -329,6 +373,9 @@ internal object AgentModelClient {
             orchestratorEnabled = orchestratorEnabled,
             onContextFoldAudit = onContextFoldAudit,
             onLoopGuardHardStop = onLoopGuardHardStop,
+            initialToolResultImages = initialToolResultImages,
+            sessionCache = if (rewriteReply) null else sessionCache,
+            replayOrigin = replayOrigin,
             fallbackCandidates = if (rewriteReply || compactOnly) {
                 { emptyList() }
             } else {

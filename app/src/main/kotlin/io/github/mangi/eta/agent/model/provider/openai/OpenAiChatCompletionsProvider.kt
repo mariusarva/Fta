@@ -53,7 +53,7 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
             streamingText = true,
             streamingToolCalls = true,
             imageInput = true,
-            toolResultImages = false,
+            toolResultImages = true,
             strictTools = false,
             parallelToolCalls = false
         )
@@ -102,7 +102,13 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
             }
             .build()
 
-        val requestJson = buildRequestJson(config, messagesJson, toolsJson, request.purpose).apply {
+        val requestJson = buildRequestJson(
+            config = config,
+            messages = messagesJson,
+            tools = toolsJson,
+            purpose = request.purpose,
+            toolResultImages = request.toolResultImages,
+        ).apply {
             if (request.purpose == ProviderRequestPurpose.COMPACTION) {
                 if (optJSONArray("tools")?.length()?.let { it > 0 } == true) {
                     put("tool_choice", "none")
@@ -151,6 +157,7 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
         messages: JSONArray,
         tools: JSONArray,
         purpose: ProviderRequestPurpose = ProviderRequestPurpose.CHAT,
+        toolResultImages: Map<String, List<AgentModelClient.ModelImage>> = emptyMap(),
     ): JSONObject {
         val sourceType = ProviderSourceRegistry.resolve(
             providerId = config.providerId,
@@ -166,7 +173,14 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
                 COMPACTION_FORBIDDEN_FIELDS.forEach(request::remove)
                 request.put("model", config.model)
                 request.put("stream", true)
-                request.put("messages", OpenAiRequestMessages.forChatCompletions(messages, mistralToolIds = sourceType == ProviderSourceTypes.MISTRAL))
+                request.put(
+                    "messages",
+                    OpenAiRequestMessages.forChatCompletions(
+                        messages,
+                        mistralToolIds = sourceType == ProviderSourceTypes.MISTRAL,
+                        toolResultImages = toolResultImages,
+                    ),
+                )
                 if (tools.length() > 0) {
                     request.put("tools", wireTools)
                     request.put("tool_choice", "none")
@@ -183,7 +197,14 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
         return JSONObject()
             .put("model", config.model)
             .put("stream", true)
-            .put("messages", OpenAiRequestMessages.forChatCompletions(messages, mistralToolIds = sourceType == ProviderSourceTypes.MISTRAL))
+            .put(
+                "messages",
+                OpenAiRequestMessages.forChatCompletions(
+                    messages,
+                    mistralToolIds = sourceType == ProviderSourceTypes.MISTRAL,
+                    toolResultImages = toolResultImages,
+                ),
+            )
             .put("tools", wireTools)
             .put("tool_choice", "auto")
             .also { request ->

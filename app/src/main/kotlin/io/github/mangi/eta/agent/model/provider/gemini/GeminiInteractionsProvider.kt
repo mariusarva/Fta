@@ -29,7 +29,7 @@ internal object GeminiInteractionsProvider : AgentProviderClient {
         streamingText = true,
         streamingToolCalls = true,
         imageInput = true,
-        toolResultImages = false,
+        toolResultImages = true,
         strictTools = false,
         parallelToolCalls = true,
     )
@@ -57,8 +57,15 @@ internal object GeminiInteractionsProvider : AgentProviderClient {
             }.build()
         val httpRequest = Request.Builder().url(ProviderUrls.geminiInteractionsUrl(config.baseUrl))
             .headers(headers)
-            .post(GeminiInteractionsRequest.build(config, messagesJson, toolsJson, request.purpose)
-                .toString().toRequestBody(jsonMediaType))
+            .post(
+                GeminiInteractionsRequest.build(
+                    config = config,
+                    messages = messagesJson,
+                    tools = toolsJson,
+                    purpose = request.purpose,
+                    toolResultImages = request.toolResultImages,
+                ).toString().toRequestBody(jsonMediaType),
+            )
             .build()
         runController.throwIfCancelled()
         onEvent(ProviderEvent.RequestStarted)

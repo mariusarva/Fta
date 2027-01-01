@@ -21,6 +21,7 @@ import io.github.mangi.eta.agent.model.provider.ProviderEvent
 import io.github.mangi.eta.agent.model.provider.ProviderHttp
 import io.github.mangi.eta.agent.model.provider.ProviderReasoning
 import io.github.mangi.eta.agent.model.provider.ProviderRequest
+import io.github.mangi.eta.agent.model.provider.DataUrlImage
 import io.github.mangi.eta.agent.model.provider.ProviderRequestHeaders
 import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
 import io.github.mangi.eta.agent.model.provider.ProviderResponse
@@ -28,6 +29,7 @@ import io.github.mangi.eta.agent.model.provider.ProviderUrls
 import io.github.mangi.eta.agent.model.provider.RequestBodyMerge
 import io.github.mangi.eta.agent.model.provider.readProviderSse
 import io.github.mangi.eta.agent.model.AgentConversationCodec
+import io.github.mangi.eta.agent.model.AgentMessage
 import io.github.mangi.eta.agent.model.AgentMessageTransforms
 import io.github.mangi.eta.agent.model.AgentMessageCodecCompat
 import io.github.mangi.eta.agent.model.toOpenAiJsonArray
@@ -52,7 +54,7 @@ internal object AnthropicMessagesProvider : AgentProviderClient {
             streamingText = true,
             streamingToolCalls = true,
             imageInput = true,
-            toolResultImages = false,
+            toolResultImages = true,
             strictTools = false,
             parallelToolCalls = false
         )
@@ -86,7 +88,13 @@ internal object AnthropicMessagesProvider : AgentProviderClient {
             .url(ProviderUrls.anthropicMessagesUrl(config.baseUrl))
             .headers(headers)
             .post(
-                buildRequestJson(config, messagesJson, toolsJson, request.purpose)
+                buildRequestJson(
+                    config = config,
+                    messages = messagesJson,
+                    tools = toolsJson,
+                    purpose = request.purpose,
+                    toolResultImages = request.toolResultImages,
+                )
                     .toString()
                     .toRequestBody(JSON_MEDIA_TYPE)
             )
@@ -117,6 +125,7 @@ internal object AnthropicMessagesProvider : AgentProviderClient {
         messages: JSONArray,
         tools: JSONArray,
         purpose: ProviderRequestPurpose = ProviderRequestPurpose.CHAT,
+        toolResultImages: Map<String, List<AgentModelClient.ModelImage>> = emptyMap(),
     ): JSONObject {
         val systemParts = mutableListOf<String>()
         val anthropicMessages = JSONArray()
@@ -131,36 +140,100 @@ internal object AnthropicMessagesProvider : AgentProviderClient {
                     !it.optBoolean("_eta_steering")
             } == true
         } ?: -1
-        for (index in 0 until messages.length()) {
-            val message = messages.optJSONObject(index) ?: continue
+        var messageIndex = 0
+        while (messageIndex < messages.length()) {
+            val message = messages.optJSONObject(messageIndex)
+            if (message == null) {
+                messageIndex++
+                continue
+            }
             when (message.optString("role")) {
-                "system" -> providerMessageText(message.opt("content"))
-                    .takeIf { it.isNotBlank() }
-                    ?.let(systemParts::add)
-                "user" -> appendTurn(
-                    anthropicMessages,
-                    "user",
-                    convertUserContent(message.opt("content")).also { blocks ->
-                        if (message.optBoolean("_eta_observation") || message.optBoolean("_eta_compaction_prompt")) {
-                            for (block in 0 until blocks.length()) blocks.optJSONObject(block)?.put(TRANSIENT_BLOCK, true)
+                "system" -> {
+                    providerMessageText(message.opt("content"))
+                        .takeIf { it.isNotBlank() }
+                        ?.let(systemParts::add)
+                    messageIndex++
+                }
+                "user" -> {
+                    appendTurn(
+                        anthropicMessages,
+                        "user",
+                        convertUserContent(message.opt("content")).also { blocks ->
+                            if (message.optBoolean("_eta_observation") || message.optBoolean("_eta_compaction_prompt")) {
+                                for (block in 0 until blocks.length()) blocks.optJSONObject(block)?.put(TRANSIENT_BLOCK, true)
+                            }
+                        },
+                    )
+                    messageIndex++
+                }
+                "assistant" -> {
+                    appendTurn(
+                        anthropicMessages,
+                        "assistant",
+                        convertAssistantContent(message, messageIndex > currentTurnStart),
+                    )
+                    messageIndex++
+                }
+                "tool" -> {
+                    // 同一批连续工具结果统一合并到同一条 user 消息前端；若报错结果附带图片，
+                    // 按 Anthropic 约束将图片拆到全部 tool_result 块之后（上游 50486a19b 语义）。
+                    val resultBlocks = JSONArray()
+                    val trailingBlocks = JSONArray()
+                    var batchIndex = messageIndex
+                    while (batchIndex < messages.length()) {
+                        val toolMsg = messages.optJSONObject(batchIndex) ?: break
+                        if (toolMsg.optString("role") != "tool") break
+                        val images = toolImagesFor(toolMsg, toolResultImages)
+                        val contentText = toolMsg.optString("content")
+                        val isError = AgentMessage.isStructuredErrorPayload(contentText)
+                        if (isError && images.isNotEmpty()) {
+                            resultBlocks.put(
+                                JSONObject()
+                                    .put("type", "tool_result")
+                                    .put("tool_use_id", toolMsg.optString("tool_call_id"))
+                                    .put(
+                                        "content",
+                                        if (contentText.isBlank()) "(image attached after the tool results)"
+                                        else "$contentText\n(image attached after the tool results)",
+                                    )
+                                    .put("is_error", true),
+                            )
+                            trailingBlocks.put(
+                                JSONObject()
+                                    .put("type", "text")
+                                    .put(
+                                        "text",
+                                        "Images from the error result of tool call ${toolMsg.optString("tool_call_id")}:",
+                                    ),
+                            )
+                            images.mapNotNull { convertImageReference(it.reference) }.forEach { block -> trailingBlocks.put(block) }
+                        } else {
+                            val block = JSONObject()
+                                .put("type", "tool_result")
+                                .put("tool_use_id", toolMsg.optString("tool_call_id"))
+                            val imageBlocks = images.mapNotNull { convertImageReference(it.reference) }
+                            if (imageBlocks.isEmpty()) {
+                                block.put("content", contentText)
+                            } else {
+                                val content = JSONArray()
+                                content.put(
+                                    JSONObject()
+                                        .put("type", "text")
+                                        .put("text", contentText.ifBlank { "(see attached image)" }),
+                                )
+                                imageBlocks.forEach { block -> content.put(block) }
+                                block.put("content", content)
+                            }
+                            if (isError) block.put("is_error", true)
+                            resultBlocks.put(block)
                         }
-                    },
-                )
-                "assistant" -> appendTurn(
-                    anthropicMessages,
-                    "assistant",
-                    convertAssistantContent(message, index > currentTurnStart),
-                )
-                "tool" -> appendTurn(
-                    anthropicMessages,
-                    "user",
-                    JSONArray().put(
-                        JSONObject()
-                            .put("type", "tool_result")
-                            .put("tool_use_id", message.optString("tool_call_id"))
-                            .put("content", message.optString("content"))
-                    ),
-                )
+                        batchIndex++
+                    }
+                    if (resultBlocks.length() > 0) appendTurn(anthropicMessages, "user", resultBlocks)
+                    if (trailingBlocks.length() > 0) appendTurn(anthropicMessages, "user", trailingBlocks)
+                    messageIndex = batchIndex
+                }
+                else -> messageIndex++
             }
         }
 
@@ -339,6 +412,33 @@ internal object AnthropicMessagesProvider : AgentProviderClient {
         parameters ?: return JSONObject().put("type", "object")
         if (TOP_LEVEL_COMBINATORS.none(parameters::has)) return parameters
         return JSONObject(parameters.toString()).apply { TOP_LEVEL_COMBINATORS.forEach(::remove) }
+    }
+
+    private fun toolImagesFor(
+        message: JSONObject,
+        toolResultImages: Map<String, List<AgentModelClient.ModelImage>>,
+    ): List<AgentModelClient.ModelImage> {
+        if (toolResultImages.isEmpty()) return emptyList()
+        val messageId = message.optString("_eta_message_id")
+        val callId = message.optString("tool_call_id")
+        if (messageId.isNotBlank()) {
+            val byMessage = toolResultImages[messageId]
+            if (!byMessage.isNullOrEmpty()) return byMessage
+        }
+        return toolResultImages[callId].orEmpty()
+    }
+
+    private fun convertImageReference(url: String): JSONObject? {
+        val parsed = DataUrlImage.parseBase64(url) ?: return null
+        return JSONObject()
+            .put("type", "image")
+            .put(
+                "source",
+                JSONObject()
+                    .put("type", "base64")
+                    .put("media_type", parsed.mimeType)
+                    .put("data", parsed.base64Data),
+            )
     }
 
     private fun convertImageBlock(item: JSONObject): JSONObject? {

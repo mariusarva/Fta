@@ -29,6 +29,7 @@ internal object GeminiInteractionsRequest {
         messages: JSONArray,
         tools: JSONArray,
         purpose: ProviderRequestPurpose = ProviderRequestPurpose.CHAT,
+        toolResultImages: Map<String, List<AgentModelClient.ModelImage>> = emptyMap(),
     ): JSONObject {
         val body = JSONObject()
         if (config.extraBodyJson.isNotBlank()) {
@@ -46,7 +47,7 @@ internal object GeminiInteractionsRequest {
             },
         )
         body.put("model", config.model.removePrefix("models/"))
-            .put("input", GeminiInteractionHistory.input(messages))
+            .put("input", GeminiInteractionHistory.input(messages, toolResultImages = toolResultImages))
             .put("stream", true)
             .put("store", false)
         val system = (0 until messages.length()).mapNotNull { index ->
@@ -121,13 +122,17 @@ internal object GeminiInteractionsRequest {
 
 /** 缺少签名的持久历史只作为明确标注的记录，不伪造原生工具调用链。 */
 internal object GeminiInteractionHistory {
-    fun input(messages: JSONArray): JSONArray {
+    fun input(
+        messages: JSONArray,
+        toolResultImages: Map<String, List<AgentModelClient.ModelImage>> = emptyMap(),
+    ): JSONArray {
         val start = GeminiHistoryBoundary.findRunStart(messages) { assistant ->
             GeminiEphemeralState.steps(assistant) != null
         }
         val input = JSONArray()
         val history = mutableListOf<String>()
         val liveCalls = mutableMapOf<String, String>()
+        val pendingToolImages = mutableListOf<AgentModelClient.ModelImage>()
 
         fun flushHistory() {
             if (history.isEmpty()) return
@@ -138,6 +143,16 @@ internal object GeminiInteractionHistory {
             history.clear()
         }
 
+        fun flushToolImages() {
+            if (pendingToolImages.isEmpty()) return
+            val content = JSONArray().put(text("Attached image(s) from tool result:"))
+            pendingToolImages.forEach { image ->
+                imagePart(image.reference)?.let { part -> content.put(part) }
+            }
+            pendingToolImages.clear()
+            if (content.length() > 1) input.put(userInput(content))
+        }
+
         for (index in 0 until messages.length()) {
             val message = messages.optJSONObject(index) ?: continue
             val role = message.optString("role")
@@ -146,10 +161,12 @@ internal object GeminiInteractionHistory {
             if (index < start || role == "assistant" && nativeSteps == null ||
                 role == "tool" && message.optString("tool_call_id") !in liveCalls
             ) {
+                flushToolImages()
                 history += historyText(message)
                 continue
             }
             flushHistory()
+            if (role != "tool") flushToolImages()
             when (role) {
                 "user" -> input.put(userInput(content(message.opt("content"))))
                 "assistant" -> if (nativeSteps != null) {
@@ -168,11 +185,42 @@ internal object GeminiInteractionHistory {
                         .put("call_id", id).put("name", liveCalls.remove(id))
                         .put("result", result)
                         .apply { if (isToolError(result)) put("is_error", true) })
+                    toolImagesFor(message, toolResultImages).filterTo(pendingToolImages) { it.reference.isNotBlank() }
                 }
             }
         }
+        flushToolImages()
         flushHistory()
         return input
+    }
+
+    private fun toolImagesFor(
+        message: JSONObject,
+        toolResultImages: Map<String, List<AgentModelClient.ModelImage>>,
+    ): List<AgentModelClient.ModelImage> {
+        if (toolResultImages.isEmpty()) return emptyList()
+        val messageId = message.optString("_eta_message_id")
+        val callId = message.optString("tool_call_id")
+        if (messageId.isNotBlank()) {
+            val byMessage = toolResultImages[messageId]
+            if (!byMessage.isNullOrEmpty()) return byMessage
+        }
+        return toolResultImages[callId].orEmpty()
+    }
+
+    private fun imagePart(url: String): JSONObject? {
+        val image = JSONObject().put("type", "image")
+        if (url.startsWith("data:image/", ignoreCase = true)) {
+            val parsed = requireNotNull(DataUrlImage.parseBase64(url, requireImageMediaType = true)) {
+                AppStrings.get(R.string.provider_err_gemini_image_http_source, "Gemini 图片输入必须为 Base64 图片或 HTTP 地址。")
+            }
+            image.put("mime_type", parsed.mimeType)
+                .put("data", parsed.base64Data)
+        } else {
+            if (!url.startsWith("https://") && !url.startsWith("http://")) return null
+            image.put("uri", url)
+        }
+        return image
     }
 
     private fun historyText(message: JSONObject): String = buildString {

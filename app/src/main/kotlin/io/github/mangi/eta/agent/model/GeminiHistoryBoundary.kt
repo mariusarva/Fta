@@ -15,10 +15,13 @@ internal object GeminiHistoryBoundary {
         messages: JSONArray,
         assistantHasNativeReplay: (JSONObject) -> Boolean,
     ): Int {
-        (0 until messages.length()).firstOrNull { index ->
+        val runStartIndex = (0 until messages.length()).firstOrNull { index ->
             messages.optJSONObject(index)?.let(GeminiEphemeralState::isRunStart) == true
-        }?.let { return it }
+        } ?: -1
 
+        // 若历史中已按同模型还原了连续的原生回放助手步骤（早于本轮 isRunStart），或压缩后无显式
+        // isRunStart 但尾部已有原生回放助手，则将起点锚定在最早那段连续原生回放之前的用户消息，
+        // 避免将已具备完整签名的上轮对话降级为纯文本而破坏跨轮前缀缓存（上游 50486a19b 语义）。
         val lastHistoryAssistant = (0 until messages.length()).lastOrNull { index ->
             val message = messages.optJSONObject(index) ?: return@lastOrNull false
             message.optString("role") == "assistant" && !assistantHasNativeReplay(message)
@@ -28,8 +31,20 @@ internal object GeminiHistoryBoundary {
             val message = messages.optJSONObject(index) ?: return@firstOrNull false
             message.optString("role") == "assistant" && assistantHasNativeReplay(message)
         }
+        if (firstNativeAssistant != null && (runStartIndex < 0 || firstNativeAssistant < runStartIndex)) {
+            for (index in searchFrom until firstNativeAssistant) {
+                val message = messages.optJSONObject(index) ?: continue
+                if (message.optString("role") == "user" && !message.optBoolean("_eta_observation")) {
+                    return index
+                }
+            }
+            if (lastHistoryAssistant >= 0) return firstNativeAssistant
+        }
+
+        if (runStartIndex >= 0) return runStartIndex
+
         if (firstNativeAssistant != null) {
-            for (index in firstNativeAssistant - 1 downTo searchFrom) {
+            for (index in searchFrom until firstNativeAssistant) {
                 val message = messages.optJSONObject(index) ?: continue
                 if (message.optString("role") == "user" && !message.optBoolean("_eta_observation")) {
                     return index

@@ -68,6 +68,9 @@ internal class AgentLoop(
     private val orchestratorEnabled: Boolean = false,
     /** 上下文折叠审计（压缩成功/失败/降级），由宿主写入 runtime_archive_events。 */
     private val onContextFoldAudit: (ContextFoldAuditEvent) -> Unit = {},
+    initialToolResultImages: Map<String, List<AgentModelClient.ModelImage>> = emptyMap(),
+    private val sessionCache: AgentSessionContextCache? = null,
+    private val replayOrigin: ProviderReplayOrigin = ProviderReplayOrigin.of(provider.capabilities.endpoint),
 ) {
     private var orchestratorMode: String = if (orchestratorEnabled) "planner" else "off"
     private var orchestratorCycle = 0
@@ -91,6 +94,7 @@ internal class AgentLoop(
     private data class ToolOutcome(
         val call: AgentModelClient.ToolCall,
         val result: AgentModelClient.ToolResult,
+        val messageId: String = "",
     )
 
     private var availableToolNames = emptySet<String>()
@@ -146,8 +150,9 @@ internal class AgentLoop(
     private val thinkingBlockStartMs = mutableMapOf<Pair<Int, Int>, Long>()
     private val sensitiveToolCallIds = linkedSetOf<String>()
     private val toolBatchLock = Any()
-    private var pendingToolImageMessage: JSONObject? = null
-    private var pendingToolResultImages = emptyMap<String, List<AgentModelClient.ModelImage>>()
+    private val retainedToolResultImages = linkedMapOf<String, List<AgentModelClient.ModelImage>>().apply {
+        putAll(initialToolResultImages)
+    }
     private val turnMetrics = TurnMetricsAccumulator()
     /** 本轮从 fetch_url / web_search 工具结果里收集到的真实来源。 */
     private val fetchedWebSources = mutableListOf<CitationSource>()
@@ -172,29 +177,47 @@ internal class AgentLoop(
         transcript.put(message)
     }
 
-    /**
-     * 运行中插话等持久消息必须落在瞬态工具观察截图（`_eta_observation`）之前，
-     * 避免下轮摘除尾部截图时改变该消息的前缀位置并击穿提示缓存断点。
-     */
+    /** 工具截图按 append-only 保留（上游 50486a19b）：不再需要越过瞬态观察插队。 */
     private fun appendMessageBeforePendingObservation(message: JSONObject) {
-        val pending = pendingToolImageMessage
-        var inserted = false
-        if (pending != null) {
-            for (index in messages.length() - 1 downTo 0) {
-                if (messages.optJSONObject(index) === pending) {
-                    for (shift in messages.length() downTo index + 1) {
-                        messages.put(shift, messages.get(shift - 1))
-                    }
-                    messages.put(index, message)
-                    inserted = true
-                    break
+        appendMessage(message)
+    }
+
+    private fun recordSessionAssistant(message: JSONObject) {
+        val cache = sessionCache ?: return
+        val messageId = message.optString("_eta_message_id")
+        if (messageId.isBlank()) return
+        val sidecar = AgentSessionContextCache.extractSidecar(message) ?: return
+        val typed = AgentMessageCodecCompat.fromJsonArray(JSONArray().put(message))
+            .filterIsInstance<AgentMessage.Assistant>()
+            .firstOrNull() ?: return
+        cache.recordAssistantSidecar(sessionId, typed.copy(messageId = messageId), sidecar, replayOrigin)
+    }
+
+    /** 上下文压缩后清理已从消息列表折叠出去的孤儿工具截图与会话缓存条目，仍在窗口内的前缀全部保留。 */
+    private fun pruneOrphanedSessionState() {
+        val activeToolKeys = hashSetOf<String>()
+        val activeUserIds = hashSetOf<String>()
+        val activeAssistantIds = hashSetOf<String>()
+        for (index in 0 until messages.length()) {
+            val message = messages.optJSONObject(index) ?: continue
+            when (message.optString("role")) {
+                "tool" -> {
+                    val callId = message.optString("tool_call_id")
+                    if (callId.isNotBlank()) activeToolKeys += callId
+                    val id = message.optString("_eta_message_id")
+                    if (id.isNotBlank()) activeToolKeys += id
                 }
+                "user" -> message.optString("_eta_message_id").takeIf(String::isNotBlank)?.let(activeUserIds::add)
+                "assistant" -> message.optString("_eta_message_id").takeIf(String::isNotBlank)?.let(activeAssistantIds::add)
             }
         }
-        if (!inserted) {
-            messages.put(message)
-        }
-        transcript.put(message)
+        retainedToolResultImages.keys.retainAll(activeToolKeys)
+        sessionCache?.pruneSession(
+            sessionId = sessionId,
+            activeToolCallIds = activeToolKeys,
+            activeUserMessageIds = activeUserIds,
+            activeAssistantMessageIds = activeAssistantIds,
+        )
     }
 
     private var publishedTranscriptSize = 0
@@ -207,6 +230,7 @@ internal class AgentLoop(
 
     fun compactOnly(): Result {
         context.compact(force = true)
+        pruneOrphanedSessionState()
         return Result("", "", emptySet())
     }
 
@@ -287,6 +311,7 @@ internal class AgentLoop(
                 // 主动压缩失败不终止本轮：会话已发失败事件且保留原上下文，后续请求可重试或走溢出自救。
                 try {
                     context.compact()
+                    pruneOrphanedSessionState()
                 } catch (failure: AgentModelFailure) {
                     runController.throwIfCancelled()
                 }
@@ -339,7 +364,7 @@ internal class AgentLoop(
                             complete = { choice, _ ->
                         modelRetry.complete(
                             initialRound = round,
-                            request = ProviderRequest(choice.first, AgentMessageCodecCompat.fromJsonArray(requestMessages), AgentToolDefinition.fromJsonArray(roundTools), sessionId, purpose, pendingToolResultImages),
+                            request = ProviderRequest(choice.first, AgentMessageCodecCompat.fromJsonArray(requestMessages), AgentToolDefinition.fromJsonArray(roundTools), sessionId, purpose, retainedToolResultImages.toMap()),
                             provider = choice.second,
                             controller = runController,
                             onEvent = { event ->
@@ -444,6 +469,7 @@ internal class AgentLoop(
                         // 上下文溢出前尚未产生任何可见输出或远端托管工具副作用：允许做一次全力压缩自救，失败时透传原始溢出错误。
                         try {
                             context.compact(force = true, retainRecentTail = false)
+                            pruneOrphanedSessionState()
                         } catch (_: Exception) {
                             runController.throwIfCancelled()
                             throw failure
@@ -453,8 +479,7 @@ internal class AgentLoop(
                         )
                         continue
                     } finally {
-                        // 同一回合的重试仍需原始观察；整个回合结束后才移除截图。
-                        clearPendingToolImages()
+                        // 工具截图在当前运行期按 append-only 保留，保护跨轮 Prompt Cache 前缀并保留视觉上下文。
                     }
                 }
                 @Suppress("UNREACHABLE_CODE")
@@ -499,12 +524,12 @@ internal class AgentLoop(
                 accumulatedReasoning.append(assistantReasoning)
             }
 
-            appendMessage(
-                AgentConversationCodec.assistantHistoryMessage(
-                    source = assistantMessage,
-                    toolCalls = toolCalls,
-                ).put("_eta_message_id", "assistant-$operationId-$round")
-            )
+            val assistantHistoryJson = AgentConversationCodec.assistantHistoryMessage(
+                source = assistantMessage,
+                toolCalls = toolCalls,
+            ).put("_eta_message_id", "assistant-$operationId-$round")
+            appendMessage(assistantHistoryJson)
+            if (purpose.allowsTools) recordSessionAssistant(assistantHistoryJson)
             onEvent(
                 AgentEvent.AssistantReceived(
                     round = round,
@@ -671,7 +696,10 @@ internal class AgentLoop(
                             round += 1
                             continue
                         }
-                        if (purpose.allowsTools) context.compact(final = true)
+                        if (purpose.allowsTools) {
+                            context.compact(final = true)
+                            pruneOrphanedSessionState()
+                        }
                         onEvent(AgentEvent.RunFinished(round = round, contentChars = summary.length))
                         return Result(
                             content = summary,
@@ -681,6 +709,7 @@ internal class AgentLoop(
                     }
                 }
                 val outcomes = executeToolBatch(round, toolCalls, providerResponse.stopReason)
+                    .mapIndexed { index, outcome -> outcome.copy(messageId = "tool-$operationId-$round-$index") }
                 val awaitingUser = outcomes.any { outcome ->
                     runCatching { JSONObject(outcome.result.content).optString("status") == "awaiting_user" }
                         .getOrDefault(false)
@@ -707,11 +736,20 @@ internal class AgentLoop(
                             AgentConversationCodec.toolResultMessage(
                                 outcome.call,
                                 outcome.result.copy(content = outcome.result.content + reminder),
-                            )
+                            ).also { json ->
+                                if (outcome.messageId.isNotBlank()) json.put("_eta_message_id", outcome.messageId)
+                            }
                         )
                         transcript.put(AgentConversationCodec.toolResultMessage(outcome.call, outcome.result))
                     } else {
-                        appendMessage(AgentConversationCodec.toolResultMessage(outcome.call, outcome.result))
+                        appendMessage(
+                            AgentConversationCodec.toolResultMessage(outcome.call, outcome.result)
+                                .also { json ->
+                                    if (outcome.messageId.isNotBlank()) {
+                                        json.put("_eta_message_id", outcome.messageId)
+                                    }
+                                }
+                        )
                     }
                 }
                 publishTranscript()
@@ -789,7 +827,10 @@ internal class AgentLoop(
                             .put("_eta_message_id", "assistant-$operationId-guard-$round")
                     )
                     publishTranscript()
-                    if (purpose.allowsTools) context.compact(final = true)
+                    if (purpose.allowsTools) {
+                        context.compact(final = true)
+                        pruneOrphanedSessionState()
+                    }
                     onEvent(AgentEvent.RunFinished(round = round, contentChars = summary.length))
                     return Result(
                         content = summary,
@@ -849,7 +890,10 @@ internal class AgentLoop(
             }
 
             publishTranscript()
-            if (purpose.allowsTools) context.compact(final = true)
+            if (purpose.allowsTools) {
+                context.compact(final = true)
+                pruneOrphanedSessionState()
+            }
             onEvent(AgentEvent.RunFinished(round = round, contentChars = content.length))
             return Result(
                 content = content,
@@ -1394,15 +1438,27 @@ internal class AgentLoop(
             return
         }
 
-        // 工具截图是瞬时观察，不是会话资产。下一次思考消费后立即删除。
+        // 工具截图按 append-only 保留并在同会话跨 Run 复用：既维持前缀稳定命中 Prompt Cache，又让模型可回看多页截图；
+        // 持久化 transcript 仅保留轻文本，二进制图片独立存入有界会话缓存。
         if (provider.capabilities.toolResultImages) {
-            pendingToolResultImages = imageOutcomes.associate { it.call.id to it.result.images }
+            imageOutcomes.forEach { outcome ->
+                // 若服务商跨轮复用同一 toolCallId，改用唯一 messageId 避免覆盖前轮截图破坏前缀缓存。
+                val imageKey = if (outcome.call.id in retainedToolResultImages && outcome.messageId.isNotBlank()) {
+                    outcome.messageId
+                } else {
+                    outcome.call.id
+                }
+                retainedToolResultImages[imageKey] = outcome.result.images
+                sessionCache?.recordToolImages(sessionId, imageKey, outcome.result.images)
+            }
         } else {
             val toolNames = imageOutcomes.map { it.call.name }.distinct().joinToString(", ")
-            pendingToolImageMessage = AgentConversationCodec.userMessage(
-                text = "Latest observation image(s) returned by tool(s): $toolNames.",
-                images = imageOutcomes.flatMap { it.result.images },
-            ).put("_eta_observation", true).also(messages::put)
+            messages.put(
+                AgentConversationCodec.userMessage(
+                    text = "Latest observation image(s) returned by tool(s): $toolNames.",
+                    images = imageOutcomes.flatMap { it.result.images },
+                ).put("_eta_observation", true)
+            )
         }
 
         imageOutcomes.forEach { outcome ->
@@ -1414,18 +1470,6 @@ internal class AgentLoop(
                     imageBytes = outcome.result.images.sumOf { it.bytes },
                 )
             )
-        }
-    }
-
-    private fun clearPendingToolImages() {
-        pendingToolResultImages = emptyMap()
-        val pending = pendingToolImageMessage ?: return
-        pendingToolImageMessage = null
-        for (index in messages.length() - 1 downTo 0) {
-            if (messages.optJSONObject(index) === pending) {
-                messages.remove(index)
-                return
-            }
         }
     }
 
