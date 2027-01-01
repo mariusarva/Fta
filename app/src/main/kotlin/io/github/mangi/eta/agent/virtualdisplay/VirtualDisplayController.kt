@@ -17,6 +17,7 @@ import android.os.HandlerThread
 import android.os.SystemClock
 import android.view.Display
 import android.view.WindowManager
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.scale
 import io.github.mangi.eta.EtaApp
@@ -589,7 +590,13 @@ internal object VirtualDisplayController {
             detached to frame
         }
         val resources = releasedFrame.first
-        runCatching { releasedFrame.second?.asAndroidBitmap()?.let { if (!it.isRecycled) it.recycle() } }
+        val releasedBitmap = releasedFrame.second
+        if (releasedBitmap != null) {
+            runCatching {
+                val bitmap = releasedBitmap.asAndroidBitmap()
+                if (!bitmap.isRecycled) bitmap.recycle()
+            }
+        }
         if (resources != null) {
             thread(name = "eta-vd-cleanup", isDaemon = true) { resources.close() }
         }
