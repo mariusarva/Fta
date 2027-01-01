@@ -60,13 +60,6 @@ class AgentAccessibilityService : AccessibilityService() {
         val focused: Boolean,
     )
 
-    private data class NodeTraversalState(
-        val maxVisitedNodes: Int,
-        val activePath: MutableSet<AccessibilityNodeInfo> = hashSetOf(),
-        var visitedNodes: Int = 0,
-        var truncated: Boolean = false,
-    )
-
     private val mainHandler = Handler(Looper.getMainLooper())
     private val screenshotExecutor: ExecutorService = SCREENSHOT_EXECUTOR
     private val windowChangeLock = ReentrantLock()
@@ -245,7 +238,16 @@ class AgentAccessibilityService : AccessibilityService() {
             maxVisitedNodes = (nodeLimit * UI_TREE_VISIT_MULTIPLIER)
                 .coerceIn(MIN_UI_TREE_VISITED_NODES, MAX_UI_TREE_VISITED_NODES),
         )
-        collectNodes(root, indexedNodes, nodeLimit, depth = 0, traversal = traversal)
+        val screenBounds = displaySize(displayId)?.let { (w, h) -> Rect(0, 0, w, h) }
+        AccessibilityNodeTreeCollector.collectNodes(
+            node = root,
+            out = indexedNodes,
+            maxNodes = nodeLimit,
+            depth = 0,
+            traversal = traversal,
+            ensureActive = queryExecutor::ensureActive,
+            screenBounds = screenBounds,
+        )
         val snapshot = NodeSnapshot(
             id = "o${SNAPSHOT_IDS.incrementAndGet()}",
             serviceToken = connectionToken,
@@ -1876,7 +1878,7 @@ class AgentAccessibilityService : AccessibilityService() {
                 NodeActionResult.failure("STALE_NODE", "目标节点已经失效，请重新观察屏幕"),
             )
         }
-        if (!indexed.identityMatches(node)) {
+        if (!indexed.identityMatches(node, queryExecutor::ensureActive)) {
             return NodeValidation.Invalid(
                 NodeActionResult.failure("IDENTITY_CHANGED", "目标节点内容或身份已经变化，请重新观察屏幕"),
             )
@@ -1909,129 +1911,6 @@ class AgentAccessibilityService : AccessibilityService() {
             }
         }
         return null
-    }
-
-    private fun collectNodes(
-        node: AccessibilityNodeInfo,
-        out: MutableList<IndexedNode>,
-        maxNodes: Int,
-        depth: Int,
-        traversal: NodeTraversalState,
-        clickableAncestor: NodeActionTarget? = null,
-        longClickableAncestor: NodeActionTarget? = null,
-        scrollableAncestor: NodeActionTarget? = null,
-    ) {
-        queryExecutor.ensureActive()
-        if (out.size >= maxNodes) {
-            traversal.truncated = true
-            return
-        }
-        if (depth > MAX_UI_TREE_DEPTH || traversal.visitedNodes >= traversal.maxVisitedNodes) {
-            traversal.truncated = true
-            return
-        }
-        if (!traversal.activePath.add(node)) {
-            traversal.truncated = true
-            return
-        }
-        traversal.visitedNodes++
-        try {
-            // 不可见父节点的后代不会成为可操作目标，尽早裁掉这类大分支。
-            val visible = node.isVisibleToUser
-            if (depth > 0 && !visible) return
-
-            val bounds = node.bounds()
-            val text = node.realText().take(120)
-            val hint = node.hintText?.toString().orEmpty().take(60)
-            val desc = node.contentDescription?.toString().orEmpty().take(120)
-            val clickable = node.isClickable
-            val longClickable = node.isLongClickable
-            val scrollable = node.isScrollable
-            val focused = node.isFocused
-            val editable = node.isEditable
-            val password = node.isPassword
-            val enabled = node.isEnabled
-            val clickTarget = if (clickable && enabled) {
-                NodeActionTarget.capture(node)
-            } else {
-                clickableAncestor
-            }
-            val longClickTarget = if (longClickable && enabled) {
-                NodeActionTarget.capture(node)
-            } else {
-                longClickableAncestor
-            }
-            val hasScrollCapability = enabled && node.hasScrollCapability()
-            val scrollTarget = if (hasScrollCapability) {
-                NodeActionTarget.capture(node)
-            } else {
-                scrollableAncestor
-            }
-            val useful = text.isNotBlank() ||
-                desc.isNotBlank() ||
-                clickable ||
-                longClickable ||
-                hasScrollCapability ||
-                focused ||
-                editable
-            if (visible && bounds.width() > 2 && bounds.height() > 2 && useful) {
-                out += IndexedNode(
-                    index = out.size,
-                    node = node,
-                    uniqueId = node.uniqueId.orEmpty(),
-                    windowId = node.windowId,
-                    text = text,
-                    desc = desc,
-                    className = node.className?.toString().orEmpty(),
-                    packageName = node.packageName?.toString().orEmpty(),
-                    viewId = node.viewIdResourceName.orEmpty(),
-                    bounds = Rect(bounds),
-                    clickable = clickable,
-                    longClickable = longClickable,
-                    scrollable = scrollTarget != null,
-                    focused = focused,
-                    editable = editable,
-                    password = password,
-                    enabled = enabled,
-                    checked = node.isCheckable.takeIf { it }?.let {
-                        if (Build.VERSION.SDK_INT >= 36) {
-                            node.checked == AccessibilityNodeInfo.CHECKED_STATE_TRUE
-                        } else {
-                            @Suppress("DEPRECATION")
-                            node.isChecked
-                        }
-                    },
-                    selected = node.isSelected,
-                    hint = hint,
-                    clickTarget = clickTarget,
-                    longClickTarget = longClickTarget,
-                    scrollTarget = scrollTarget,
-                )
-            }
-            for (index in 0 until node.childCount) {
-                queryExecutor.ensureActive()
-                if (
-                    out.size >= maxNodes ||
-                    traversal.visitedNodes >= traversal.maxVisitedNodes
-                ) {
-                    traversal.truncated = true
-                    return
-                }
-                val child = runCatching { node.getChild(index) }.getOrNull() ?: continue
-                collectNodes(
-                    node = child,
-                    out = out,
-                    maxNodes = maxNodes,
-                    depth = depth + 1,
-                    traversal = traversal,
-                    clickableAncestor = clickTarget,
-                    longClickableAncestor = longClickTarget,
-                    scrollableAncestor = scrollTarget,
-                )
-            }
-        } finally {
-            traversal.activePath.remove(node)
-        }
     }
 
     private fun AccessibilityNodeInfo.bounds(): Rect =
@@ -2462,6 +2341,7 @@ class AgentAccessibilityService : AccessibilityService() {
         val clickTarget: NodeActionTarget?,
         val longClickTarget: NodeActionTarget?,
         val scrollTarget: NodeActionTarget?,
+        val aggregatedText: Boolean = false,
     ) {
         fun hasStrongIdentity(): Boolean = identity().strong
 
@@ -2473,8 +2353,26 @@ class AgentAccessibilityService : AccessibilityService() {
                 text == other.text &&
                 desc == other.desc
 
-        fun identityMatches(refreshed: AccessibilityNodeInfo): Boolean =
-            identity().matches(refreshed.toIdentity())
+        fun identityMatches(refreshed: AccessibilityNodeInfo, ensureActive: () -> Unit = {}): Boolean {
+            val refreshedIdentity = if (aggregatedText) {
+                val atom = AccessibilityNodeTreeCollector.inspectAtomContainer(refreshed, ensureActive)
+                val currentAggregated = (atom as? AccessibilityNodeTreeCollector.AtomInspection.Atomic)?.aggregatedText
+                    ?: return false
+                AccessibilityNodeIdentity(
+                    uniqueId = refreshed.uniqueId.orEmpty(),
+                    windowId = refreshed.windowId,
+                    packageName = refreshed.packageName?.toString().orEmpty(),
+                    className = refreshed.className?.toString().orEmpty(),
+                    viewId = refreshed.viewIdResourceName.orEmpty(),
+                    text = currentAggregated,
+                    description = "",
+                    password = refreshed.isPassword,
+                )
+            } else {
+                refreshed.toIdentity()
+            }
+            return identity().matches(refreshedIdentity)
+        }
 
         private fun identity(): AccessibilityNodeIdentity = AccessibilityNodeIdentity(
             uniqueId = uniqueId,
@@ -2494,8 +2392,10 @@ class AgentAccessibilityService : AccessibilityService() {
                 packageName = packageName?.toString().orEmpty(),
                 className = className?.toString().orEmpty(),
                 viewId = viewIdResourceName.orEmpty(),
-                text = (if (isShowingHintText) "" else text?.toString().orEmpty()).take(120),
-                description = contentDescription?.toString().orEmpty().take(120),
+                text = (if (isShowingHintText) "" else text?.toString().orEmpty())
+                    .take(AccessibilityNodeTreeCollector.MAX_NODE_TEXT_CHARS),
+                description = contentDescription?.toString().orEmpty()
+                    .take(AccessibilityNodeTreeCollector.MAX_NODE_DESC_CHARS),
                 password = isPassword,
             )
 
