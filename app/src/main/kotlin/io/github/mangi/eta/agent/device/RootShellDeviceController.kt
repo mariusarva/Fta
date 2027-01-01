@@ -844,7 +844,7 @@ internal class RootShellDeviceController(
             if (vdBitmap != null) {
                 val image = try {
                     runCatching {
-                        AgentImageCodec.fromScreenBitmap(vdBitmap, source = "screen")
+                        AgentImageCodec.fromGuiScreenBitmap(vdBitmap, source = "screen")
                     }.getOrNull()
                 } finally {
                     vdBitmap.recycle()
@@ -865,7 +865,7 @@ internal class RootShellDeviceController(
             if (a11yBitmap != null) {
                 val image = try {
                     runCatching {
-                        AgentImageCodec.fromScreenBitmap(a11yBitmap, source = "screen")
+                        AgentImageCodec.fromGuiScreenBitmap(a11yBitmap, source = "screen")
                     }.getOrNull()
                 } finally {
                     a11yBitmap.recycle()
@@ -896,7 +896,7 @@ internal class RootShellDeviceController(
                 val capturedAt = SystemClock.elapsedRealtime()
                 val image = try {
                     runCatching {
-                        AgentImageCodec.fromScreenBitmap(bitmap, source = "screen")
+                        AgentImageCodec.fromGuiScreenBitmap(bitmap, source = "screen")
                     }.onFailure { throwable ->
                         logger.warn(
                             "Agent device action=encode_screenshot outcome=failed " +
@@ -977,7 +977,7 @@ internal class RootShellDeviceController(
         }
         val encodeStartedAt = SystemClock.elapsedRealtime()
         val image = runCatching {
-            AgentImageCodec.fromScreenBytes(result.output, source = "screen")
+            AgentImageCodec.fromGuiScreenBytes(result.output, source = "screen")
         }.onFailure { throwable ->
             logger.warn(
                 "Agent device action=encode_screenshot outcome=failed source=root " +
