@@ -5,6 +5,7 @@ import io.github.mangi.eta.agent.model.AgentFileToolCatalog
 import io.github.mangi.eta.agent.model.AgentMindToolCatalog
 import io.github.mangi.eta.agent.model.AgentPhoneToolCatalog
 import io.github.mangi.eta.agent.model.AgentTerminalToolCatalog
+import io.github.mangi.eta.agent.model.AgentToolLoadout
 import io.github.mangi.eta.agent.roleplay.CharacterMemoryTools
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskToolCatalog
 import io.github.mangi.eta.agent.tool.AgentConsolidatedTools
@@ -62,6 +63,11 @@ internal object SubagentToolGuard {
         readonly: Boolean,
     ): ToolExecutionDecision {
         val normalized = toolName.trim()
+        if (normalized == AgentToolLoadout.GATEWAY_TOOL_NAME) {
+            val unwrapped = AgentToolLoadout.unwrapCall(argumentsJson)
+                ?: return ToolExecutionDecision.Allow
+            return evaluate(unwrapped.first, unwrapped.second, readonly)
+        }
         if (normalized.isEmpty()) {
             return ToolExecutionDecision.Reject(
                 code = "UNKNOWN_TOOL",

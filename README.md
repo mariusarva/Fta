@@ -139,6 +139,7 @@ AI 时代下，处理外部 PR 变得比以往更加困难：大量由 AI 生成
 - [Pi Coding Agent](https://github.com/earendil-works/pi)：Eta Agent Runtime 的核心参考，包括 Agent Loop、Tool Calling、steering 与 transcript 状态管理。
 - [OmniBot](https://github.com/omnimind-ai/OmniBot)：Android AI Agent 方向的参考项目。
 - [libxposed API](https://github.com/libxposed/api)：现代 Xposed API。
+- [Ghostty (libghostty-vt)](https://github.com/ghostty-org/ghostty)：内置终端的底层 VT 引擎。
 - [Miuix](https://github.com/compose-miuix-ui/miuix) 与 [COUI](https://github.com/suqi8/coui)：UI 组件库。
 
 ## 许可证

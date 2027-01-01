@@ -96,7 +96,7 @@ internal object AgentMemoryToolCatalog {
                                         .put("description", "Replacement or appended Markdown, at most 3500 characters. Empty content deletes a replace_range."),
                                 ),
                         )
-                        .put("required", JSONArray().put("mode").put("revision")),
+                        .put("required", JSONArray().put("mode")),
                 ),
             )
     }

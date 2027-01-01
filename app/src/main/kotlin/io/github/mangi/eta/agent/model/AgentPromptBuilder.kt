@@ -41,6 +41,9 @@ internal object AgentPromptBuilder {
         customization: PromptCustomization = PromptCustomizationStore.load(),
         /** 会话级纯聊天：不声明工具、跳过历史 tool_calls。 */
         sessionChatOnly: Boolean = false,
+        visibleToolNames: Set<String>? = null,
+        allReachableToolNames: Set<String>? = visibleToolNames,
+        deferredSummary: String = "",
     ): JSONArray = AgentMessageCodecCompat.toJsonArray(
         buildInitialAgentMessages(
             config = config,
@@ -55,6 +58,9 @@ internal object AgentPromptBuilder {
             extraSystemContext = extraSystemContext,
             customization = customization,
             sessionChatOnly = sessionChatOnly,
+            visibleToolNames = visibleToolNames,
+            allReachableToolNames = allReachableToolNames,
+            deferredSummary = deferredSummary,
         ),
     )
 
@@ -74,6 +80,9 @@ internal object AgentPromptBuilder {
         customization: PromptCustomization = PromptCustomizationStore.load(),
         /** 会话级纯聊天：与工具档 CHAT 等效，不注入工具说明。 */
         sessionChatOnly: Boolean = false,
+        visibleToolNames: Set<String>? = null,
+        allReachableToolNames: Set<String>? = visibleToolNames,
+        deferredSummary: String = "",
     ): JSONArray = AgentMessageCodecCompat.toJsonArray(
         buildSystemAgentMessages(
             config = config,
@@ -85,6 +94,9 @@ internal object AgentPromptBuilder {
             extraSystemContext = extraSystemContext,
             customization = customization,
             sessionChatOnly = sessionChatOnly,
+            visibleToolNames = visibleToolNames,
+            allReachableToolNames = allReachableToolNames,
+            deferredSummary = deferredSummary,
         ),
     )
 
@@ -103,6 +115,9 @@ internal object AgentPromptBuilder {
         customization: PromptCustomization = PromptCustomizationStore.load(),
         /** 会话级纯聊天：不声明工具、跳过历史 tool_calls。 */
         sessionChatOnly: Boolean = false,
+        visibleToolNames: Set<String>? = null,
+        allReachableToolNames: Set<String>? = visibleToolNames,
+        deferredSummary: String = "",
     ): List<AgentMessage> {
         val messages = buildSystemAgentMessages(
             config,
@@ -114,6 +129,9 @@ internal object AgentPromptBuilder {
             extraSystemContext,
             customization,
             sessionChatOnly,
+            visibleToolNames,
+            allReachableToolNames,
+            deferredSummary,
         ).toMutableList<AgentMessage>()
         val chatOnly = sessionChatOnly ||
             LocalToolProfileStore.current(config.providerId, config.model) == LocalToolProfile.CHAT
@@ -151,6 +169,9 @@ internal object AgentPromptBuilder {
         customization: PromptCustomization = PromptCustomizationStore.load(),
         /** 会话级纯聊天：与工具档 CHAT 等效，不注入工具说明。 */
         sessionChatOnly: Boolean = false,
+        visibleToolNames: Set<String>? = null,
+        allReachableToolNames: Set<String>? = visibleToolNames,
+        deferredSummary: String = "",
     ): List<AgentMessage.System> {
         val messages = mutableListOf<AgentMessage.System>()
         // 用户自定义提示词优先于 provider 上的 systemPrompt；未启用时行为与之前完全一致。
@@ -334,6 +355,9 @@ internal object AgentPromptBuilder {
             val top = listOf(injection.systemTopText, injection.prefixText, injection.developerText)
                 .filter { it.isNotBlank() }.joinToString("\n\n")
             if (top.isNotBlank()) messages += AgentMessage.system(top)
+        }
+        if (deferredSummary.isNotBlank()) {
+            messages += AgentMessage.system("<extended_tools>\n$deferredSummary\n</extended_tools>")
         }
         return messages
     }

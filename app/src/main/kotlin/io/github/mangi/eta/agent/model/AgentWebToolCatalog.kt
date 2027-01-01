@@ -12,8 +12,8 @@ internal object AgentWebToolCatalog {
             parameters = JSONObject()
                 .put("type", "object")
                 .put("properties", JSONObject()
-                    .put("query", text("要检索的关键词或问题。", 2_000))
-                    .put("max_results", integer("最多返回结果数，默认 5。", 1, 10).put("default", 5)))
+                    .put("query", text("Search query or keywords.", 2_000))
+                    .put("max_results", integer("Maximum results to return (default 5).", 1, 10).put("default", 5)))
                 .put("required", JSONArray().put("query"))
                 .put("additionalProperties", false),
         ))
@@ -57,10 +57,10 @@ internal object AgentWebToolCatalog {
             parameters = JSONObject()
                 .put("type", "object")
                 .put("properties", JSONObject()
-                    .put("url", text("首次读取的 HTTP(S) URL，与 document_id 二选一。", 8_192))
-                    .put("document_id", text("本次运行内先前返回的文档 ID，与 url 二选一；用于读取同一份缓存正文。", 128))
-                    .put("offset_chars", integer("正文起始字符偏移，默认 0；续页使用上次 next_offset_chars。", 0, Int.MAX_VALUE).put("default", 0))
-                    .put("max_chars", integer("本页最多正文字符数，默认 12000。", 1_000, 16_000).put("default", 12_000)))
+                    .put("url", text("HTTP(S) URL for the initial fetch (mutually exclusive with document_id).", 8_192))
+                    .put("document_id", text("Cached document ID returned earlier in this run (mutually exclusive with url).", 128))
+                    .put("offset_chars", integer("Starting character offset (default 0; use next_offset_chars for pagination).", 0, Int.MAX_VALUE).put("default", 0))
+                    .put("max_chars", integer("Maximum characters to return per page (default 16000, max 32000).", 256, 32_000).put("default", 16_000)))
                 .put("additionalProperties", false),
         ))
     }

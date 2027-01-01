@@ -97,15 +97,17 @@ internal class RuntimeRunRegistry(private val capacity: Int = MAX_ACTIVE_RUNS) {
         fun supplement(
             text: String,
             images: List<String> = emptyList(),
+            displayInUi: Boolean = true,
         ): AgentEvent.UserSupplementReceived? = session.steer(text, images) {
             synchronized(supplementsLock) {
                 val supplement = AgentUiHandoffPayload.Supplement(
                     index = nextSupplementIndex++,
                     text = text,
                     createdAt = System.currentTimeMillis(),
+                    displayInUi = displayInUi,
                 )
                 supplements += supplement
-                AgentEvent.UserSupplementReceived(supplement.index, supplement.text)
+                AgentEvent.UserSupplementReceived(supplement.index, supplement.text, displayInUi)
             }
         }
 

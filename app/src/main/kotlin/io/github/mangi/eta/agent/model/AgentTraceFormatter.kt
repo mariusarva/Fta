@@ -15,8 +15,14 @@ import io.github.mangi.eta.agent.model.provider.AgentModelClient
 
 /** 工具摘要面向用户展示，不包含敏感参数；终端命令通过独立字段提供给用户核对。 */
 internal class AgentTraceFormatter {
-    fun summarizeArguments(toolCall: AgentModelClient.ToolCall): String =
-        when (toolCall.name) {
+    fun summarizeArguments(toolCall: AgentModelClient.ToolCall): String {
+        if (toolCall.name == AgentToolLoadout.GATEWAY_TOOL_NAME) {
+            AgentToolLoadout.unwrapCall(toolCall.argumentsJson)?.let { (targetName, targetArgs) ->
+                return summarizeArguments(toolCall.copy(name = targetName, argumentsJson = targetArgs))
+            }
+            return summarizeQueryArguments("检索扩展工具", toolCall.argumentsJson)
+        }
+        return when (toolCall.name) {
             BROWSER_TOOL_NAME -> summarizeBrowserArguments(toolCall.argumentsJson)
             "web_search" -> AppStrings.get(R.string.trace_arg_web_search, "搜索网页")
             "fetch_url" -> summarizeFetchArguments(toolCall.argumentsJson)
@@ -147,6 +153,7 @@ internal class AgentTraceFormatter {
                 }
             }
         }
+    }
 
     /** 命令以脱敏后的用户可见投影进入运行轨迹；日志仍只记录长度。 */
     fun displayCommand(toolCall: AgentModelClient.ToolCall): String? =

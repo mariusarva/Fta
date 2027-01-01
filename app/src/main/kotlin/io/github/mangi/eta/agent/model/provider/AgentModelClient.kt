@@ -4,6 +4,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.runtime.AgentEvent
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.agent.prompt.AgentToolPolicyStore
+import io.github.mangi.eta.agent.prompt.ToolPolicyMode
 import io.github.mangi.eta.agent.memory.AgentMemoryContext
 import io.github.mangi.eta.agent.skill.SkillContext
 import io.github.mangi.eta.agent.roleplay.RoleplayRunContext
@@ -42,6 +43,9 @@ import io.github.mangi.eta.agent.model.AgentPromptBuilder
 import io.github.mangi.eta.agent.model.AgentSessionContextCache
 import io.github.mangi.eta.agent.model.AgentToolBatchRecovery
 import io.github.mangi.eta.agent.model.AgentToolCatalog
+import io.github.mangi.eta.agent.model.AgentToolDefinition
+import io.github.mangi.eta.agent.model.AgentToolLoadout
+import io.github.mangi.eta.agent.model.toOpenAiJsonArray
 import io.github.mangi.eta.agent.model.AgentTraceFormatter
 import io.github.mangi.eta.agent.model.AssistantScreenContextProjection
 import io.github.mangi.eta.agent.model.ContextFoldAuditEvent
@@ -158,6 +162,46 @@ internal object AgentModelClient {
             extraSystemContext
         }
         val initialCapabilities = capabilitiesProvider()
+        fun toolsFor(capabilities: AgentToolCapabilities): JSONArray {
+            // 纯聊天会话：一个工具都不声明，内置目录也不构建。
+            if (rewriteReply || sessionChatOnly) return JSONArray()
+            val tools = AgentToolCatalog.build(
+                terminalTools = config.terminalTools,
+                browserTools = config.browserTools,
+                deviceDirectTools = config.deviceDirectTools,
+                deviceSensitiveReadTools = config.deviceSensitiveReadTools,
+                deviceSensitiveActionTools = config.deviceSensitiveActionTools,
+                appInspectTools = io.github.mangi.eta.agent.inspect.AppInspectConfig
+                    .fromPreferences(Prefs.localAgentPreferences()).let { it.enabled },
+                appInspectAdvanced = io.github.mangi.eta.agent.inspect.AppInspectConfig
+                    .fromPreferences(Prefs.localAgentPreferences()).let { it.effectiveTier == io.github.mangi.eta.agent.inspect.AppInspectTier.ADVANCED },
+                skillGitHubDiscovery = true,
+                skillGitHubInstall = true,
+                memoryTools = memoryContext.enabled,
+                memoryWritable = roleplayContext == null,
+                capabilities = capabilities,
+                localWebSearch = !config.usesHostedWebSearch,
+                disabledTools = Prefs.disabledTools(),
+            )
+            for (index in 0 until additionalTools.length()) {
+                tools.put(additionalTools.opt(index))
+            }
+            // 工具白名单在请求侧生效：设置里关掉的工具不进 tools 数组，模型看不到也调不动。
+            val policyFiltered = toolPolicy.filterTools(tools)
+            return toolFilter?.invoke(policyFiltered) ?: policyFiltered
+        }
+        val hasInstalledSkills = skillContext.installedSkills.isNotEmpty()
+        fun loadoutFor(capabilities: AgentToolCapabilities): AgentToolLoadout =
+            AgentToolLoadout.build(
+                allTools = AgentToolDefinition.fromJsonArray(toolsFor(capabilities)),
+                hasInstalledSkills = hasInstalledSkills,
+            )
+        val initialLoadout = loadoutFor(initialCapabilities)
+        val tools = initialLoadout.directTools.toOpenAiJsonArray()
+        val initialReachable: Set<String>? =
+            if (rewriteReply || sessionChatOnly) emptySet() else initialLoadout.allToolNames
+        val initialDeferredSummary: String =
+            if (rewriteReply || sessionChatOnly) "" else initialLoadout.renderDeferredSummary()
         val messages = AgentMessageCodecCompat.toJsonArray(AgentPromptBuilder.buildInitialAgentMessages(
             config,
             prompt,
@@ -170,6 +214,9 @@ internal object AgentModelClient {
             executionContext = executionContext,
             extraSystemContext = effectiveExtraSystemContext,
             sessionChatOnly = sessionChatOnly,
+            visibleToolNames = initialLoadout.directToolNames,
+            allReachableToolNames = initialReachable,
+            deferredSummary = initialDeferredSummary,
         ))
         val replayOrigin = AgentSessionContextCache.replayOriginOf(provider.capabilities.endpoint, config)
         var initialToolResultImages: Map<String, List<ModelImage>> = emptyMap()
@@ -237,36 +284,10 @@ internal object AgentModelClient {
             executionContext,
             effectiveExtraSystemContext,
             sessionChatOnly = sessionChatOnly,
+            visibleToolNames = initialLoadout.directToolNames,
+            allReachableToolNames = initialReachable,
+            deferredSummary = initialDeferredSummary,
         ).size
-        fun toolsFor(capabilities: AgentToolCapabilities): JSONArray {
-            // 纯聊天会话：一个工具都不声明，内置目录也不构建。
-            if (rewriteReply || sessionChatOnly) return JSONArray()
-            val tools = AgentToolCatalog.build(
-                terminalTools = config.terminalTools,
-                browserTools = config.browserTools,
-                deviceDirectTools = config.deviceDirectTools,
-                deviceSensitiveReadTools = config.deviceSensitiveReadTools,
-                deviceSensitiveActionTools = config.deviceSensitiveActionTools,
-                appInspectTools = io.github.mangi.eta.agent.inspect.AppInspectConfig
-                    .fromPreferences(Prefs.localAgentPreferences()).let { it.enabled },
-                appInspectAdvanced = io.github.mangi.eta.agent.inspect.AppInspectConfig
-                    .fromPreferences(Prefs.localAgentPreferences()).let { it.effectiveTier == io.github.mangi.eta.agent.inspect.AppInspectTier.ADVANCED },
-                skillGitHubDiscovery = true,
-                skillGitHubInstall = true,
-                memoryTools = memoryContext.enabled,
-                memoryWritable = roleplayContext == null,
-                capabilities = capabilities,
-                localWebSearch = !config.usesHostedWebSearch,
-                disabledTools = Prefs.disabledTools(),
-            )
-            for (index in 0 until additionalTools.length()) {
-                tools.put(additionalTools.opt(index))
-            }
-            // 工具白名单在请求侧生效：设置里关掉的工具不进 tools 数组，模型看不到也调不动。
-            val policyFiltered = toolPolicy.filterTools(tools)
-            return toolFilter?.invoke(policyFiltered) ?: policyFiltered
-        }
-        val tools = toolsFor(initialCapabilities)
         onEvent(
             AgentEvent.RunStarted(
                 initialImages = images.size,
@@ -278,10 +299,15 @@ internal object AgentModelClient {
         // 工具目录与系统提示都是请求前缀，按轮重算会让一次瞬时状态抖动废掉整段缓存。
         // Root 授权真正变化时整体重建；其余能力只增不减：短暂不可用的工具仍保留，执行时自行报告错误码。
         var promptRootAvailable = initialCapabilities.rootAvailable
-        var publishedTools = tools
+        var publishedLoadout = initialLoadout
         fun toolsForRound(): JSONArray {
             val capabilities = capabilitiesProvider()
             if (capabilities.rootAvailable != promptRootAvailable) {
+                publishedLoadout = loadoutFor(capabilities)
+                val reachable: Set<String>? =
+                    if (rewriteReply || sessionChatOnly) emptySet() else publishedLoadout.allToolNames
+                val deferred: String =
+                    if (rewriteReply || sessionChatOnly) "" else publishedLoadout.renderDeferredSummary()
                 val systemMessages = AgentPromptBuilder.buildSystemAgentMessages(
                     config,
                     skillContext,
@@ -291,22 +317,59 @@ internal object AgentModelClient {
                     executionContext,
                     effectiveExtraSystemContext,
                     sessionChatOnly = sessionChatOnly,
+                    visibleToolNames = publishedLoadout.directToolNames,
+                    allReachableToolNames = reachable,
+                    deferredSummary = deferred,
                 )
                 for (index in systemMessages.indices) {
                     messages.put(index, AgentMessageCodecCompat.toJsonObject(systemMessages[index]))
                 }
                 promptRootAvailable = capabilities.rootAvailable
-                publishedTools = toolsFor(capabilities)
-                return publishedTools
+                return publishedLoadout.directTools.toOpenAiJsonArray()
             }
-            val published = toolNames(publishedTools)
-            val added = toolsFor(capabilities).let { fresh ->
-                (0 until fresh.length()).map(fresh::getJSONObject).filter { toolName(it) !in published }
+            publishedLoadout = publishedLoadout.mergeAdditive(
+                latestAllTools = AgentToolDefinition.fromJsonArray(toolsFor(capabilities)),
+                hasInstalledSkills = hasInstalledSkills,
+            )
+            return publishedLoadout.directTools.toOpenAiJsonArray()
+        }
+        fun executeConcreteTool(call: ToolCall): ToolResult {
+            val visibleNames = publishedLoadout.directToolNames
+            if (!toolPolicy.allows(call.name)) {
+                return ToolResult(
+                    JSONObject().put("ok", false)
+                        .put("code", "TOOL_NOT_ALLOWED_BY_POLICY")
+                        .put(
+                            "message",
+                            AgentOrchestrator.unavailableToolMessage(
+                                toolName = call.name,
+                                code = "TOOL_NOT_ALLOWED_BY_POLICY",
+                                availableNames = visibleNames,
+                            ),
+                        )
+                        .put(
+                            "hint",
+                            "该工具被工具白名单禁用，改从本轮可用工具里选择；需要该能力请由用户在设置里开启。",
+                        ).toString(),
+                )
             }
-            if (added.isNotEmpty()) {
-                publishedTools = JSONArray(publishedTools.toString()).also { merged -> added.forEach(merged::put) }
+            val unavailable = AgentToolRequirements.find(call.name)
+                ?.let { capabilitiesProvider().unavailableCode(call.name) }
+            return if (unavailable == null) {
+                toolExecutor.execute(call)
+            } else {
+                ToolResult(
+                    JSONObject().put("ok", false).put("code", unavailable)
+                        .put(
+                            "message",
+                            AgentOrchestrator.unavailableToolMessage(
+                                toolName = call.name,
+                                code = unavailable,
+                                availableNames = visibleNames,
+                            ),
+                        ).toString(),
+                )
             }
-            return publishedTools
         }
         val loop = AgentLoop(
             transcript = transcript,
@@ -322,44 +385,22 @@ internal object AgentModelClient {
             // 目录在运行内只增不减，可见不再等于可用：执行前用同一规则复核，
             // 中途失去的能力返回与目录过滤一致的错误码，而不是让底层接口给出含糊的失败。
             toolExecutor = AgentModelClient.ToolExecutor { call ->
-                // 执行侧再复核一次白名单：模型可能从历史或复述里拼出未授权工具调用，
-                // 仅靠请求侧过滤挡不住。
-                val visibleNames = toolNames(publishedTools)
-                if (!toolPolicy.allows(call.name)) {
-                    ToolResult(
-                        JSONObject().put("ok", false)
-                            .put("code", "TOOL_NOT_ALLOWED_BY_POLICY")
-                            .put(
-                                "message",
-                                AgentOrchestrator.unavailableToolMessage(
-                                    toolName = call.name,
-                                    code = "TOOL_NOT_ALLOWED_BY_POLICY",
-                                    availableNames = visibleNames,
-                                ),
-                            )
-                            .put(
-                                "hint",
-                                "该工具被工具白名单禁用，改从本轮可用工具里选择；需要该能力请由用户在设置里开启。",
-                            ).toString(),
-                    )
+                if (call.name == AgentToolLoadout.GATEWAY_TOOL_NAME) {
+                    val gatewayAllowed = toolPolicy.allows(call.name) ||
+                        toolPolicy.mode == ToolPolicyMode.ALLOW_ALL ||
+                        publishedLoadout.deferredTools.any { toolPolicy.allows(it.name) }
+                    if (gatewayAllowed) {
+                        publishedLoadout.executeGateway(call) { inner -> executeConcreteTool(inner) }
+                    } else {
+                        ToolResult(
+                            JSONObject().put("ok", false)
+                                .put("code", "TOOL_NOT_ALLOWED_BY_POLICY")
+                                .put("message", "该工具被工具白名单禁用，改从本轮可用工具里选择；需要该能力请由用户在设置里开启。")
+                                .toString(),
+                        )
+                    }
                 } else {
-                val unavailable = AgentToolRequirements.find(call.name)
-                    ?.let { capabilitiesProvider().unavailableCode(call.name) }
-                if (unavailable == null) {
-                    toolExecutor.execute(call)
-                } else {
-                    ToolResult(
-                        JSONObject().put("ok", false).put("code", unavailable)
-                            .put(
-                                "message",
-                                AgentOrchestrator.unavailableToolMessage(
-                                    toolName = call.name,
-                                    code = unavailable,
-                                    availableNames = visibleNames,
-                                ),
-                            ).toString(),
-                    )
-                }
+                    executeConcreteTool(call)
                 }
             },
             runController = runController,
@@ -369,6 +410,7 @@ internal object AgentModelClient {
             roleplayContext = roleplayContext,
             initialSupplementIndex = initialSupplementIndex,
             toolsForRound = ::toolsForRound,
+            missingToolHint = { name -> publishedLoadout.directCallHint(name) },
             loopGuard = if (rewriteReply || compactOnly) null else AgentLoopGuard(),
             orchestratorEnabled = orchestratorEnabled,
             onContextFoldAudit = onContextFoldAudit,

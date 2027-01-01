@@ -144,6 +144,7 @@ internal class AgentLocalTools(
     browserSession: AgentBrowserSession? = null,
     /** 项目上下文叠加后的执行上下文；为 null 时按当前 Linux 设置现场构造。 */
     terminalExecutionContextOverride: TerminalExecutionContext? = null,
+    conversationId: String? = null,
 ) : AgentModelClient.ToolExecutor, AutoCloseable {
 
     private val closed = AtomicBoolean(false)
@@ -193,6 +194,7 @@ internal class AgentLocalTools(
             rootAvailable = rootAvailable,
         ),
         linuxSharedMountsProvider = { SharedFolderMounts.current() },
+        conversationId = conversationId,
     )
 
     private val publishedObservation = AtomicReference(PublishedObservation())
@@ -676,7 +678,7 @@ internal class AgentLocalTools(
     }
 
     private fun memoryWrite(args: JSONObject): String = try {
-        val revision = args.getString("revision")
+        val revision = args.optString("revision").trim().ifBlank { AgentMemoryRepository.snapshot().revision }
         val mutation = when (args.getString("mode")) {
             "replace_range" -> AgentMemoryMutation.ReplaceRange(
                 revision = revision,

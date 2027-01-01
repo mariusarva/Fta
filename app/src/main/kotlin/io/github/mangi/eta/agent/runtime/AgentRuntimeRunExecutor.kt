@@ -267,13 +267,17 @@ internal class AgentRuntimeRunExecutor(
                     )
                 }
             }
+            val interactiveConversationId = conversationId?.takeIf {
+                request.operation == AgentRuntimeWire.OP_CHAT &&
+                    request.handoff?.source == AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE
+            }
             val executor = AgentLocalTools(
                 context = appContext,
                 logger = AndroidAgentLogger,
                 browserRunId = request.runId,
                 browserSession = targetBrowserSession,
                 guiControl = guiRun,
-                conversationId = conversationId,
+                conversationId = interactiveConversationId,
                 imageBudgetProvider = {
                     io.github.mangi.eta.agent.media.ModelImageBudget.forProviderType(request.config.providerType)
                 },
@@ -341,6 +345,7 @@ internal class AgentRuntimeRunExecutor(
                 virtualDisplayEnabled = { currentPermissions().virtualDisplay },
                 terminalExecutionContextOverride = effectiveTerminalContext,
             )
+
             val routingExecutor = RoutingToolExecutor(
                 local = executor,
                 mcp = McpToolExecutor(mcpSnapshot, appContext),

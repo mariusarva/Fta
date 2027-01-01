@@ -48,6 +48,7 @@ internal class AgentLoop(
     private val traceFormatter: AgentTraceFormatter,
     private val onEvent: (AgentEvent) -> Unit,
     private val toolsForRound: (() -> JSONArray)? = null,
+    private val missingToolHint: ((String) -> String?)? = null,
     private val modelRetry: AgentModelRetry = AgentModelRetry(),
     private val sessionId: String = java.util.UUID.randomUUID().toString(),
     private val transcript: JSONArray = JSONArray(),
@@ -994,7 +995,11 @@ internal class AgentLoop(
      * 模型编的或者是被拒的目标，不该出现在参考来源里。
      */
     private fun collectLocalWebSources(outcome: ToolOutcome) {
-        val name = outcome.call.name
+        val name = if (outcome.call.name == AgentToolLoadout.GATEWAY_TOOL_NAME) {
+            AgentToolLoadout.unwrapCall(outcome.call.argumentsJson)?.first ?: outcome.call.name
+        } else {
+            outcome.call.name
+        }
         if (name != "fetch_url" && name != "web_search") return
         val payload = runCatching { JSONObject(outcome.result.content) }.getOrNull() ?: return
         if (!payload.optBoolean("ok", false)) return
@@ -1202,11 +1207,12 @@ internal class AgentLoop(
             val consolidationHint = CONSOLIDATED_NAME_HINTS[toolCall.name]?.let {
                 "「${toolCall.name}」已合并到 $it；"
             }.orEmpty()
+            val deferredHint = missingToolHint?.invoke(toolCall.name)
             return rejectedToolOutcome(
                 round = round,
                 toolCall = toolCall,
                 code = "TOOL_NOT_AVAILABLE",
-                message = AgentOrchestrator.unavailableToolMessage(
+                message = deferredHint ?: AgentOrchestrator.unavailableToolMessage(
                     toolName = toolCall.name,
                     code = "TOOL_NOT_AVAILABLE",
                     availableNames = availableToolNames,

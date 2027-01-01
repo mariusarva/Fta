@@ -140,6 +140,7 @@ For feature requests, bug reports, or contributions, feel free to share your ide
 - [CREDITS.md](CREDITS.md): fork modification notice, merged sources, upstream commits and third-party credits.
 - [Pi Coding Agent](https://github.com/earendil-works/pi): the main reference for Eta's agent runtime, including the agent loop, tool calling, steering, and transcript state management.
 - [OmniBot](https://github.com/omnimind-ai/OmniBot): a reference project for AI agents on Android.
+- [Ghostty (libghostty-vt)](https://github.com/ghostty-org/ghostty): native VT parsing and terminal emulation engine powering the built-in terminal.
 - [libxposed API](https://github.com/libxposed/api): the modern Xposed API.
 - [Miuix](https://github.com/compose-miuix-ui/miuix) and [COUI](https://github.com/suqi8/coui): UI component libraries.
 
