@@ -87,7 +87,7 @@ internal class WorkspaceFileStore(
         val rootPath = root.toPath()
         var offset = 0
         do {
-            ensureActive()
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
             val page = backend.list(directory, offset, 200)
             page.entries.filter { it.kind == FileToolKind.FILE || it.kind == FileToolKind.DIRECTORY }
                 .forEach { entry ->

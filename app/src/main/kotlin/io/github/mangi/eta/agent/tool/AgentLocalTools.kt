@@ -144,7 +144,6 @@ internal class AgentLocalTools(
     browserSession: AgentBrowserSession? = null,
     /** 项目上下文叠加后的执行上下文；为 null 时按当前 Linux 设置现场构造。 */
     terminalExecutionContextOverride: TerminalExecutionContext? = null,
-    conversationId: String? = null,
 ) : AgentModelClient.ToolExecutor, AutoCloseable {
 
     private val closed = AtomicBoolean(false)
