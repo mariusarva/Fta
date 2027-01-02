@@ -530,6 +530,9 @@ internal object AgentModelClient {
     internal fun summarizeToolResult(toolName: String, result: ToolResult): String =
         traceFormatter.summarizeResult(toolName, result)
 
+    internal fun summarizeToolResult(toolCall: ToolCall, result: ToolResult): String =
+        traceFormatter.summarizeResult(toolCall, result)
+
     @Serializable
     data class ModelConfig(
         val providerId: String = "",

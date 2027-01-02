@@ -647,6 +647,42 @@ class AgentTraceFormatterTest {
         assertTrue(summary.length < longOutput.length)
     }
 
+    @Test
+    fun gatewayResultSummaryUnwrapsTargetToolAndFallsBackWhenArgumentsSurvive() {
+        val wrapped = AgentModelClient.ToolCall(
+            id = "g1",
+            name = AgentToolLoadout.GATEWAY_TOOL_NAME,
+            argumentsJson = """{"action":"call","name":"set_screen_timeout","arguments":{"seconds":120}}""",
+        )
+        val timeoutResult = AgentModelClient.ToolResult(
+            """{"ok":true,"verified":true,"before":30000,"after":120000}""",
+        )
+        assertEquals(
+            formatter.summarizeResult("set_screen_timeout", timeoutResult),
+            formatter.summarizeResult(wrapped, timeoutResult),
+        )
+        assertEquals("自动息屏：30 秒 → 2 分钟", formatter.summarizeResult(wrapped, timeoutResult))
+
+        val search = AgentModelClient.ToolCall(
+            id = "g2",
+            name = AgentToolLoadout.GATEWAY_TOOL_NAME,
+            argumentsJson = """{"action":"search","query":"定时任务"}""",
+        )
+        assertEquals(
+            "找到 2 个扩展工具",
+            formatter.summarizeResult(search, AgentModelClient.ToolResult("""{"ok":true,"returned":2}""")),
+        )
+        val malformed = AgentModelClient.ToolCall(
+            id = "g3",
+            name = AgentToolLoadout.GATEWAY_TOOL_NAME,
+            argumentsJson = "not-json",
+        )
+        assertEquals(
+            "未找到匹配扩展工具",
+            formatter.summarizeResult(malformed, AgentModelClient.ToolResult("""{"ok":true,"returned":0}""")),
+        )
+    }
+
     private data class RedactionCase(
         val toolName: String,
         val argumentsJson: String,

@@ -402,6 +402,22 @@ internal class AgentTraceFormatter {
         parseResultJson(result)?.optBoolean("ok", true) ?: true
 
     fun summarizeResult(
+        toolCall: AgentModelClient.ToolCall,
+        result: AgentModelClient.ToolResult,
+    ): String {
+        if (toolCall.name == AgentToolLoadout.GATEWAY_TOOL_NAME) {
+            AgentToolLoadout.unwrapCall(toolCall.argumentsJson)?.let { (targetName, _) ->
+                return summarizeResult(targetName, result)
+            }
+            val json = parseResultJson(result)
+            if (!isSuccessResult(result)) return summarizeFailure(json)
+            val returned = json?.optInt("returned", 0) ?: 0
+            return if (returned > 0) "找到 $returned 个扩展工具" else "未找到匹配扩展工具"
+        }
+        return summarizeResult(toolCall.name, result)
+    }
+
+    fun summarizeResult(
         toolName: String,
         result: AgentModelClient.ToolResult,
     ): String {

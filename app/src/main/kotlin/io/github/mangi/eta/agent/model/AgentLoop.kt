@@ -1423,7 +1423,7 @@ internal class AgentLoop(
                 id = toolCall.id,
                 kind = SubagentStepSnapshot.KIND_TOOL,
                 title = toolCall.name,
-                detail = traceFormatter.summarizeResult(toolCall.name, result).take(120),
+                detail = traceFormatter.summarizeResult(toolCall, result).take(120),
                 status = if (ok) SubagentStepSnapshot.STATUS_SUCCESS else SubagentStepSnapshot.STATUS_FAILED,
                 toolName = toolCall.name,
             )
@@ -1438,7 +1438,7 @@ internal class AgentLoop(
                 round = round,
                 toolCallId = toolCall.id,
                 name = toolCall.name,
-                resultSummary = traceFormatter.summarizeResult(toolCall.name, result),
+                resultSummary = traceFormatter.summarizeResult(toolCall, result),
                 imageCount = result.images.size,
                 imageBytes = result.images.sumOf { it.bytes },
                 success = traceFormatter.isSuccessResult(result),
