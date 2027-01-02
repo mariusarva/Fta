@@ -96,6 +96,66 @@ class AgentFileOperationsTest {
         assertEquals(241, names.size)
     }
 
+    @Test fun directoryPagesRejectStaleExpectedRevision() {
+        repeat(3) { File(temporary.root, "entry-$it").writeText("") }
+        val operations = operations()
+        val page = JSONObject(operations.listDirectory("", limit = 2, offset = 0))
+        assertTrue(page.toString(), page.getBoolean("ok"))
+        val revision = page.getString("revision")
+        val expected = JSONObject(operations.listDirectory("", limit = 2, offset = page.getInt("next_offset"), expectedRevision = revision))
+        assertTrue(expected.toString(), expected.getBoolean("ok"))
+        val oldTime = temporary.root.lastModified()
+        Files.setLastModifiedTime(temporary.root.toPath(), FileTime.fromMillis(oldTime + 10_000))
+        assertEquals(
+            "STALE_CURSOR",
+            JSONObject(operations.listDirectory("", offset = 0, expectedRevision = revision)).getString("code"),
+        )
+    }
+
+    @Test fun readReportsScanLimitInsteadOfScanningUnboundedLines() {
+        val file = temporary.newFile("huge-lines.txt")
+        file.writeText("x\n".repeat(150_000))
+        val result = JSONObject(operations().readFile(file.name, startLine = 140_000, maxLines = 10))
+        assertTrue(result.toString(), result.getBoolean("ok"))
+        assertFalse(result.getBoolean("start_line_reached"))
+        assertTrue(result.getBoolean("truncated"))
+        assertEquals("scan_limit", result.getString("stop_reason"))
+        assertEquals("", result.getString("content"))
+    }
+
+    @Test fun matchingExpectedRevisionAllowsReadWriteAndEdit() {
+        val file = temporary.newFile("revision.txt").apply { writeText("original") }
+        val operations = operations()
+        val read = JSONObject(operations.readFile(file.name))
+        val revision = read.getString("revision")
+        val written = JSONObject(operations.writeFile(file.name, "updated", expectedRevision = revision))
+        assertTrue(written.toString(), written.getBoolean("ok"))
+        val updatedRevision = written.getString("revision")
+        val edited = JSONObject(operations.editFile(file.name, "updated", "edited", expectedRevision = updatedRevision))
+        assertTrue(edited.toString(), edited.getBoolean("ok"))
+        assertEquals("edited", file.readText())
+    }
+
+    @Test fun staleRevisionAndOldContentDigestPreventOverwrite() {
+        val file = temporary.newFile("edit.txt").apply { writeText("original") }
+        val backend = LocalFileToolBackend(temporary.root)
+        val initial = backend.stat(file.path)
+        assertEquals(
+            "FILE_CHANGED",
+            JSONObject(AgentFileOperations(backend).writeFile(file.name, "new", expectedRevision = "stale-revision")).getString("code"),
+        )
+        file.writeText("different")
+        assertEquals(
+            "FILE_CHANGED",
+            JSONObject(AgentFileOperations(backend).editFile(file.name, "different", "new", expectedRevision = initial.revision)).getString("code"),
+        )
+        try {
+            backend.write(file.path, "new".toByteArray(), false, expectedSha256 = "0".repeat(64))
+            throw AssertionError("digest mismatch accepted")
+        } catch (error: FileToolException) { assertEquals("FILE_CHANGED", error.code) }
+        assertEquals("different", file.readText())
+    }
+
     @Test fun deepDirectoryResumesAfterOutputBudgetWithoutLosingOrRepeatingNames() {
         var directory = temporary.root
         repeat(5) { level -> directory = File(directory, "directory-$level-" + "x".repeat(70)).apply { mkdir() } }

@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.terminal
 
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertArrayEquals
@@ -148,7 +149,7 @@ class ShellFileToolBackendTest {
         }
         val page = backend.list(root, 0, 200)
         assertEquals(paths, page.entries.map { it.path })
-        assertEquals(3, calls)
+        assertEquals(4, calls)
         assertEquals(1, batches)
         assertFalse(page.hasMore)
     }
@@ -185,7 +186,7 @@ class ShellFileToolBackendTest {
     }
 
     @Test
-    fun listDoesNotTreatTruncatedEnumerationAsComplete() {
+    fun listDoesNotTreatTruncatedOrChangedEnumerationAsComplete() {
         listOf(result("/workspace/a"), result("/workspace/a\u0000", truncated = true)).forEach { listing ->
             val backend = newBackend { command, _, _ ->
                 if ("find " in command) listing else result(metadata("directory"))
@@ -194,6 +195,61 @@ class ShellFileToolBackendTest {
                 backend.list("/workspace", 0, 2)
             }
         }
+        var stats = 0
+        val changing = newBackend { command, _, _ ->
+            if ("find " in command) result()
+            else result(metadata("directory", version = (++stats).toString()))
+        }
+        assertFailure("STALE_CURSOR") { changing.list("/workspace", 0, 2) }
+        var calls = 0
+        val stale = newBackend { _, _, _ -> calls++; result(metadata("directory")) }
+        assertFailure("STALE_CURSOR") { stale.list("/workspace", 0, 2, "old-revision") }
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun readWindowSnapshotUsesSingleFrameAndChecksRevision() {
+        val payload = byteArrayOf(1, 2, 3, 4, 5, 6, 7)
+        val stat = metadata("file", size = 7, version = "1")
+        fun frameOf(kindStat: String, body: ByteArray?): ByteArray = ByteArrayOutputStream().apply {
+            write("/workspace/a".toByteArray())
+            write(0)
+            write(kindStat.toByteArray())
+            write(0)
+            if (body != null) write(body)
+            write(0)
+            write(kindStat.toByteArray())
+        }.toByteArray()
+        val frame = frameOf(stat, payload)
+        var commands = ""
+        val backend = newBackend { command, _, _ -> commands = command; OneShotShellResult(0, frame, byteArrayOf()) }
+        val snapshot = backend.readWindowSnapshot("/workspace/a", 0, 4)!!
+        assertEquals("/workspace/a", snapshot.stat.path)
+        assertEquals(7L, snapshot.stat.sizeBytes)
+        assertArrayEquals(payload.copyOfRange(0, 4), snapshot.bytes)
+        assertTrue(commands, commands.contains("eta_stat()"))
+        assertTrue(commands, commands.contains("dd if="))
+        assertFailure("FILE_CHANGED") { backend.readWindowSnapshot("/workspace/a", 0, 4, "stale-revision") }
+        assertFailure("NOT_REGULAR_FILE") {
+            val dirFrame = frameOf(metadata("directory", size = 7), null)
+            newBackend { _, _, _ -> OneShotShellResult(0, dirFrame, byteArrayOf()) }.readWindowSnapshot("/workspace/a", 0, 4)
+        }
+    }
+
+    @Test
+    fun statAllReturnsBatchMetadataAndNullsOnFailure() {
+        val paths = listOf("/workspace/a", "/workspace/b")
+        val backend = newBackend { command, input, _ ->
+            if (command == "sh -s") {
+                assertTrue(input!!.decodeToString().contains("eta_file_stat"))
+                result(paths.joinToString("") { metadata() + '\u0000' })
+            } else result(metadata("directory"))
+        }
+        val stats = backend.statAll(paths)
+        assertEquals(listOf("/workspace/a", "/workspace/b"), stats.map { it?.path })
+        assertTrue(backend.statAll(emptyList()).isEmpty())
+        val failing = newBackend { _, _, _ -> result(exit = 127) }
+        assertEquals(listOf<FileToolStat?>(null, null), failing.statAll(paths))
     }
 
     @Test
@@ -213,6 +269,49 @@ class ShellFileToolBackendTest {
         assertArrayEquals(replacement, file.readBytes())
         backend.write(file.absolutePath, replacement, true)
         assertArrayEquals(replacement + replacement, file.readBytes())
+    }
+
+    @Test
+    fun writesCheckHashBeforeRedirectionAndKeepReplacementOutOfScript() {
+        val file = temporaryFolder.newFile("-a'b\n\$(printf injected)").apply { writeText("original") }
+        val expectedHash = "a".repeat(64)
+        val replacement = "replacement\n\$(printf should_stay_literal)".toByteArray()
+        var match = false
+        var writeCommand = ""
+        val backend = newBackend { command, input, _ ->
+            if (input == null) result(metadata(size = file.length()))
+            else {
+                writeCommand = command
+                assertArrayEquals(replacement, input)
+                assertFalse(command.contains("should_stay_literal"))
+                val actualHash = if (match) expectedHash else "b".repeat(64)
+                val stub = "sha256sum() { cat >/dev/null; printf '%s  -\\n' '$actualHash'; }; "
+                runShell(stub + command, input)
+            }
+        }
+        assertFailure("FILE_CHANGED") { backend.write(file.absolutePath, replacement, false, expectedSha256 = expectedHash) }
+        assertEquals("original", file.readText())
+        assertTrue(writeCommand.indexOf("sha256sum") < writeCommand.indexOf("cat >"))
+        match = true
+        val written = backend.write(file.absolutePath, replacement, false, expectedSha256 = expectedHash)
+        assertFalse(written.atomic)
+        assertArrayEquals(replacement, file.readBytes())
+        backend.write(file.absolutePath, replacement, true)
+        assertArrayEquals(replacement + replacement, file.readBytes())
+    }
+
+    @Test
+    fun staleRevisionAndInvalidHashNeverSubmitWrite() {
+        var calls = 0
+        val backend = newBackend { _, input, _ ->
+            calls++
+            assertEquals(null, input)
+            result(metadata())
+        }
+        assertFailure("FILE_CHANGED") { backend.write("/workspace/a", byteArrayOf(1), false, expectedRevision = "stale") }
+        assertEquals(1, calls)
+        assertFailure("INVALID_ARGUMENT") { backend.write("/workspace/a", byteArrayOf(1), false, expectedSha256 = "invalid") }
+        assertEquals(1, calls)
     }
 
     @Test
@@ -240,6 +339,9 @@ class ShellFileToolBackendTest {
                 .write("/workspace/a", byteArrayOf(1), false)
         }
         assertFailure("FILE_ACCESS_DENIED") { newBackend { _, _, _ -> result(exit = 43) }.stat("/workspace/a") }
+        assertFailure("FILE_HASH_UNAVAILABLE") {
+            newBackend { _, _, _ -> result(exit = 45) }.write("/workspace/a", byteArrayOf(1), false, expectedSha256 = "a".repeat(64))
+        }
     }
 
     private fun newBackend(execute: (String, ByteArray?, Int) -> OneShotShellResult) =

@@ -81,6 +81,43 @@ class FileToolDispatcherTest {
         assertEquals("val x = 10\nval y = 20\n", file.readText())
     }
 
+    @Test
+    fun expectedRevisionFlowsThroughReadEditWriteAndList() {
+        val file = temporary.newFile("revision.txt").apply { writeText("val x = 1\nval y = 2\n") }
+        val backend = LocalFileToolBackend(temporary.root)
+        val read = JSONObject(FileToolDispatcher.execute(backend, "read_file", JSONObject().put("path", file.name)))
+        assertTrue(read.toString(), read.getBoolean("ok"))
+        val revision = read.getString("revision")
+
+        val staleEdit = JSONObject(FileToolDispatcher.execute(backend, "edit_file", JSONObject()
+            .put("path", file.name).put("old_text", "val x = 1").put("new_text", "val x = 10")
+            .put("expected_revision", "stale-revision")))
+        assertEquals("FILE_CHANGED", staleEdit.getString("code"))
+        assertEquals("val x = 1\nval y = 2\n", file.readText())
+
+        val edited = JSONObject(FileToolDispatcher.execute(backend, "edit_file", JSONObject()
+            .put("path", file.name)
+            .put("edits", JSONArray().put(JSONObject().put("old_text", "val x = 1").put("new_text", "val x = 10")))
+            .put("expected_revision", revision)))
+        assertTrue(edited.toString(), edited.getBoolean("ok"))
+        val updatedRevision = edited.getString("revision")
+
+        val staleWrite = JSONObject(FileToolDispatcher.execute(backend, "write_file", JSONObject()
+            .put("path", file.name).put("content", "stale").put("expected_revision", revision)))
+        assertEquals("FILE_CHANGED", staleWrite.getString("code"))
+        val written = JSONObject(FileToolDispatcher.execute(backend, "write_file", JSONObject()
+            .put("path", file.name).put("content", "replaced").put("expected_revision", updatedRevision)))
+        assertTrue(written.toString(), written.getBoolean("ok"))
+
+        val list = JSONObject(FileToolDispatcher.execute(backend, "list_directory", JSONObject().put("path", "")))
+        val listing = JSONObject(FileToolDispatcher.execute(backend, "list_directory", JSONObject()
+            .put("path", "").put("expected_revision", list.getString("revision"))))
+        assertTrue(listing.toString(), listing.getBoolean("ok"))
+        val staleList = JSONObject(FileToolDispatcher.execute(backend, "list_directory", JSONObject()
+            .put("path", "").put("expected_revision", "stale-revision")))
+        assertEquals("STALE_CURSOR", staleList.getString("code"))
+    }
+
     private fun rejectsText(key: String, operation: () -> Unit) {
         try {
             operation()

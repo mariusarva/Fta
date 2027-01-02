@@ -10,6 +10,7 @@ import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 import java.nio.file.AccessDeniedException
 import java.nio.file.NoSuchFileException
+import java.security.MessageDigest
 import java.text.Normalizer
 import org.json.JSONArray
 import org.json.JSONObject
@@ -35,16 +36,53 @@ internal class AgentFileOperations(
         maxBytes: Int = DEFAULT_READ_BYTES,
         startLine: Int? = null,
         maxLines: Int = DEFAULT_READ_LINES,
+        expectedRevision: String? = null,
     ): String = fileToolOperation("read_file") {
         require(offsetBytes >= 0 && maxBytes > 0 && maxLines > 0)
         require(startLine == null || (startLine > 0 && offsetBytes == 0L))
-        val stat = regularFile(path)
+        val effectiveMaxBytes = maxBytes.coerceAtMost(MAX_READ_OUTPUT_BYTES)
+        val lineLimit = maxLines.coerceAtMost(MAX_READ_LINES)
+        if (startLine == null || startLine == 1) {
+            val snapshot = backend.readWindowSnapshot(path, offsetBytes, effectiveMaxBytes, expectedRevision)
+            if (snapshot != null) {
+                val stat = snapshot.stat
+                val chunk = textReader.decodeBytes(stat, offsetBytes, snapshot.bytes, effectiveMaxBytes)
+                var end = chunk.text.length
+                var newlineCount = 0
+                for (index in chunk.text.indices) {
+                    if (chunk.text[index] == '\n') {
+                        newlineCount++
+                        if (newlineCount == lineLimit) {
+                            end = index + 1
+                            break
+                        }
+                    }
+                }
+                val content = chunk.text.substring(0, end)
+                val consumed = content.toByteArray(Charsets.UTF_8).size
+                val nextOffset = offsetBytes + consumed
+                val truncated = nextOffset < stat.sizeBytes
+                val newlines = content.count { it == '\n' }
+                val line: Int? = if (offsetBytes == 0L) 1 else null
+                return@fileToolOperation base("read_file").put("path", stat.path).put("revision", stat.revision)
+                    .put("size_bytes", stat.sizeBytes).put("offset_bytes", offsetBytes).put("bytes_read", consumed)
+                    .put("next_offset_bytes", nextOffset).put("content", content)
+                    .put("start_line", line ?: JSONObject.NULL).put("next_line", line?.plus(newlines) ?: JSONObject.NULL)
+                    .put("line_count", newlines + if (content.isNotEmpty() && !content.endsWith('\n')) 1 else 0)
+                    .put("line_truncated", truncated && content.isNotEmpty() && !content.endsWith('\n'))
+                    .put("start_line_reached", true)
+                    .put("truncated", truncated)
+                    .put("stop_reason", if (!truncated) "eof" else if (end < chunk.text.length) "line_limit" else "byte_limit")
+            }
+        }
+        val stat = regularFile(path, expectedRevision)
         var offset = offsetBytes
         var line: Int? = if (offset == 0L) 1 else null
         if (startLine != null && startLine > 1) {
-            while (line!! < startLine && offset < stat.sizeBytes) {
+            var scanBytes = 0
+            while (line!! < startLine && offset < stat.sizeBytes && MAX_LINE_SCAN_BYTES - scanBytes >= 4) {
                 backend.checkActive()
-                val chunk = textReader.read(stat, offset, SCAN_CHUNK_BYTES)
+                val chunk = textReader.read(stat, offset, minOf(SCAN_CHUNK_BYTES, MAX_LINE_SCAN_BYTES - scanBytes))
                 if (chunk.bytesConsumed == 0) break
                 var consumedChars = 0
                 while (consumedChars < chunk.text.length && line < startLine) {
@@ -56,10 +94,18 @@ internal class AgentFileOperations(
                     consumedChars = newline + 1
                     line++
                 }
-                offset += chunk.text.substring(0, consumedChars).toByteArray(Charsets.UTF_8).size
+                val consumed = chunk.text.substring(0, consumedChars).toByteArray(Charsets.UTF_8).size
+                offset += consumed
+                scanBytes += consumed
+            }
+            if (line < startLine && offset < stat.sizeBytes) {
+                verifyUnchanged(stat)
+                return@fileToolOperation base("read_file").put("path", stat.path).put("revision", stat.revision)
+                    .put("content", "").put("bytes_read", 0).put("offset_bytes", offsetBytes)
+                    .put("next_offset_bytes", offset).put("next_line", line)
+                    .put("start_line_reached", false).put("truncated", true).put("stop_reason", "scan_limit")
             }
         }
-        val effectiveMaxBytes = maxBytes.coerceAtMost(MAX_READ_OUTPUT_BYTES)
         val chunk = if (offset >= stat.sizeBytes) {
             FileToolTextChunk("", 0, eof = true)
         } else {
@@ -67,7 +113,6 @@ internal class AgentFileOperations(
         }
         var end = chunk.text.length
         var newlineCount = 0
-        val lineLimit = maxLines.coerceAtMost(MAX_READ_LINES)
         for (index in chunk.text.indices) {
             if (chunk.text[index] == '\n') {
                 newlineCount++
@@ -82,6 +127,7 @@ internal class AgentFileOperations(
         val nextOffset = offset + consumed
         val truncated = nextOffset < stat.sizeBytes
         val newlines = content.count { it == '\n' }
+        verifyUnchanged(stat)
         base("read_file").put("path", stat.path).put("revision", stat.revision)
             .put("size_bytes", stat.sizeBytes).put("offset_bytes", offset).put("bytes_read", consumed)
             .put("next_offset_bytes", nextOffset).put("content", content)
@@ -98,10 +144,11 @@ internal class AgentFileOperations(
         showHidden: Boolean = false,
         limit: Int = 80,
         offset: Int = 0,
+        expectedRevision: String? = null,
     ): String = fileToolOperation("list_directory") {
         require(limit > 0 && offset >= 0)
         val resolved = backend.resolve(path)
-        val page = backend.list(resolved, offset, limit.coerceAtMost(200))
+        val page = backend.list(resolved, offset, limit.coerceAtMost(200), expectedRevision)
         val entries = JSONArray()
         val result = base("list_directory").put("path", resolved).put("revision", page.revision)
             .put("entries", entries).put("offset", offset).put("next_offset", page.nextOffset)
@@ -134,10 +181,15 @@ internal class AgentFileOperations(
             .put("stop_reason", when { !hasMore -> "eof"; outputLimited -> "output_limit"; else -> "entry_limit" })
     }
 
-    fun writeFile(path: String, content: String, append: Boolean = false): String =
+    fun writeFile(
+        path: String,
+        content: String,
+        append: Boolean = false,
+        expectedRevision: String? = null,
+    ): String =
         fileToolOperation("write_file") {
             val bytes = encodeUtf8(content)
-            val result = backend.write(backend.resolve(path), bytes, append = append)
+            val result = backend.write(backend.resolve(path), bytes, append = append, expectedRevision = expectedRevision)
             base("write_file").put("path", result.stat.path).put("revision", result.stat.revision)
                 .put("mode", if (append) "append" else "overwrite").put("bytes_written", bytes.size)
                 .put("size_bytes", result.stat.sizeBytes).put("atomic", result.atomic)
@@ -148,24 +200,28 @@ internal class AgentFileOperations(
         oldText: String,
         newText: String,
         replaceAll: Boolean = false,
-    ): String = editFileDetailed(path, listOf(FileTextEdit(oldText, newText)), replaceAll).content
+        expectedRevision: String? = null,
+    ): String = editFileDetailed(path, listOf(FileTextEdit(oldText, newText)), replaceAll, expectedRevision).content
 
     fun editFile(
         path: String,
         edits: List<FileTextEdit>,
-    ): String = editFileDetailed(path, edits, replaceAll = false).content
+        expectedRevision: String? = null,
+    ): String = editFileDetailed(path, edits, replaceAll = false, expectedRevision = expectedRevision).content
 
     fun editFileDetailed(
         path: String,
         oldText: String,
         newText: String,
         replaceAll: Boolean = false,
-    ): FileToolExecutionResult = editFileDetailed(path, listOf(FileTextEdit(oldText, newText)), replaceAll)
+        expectedRevision: String? = null,
+    ): FileToolExecutionResult = editFileDetailed(path, listOf(FileTextEdit(oldText, newText)), replaceAll, expectedRevision)
 
     fun editFileDetailed(
         path: String,
         edits: List<FileTextEdit>,
         replaceAll: Boolean = false,
+        expectedRevision: String? = null,
     ): FileToolExecutionResult {
         var activityPayload: FileActivityPayload? = null
         val content = fileToolOperation("edit_file") {
@@ -181,7 +237,7 @@ internal class AgentFileOperations(
                 validateUtf8String(edit.oldText)
                 validateUtf8String(edit.newText)
             }
-            val stat = regularFile(path)
+            val stat = regularFile(path, expectedRevision)
             if (stat.sizeBytes > MAX_EDIT_FILE_BYTES) {
                 throw FileToolException("FILE_TOO_LARGE", "文件超过 ${MAX_EDIT_FILE_BYTES / (1024 * 1024)} MiB，无法整文件载入编辑")
             }
@@ -201,7 +257,16 @@ internal class AgentFileOperations(
             val updatedBody = applyReplacementsToOriginal(originalBody, planned)
             val updatedFull = if (hasBom) "\uFEFF$updatedBody" else updatedBody
             val replacementBytes = encodeUtf8(updatedFull)
-            val result = backend.write(stat.path, replacementBytes, append = false)
+            verifyUnchanged(stat)
+            val sha256 = MessageDigest.getInstance("SHA-256").digest(originalBytes)
+                .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            val result = backend.write(
+                stat.path,
+                replacementBytes,
+                append = false,
+                expectedRevision = stat.revision,
+                expectedSha256 = sha256,
+            )
 
             val diffSpans = mapToOriginalSpans(originalBody, planned)
             val diff = FileActivityDiff.computeSpansDiff(originalBody, diffSpans)
@@ -458,10 +523,19 @@ internal class AgentFileOperations(
         }
     }
 
-    private fun regularFile(path: String): FileToolStat {
+    private fun regularFile(path: String, expectedRevision: String? = null): FileToolStat {
         val stat = backend.stat(backend.resolve(path))
         if (stat.kind != FileToolKind.FILE) throw FileToolException("NOT_REGULAR_FILE", "目标不是普通文件")
+        if (expectedRevision != null && stat.revision != expectedRevision) {
+            throw FileToolException("FILE_CHANGED", "文件已变化，请重新读取")
+        }
         return stat
+    }
+
+    private fun verifyUnchanged(stat: FileToolStat) {
+        if (backend.stat(stat.path).revision != stat.revision) {
+            throw FileToolException("FILE_CHANGED", "文件在操作期间已变化，请重试")
+        }
     }
 
     private fun validateUtf8String(content: String) {
@@ -501,6 +575,7 @@ internal class AgentFileOperations(
         const val DEFAULT_READ_LINES = 2_000
         const val MAX_READ_LINES = 2_000
         const val MAX_EDIT_FILE_BYTES = 16 * 1024 * 1024L
+        const val MAX_LINE_SCAN_BYTES = 256 * 1024
         const val MAX_DIRECTORY_JSON_CHARS = 16_000
     }
 }

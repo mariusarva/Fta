@@ -17,7 +17,8 @@ internal object AgentFileToolCatalog {
                     .put("offset_bytes", integer("Byte offset (default 0; use prior next_offset_bytes to continue).", 0))
                     .put("max_bytes", integer("Max bytes per call (default 50000, max 65536).", 4, 65_536))
                     .put("start_line", integer("Optional 1-indexed start line (leave offset_bytes unset/0).", 1))
-                    .put("max_lines", integer("Max lines to return (default 2000, max 2000; also byte-capped).", 1, 2_000)),
+                    .put("max_lines", integer("Max lines to return (default 2000, max 2000; also byte-capped).", 1, 2_000))
+                    .put("expected_revision", revision()),
                 listOf("path"),
             ),
         )
@@ -28,7 +29,8 @@ internal object AgentFileToolCatalog {
                 properties()
                     .put("path", path())
                     .put("content", JSONObject().put("type", "string").put("description", "UTF-8 text content to write."))
-                    .put("append", JSONObject().put("type", "boolean").put("default", false)),
+                    .put("append", JSONObject().put("type", "boolean").put("default", false))
+                    .put("expected_revision", revision()),
                 listOf("path", "content"),
             ),
         )
@@ -58,7 +60,8 @@ internal object AgentFileToolCatalog {
                     )
                     .put("old_text", JSONObject().put("type", "string").put("minLength", 1).put("description", "Single-edit shorthand: exact text to match."))
                     .put("new_text", JSONObject().put("type", "string").put("description", "Single-edit shorthand: replacement text (empty string deletes)."))
-                    .put("replace_all", JSONObject().put("type", "boolean").put("default", false).put("description", "Single-edit shorthand: replace all occurrences of old_text.")),
+                    .put("replace_all", JSONObject().put("type", "boolean").put("default", false).put("description", "Single-edit shorthand: replace all occurrences of old_text."))
+                    .put("expected_revision", revision()),
                 listOf("path"),
             ),
         )
@@ -78,7 +81,8 @@ internal object AgentFileToolCatalog {
                     .put("path", path())
                     .put("show_hidden", JSONObject().put("type", "boolean").put("default", false))
                     .put("limit", integer("Raw entries per page (default 80).", 1, 200))
-                    .put("offset", integer("Pagination offset (default 0; use next_offset).", 0)),
+                    .put("offset", integer("Pagination offset (default 0; use next_offset).", 0))
+                    .put("expected_revision", revision()),
                 emptyList(),
             ),
         )
@@ -120,6 +124,7 @@ internal object AgentFileToolCatalog {
         .put("cwd", text("可选的工作目录；省略时与终端共用当前环境的默认工作区，实际路径见本次执行上下文。", 4096))
 
     private fun path(): JSONObject = text("绝对路径或相对于 cwd 的路径；仅接受文件系统路径，不接受 content URI。使用已导入文件的路径时操作的是该副本。", 4096)
+    private fun revision(): JSONObject = text("上一次文件或目录结果中的 revision；不同环境和身份的版本不能混用。", 256)
     private fun text(description: String, max: Int): JSONObject = JSONObject().put("type", "string").put("description", description).put("maxLength", max)
     private fun integer(description: String, minimum: Int, maximum: Int? = null): JSONObject =
         JSONObject().put("type", "integer").put("description", description).put("minimum", minimum)

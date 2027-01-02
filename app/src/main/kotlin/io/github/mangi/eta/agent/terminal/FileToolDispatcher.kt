@@ -19,6 +19,7 @@ internal object FileToolDispatcher {
         val operations = AgentFileOperations(backend)
         val path = if (args.has("path")) args.requiredText("path") else ""
         if ("://" in path) throw FileToolException("UNSUPPORTED_FILE_REFERENCE", "请使用已授权的文件系统路径；文档 URI 需先导入，导入路径对应副本")
+        val revision = args.optString("expected_revision").takeIf(String::isNotBlank)
         return when (name) {
             "stat_file" -> {
                 val raw = operations.statFile(args.requiredText("path"))
@@ -34,6 +35,7 @@ internal object FileToolDispatcher {
                     maxBytes = args.optInt("max_bytes", 50_000),
                     startLine = if (args.has("start_line") && !args.isNull("start_line")) args.getInt("start_line") else null,
                     maxLines = args.optInt("max_lines", 2_000),
+                    expectedRevision = revision,
                 )
                 FileToolExecutionResult(
                     content = raw,
@@ -42,7 +44,12 @@ internal object FileToolDispatcher {
             }
             "write_file" -> {
                 val content = args.requiredText("content")
-                val raw = operations.writeFile(args.requiredText("path"), content, args.optBoolean("append", false))
+                val raw = operations.writeFile(
+                    args.requiredText("path"),
+                    content,
+                    args.optBoolean("append", false),
+                    expectedRevision = revision,
+                )
                 FileToolExecutionResult(
                     content = raw,
                     activityPayload = runCatching { FileActivityPayload.fromWriteResult(JSONObject(raw), content) }.getOrNull(),
@@ -54,6 +61,7 @@ internal object FileToolDispatcher {
                     path = args.requiredText("path"),
                     edits = edits,
                     replaceAll = args.optBoolean("replace_all", false),
+                    expectedRevision = revision,
                 )
             }
             "list_directory" -> {
@@ -62,6 +70,7 @@ internal object FileToolDispatcher {
                     showHidden = args.optBoolean("show_hidden", false),
                     limit = args.optInt("limit", 80),
                     offset = args.optInt("offset", 0),
+                    expectedRevision = revision,
                 )
                 FileToolExecutionResult(
                     content = raw,

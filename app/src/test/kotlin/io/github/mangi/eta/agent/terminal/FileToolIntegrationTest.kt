@@ -24,8 +24,15 @@ class FileToolIntegrationTest {
             assertTrue(first.getBoolean("truncated"))
             assertFalse(first.getString("content").contains('\uFFFD'))
             val second = JSONObject(controller.fileTool("read_file", JSONObject().put("path", file.path).put("identity", "user")
-                .put("offset_bytes", first.getLong("next_offset_bytes"))))
+                .put("offset_bytes", first.getLong("next_offset_bytes"))
+                .put("expected_revision", first.getString("revision"))))
             assertTrue(second.toString(), second.getBoolean("ok"))
+            file.appendText("外部更新")
+            val stale = JSONObject(controller.fileTool("edit_file", JSONObject().put("path", file.path).put("identity", "user")
+                .put("old_text", "header_alpha").put("new_text", "header_stale")
+                .put("expected_revision", first.getString("revision"))))
+            assertEquals("FILE_CHANGED", stale.getString("code"))
+            assertTrue(file.readText().startsWith("header_alpha"))
             val edited = JSONObject(controller.fileTool("edit_file", JSONObject().put("path", file.path).put("identity", "user")
                 .put(
                     "edits",
@@ -37,7 +44,8 @@ class FileToolIntegrationTest {
             assertEquals(2, edited.getInt("replacements"))
             val text = file.readText()
             assertTrue(text.startsWith("header_updated\n"))
-            assertTrue(text.endsWith("footer_updated\n"))
+            assertTrue(text.contains("footer_updated\n"))
+            assertTrue(text.endsWith("外部更新"))
         } finally { controller.close(); directory.deleteRecursively() }
     }
 
