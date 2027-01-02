@@ -215,6 +215,8 @@ fun AgentAppRoot(
     onArchivedConversationOpened: () -> Unit = {},
     requestedScheduledTaskId: String? = null,
     onScheduledTaskOpened: () -> Unit = {},
+    requestedNewConversation: Boolean = false,
+    onRequestedNewConversationOpened: () -> Unit = {},
     sharedContent: IncomingShareRequest? = null,
     onSharedContentAccepted: () -> Unit = {},
     openSpeechSettings: Boolean = false,
@@ -495,6 +497,13 @@ fun AgentAppRoot(
             }
             else -> showNewChatChoice = true
         }
+    }
+
+    LaunchedEffect(requestedNewConversation) {
+        if (!requestedNewConversation) return@LaunchedEffect
+        navigator.popToHome()
+        createConversation()
+        onRequestedNewConversationOpened()
     }
 
     fun openConversationBrowser() {

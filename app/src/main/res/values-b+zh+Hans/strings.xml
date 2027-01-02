@@ -2405,4 +2405,6 @@
   <string name="speech_model_summary_legacy">旧模型，后续停用</string>
   <string name="magpie_err_gateway_not_running">本机 Magpie 网关未运行，请启用 Magpie。</string>
   <string name="provider_i18n_api_protocol">API 协议</string>
+  <string name="qs_tile_new_chat_label">新建会话</string>
+  <string name="qs_tile_magpie_label">Magpie</string>
 </resources>

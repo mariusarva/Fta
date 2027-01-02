@@ -1759,4 +1759,6 @@
   <string name="prompt_studio_state_preset_title">已套用：%1$s</string>
   <string name="prompt_preset_applied_badge">已套用</string>
   <string name="provider_i18n_api_protocol">API 協定</string>
+  <string name="qs_tile_new_chat_label">新建會話</string>
+  <string name="qs_tile_magpie_label">Magpie</string>
 </resources>

@@ -102,6 +102,11 @@ class MainActivity : ComponentActivity() {
                             launchRequests = launchRequests.copy(scheduledTaskId = null)
                             intent?.action = null
                         },
+                        requestedNewConversation = launchRequests.newConversation,
+                        onRequestedNewConversationOpened = {
+                            launchRequests = launchRequests.copy(newConversation = false)
+                            intent?.action = null
+                        },
                         sharedContent = launchRequests.sharedContent,
                         onSharedContentAccepted = {
                             launchRequests = launchRequests.copy(sharedContent = null)
@@ -244,5 +249,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_CONVERSATION_KEY = "io.github.mangi.eta.extra.CONVERSATION_KEY"
         const val ACTION_OPEN_SCHEDULED_TASK_DETAIL = "io.github.mangi.eta.action.OPEN_SCHEDULED_TASK_DETAIL"
         const val EXTRA_SCHEDULED_TASK_ID = "io.github.mangi.eta.extra.SCHEDULED_TASK_ID"
+        /** 控制中心磁贴「新建会话」：一次性动作，不携带额外参数。 */
+        const val ACTION_NEW_CONVERSATION = "io.github.mangi.eta.action.NEW_CONVERSATION"
     }
 }
